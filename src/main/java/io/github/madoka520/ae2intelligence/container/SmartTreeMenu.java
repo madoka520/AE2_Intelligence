@@ -1,65 +1,72 @@
 package io.github.madoka520.ae2intelligence.container;
 
 import appeng.helpers.IPatternTerminalMenuHost;
-import appeng.menu.AEBaseMenu;
 import appeng.menu.guisync.GuiSync;
 import appeng.menu.implementations.MenuTypeBuilder;
+import appeng.menu.me.items.PatternEncodingTermMenu;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeManager;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.HashSet;
 import java.util.Set;
 
 /**
- * 智能合成树浏览菜单（阶段 B）。
+ * 智能样板编码终端菜单（阶段 B v2）。
  * <p>
- * 服务端持有目标物品与截断集合，配方树解析结果通过 {@code @GuiSync} 自动同步到客户端；
- * 客户端的截断切换通过 AEBaseMenu 的 client action 通道发回服务端，全程零自定义网络包。
+ * 继承 AE2 的样板编码终端菜单：顶部 ME 存储网格（浏览/拿取/搜索网络物品）、
+ * 编码相关槽位与逻辑全部保留。新增：合成树数据同步与截断切换。
  * 传输格式：每节点一行 {@code depth;物品id;配方id或-;0|1}。
  */
-public class SmartTreeMenu extends AEBaseMenu {
+public class SmartTreeMenu extends PatternEncodingTermMenu {
 
     public static final MenuType<SmartTreeMenu> TYPE = MenuTypeBuilder
             .create(SmartTreeMenu::new, IPatternTerminalMenuHost.class)
             .buildUnregistered(AE2Intelligence.id("smart_tree"));
 
-    @GuiSync(1)
+    // GuiSync 编号用高位段，避开父类菜单已占用的低位编号
+    @GuiSync(90)
     public String treeData = "";
+    @GuiSync(91)
+    public String targetData = "";
 
+    private Item target = null;
     private final Set<Item> truncations = new HashSet<>();
 
     public SmartTreeMenu(int id, Inventory playerInventory, IPatternTerminalMenuHost host) {
-        super(TYPE, id, playerInventory, host);
-        this.addSlot(new Slot(new SimpleContainer(1), 0, 8, 8) {
-            @Override
-            public void setChanged() {
-                super.setChanged();
-                SmartTreeMenu.this.rebuild();
-            }
+        super(TYPE, id, playerInventory, host, true);
+        this.registerClientAction("smart_set_target", String.class, this::setTarget);
+        this.registerClientAction("smart_toggle_truncation", String.class, this::toggleTruncation);
+    }
 
-            @Override
-            public int getMaxStackSize() {
-                return 1;
-            }
-        });
-        this.registerClientAction("toggle_truncation", String.class, this::toggleTruncation);
+    /** 客户端调用：设置树目标（物品在光标上时点击目标框触发） */
+    public void setTargetClient(ItemStack stack) {
+        this.sendClientAction("smart_set_target",
+                BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }
 
     /** 客户端调用：切换某物品的截断状态 */
     public void toggleTruncationClient(ItemStack stack) {
-        this.sendClientAction("toggle_truncation", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        this.sendClientAction("smart_toggle_truncation",
+                BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+    }
+
+    public ItemStack getTargetStack() {
+        return this.target == null ? ItemStack.EMPTY : new ItemStack(this.target);
+    }
+
+    private void setTarget(String itemId) {
+        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId));
+        this.target = item;
+        this.truncations.clear();
+        this.rebuild();
     }
 
     private void toggleTruncation(String itemId) {
@@ -76,20 +83,19 @@ public class SmartTreeMenu extends AEBaseMenu {
         return this.truncations;
     }
 
-    /** 服务端：按当前目标物品与截断集合重新解析树并序列化同步 */
+    /** 服务端：按当前目标与截断集合重新解析树并序列化同步 */
     public void rebuild() {
         Player player = this.getPlayer();
         if (player == null || player.level().isClientSide()) {
             return;
         }
-        ItemStack target = this.getSlot(0).getItem();
-        if (target.isEmpty() || !(player.level() instanceof ServerLevel level)) {
+        this.targetData = this.target == null ? "" : BuiltInRegistries.ITEM.getKey(this.target).toString();
+        if (this.target == null || !(player.level() instanceof ServerLevel level)) {
             this.treeData = "";
             return;
         }
-        RecipeManager recipes = level.getRecipeManager();
         RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(
-                recipes, level.registryAccess(), target.getItem(), this.truncations);
+                level.getRecipeManager(), level.registryAccess(), this.target, this.truncations);
         this.treeData = serialize(root);
     }
 

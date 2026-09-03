@@ -2,6 +2,7 @@ package io.github.madoka520.ae2intelligence.client;
 
 import appeng.api.util.AEColor;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
 import io.github.madoka520.ae2intelligence.container.SmartTreeMenu;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -27,6 +28,7 @@ public final class ClientSetup {
 
     @SubscribeEvent
     public static void onRegisterMenuScreens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
-        event.register(SmartTreeMenu.TYPE, io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen::new);
+        appeng.init.client.InitScreens.register(event, SmartTreeMenu.TYPE,
+                SmartTreeScreen::new, "/screens/smart_tree.json");
     }
 }
