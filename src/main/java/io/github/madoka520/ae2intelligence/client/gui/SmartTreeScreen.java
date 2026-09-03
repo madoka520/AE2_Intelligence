@@ -57,6 +57,9 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     @Nullable
     private FlowLayout treeFlow;
     @Nullable
+    private FlowLayout playerInvFlow;
+    private String lastInvSignature = "";
+    @Nullable
     private ItemComponent targetItem;
 
     public SmartTreeScreen(SmartTreeNetwork.OpenScreen payload) {
@@ -144,14 +147,21 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         root.child(Components.label(Component.literal("合成树（点击节点切换截断）").copy().withStyle(ChatFormatting.LIGHT_PURPLE))
                 .color(FLUIX).margins(Insets.top(6)));
         this.treeFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
-        ScrollContainer<FlowLayout> scroll = Containers.verticalScroll(Sizing.fixed(180), Sizing.fixed(130), this.treeFlow);
+        ScrollContainer<FlowLayout> scroll = Containers.verticalScroll(Sizing.fixed(180), Sizing.fixed(110), this.treeFlow);
         root.child(scroll);
+
+        // 玩家物品栏（点击设为目标，内容变化自动刷新）
+        root.child(Components.label(Component.literal("物品栏（点击设为目标）").copy().withStyle(ChatFormatting.GRAY))
+                .color(DIM).margins(Insets.of(4, 0, 2, 0)));
+        this.playerInvFlow = Containers.verticalFlow(Sizing.fixed(180), Sizing.content());
+        root.child(this.playerInvFlow);
 
         this.rebuildGrid();
         this.rebuildTree();
         if (this.storageItems.isEmpty()) {
             PacketDistributor.sendToServer(new SmartTreeNetwork.RequestStorage(this.pos, this.side));
         }
+        this.rebuildPlayerInv();
     }
 
     private void onSearchChanged(String query) {
@@ -231,6 +241,59 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
             this.treeFlow.child(line);
         }
+    }
+
+    // ---------- 玩家物品栏 ----------
+
+    @Override
+    public void tick() {
+        super.tick();
+        var player = Minecraft.getInstance().player;
+        if (player == null || this.playerInvFlow == null) {
+            return;
+        }
+        StringBuilder signature = new StringBuilder();
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            signature.append(stack.isEmpty() ? '-' : BuiltInRegistries.ITEM.getKey(stack.getItem())).append(',');
+        }
+        String value = signature.toString();
+        if (!value.equals(this.lastInvSignature)) {
+            this.lastInvSignature = value;
+            this.rebuildPlayerInv();
+        }
+    }
+
+    private void rebuildPlayerInv() {
+        var player = Minecraft.getInstance().player;
+        if (player == null || this.playerInvFlow == null) {
+            return;
+        }
+        this.playerInvFlow.clearChildren();
+        var inv = player.getInventory();
+        var row = Containers.horizontalFlow(Sizing.content(), Sizing.content());
+        int col = 0;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (col == 9) {
+                this.playerInvFlow.child(row);
+                row = Containers.horizontalFlow(Sizing.content(), Sizing.content());
+                col = 0;
+            }
+            var comp = Components.item(stack);
+            comp.setTooltipFromStack(true);
+            String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            comp.mouseDown().subscribe((x, y, button) -> {
+                PacketDistributor.sendToServer(new SmartTreeNetwork.SetTarget(this.pos, this.side, itemId));
+                return true;
+            });
+            row.child(comp);
+            col++;
+        }
+        this.playerInvFlow.child(row);
     }
 
     // ---------- 按键 ----------
