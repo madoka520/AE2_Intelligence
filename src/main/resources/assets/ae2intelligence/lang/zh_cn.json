@@ -1,5 +1,7 @@
 {
   "itemGroup.ae2intelligence.main": "AE2 智能",
   "item.ae2intelligence.neural_processor": "神经处理器",
-  "item.ae2intelligence.smart_pattern_encoding_terminal": "智能样板编码终端"
+  "item.ae2intelligence.smart_pattern_encoding_terminal": "智能样板编码终端",
+  "gui.ae2intelligence.smart_tree": "智能样板编码终端",
+  "gui.ae2intelligence.search": "搜索..."
 }
