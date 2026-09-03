@@ -96,12 +96,12 @@ public class TreeGraphComponent extends BaseComponent {
         this.sizing(Sizing.fixed(viewWidth), Sizing.fixed(viewHeight));
 
         this.mouseDown().subscribe((x, y, button) -> {
+            // 始终认领按下：点节点触发操作，点空白则接管后续拖拽平移
             Entry hit = this.hit(x, y);
             if (hit != null) {
                 this.handler.onClick(hit, button, Screen.hasShiftDown());
-                return true;
             }
-            return false;
+            return true;
         });
         this.mouseDrag().subscribe((x, y, deltaX, deltaY, button) -> {
             // 拖拽平移（任意方向，内容超出视口时）
@@ -145,6 +145,22 @@ public class TreeGraphComponent extends BaseComponent {
         }
         this.graphWidth = (int) Math.max(this.cursor + 10, viewWidth);
         this.graphHeight = (this.maxDepth + 1) * LEVEL_H + 6;
+
+        // 根节点（最终产物）水平居中：整体平移使根处于内容中线
+        if (!this.roots.isEmpty()) {
+            double rootCenter = 0;
+            for (Node root : this.roots) {
+                rootCenter += root.x;
+            }
+            rootCenter /= this.roots.size();
+            double shift = this.graphWidth / 2.0 - rootCenter;
+            for (Node node : this.flat) {
+                node.x += shift;
+            }
+        }
+        // 初始平移：内容小于视口时居中
+        this.panX = clampPan(0, this.viewWidth, this.contentWidth());
+        this.panY = clampPan(0, this.viewHeight, this.contentHeight());
     }
 
     private double place(Node node, int depth) {
