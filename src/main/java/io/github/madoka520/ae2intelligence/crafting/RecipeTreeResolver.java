@@ -38,19 +38,27 @@ public final class RecipeTreeResolver {
         public final ResourceLocation recipeId;
         public final boolean truncated;
         public final boolean cycle;
+        /** 编码样板的估算字节数（NBT 长度），0 表示未知/不适用 */
+        public final int bytes;
+        /** 材料汇总："物品id*数量,..."（数量按占用的合成格数计） */
+        public final String inputsSummary;
         public final List<ItemStack> inputs = new ArrayList<>();
         public final List<Node> children = new ArrayList<>();
 
-        Node(ItemStack output, ResourceLocation recipeId, boolean truncated, boolean cycle) {
+        Node(ItemStack output, ResourceLocation recipeId, boolean truncated, boolean cycle,
+             int bytes, String inputsSummary) {
             this.output = output;
             this.recipeId = recipeId;
             this.truncated = truncated;
             this.cycle = cycle;
+            this.bytes = bytes;
+            this.inputsSummary = inputsSummary;
         }
     }
 
     /** 单个候选配方：产物 + 配方 id + 输入代表物品，附带优先级评分 */
-    private record Candidate(ResourceLocation recipeId, ItemStack output, List<ItemStack> inputs, int score) {
+    private record Candidate(ResourceLocation recipeId, ItemStack output, List<ItemStack> inputs, int score,
+                             RecipeHolder<?> holder) {
     }
 
     public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target, Set<Item> truncations) {
@@ -61,24 +69,25 @@ public final class RecipeTreeResolver {
                                 Set<Item> truncations, LinkedHashSet<Item> visiting, int depth) {
         ItemStack stack = new ItemStack(target);
         if (truncations.contains(target)) {
-            return new Node(stack, null, true, false);
+            return new Node(stack, null, true, false, 0, "");
         }
         if (visiting.contains(target)) {
-            return new Node(stack, null, false, true);
+            return new Node(stack, null, false, true, 0, "");
         }
         if (depth >= MAX_DEPTH) {
-            return new Node(stack, null, false, false);
+            return new Node(stack, null, false, false, 0, "");
         }
 
         Candidate best = findBestRecipe(recipes, registryAccess, target, visiting);
         if (best == null) {
             boolean hadRecipes = !listCandidates(recipes, registryAccess, target).isEmpty();
             // 有配方但全部成环 → 环节点；完全没有配方 → 原材料
-            return new Node(stack, null, false, hadRecipes);
+            return new Node(stack, null, false, hadRecipes, 0, "");
         }
 
         visiting.add(target);
-        Node node = new Node(best.output(), best.recipeId(), false, false);
+        int bytes = computeBytes(registryAccess, best);
+        Node node = new Node(best.output(), best.recipeId(), false, false, bytes, summarizeInputs(best));
         node.inputs.addAll(best.inputs());
 
         Set<Item> seen = new LinkedHashSet<>();
@@ -140,19 +149,77 @@ public final class RecipeTreeResolver {
         for (RecipeHolder<CraftingRecipe> holder : recipes.getAllRecipesFor(RecipeType.CRAFTING)) {
             ItemStack result = holder.value().getResultItem(registryAccess);
             if (result.is(target)) {
-                candidates.add(toCandidate(holder.id(), result, holder.value().getIngredients()));
+                candidates.add(toCandidate(holder, result, holder.value().getIngredients()));
             }
         }
         for (RecipeHolder<SmeltingRecipe> holder : recipes.getAllRecipesFor(RecipeType.SMELTING)) {
             ItemStack result = holder.value().getResultItem(registryAccess);
             if (result.is(target)) {
-                candidates.add(toCandidate(holder.id(), result, holder.value().getIngredients()));
+                candidates.add(toCandidate(holder, result, holder.value().getIngredients()));
             }
         }
         return candidates;
     }
 
-    private static Candidate toCandidate(ResourceLocation id, ItemStack output, List<Ingredient> ingredients) {
+    /** 用 AE2 真实编码器构建样板并测量其 NBT 长度，作为"占用字节"的估算 */
+    private static int computeBytes(RegistryAccess registryAccess, Candidate candidate) {
+        try {
+            ItemStack pattern;
+            if (candidate.holder().value() instanceof CraftingRecipe crafting) {
+                pattern = appeng.core.definitions.AEItems.CRAFTING_PATTERN.stack();
+                ItemStack[] grid = new ItemStack[9];
+                List<Ingredient> ingredients = crafting.getIngredients();
+                for (int i = 0; i < 9; i++) {
+                    if (i < ingredients.size()) {
+                        Ingredient ingredient = ingredients.get(i);
+                        ItemStack[] options = ingredient.getItems();
+                        grid[i] = options.length > 0 ? options[0] : ItemStack.EMPTY;
+                    } else {
+                        grid[i] = ItemStack.EMPTY;
+                    }
+                }
+                appeng.crafting.pattern.AECraftingPattern.encode(
+                        pattern, castHolder(candidate.holder()), grid,
+                        candidate.output(), false, false);
+            } else {
+                pattern = appeng.core.definitions.AEItems.PROCESSING_PATTERN.stack();
+                var in = new ArrayList<appeng.api.stacks.GenericStack>();
+                for (ItemStack input : candidate.inputs()) {
+                    in.add(appeng.api.stacks.GenericStack.fromItemStack(input));
+                }
+                var out = List.of(appeng.api.stacks.GenericStack.fromItemStack(candidate.output()));
+                appeng.crafting.pattern.AEProcessingPattern.encode(pattern, in, out);
+            }
+            var tag = pattern.save(registryAccess);
+            return tag.toString().length();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static RecipeHolder<CraftingRecipe> castHolder(RecipeHolder<?> holder) {
+        return (RecipeHolder<CraftingRecipe>) holder;
+    }
+
+    /** 材料数量汇总："id*数量,..."（每种材料占用的合成格数） */
+    private static String summarizeInputs(Candidate candidate) {
+        var counts = new java.util.LinkedHashMap<String, Integer>();
+        for (ItemStack input : candidate.inputs()) {
+            String id = input.getItem().builtInRegistryHolder().key().location().toString();
+            counts.merge(id, 1, Integer::sum);
+        }
+        var sb = new StringBuilder();
+        for (var entry : counts.entrySet()) {
+            if (!sb.isEmpty()) {
+                sb.append(',');
+            }
+            sb.append(entry.getKey()).append('*').append(entry.getValue());
+        }
+        return sb.toString();
+    }
+
+    private static Candidate toCandidate(RecipeHolder<?> holder, ItemStack output, List<Ingredient> ingredients) {
         List<ItemStack> inputs = new ArrayList<>();
         for (Ingredient ingredient : ingredients) {
             if (ingredient.isEmpty()) {
@@ -163,7 +230,7 @@ public final class RecipeTreeResolver {
                 inputs.add(stacks[0]);
             }
         }
-        return new Candidate(id, output, inputs, modAffinityScore(output, inputs));
+        return new Candidate(holder.id(), output, inputs, modAffinityScore(output, inputs), holder);
     }
 
     /** 模组亲和评分：模组物品的配方中，同命名空间输入材料的数量 */

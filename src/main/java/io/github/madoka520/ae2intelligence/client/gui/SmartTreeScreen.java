@@ -26,6 +26,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.regex.Pattern;
 import java.util.List;
 
 /**
@@ -38,7 +39,7 @@ import java.util.List;
 public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     private record Row(int depth, ItemStack stack, @Nullable ResourceLocation recipeId, boolean truncated,
-                       boolean cycle) {
+                       boolean cycle, int bytes, String inputsSummary) {
     }
 
     private static final Color FLUIX = Color.ofRgb(0xE2A3E3);
@@ -63,6 +64,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     @Nullable
     private ItemComponent targetItem;
     private String lastInvSignature = "";
+    private io.wispforest.owo.ui.component.LabelComponent treeSummaryLabel;
 
     public SmartTreeScreen(SmartTreeNetwork.OpenScreen payload) {
         super(Component.translatable("gui.ae2intelligence.smart_tree"));
@@ -147,7 +149,11 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         panel.child(Containers.verticalScroll(Sizing.fixed(CONTENT_W + 2), Sizing.fixed(54), this.storageFlow));
 
         // ── 中部滚动区 2：合成树（吃掉剩余高度，只有它随窗口伸缩）──
-        panel.child(sectionLabel("合成树（点击节点切换截断）"));
+        this.treeSummaryLabel = Components.label(Component.literal("合成树（点击节点切换截断）")
+                .withStyle(ChatFormatting.GRAY));
+        this.treeSummaryLabel.color(DIM);
+        this.treeSummaryLabel.margins(Insets.top(4));
+        panel.child(this.treeSummaryLabel);
         this.treeFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
         panel.child(Containers.verticalScroll(Sizing.fixed(CONTENT_W + 2), Sizing.fixed(treeH), this.treeFlow));
 
@@ -241,6 +247,29 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             } else if (row.recipeId == null) {
                 name.append(Component.literal(" (原料)").withStyle(ChatFormatting.GRAY));
             }
+            // 材料数量（绿色，仿样板供应器样式）与占用字节（暗色）
+            var summary = new StringBuilder();
+            for (String pair : row.inputsSummary.split(",")) {
+                if (pair.isBlank()) {
+                    continue;
+                }
+                String[] kv = pair.split(Pattern.quote("*"));
+                if (kv.length != 2) {
+                    continue;
+                }
+                try {
+                    var inItem = BuiltInRegistries.ITEM.get(ResourceLocation.parse(kv[0]));
+                    summary.append(new ItemStack(inItem).getHoverName().getString()).append('×').append(kv[1]).append(' ');
+                } catch (Exception ignored) {
+                }
+            }
+            if (summary.length() > 0) {
+                name.append(Component.literal("  " + summary.toString().trim())
+                        .withStyle(ChatFormatting.GREEN));
+            }
+            if (row.bytes > 0) {
+                name.append(Component.literal("  ·" + row.bytes + "B").withStyle(ChatFormatting.DARK_GRAY));
+            }
             LabelComponent label = Components.label(name);
             label.color(row.depth == 0 ? FLUIX : Color.ofRgb(0xFFFFFF));
             line.child(label);
@@ -250,6 +279,19 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 return true;
             });
             this.treeFlow.child(line);
+        }
+        if (this.treeSummaryLabel != null) {
+            int patterns = 0;
+            long totalBytes = 0;
+            for (Row row : this.rows) {
+                if (row.recipeId != null && !row.truncated) {
+                    patterns++;
+                    totalBytes += row.bytes;
+                }
+            }
+            this.treeSummaryLabel.text(Component.literal(
+                    "合成树 · " + patterns + " 个配方 · 约 " + totalBytes + " 字节（点击节点切换截断）")
+                    .withStyle(ChatFormatting.GRAY));
         }
     }
 
