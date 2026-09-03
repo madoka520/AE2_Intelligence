@@ -146,10 +146,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.playerInvFlow = Containers.verticalFlow(Sizing.fixed(CONTENT_W), Sizing.content());
         content.child(this.playerInvFlow);
 
-        root.surface(Surface.DARK_PANEL)
-                .padding(Insets.of(5))
-                .child(Containers.verticalScroll(
-                        Sizing.fixed(CONTENT_W + 12), Sizing.fixed(Math.max(80, guiHeight - 12)), content));
+        root.surface(Surface.DARK_PANEL);
+        root.padding(Insets.of(5));
+        root.child(Containers.verticalScroll(
+                Sizing.fixed(CONTENT_W + 12), Sizing.fixed(Math.max(80, guiHeight - 12)), content));
 
         this.rebuildGrid();
         this.rebuildTree();
@@ -159,18 +159,17 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         }
     }
 
-    private static LabelComponent sectionLabel(String text) {
-        return Components.label(Component.literal(text).withStyle(ChatFormatting.GRAY))
-                .color(DIM)
-                .margins(Insets.top(4));
+    private static io.wispforest.owo.ui.core.Component sectionLabel(String text) {
+        var label = Components.label(Component.literal(text).withStyle(ChatFormatting.GRAY));
+        label.color(DIM);
+        label.margins(Insets.top(4));
+        return label;
     }
 
     /** 带格子底色的物品格：空则只画底，非空可点击（点击设为目标） */
     private ItemComponent slotItem(ItemStack stack, @Nullable String itemId) {
         var comp = Components.item(stack);
         comp.sizing(Sizing.fixed(18), Sizing.fixed(18));
-        comp.padding(Insets.of(1));
-        comp.surface(Surface.flat(SLOT_BG));
         comp.setTooltipFromStack(true);
         if (itemId != null) {
             comp.mouseDown().subscribe((x, y, button) -> {
