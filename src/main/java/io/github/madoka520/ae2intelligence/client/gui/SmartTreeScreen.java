@@ -102,8 +102,11 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             }
             var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(parts[1]));
             ResourceLocation recipeId = parts[2].equals("-") ? null : ResourceLocation.parse(parts[2]);
+            boolean cycle = parts.length >= 5 && parts[4].equals("1");
+            int bytes = parts.length >= 6 ? Integer.parseInt(parts[5]) : 0;
+            String inputs = parts.length >= 7 && !parts[6].equals("-") ? parts[6] : "";
             this.rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), recipeId, parts[3].equals("1"),
-                    parts.length >= 5 && parts[4].equals("1")));
+                    cycle, bytes, inputs));
         }
         this.rebuildTree();
     }
