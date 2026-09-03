@@ -86,7 +86,7 @@ public final class RecipeTreeResolver {
         }
 
         visiting.add(target);
-        int bytes = computeBytes(registryAccess, best);
+        int bytes = computeBytes(best);
         Node node = new Node(best.output(), best.recipeId(), false, false, bytes, summarizeInputs(best));
         node.inputs.addAll(best.inputs());
 
@@ -161,40 +161,24 @@ public final class RecipeTreeResolver {
         return candidates;
     }
 
-    /** 用 AE2 真实编码器构建样板并测量其 NBT 长度，作为"占用字节"的估算 */
-    private static int computeBytes(RegistryAccess registryAccess, Candidate candidate) {
-        try {
-            ItemStack pattern;
-            if (candidate.holder().value() instanceof CraftingRecipe crafting) {
-                pattern = appeng.core.definitions.AEItems.CRAFTING_PATTERN.stack();
-                ItemStack[] grid = new ItemStack[9];
-                List<Ingredient> ingredients = crafting.getIngredients();
-                for (int i = 0; i < 9; i++) {
-                    if (i < ingredients.size()) {
-                        Ingredient ingredient = ingredients.get(i);
-                        ItemStack[] options = ingredient.getItems();
-                        grid[i] = options.length > 0 ? options[0] : ItemStack.EMPTY;
-                    } else {
-                        grid[i] = ItemStack.EMPTY;
-                    }
-                }
-                appeng.crafting.pattern.AECraftingPattern.encode(
-                        pattern, castHolder(candidate.holder()), grid,
-                        candidate.output(), false, false);
-            } else {
-                pattern = appeng.core.definitions.AEItems.PROCESSING_PATTERN.stack();
-                var in = new ArrayList<appeng.api.stacks.GenericStack>();
-                for (ItemStack input : candidate.inputs()) {
-                    in.add(appeng.api.stacks.GenericStack.fromItemStack(input));
-                }
-                var out = List.of(appeng.api.stacks.GenericStack.fromItemStack(candidate.output()));
-                appeng.crafting.pattern.AEProcessingPattern.encode(pattern, in, out);
-            }
-            var tag = pattern.save(registryAccess);
-            return tag.toString().length();
-        } catch (Exception e) {
-            return 0;
+    /**
+     * AE2 同源字节公式（见 ICraftingSimulationState#addStackBytes 与 CraftingCalculation）：
+     * 每个配方树节点 8 字节 + 每个物品堆 amount/amountPerByte×8（合成存储为普通存储 8 倍）。
+     * 每字节数量经 AE2 运行时 API 获取，每堆向上取整，与下单确认界面的计数同源。
+     */
+    private static int computeBytes(Candidate candidate) {
+        double amountPerByte = appeng.api.stacks.AEItemKey.of(candidate.inputs().isEmpty()
+                ? candidate.output() : candidate.inputs().get(0)).getType().getAmountPerByte();
+        double bytes = 8; // 本配方节点
+        var counts = new java.util.LinkedHashMap<String, Integer>();
+        for (ItemStack input : candidate.inputs()) {
+            counts.merge(input.getItem().builtInRegistryHolder().key().location().toString(), 1, Integer::sum);
         }
+        for (int count : counts.values()) {
+            bytes += Math.ceil(count * 8.0 / amountPerByte);
+        }
+        bytes += Math.ceil(candidate.output().getCount() * 8.0 / amountPerByte);
+        return (int) bytes;
     }
 
     @SuppressWarnings("unchecked")

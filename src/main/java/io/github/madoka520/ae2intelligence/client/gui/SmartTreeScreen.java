@@ -266,12 +266,22 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 } catch (Exception ignored) {
                 }
             }
-            if (summary.length() > 0) {
-                name.append(Component.literal("  " + summary.toString().trim())
-                        .withStyle(ChatFormatting.GREEN));
+            // 材料数量（绿色）+ 字节（暗色），拼接后按剩余宽度截断防止溢出
+            String suffix = "";
+            if (!summary.isEmpty()) {
+                suffix = summary.toString().trim();
             }
             if (row.bytes > 0) {
-                name.append(Component.literal("  ·" + row.bytes + "B").withStyle(ChatFormatting.DARK_GRAY));
+                suffix = suffix.isEmpty() ? row.bytes + "B" : suffix + "  ·" + row.bytes + "B";
+            }
+            if (!suffix.isEmpty()) {
+                int nameW = this.font.width(name);
+                int indent = Math.min(row.depth, 6) * 10;
+                int left = CONTENT_W - indent - 18 - 4 - nameW - 10;
+                if (left > 12) {
+                    String trimmed = this.font.plainSubstrByWidth(suffix, left);
+                    name.append(Component.literal("  " + trimmed).withStyle(ChatFormatting.GREEN));
+                }
             }
             LabelComponent label = Components.label(name);
             label.color(row.depth == 0 ? FLUIX : Color.ofRgb(0xFFFFFF));
