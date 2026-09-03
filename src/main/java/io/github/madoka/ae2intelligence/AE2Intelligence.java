@@ -1,4 +1,4 @@
-package com.ae2intelligence;
+package io.github.madoka.ae2intelligence;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.world.item.CreativeModeTabs;

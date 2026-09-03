@@ -65,7 +65,7 @@ localRuntime "org.appliedenergistics:guideme:${guideme_version}"            // A
 ├── gradle.properties               # 所有版本号集中在这里（升级改这里）
 ├── gradlew / gradlew.bat           # Gradle wrapper 启动脚本
 └── src/main/
-    ├── java/com/ae2intelligence/
+    ├── java/io/github/madoka/ae2intelligence/
     │   └── AE2Intelligence.java    # 模组主类：@Mod 入口、物品注册、创造物品栏
     ├── templates/META-INF/
     │   └── neoforge.mods.toml      # 模组元数据模板（构建时替换 ${版本号} 变量）
