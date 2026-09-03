@@ -70,9 +70,11 @@ public final class RecipeTreeResolver {
             return new Node(stack, null, false, false);
         }
 
-        Candidate best = findBestRecipe(recipes, registryAccess, target);
+        Candidate best = findBestRecipe(recipes, registryAccess, target, visiting);
         if (best == null) {
-            return new Node(stack, null, false, false); // 原材料
+            boolean hadRecipes = !listCandidates(recipes, registryAccess, target).isEmpty();
+            // 有配方但全部成环 → 环节点；完全没有配方 → 原材料
+            return new Node(stack, null, false, hadRecipes);
         }
 
         visiting.add(target);
@@ -91,13 +93,50 @@ public final class RecipeTreeResolver {
     }
 
     /**
-     * 在工作台与熔炼配方中找出产出该物品的候选，按评分取最优。
-     * 评分规则：模组物品（非 minecraft 命名空间）时，输入中同命名空间材料的数量越多越优先，
-     * 同分保持注册顺序（原版配方在前）。
+     * 在工作台与熔炼配方中找出产出该物品的候选，剔除会构成"分解-重组环"的配方后按评分取最优。
+     * <p>
+     * 环判定（三个节点即可检出）：为 X 选择配方 R 时，若
+     * a) R 的某个输入已在当前解析路径上（祖先循环），或
+     * b) R 的某个输入 I 的某条配方又以 X 为输入（如 铁锭←铁块分解、铁块←9铁锭），
+     * 则 R 视为环配方跳过。全部候选皆环时返回 null（上层标记为环节点）。
      */
-    private static Candidate findBestRecipe(RecipeManager recipes, RegistryAccess registryAccess, Item target) {
-        List<Candidate> candidates = new ArrayList<>();
+    private static Candidate findBestRecipe(RecipeManager recipes, RegistryAccess registryAccess,
+                                            Item target, LinkedHashSet<Item> path) {
+        Candidate best = null;
+        for (Candidate candidate : listCandidates(recipes, registryAccess, target)) {
+            if (isCircular(recipes, registryAccess, target, candidate, path)) {
+                continue;
+            }
+            if (best == null || candidate.score() > best.score()) {
+                best = candidate;
+            }
+        }
+        return best;
+    }
 
+    private static boolean isCircular(RecipeManager recipes, RegistryAccess registryAccess,
+                                      Item target, Candidate candidate, LinkedHashSet<Item> path) {
+        for (ItemStack input : candidate.inputs()) {
+            Item in = input.getItem();
+            // a) 输入是自己的祖先（含目标链上的任何节点）
+            if (path.contains(in)) {
+                return true;
+            }
+            // b) 输入的某条配方反过来以 target 为输入（分解-重组三角）
+            for (Candidate inputRecipe : listCandidates(recipes, registryAccess, in)) {
+                for (ItemStack inputRecipeInput : inputRecipe.inputs()) {
+                    if (inputRecipeInput.getItem() == target) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 列出产出该物品的全部候选配方（不评分过滤） */
+    private static List<Candidate> listCandidates(RecipeManager recipes, RegistryAccess registryAccess, Item target) {
+        List<Candidate> candidates = new ArrayList<>();
         for (RecipeHolder<CraftingRecipe> holder : recipes.getAllRecipesFor(RecipeType.CRAFTING)) {
             ItemStack result = holder.value().getResultItem(registryAccess);
             if (result.is(target)) {
@@ -110,10 +149,7 @@ public final class RecipeTreeResolver {
                 candidates.add(toCandidate(holder.id(), result, holder.value().getIngredients()));
             }
         }
-
-        return candidates.stream()
-                .max(Comparator.comparingInt(Candidate::score))
-                .orElse(null);
+        return candidates;
     }
 
     private static Candidate toCandidate(ResourceLocation id, ItemStack output, List<Ingredient> ingredients) {

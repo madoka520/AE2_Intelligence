@@ -37,7 +37,8 @@ import java.util.List;
  */
 public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
-    private record Row(int depth, ItemStack stack, @Nullable ResourceLocation recipeId, boolean truncated) {
+    private record Row(int depth, ItemStack stack, @Nullable ResourceLocation recipeId, boolean truncated,
+                       boolean cycle) {
     }
 
     private static final Color FLUIX = Color.ofRgb(0xE2A3E3);
@@ -99,7 +100,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             }
             var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(parts[1]));
             ResourceLocation recipeId = parts[2].equals("-") ? null : ResourceLocation.parse(parts[2]);
-            this.rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), recipeId, parts[3].equals("1")));
+            this.rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), recipeId, parts[3].equals("1"),
+                    parts.length >= 5 && parts[4].equals("1")));
         }
         this.rebuildTree();
     }
@@ -234,6 +236,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             var name = row.stack.getHoverName().copy();
             if (row.truncated) {
                 name.append(Component.literal(" [截断]").withStyle(ChatFormatting.GOLD));
+            } else if (row.cycle) {
+                name.append(Component.literal(" [环]").withStyle(ChatFormatting.RED));
             } else if (row.recipeId == null) {
                 name.append(Component.literal(" (原料)").withStyle(ChatFormatting.GRAY));
             }
