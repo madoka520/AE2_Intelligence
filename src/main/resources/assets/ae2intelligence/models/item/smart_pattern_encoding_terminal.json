@@ -1,6 +1,21 @@
 {
-  "parent": "minecraft:item/generated",
+  "parent": "minecraft:block/block",
   "textures": {
-    "layer0": "ae2intelligence:item/smart_pattern_encoding_terminal"
-  }
+    "panel": "ae2intelligence:item/smart_pattern_encoding_terminal",
+    "particle": "ae2intelligence:item/smart_pattern_encoding_terminal"
+  },
+  "elements": [
+    {
+      "from": [1, 1, 7],
+      "to": [15, 15, 9],
+      "faces": {
+        "north": { "uv": [2, 2, 14, 15], "texture": "#panel" },
+        "south": { "uv": [2, 2, 14, 15], "texture": "#panel" },
+        "up":    { "uv": [2, 2, 14, 4],  "texture": "#panel" },
+        "down":  { "uv": [2, 2, 14, 4],  "texture": "#panel" },
+        "west":  { "uv": [2, 2, 4, 15],  "texture": "#panel" },
+        "east":  { "uv": [2, 2, 4, 15],  "texture": "#panel" }
+      }
+    }
+  ]
 }
