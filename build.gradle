@@ -79,9 +79,6 @@ dependencies {
     // Modrinth maven 坐标格式：maven.modrinth:<项目slug>:<版本号>
     // Mekanism：大型科技模组，测试 AE2 附属与它的兼容性
     localRuntime "maven.modrinth:mekanism:${mekanism_version}"
-    // IMBlocker（输入法冲突修复）：聊天时自动开关中文输入法
-    // 注意：Modrinth 上的 slug 是 imblocker-original（旧 slug 指向废弃旧版）
-    localRuntime "maven.modrinth:imblocker-original:${imblocker_version}"
 }
 
 // 把 src/main/templates 里的 neoforge.mods.toml 做 ${属性} 替换后
