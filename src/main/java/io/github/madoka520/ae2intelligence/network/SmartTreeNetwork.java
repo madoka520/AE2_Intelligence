@@ -157,22 +157,6 @@ public final class SmartTreeNetwork {
         }
     }
 
-    // ---------- C2S：切换模组屏蔽 ----------
-
-    public record ToggleModBan(BlockPos pos, Direction side, String modId) implements CustomPacketPayload {
-        public static final Type<ToggleModBan> TYPE = new Type<>(AE2Intelligence.id("smart_tree_modban"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, ToggleModBan> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, ToggleModBan::pos,
-                Direction.STREAM_CODEC, ToggleModBan::side,
-                ByteBufCodecs.STRING_UTF8, ToggleModBan::modId,
-                ToggleModBan::new);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
     // ---------- 注册 ----------
 
     @SubscribeEvent
@@ -193,9 +177,6 @@ public final class SmartTreeNetwork {
                 ctx.enqueueWork(() -> handleToggle(ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(ToggleBlacklist.TYPE, ToggleBlacklist.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleToggleBlacklist(
-                        ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
-        registrar.playToServer(ToggleModBan.TYPE, ToggleModBan.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleToggleModBan(
                         ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
     }
 

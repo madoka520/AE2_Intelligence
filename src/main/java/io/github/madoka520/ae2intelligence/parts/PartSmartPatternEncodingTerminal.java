@@ -232,15 +232,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.TreeData(part.serializeTree()));
     }
 
-    public static void handleToggleModBan(ServerPlayer player, SmartTreeNetwork.ToggleModBan payload) {
-        var part = locate(player, payload.pos(), payload.side());
-        if (part == null) {
-            return;
-        }
-        io.github.madoka520.ae2intelligence.SmartTreeConfig.toggleBannedMod(payload.modId());
-        PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.TreeData(part.serializeTree()));
-    }
-
     private static PartSmartPatternEncodingTerminal locate(ServerPlayer player, BlockPos pos, Direction side) {
         if (player.level().getBlockEntity(pos) instanceof CableBusBlockEntity bus) {
             if (bus.getPart(side) instanceof PartSmartPatternEncodingTerminal part) {
