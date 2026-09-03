@@ -39,7 +39,7 @@ import java.util.List;
 public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     private record Row(int depth, ItemStack stack, @Nullable ResourceLocation recipeId, boolean truncated,
-                       boolean cycle, int bytes, String inputsSummary) {
+                       boolean cycle, int bytes, String inputsSummary, boolean blacklisted) {
     }
 
     private static final Color FLUIX = Color.ofRgb(0xE2A3E3);
@@ -105,8 +105,9 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             boolean cycle = parts.length >= 5 && parts[4].equals("1");
             int bytes = parts.length >= 6 ? Integer.parseInt(parts[5]) : 0;
             String inputs = parts.length >= 7 && !parts[6].equals("-") ? parts[6] : "";
+            boolean blacklisted = parts.length >= 8 && parts[7].equals("1");
             this.rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), recipeId, parts[3].equals("1"),
-                    cycle, bytes, inputs));
+                    cycle, bytes, inputs, blacklisted));
         }
         this.rebuildTree();
     }
@@ -243,7 +244,9 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             line.margins(Insets.left(Math.min(row.depth, 6) * 10));
             line.child(slotItem(row.stack, null));
             var name = row.stack.getHoverName().copy();
-            if (row.truncated) {
+            if (row.blacklisted) {
+                name.append(Component.literal(" [黑名单]").withStyle(ChatFormatting.DARK_RED));
+            } else if (row.truncated) {
                 name.append(Component.literal(" [截断]").withStyle(ChatFormatting.GOLD));
             } else if (row.cycle) {
                 name.append(Component.literal(" [环]").withStyle(ChatFormatting.RED));
@@ -288,7 +291,13 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             line.child(label);
             String itemId = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).toString();
             line.mouseDown().subscribe((x, y, button) -> {
-                PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.pos, this.side, itemId));
+                if (button == 1) {
+                    // 右键：加入/移出黑名单
+                    PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
+                } else {
+                    // 左键：切换截断
+                    PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.pos, this.side, itemId));
+                }
                 return true;
             });
             this.treeFlow.child(line);

@@ -39,9 +39,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     private static final String TAG_TARGET = "smart_target";
     private static final String TAG_TRUNCATIONS = "smart_truncations";
+    private static final String TAG_BLACKLIST = "smart_blacklist";
 
     private Item target = null;
     private final Set<Item> truncations = new HashSet<>();
+    private final Set<Item> blacklist = new HashSet<>();
 
     public PartSmartPatternEncodingTerminal(IPartItem<?> partItem) {
         super(partItem);
@@ -71,6 +73,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         for (int i = 0; i < list.size(); i++) {
             this.truncations.add(BuiltInRegistries.ITEM.get(ResourceLocation.parse(list.getString(i))));
         }
+        this.blacklist.clear();
+        ListTag bList = data.getList(TAG_BLACKLIST, Tag.TAG_STRING);
+        for (int i = 0; i < bList.size(); i++) {
+            this.blacklist.add(BuiltInRegistries.ITEM.get(ResourceLocation.parse(bList.getString(i))));
+        }
     }
 
     @Override
@@ -84,6 +91,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             list.add(StringTag.valueOf(BuiltInRegistries.ITEM.getKey(item).toString()));
         }
         data.put(TAG_TRUNCATIONS, list);
+        ListTag bList = new ListTag();
+        for (Item item : this.blacklist) {
+            bList.add(StringTag.valueOf(BuiltInRegistries.ITEM.getKey(item).toString()));
+        }
+        data.put(TAG_BLACKLIST, bList);
     }
 
     public Item getTarget() {
@@ -102,7 +114,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         }
         var recipes = level.getServer().getRecipeManager();
         var registryAccess = level.registryAccess();
-        RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(recipes, registryAccess, this.target, this.truncations);
+        RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(recipes, registryAccess, this.target, this.truncations, this.blacklist);
         StringBuilder sb = new StringBuilder();
         append(sb, root, 0);
         return sb.toString();
@@ -122,6 +134,8 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
                 .append(node.bytes)
                 .append(';')
                 .append(node.inputsSummary.isEmpty() ? "-" : node.inputsSummary)
+                .append(';')
+                .append(node.blacklisted ? 1 : 0)
                 .append('\n');
         for (RecipeTreeResolver.Node child : node.children) {
             append(sb, child, depth + 1);
@@ -182,6 +196,22 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             part.truncations.remove(item);
         } else {
             part.truncations.add(item);
+        }
+        part.getHost().markForSave();
+        PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.TreeData(part.serializeTree()));
+    }
+
+    public static void handleToggleBlacklist(ServerPlayer player, SmartTreeNetwork.ToggleBlacklist payload) {
+        var part = locate(player, payload.pos(), payload.side());
+        if (part == null) {
+            return;
+        }
+        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
+        if (part.blacklist.contains(item)) {
+            part.blacklist.remove(item);
+        } else {
+            part.blacklist.add(item);
+            part.truncations.remove(item); // 黑名单优先于截断
         }
         part.getHost().markForSave();
         PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.TreeData(part.serializeTree()));

@@ -50,7 +50,7 @@ public final class ModCommands {
             return 0;
         }
         var node = RecipeTreeResolver.resolve(
-                level.getRecipeManager(), level.registryAccess(), item, Set.of());
+                level.getRecipeManager(), level.registryAccess(), item, Set.of(), Set.of());
 
         MutableComponent report = Component.literal("");
         appendNode(report, node, 0);

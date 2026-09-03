@@ -42,17 +42,20 @@ public final class RecipeTreeResolver {
         public final int bytes;
         /** 材料汇总："物品id*数量,..."（数量按占用的合成格数计） */
         public final String inputsSummary;
+        /** 该物品在黑名单中（不展开、配方中也不选用它作材料） */
+        public final boolean blacklisted;
         public final List<ItemStack> inputs = new ArrayList<>();
         public final List<Node> children = new ArrayList<>();
 
         Node(ItemStack output, ResourceLocation recipeId, boolean truncated, boolean cycle,
-             int bytes, String inputsSummary) {
+             int bytes, String inputsSummary, boolean blacklisted) {
             this.output = output;
             this.recipeId = recipeId;
             this.truncated = truncated;
             this.cycle = cycle;
             this.bytes = bytes;
             this.inputsSummary = inputsSummary;
+            this.blacklisted = blacklisted;
         }
     }
 
@@ -61,33 +64,34 @@ public final class RecipeTreeResolver {
                              RecipeHolder<?> holder) {
     }
 
-    public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target, Set<Item> truncations) {
-        return resolve(recipes, registryAccess, target, truncations, new LinkedHashSet<>(), 0);
+    public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
+                               Set<Item> truncations, Set<Item> blacklist) {
+        return resolve(recipes, registryAccess, target, truncations, blacklist, new LinkedHashSet<>(), 0);
     }
 
     private static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
-                                Set<Item> truncations, LinkedHashSet<Item> visiting, int depth) {
+                                Set<Item> truncations, Set<Item> blacklist, LinkedHashSet<Item> visiting, int depth) {
         ItemStack stack = new ItemStack(target);
         if (truncations.contains(target)) {
-            return new Node(stack, null, true, false, 0, "");
+            return new Node(stack, null, true, false, 0, "", false);
         }
         if (visiting.contains(target)) {
-            return new Node(stack, null, false, true, 0, "");
+            return new Node(stack, null, false, true, 0, "", blacklist.contains(target));
         }
         if (depth >= MAX_DEPTH) {
-            return new Node(stack, null, false, false, 0, "");
+            return new Node(stack, null, false, false, 0, "", blacklist.contains(target));
         }
 
-        Candidate best = findBestRecipe(recipes, registryAccess, target, visiting);
+        Candidate best = findBestRecipe(recipes, registryAccess, target, visiting, blacklist);
         if (best == null) {
             boolean hadRecipes = !listCandidates(recipes, registryAccess, target).isEmpty();
             // 有配方但全部成环 → 环节点；完全没有配方 → 原材料
-            return new Node(stack, null, false, hadRecipes, 0, "");
+            return new Node(stack, null, false, hadRecipes, 0, "", blacklist.contains(target));
         }
 
         visiting.add(target);
         int bytes = computeBytes(best);
-        Node node = new Node(best.output(), best.recipeId(), false, false, bytes, summarizeInputs(best));
+        Node node = new Node(best.output(), best.recipeId(), false, false, bytes, summarizeInputs(best), false);
         node.inputs.addAll(best.inputs());
 
         Set<Item> seen = new LinkedHashSet<>();
@@ -95,7 +99,7 @@ public final class RecipeTreeResolver {
             if (input.isEmpty() || !seen.add(input.getItem())) {
                 continue;
             }
-            node.children.add(resolve(recipes, registryAccess, input.getItem(), truncations, visiting, depth + 1));
+            node.children.add(resolve(recipes, registryAccess, input.getItem(), truncations, blacklist, visiting, depth + 1));
         }
         visiting.remove(target);
         return node;
@@ -110,10 +114,21 @@ public final class RecipeTreeResolver {
      * 则 R 视为环配方跳过。全部候选皆环时返回 null（上层标记为环节点）。
      */
     private static Candidate findBestRecipe(RecipeManager recipes, RegistryAccess registryAccess,
-                                            Item target, LinkedHashSet<Item> path) {
+                                            Item target, LinkedHashSet<Item> path, Set<Item> blacklist) {
         Candidate best = null;
         for (Candidate candidate : listCandidates(recipes, registryAccess, target)) {
             if (isCircular(recipes, registryAccess, target, candidate, path)) {
+                continue;
+            }
+            // 材料里含黑名单物品的配方不选用（如各种装饰性转换配方）
+            boolean usesBlacklisted = false;
+            for (ItemStack input : candidate.inputs()) {
+                if (blacklist.contains(input.getItem())) {
+                    usesBlacklisted = true;
+                    break;
+                }
+            }
+            if (usesBlacklisted) {
                 continue;
             }
             if (best == null || candidate.score() > best.score()) {
