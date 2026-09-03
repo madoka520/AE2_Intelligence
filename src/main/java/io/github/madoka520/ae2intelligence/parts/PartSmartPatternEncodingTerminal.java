@@ -1,21 +1,47 @@
 package io.github.madoka520.ae2intelligence.parts;
 
+import appeng.api.networking.IGridNode;
+import appeng.api.networking.storage.IStorageService;
 import appeng.api.parts.IPartItem;
-import appeng.helpers.IPatternTerminalMenuHost;
-import appeng.menu.MenuOpener;
-import appeng.menu.locator.MenuLocators;
+import appeng.blockentity.networking.CableBusBlockEntity;
 import appeng.parts.encoding.PatternEncodingTerminalPart;
-import io.github.madoka520.ae2intelligence.container.SmartTreeMenu;
+import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
+import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * 智能样板编码终端的部件本体。
  * <p>
- * 继承 AE2 的样板编码终端部件（保留全部编码逻辑与 NBT 结构，供阶段 C 批量编码调用），
- * 右键直接打开智能合成树浏览器。世界模型沿用 AE2 原版三态模型，与原版外观严格一致。
+ * 继承 AE2 的样板编码终端部件（编码逻辑与样板库存保留，供阶段 C 批量编码）。
+ * 右键打开客户端智能合成树界面（纯屏幕 + 网络载荷，无容器菜单）。
+ * 目标物品与截断集合持久化在部件 NBT 中，重开界面不丢失。
  */
 public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPart {
+
+    private static final String TAG_TARGET = "smart_target";
+    private static final String TAG_TRUNCATIONS = "smart_truncations";
+
+    private Item target = null;
+    private final Set<Item> truncations = new HashSet<>();
 
     public PartSmartPatternEncodingTerminal(IPartItem<?> partItem) {
         super(partItem);
@@ -23,9 +49,145 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     @Override
     public boolean onUseWithoutItem(Player player, Vec3 pos) {
-        if (!isClientSide()) {
-            MenuOpener.open(SmartTreeMenu.TYPE, player, MenuLocators.forPart(this));
+        if (player instanceof ServerPlayer serverPlayer) {
+            var tile = this.getHost().getBlockEntity();
+            PacketDistributor.sendToPlayer(serverPlayer, new SmartTreeNetwork.OpenScreen(
+                    tile.getBlockPos(), this.getSide()));
         }
         return true;
+    }
+
+    @Override
+    public void readFromNBT(CompoundTag data, HolderLookup.Provider provider) {
+        super.readFromNBT(data, provider);
+        this.target = null;
+        if (data.contains(TAG_TARGET)) {
+            this.target = BuiltInRegistries.ITEM.get(ResourceLocation.parse(data.getString(TAG_TARGET)));
+        }
+        this.truncations.clear();
+        ListTag list = data.getList(TAG_TRUNCATIONS, Tag.TAG_STRING);
+        for (int i = 0; i < list.size(); i++) {
+            this.truncations.add(BuiltInRegistries.ITEM.get(ResourceLocation.parse(list.getString(i))));
+        }
+    }
+
+    @Override
+    public void writeToNBT(CompoundTag data, HolderLookup.Provider provider) {
+        super.writeToNBT(data, provider);
+        if (this.target != null) {
+            data.putString(TAG_TARGET, BuiltInRegistries.ITEM.getKey(this.target).toString());
+        }
+        ListTag list = new ListTag();
+        for (Item item : this.truncations) {
+            list.add(StringTag.valueOf(BuiltInRegistries.ITEM.getKey(item).toString()));
+        }
+        data.put(TAG_TRUNCATIONS, list);
+    }
+
+    public Item getTarget() {
+        return this.target;
+    }
+
+    public Set<Item> getTruncations() {
+        return this.truncations;
+    }
+
+    /** 序列化当前树（行格式：depth;item;recipeId;0|1） */
+    public String serializeTree() {
+        var level = getLevel();
+        if (this.target == null || level == null || level.isClientSide() || level.getServer() == null) {
+            return "";
+        }
+        var recipes = level.getServer().getRecipeManager();
+        var registryAccess = level.registryAccess();
+        RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(recipes, registryAccess, this.target, this.truncations);
+        StringBuilder sb = new StringBuilder();
+        append(sb, root, 0);
+        return sb.toString();
+    }
+
+    private static void append(StringBuilder sb, RecipeTreeResolver.Node node, int depth) {
+        sb.append(depth)
+                .append(';')
+                .append(BuiltInRegistries.ITEM.getKey(node.output.getItem()))
+                .append(';')
+                .append(node.recipeId == null ? "-" : node.recipeId)
+                .append(';')
+                .append(node.truncated ? 1 : 0)
+                .append('\n');
+        for (RecipeTreeResolver.Node child : node.children) {
+            append(sb, child, depth + 1);
+        }
+    }
+
+    // ---------- C2S 处理 ----------
+
+    public static void handleSearch(ServerPlayer player, SmartTreeNetwork.SearchQuery payload) {
+        var part = locate(player, payload.pos(), payload.side());
+        if (part == null) {
+            return;
+        }
+        String query = payload.query().trim().toLowerCase();
+        List<ItemStack> results = new ArrayList<>();
+        if (!query.isEmpty()) {
+            IGridNode node = part.getMainNode().getNode();
+            if (node != null && node.getGrid() != null) {
+                IStorageService storage = node.getGrid().getStorageService();
+                for (var key : storage.getCachedInventory().keySet()) {
+                    if (!(key instanceof appeng.api.stacks.AEItemKey itemKey)) {
+                        continue;
+                    }
+                    ItemStack stack = itemKey.toStack();
+                    if (stack.isEmpty()) {
+                        continue;
+                    }
+                    if (stack.getHoverName().getString().toLowerCase().contains(query)) {
+                        boolean dup = results.stream().anyMatch(s -> s.is(stack.getItem()));
+                        if (!dup) {
+                            results.add(new ItemStack(stack.getItem()));
+                            if (results.size() >= 27) {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.SearchResults(results));
+    }
+
+    public static void handleSetTarget(ServerPlayer player, SmartTreeNetwork.SetTarget payload) {
+        var part = locate(player, payload.pos(), payload.side());
+        if (part == null) {
+            return;
+        }
+        part.target = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
+        part.truncations.clear();
+        part.getHost().markForSave();
+        PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.TreeData(part.serializeTree()));
+    }
+
+    public static void handleToggle(ServerPlayer player, SmartTreeNetwork.ToggleTruncation payload) {
+        var part = locate(player, payload.pos(), payload.side());
+        if (part == null) {
+            return;
+        }
+        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
+        if (part.truncations.contains(item)) {
+            part.truncations.remove(item);
+        } else {
+            part.truncations.add(item);
+        }
+        part.getHost().markForSave();
+        PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.TreeData(part.serializeTree()));
+    }
+
+    private static PartSmartPatternEncodingTerminal locate(ServerPlayer player, BlockPos pos, Direction side) {
+        if (player.level().getBlockEntity(pos) instanceof CableBusBlockEntity bus) {
+            if (bus.getPart(side) instanceof PartSmartPatternEncodingTerminal part) {
+                return part;
+            }
+        }
+        return null;
     }
 }

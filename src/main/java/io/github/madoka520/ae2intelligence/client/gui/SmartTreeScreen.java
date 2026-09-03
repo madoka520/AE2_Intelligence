@@ -1,231 +1,233 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
-import appeng.client.gui.AEBaseScreen;
-import appeng.client.gui.style.ScreenStyle;
-import appeng.menu.SlotSemantic;
-import appeng.menu.SlotSemantics;
-import io.github.madoka520.ae2intelligence.container.SmartTreeMenu;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
+import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
+import io.wispforest.owo.ui.base.BaseOwoScreen;
+import io.wispforest.owo.ui.component.Components;
+import io.wispforest.owo.ui.component.ItemComponent;
+import io.wispforest.owo.ui.component.LabelComponent;
+import io.wispforest.owo.ui.component.TextBoxComponent;
+import io.wispforest.owo.ui.container.Containers;
+import io.wispforest.owo.ui.container.FlowLayout;
+import io.wispforest.owo.ui.container.ScrollContainer;
+import io.wispforest.owo.ui.core.Color;
+import io.wispforest.owo.ui.core.Insets;
+import io.wispforest.owo.ui.core.OwoUIAdapter;
+import io.wispforest.owo.ui.core.Sizing;
+import io.wispforest.owo.ui.core.Surface;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 智能样板编码终端界面（阶段 B v7：整页自绘 + AEBaseScreen 底座）。
+ * 智能合成树界面（阶段 B v8：owo-lib 声明式 UI，纯客户端屏幕）。
  * <p>
- * 背景与玩家背包槽位由自定义样式/纹理承担（195x222），编码槽位用 AE2 的
- * setSlotsHidden 隐藏（服务端逻辑保留，供阶段 C 批量编码）。
- * 交互：搜索框过滤树节点；从背包拿物品点击右上目标框设为目标；
- * 点击树节点切换截断；滚轮翻页；E 键关闭。
+ * 顶部搜索框直接检索 ME 网络物品（结果展示为候选格子，点击设为目标），
+ * 下方滚动树列表点击节点切换截断。所有数据经网络载荷与服务端部件同步，
+ * 无容器菜单、无槽位定位、无样式系统。
  */
-public class SmartTreeScreen extends AEBaseScreen<SmartTreeMenu> {
+public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     private record Row(int depth, ItemStack stack, @Nullable ResourceLocation recipeId, boolean truncated) {
     }
 
-    private static final int ROW_H = 18;
-    private static final int TARGET_BOX = 18;
-    // 布局常量与背景纹理 smart_tree.png 一一对应
-    private static final int SEARCH_X = 8, SEARCH_Y = 17, SEARCH_W = 150, SEARCH_H = 12;
-    private static final int LIST_X = 5, LIST_Y = 35, LIST_R = 189, LIST_B = 124;
-    private static final int TARGET_X = 169, TARGET_Y = 15;
+    private static final Color FLUIX = Color.ofRgb(0xE2A3E3);
+    private static final Color TEXT = Color.ofRgb(0xFFFFFF);
+    private static final Color DIM = Color.ofRgb(0x9E9E9E);
+
+    private final BlockPos pos;
+    private final Direction side;
 
     private final List<Row> rows = new ArrayList<>();
-    private String parsedData = "";
-    private String parsedTarget = "";
-    private int scrollOffset;
+    private final List<ItemStack> candidates = new ArrayList<>();
+
     @Nullable
-    private EditBox searchBox;
+    private FlowLayout candidatesFlow;
+    @Nullable
+    private FlowLayout treeFlow;
+    @Nullable
+    private ItemComponent targetItem;
 
-    public SmartTreeScreen(SmartTreeMenu menu, Inventory playerInventory, Component title, ScreenStyle style) {
-        super(menu, playerInventory, title, style);
-        for (SlotSemantic semantic : new SlotSemantic[]{
-                SlotSemantics.CRAFTING_GRID, SlotSemantics.CRAFTING_RESULT,
-                SlotSemantics.BLANK_PATTERN, SlotSemantics.ENCODED_PATTERN,
-                SlotSemantics.PROCESSING_INPUTS, SlotSemantics.PROCESSING_OUTPUTS,
-                SlotSemantics.STONECUTTING_INPUT,
-                SlotSemantics.SMITHING_TABLE_TEMPLATE, SlotSemantics.SMITHING_TABLE_BASE,
-                SlotSemantics.SMITHING_TABLE_ADDITION, SlotSemantics.SMITHING_TABLE_RESULT,
-                SlotSemantics.TOOLBOX, SlotSemantics.VIEW_CELL, SlotSemantics.STORAGE,
-                SlotSemantics.CONFIG, SlotSemantics.UPGRADE}) {
-            this.setSlotsHidden(semantic, true);
+    public SmartTreeScreen(SmartTreeNetwork.OpenScreen payload) {
+        super(Component.translatable("gui.ae2intelligence.smart_tree"));
+        this.pos = payload.pos();
+        this.side = payload.side();
+    }
+
+    public static void open(SmartTreeNetwork.OpenScreen payload) {
+        Minecraft.getInstance().setScreen(new SmartTreeScreen(payload));
+    }
+
+    public static void ifOpen(java.util.function.Consumer<SmartTreeScreen> action) {
+        if (Minecraft.getInstance().screen instanceof SmartTreeScreen screen) {
+            action.accept(screen);
         }
+    }
+
+    // ---------- 数据回调（网络线程已切主线程） ----------
+
+    public void onSearchResults(SmartTreeNetwork.SearchResults payload) {
+        this.candidates.clear();
+        this.candidates.addAll(payload.stacks());
+        this.rebuildCandidates();
+    }
+
+    public void onTreeData(SmartTreeNetwork.TreeData payload) {
+        this.rows.clear();
+        for (String line : payload.data().split("\n")) {
+            if (line.isBlank()) {
+                continue;
+            }
+            String[] parts = line.split(";");
+            if (parts.length < 4) {
+                continue;
+            }
+            var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(parts[1]));
+            ResourceLocation recipeId = parts[2].equals("-") ? null : ResourceLocation.parse(parts[2]);
+            this.rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), recipeId, parts[3].equals("1")));
+        }
+        this.rebuildTree();
+    }
+
+    // ---------- owo UI ----------
+
+    @Override
+    protected OwoUIAdapter<FlowLayout> createAdapter() {
+        return OwoUIAdapter.create(this, Containers::verticalFlow);
     }
 
     @Override
-    protected void init() {
-        super.init();
-        this.scrollOffset = 0;
-        this.searchBox = new EditBox(this.font, this.leftPos + SEARCH_X, this.topPos + SEARCH_Y,
-                SEARCH_W, SEARCH_H, Component.translatable("gui.ae2intelligence.search"));
-        this.searchBox.setMaxLength(50);
-        this.searchBox.setBordered(true);
-        this.addRenderableWidget(this.searchBox);
+    protected void build(FlowLayout root) {
+        root.surface(Surface.DARK_PANEL)
+                .padding(Insets.of(8))
+                .verticalAlignment(io.wispforest.owo.ui.core.VerticalAlignment.CENTER)
+                .horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
+
+        // 标题
+        root.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
+                .margins(Insets.bottom(6)));
+
+        // 目标行：搜索框 + 当前目标
+        var topRow = Containers.horizontalFlow(Sizing.content(), Sizing.content())
+                .gap(6);
+        TextBoxComponent search = Components.textBox(Sizing.fixed(160));
+        search.onChanged().subscribe(this::onSearchChanged);
+        // EditBox 经 owo 的 mixin 在运行时实现 Component 接口（见 EditBoxWidgetMixin），
+        // 编译期不可见，故经 Object 强转桥接
+        topRow.child((io.wispforest.owo.ui.core.Component) (Object) search);
+        this.targetItem = Components.item(ItemStack.EMPTY);
+        this.targetItem.setTooltipFromStack(true);
+        topRow.child(this.targetItem);
+        root.child(topRow);
+
+        // 搜索说明 + 候选区
+        root.child(Components.label(Component.literal("搜索网络物品，点击结果设为目标").copy().withStyle(ChatFormatting.GRAY))
+                .color(DIM).margins(Insets.of(2, 0, 4, 0)));
+        this.candidatesFlow = Containers.verticalFlow(Sizing.fixed(180), Sizing.content());
+        root.child(this.candidatesFlow);
+
+        // 树标题 + 滚动树列表
+        root.child(Components.label(Component.literal("合成树（点击节点切换截断）").copy().withStyle(ChatFormatting.LIGHT_PURPLE))
+                .color(FLUIX).margins(Insets.top(6)));
+        this.treeFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
+        ScrollContainer<FlowLayout> scroll = Containers.verticalScroll(Sizing.fixed(180), Sizing.fixed(130), this.treeFlow);
+        root.child(scroll);
+
+        this.rebuildCandidates();
+        this.rebuildTree();
     }
 
-    @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        this.parseIfNeeded();
-        this.renderTree(guiGraphics, mouseX, mouseY);
-        this.renderTooltip(guiGraphics, mouseX, mouseY);
+    private void onSearchChanged(String query) {
+        PacketDistributor.sendToServer(new SmartTreeNetwork.SearchQuery(this.pos, this.side, query));
     }
 
-    private void parseIfNeeded() {
-        if (!this.menu.treeData.equals(this.parsedData) || !this.menu.targetData.equals(this.parsedTarget)) {
-            this.parsedData = this.menu.treeData;
-            this.parsedTarget = this.menu.targetData;
-            this.rows.clear();
-            for (String line : this.parsedData.split("\n")) {
-                if (line.isBlank()) {
-                    continue;
-                }
-                String[] parts = line.split(";");
-                if (parts.length < 4) {
-                    continue;
-                }
-                var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(parts[1]));
-                ResourceLocation recipeId = parts[2].equals("-") ? null : ResourceLocation.parse(parts[2]);
-                this.rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), recipeId, parts[3].equals("1")));
-            }
-            this.scrollOffset = 0;
-        }
-    }
-
-    private List<Row> visibleRows() {
-        String filter = this.searchBox == null ? "" : this.searchBox.getValue().trim().toLowerCase();
-        if (filter.isEmpty()) {
-            return this.rows;
-        }
-        List<Row> filtered = new ArrayList<>();
-        for (Row row : this.rows) {
-            if (row.stack.getHoverName().getString().toLowerCase().contains(filter)) {
-                filtered.add(row);
-            }
-        }
-        return filtered;
-    }
-
-    private int listTop() {
-        return this.topPos + LIST_Y;
-    }
-
-    private int listBottom() {
-        return this.topPos + LIST_B;
-    }
-
-    private void renderTree(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        int x = this.leftPos;
-
-        // 目标框（右上）
-        int boxX = x + TARGET_X;
-        int boxY = this.topPos + TARGET_Y;
-        if (!this.menu.targetData.isEmpty()) {
-            var targetItem = BuiltInRegistries.ITEM.get(ResourceLocation.parse(this.menu.targetData));
-            guiGraphics.renderItem(new ItemStack(targetItem), boxX + 1, boxY + 1);
-        } else {
-            guiGraphics.drawString(this.font, "?", boxX + 6, boxY + 5, 0xFF37373B, false);
-        }
-
-        List<Row> shown = this.visibleRows();
-        if (shown.isEmpty()) {
-            guiGraphics.drawCenteredString(this.font,
-                    this.rows.isEmpty() ? "从背包拿物品点击右上框设为目标" : "无匹配节点",
-                    x + (LIST_X + LIST_R) / 2, this.listTop() + 8, 0x5A479E);
+    private void rebuildCandidates() {
+        if (this.candidatesFlow == null) {
             return;
         }
-
-        int listH = this.listBottom() - this.listTop();
-        int visible = Math.max(1, listH / ROW_H);
-        this.scrollOffset = Math.max(0, Math.min(this.scrollOffset, shown.size() - visible));
-        for (int i = 0; i < visible && this.scrollOffset + i < shown.size(); i++) {
-            Row row = shown.get(this.scrollOffset + i);
-            int rowY = this.listTop() + i * ROW_H;
-            int rowX = x + LIST_X + 3 + Math.min(row.depth, 5) * 9;
-
-            if (mouseX >= x + LIST_X && mouseX < x + LIST_R && mouseY >= rowY && mouseY < rowY + ROW_H) {
-                guiGraphics.fill(x + LIST_X, rowY, x + LIST_R, rowY + ROW_H, 0x405A479E);
+        this.candidatesFlow.clearChildren();
+        var row = Containers.horizontalFlow(Sizing.content(), Sizing.content());
+        for (int i = 0; i < this.candidates.size(); i++) {
+            if (i > 0 && i % 9 == 0) {
+                this.candidatesFlow.child(row);
+                row = Containers.horizontalFlow(Sizing.content(), Sizing.content());
             }
-            guiGraphics.renderItem(row.stack, rowX, rowY + 1);
+            ItemStack stack = this.candidates.get(i);
+            var comp = Components.item(stack);
+            comp.setTooltipFromStack(true);
+            String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            comp.mouseDown().subscribe((x, y, button) -> {
+                PacketDistributor.sendToServer(new SmartTreeNetwork.SetTarget(this.pos, this.side, itemId));
+                return true;
+            });
+            row.child(comp);
+        }
+        this.candidatesFlow.child(row);
+    }
+
+    private void rebuildTree() {
+        if (this.treeFlow == null) {
+            return;
+        }
+        this.treeFlow.clearChildren();
+        if (!this.rows.isEmpty()) {
+            var first = this.rows.get(0);
+            if (this.targetItem != null) {
+                this.targetItem.stack(first.stack);
+            }
+        }
+        if (this.rows.isEmpty()) {
+            this.treeFlow.child(Components.label(
+                    Component.literal("（空）先用上方搜索选择目标").copy().withStyle(ChatFormatting.GRAY)));
+            return;
+        }
+        for (Row row : this.rows) {
+            var line = Containers.horizontalFlow(Sizing.content(), Sizing.content())
+                    .gap(4);
+            line.margins(Insets.left(Math.min(row.depth, 6) * 10));
+
+            var item = Components.item(row.stack);
+            item.setTooltipFromStack(true);
+            line.child(item);
+
             var name = row.stack.getHoverName().copy();
             if (row.truncated) {
-                name.append(" §6[截断]");
+                name.append(Component.literal(" [截断]").withStyle(ChatFormatting.GOLD));
             } else if (row.recipeId == null) {
-                name.append(" §7(原料)");
+                name.append(Component.literal(" (原料)").withStyle(ChatFormatting.GRAY));
             }
-            String text = this.font.plainSubstrByWidth(name.getString(), x + LIST_R - rowX - 6);
-            guiGraphics.drawString(this.font, text, rowX + 18, rowY + 5,
-                    row.depth == 0 ? 0x5A479E : 0xFFFFFF, true);
-        }
-    }
+            LabelComponent label = Components.label(name);
+            label.color(row.depth == 0 ? FLUIX : TEXT);
+            line.child(label);
 
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int x = this.leftPos;
-
-        // 目标框：光标上有物品时点击 → 设为目标
-        int boxX = x + TARGET_X;
-        int boxY = this.topPos + TARGET_Y;
-        if (mouseX >= boxX && mouseX < boxX + TARGET_BOX && mouseY >= boxY && mouseY < boxY + TARGET_BOX) {
-            ItemStack carried = this.menu.getCarried();
-            if (!carried.isEmpty()) {
-                this.menu.setTargetClient(carried);
+            String itemId = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).toString();
+            line.mouseDown().subscribe((x, y, button) -> {
+                PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.pos, this.side, itemId));
                 return true;
-            }
-        }
+            });
 
-        // 树行：点击切换截断
-        if (mouseX >= x + LIST_X && mouseX < x + LIST_R
-                && mouseY >= this.listTop() && mouseY < this.listBottom()) {
-            Row hit = this.hitRow(mouseX, mouseY);
-            if (hit != null) {
-                this.menu.toggleTruncationClient(hit.stack);
-                return true;
-            }
+            this.treeFlow.child(line);
         }
-
-        return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (mouseX >= this.leftPos && mouseX < this.leftPos + this.imageWidth
-                && mouseY >= this.listTop() && mouseY < this.listBottom()) {
-            this.scrollOffset = Math.max(0, this.scrollOffset - (int) Math.signum(scrollY));
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
+    // ---------- 按键 ----------
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // E 键：搜索框未聚焦时关闭界面
-        if (keyCode == 69 // GLFW_KEY_E
-                && (this.searchBox == null || !this.searchBox.isFocused())) {
+        // E 键关闭（owo 输入框聚焦时不触发）
+        if (keyCode == 69) {
             this.onClose();
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
-    }
-
-    @Nullable
-    private Row hitRow(double mouseX, double mouseY) {
-        List<Row> shown = this.visibleRows();
-        int listH = this.listBottom() - this.listTop();
-        int visible = Math.max(1, listH / ROW_H);
-        for (int i = 0; i < visible && this.scrollOffset + i < shown.size(); i++) {
-            int rowY = this.listTop() + i * ROW_H;
-            if (mouseY >= rowY && mouseY < rowY + ROW_H) {
-                return shown.get(this.scrollOffset + i);
-            }
-        }
-        return null;
     }
 }

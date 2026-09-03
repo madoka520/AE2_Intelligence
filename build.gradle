@@ -77,6 +77,10 @@ dependencies {
     // guideme：AE2 的必需依赖，开发运行时也要有
     localRuntime "org.appliedenergistics:guideme:${guideme_version}"
 
+    // owo-lib：声明式 UI 库（NeoForge 版），智能树界面基于它
+    compileOnly "maven.modrinth:owo-lib:${owo_version}"
+    localRuntime "maven.modrinth:owo-lib:${owo_version}"
+
     // ---- 联调测试用的第三方模组（只进开发运行时，不进发布产物）----
     // Modrinth maven 坐标格式：maven.modrinth:<项目slug>:<版本号>
     // Mekanism：大型科技模组，测试 AE2 附属与它的兼容性
