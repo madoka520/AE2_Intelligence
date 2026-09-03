@@ -68,8 +68,10 @@ configurations {
 }
 
 dependencies {
-    // AE2 API（仅编译期）：写代码时能 import org.appliedenergistics.api.*
-    compileOnly "org.appliedenergistics:appliedenergistics2:${ae2_version}:api"
+    // AE2 完整包（仅编译期）：PartItem、PatternEncodingTerminalPart 等部件基础设施
+    // 在内部包（appeng.parts.*），:api 里只有 org.appliedenergistics.api.*，
+    // 要把物品做成可放置的 AE2 部件就需要引用内部类（ExtendedAE 同款做法）
+    compileOnly "org.appliedenergistics:appliedenergistics2:${ae2_version}"
     // AE2 完整模组包（仅开发运行时）：runClient 时游戏里会装上 AE2
     localRuntime "org.appliedenergistics:appliedenergistics2:${ae2_version}"
     // guideme：AE2 的必需依赖，开发运行时也要有

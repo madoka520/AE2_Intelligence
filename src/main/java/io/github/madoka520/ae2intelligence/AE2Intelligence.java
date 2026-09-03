@@ -1,6 +1,8 @@
 package io.github.madoka520.ae2intelligence;
 
+import appeng.items.parts.PartItem;
 import com.mojang.logging.LogUtils;
+import io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -27,9 +29,11 @@ public class AE2Intelligence {
     public static final DeferredItem<Item> NEURAL_PROCESSOR =
             ITEMS.registerSimpleItem("neural_processor", new Item.Properties());
 
-    // 智能样板编码终端：功能待定，先注册物品本体
-    public static final DeferredItem<Item> SMART_PATTERN_ENCODING_TERMINAL =
-            ITEMS.registerSimpleItem("smart_pattern_encoding_terminal", new Item.Properties());
+    // 智能样板编码终端：可放置到 AE2 线缆上的部件物品（右键打开样板编码界面），
+    // "智能"功能待定，当前行为与原版样板编码终端一致
+    public static final DeferredItem<PartItem<PartSmartPatternEncodingTerminal>> SMART_PATTERN_ENCODING_TERMINAL =
+            ITEMS.registerItem("smart_pattern_encoding_terminal",
+                    props -> new PartItem<>(props, PartSmartPatternEncodingTerminal.class, PartSmartPatternEncodingTerminal::new));
 
     // 本模组专属的创造物品栏：以后新增物品都在 displayItems 里登记一行
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN_TAB =
