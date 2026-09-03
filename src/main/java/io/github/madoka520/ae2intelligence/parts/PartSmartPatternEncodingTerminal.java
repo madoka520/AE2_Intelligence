@@ -12,9 +12,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 智能样板编码终端的部件本体。
  * <p>
- * 继承 AE2 的样板编码终端部件：普通右键打开标准的样板编码界面（行为与原版一致），
- * 潜行右键打开智能合成树浏览器（阶段 B）。"智能"批量编码功能后续在此扩展。
- * 世界模型沿用 AE2 原版三态模型（off/on/有频道），与原版外观严格一致。
+ * 继承 AE2 的样板编码终端部件（保留全部编码逻辑与 NBT 结构，供阶段 C 批量编码调用），
+ * 右键直接打开智能合成树浏览器。世界模型沿用 AE2 原版三态模型，与原版外观严格一致。
  */
 public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPart {
 
@@ -24,10 +23,9 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     @Override
     public boolean onUseWithoutItem(Player player, Vec3 pos) {
-        if (player.isShiftKeyDown() && !isClientSide()) {
+        if (!isClientSide()) {
             MenuOpener.open(SmartTreeMenu.TYPE, player, MenuLocators.forPart(this));
-            return true;
         }
-        return super.onUseWithoutItem(player, pos);
+        return true;
     }
 }
