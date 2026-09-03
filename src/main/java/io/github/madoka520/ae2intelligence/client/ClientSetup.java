@@ -13,17 +13,18 @@ public final class ClientSetup {
     }
 
     // 样板编码终端的发光蒙版分层（display_base 模型）：
-    // tintindex 1=dark、2=medium、3=bright、4=colored，颜色乘算在白色蒙版上。
-    // AE2 只给自家物品注册了紫色系染色，我们的物品需自行注册，
-    // 否则蒙版以纯白渲染，物品图标会变成一块白板。
+    // tintindex 1=dark、2=medium、3=bright、4=medium-bright。
+    // 色值逐字来自 AE2 源码 AEColor.Fluix（AE2 对自家部件物品的默认染色）：
+    // blackVariant=0x5A479E、mediumVariant=0x915DCD、whiteVariant=0xE2A3E3，
+    // 第 4 层为 AE2 的算法：白档与中档逐通道取平均；其余索引不染色。
     @SubscribeEvent
     public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, tintIndex) -> switch (tintIndex) {
-            case 1 -> 0xFF2AA7B5; // dark：深青
-            case 2 -> 0xFF45D6E0; // medium：中青
-            case 3 -> 0xFF9BF0F6; // bright：亮青
-            case 4 -> 0xFFE5B54B; // colored：金色点缀，呼应样板格中心
-            default -> 0xFFFFFFFF;
+            case 1 -> 0xFF5A479E; // dark
+            case 2 -> 0xFF915DCD; // medium
+            case 3 -> 0xFFE2A3E3; // bright
+            case 4 -> 0xFFB980D8; // medium-bright = avg(white, medium)
+            default -> -1;
         }, AE2Intelligence.SMART_PATTERN_ENCODING_TERMINAL.get());
     }
 }
