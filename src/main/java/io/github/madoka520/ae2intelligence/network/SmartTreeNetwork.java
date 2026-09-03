@@ -66,13 +66,28 @@ public final class SmartTreeNetwork {
         }
     }
 
-    // ---------- S2C：搜索结果（网络物品候选） ----------
+    // ---------- S2C：网络存储物品全量清单 ----------
 
-    public record SearchResults(List<ItemStack> stacks) implements CustomPacketPayload {
-        public static final Type<SearchResults> TYPE = new Type<>(AE2Intelligence.id("smart_tree_results"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, SearchResults> CODEC = StreamCodec.composite(
-                ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(64)), SearchResults::stacks,
-                SearchResults::new);
+    public record StorageItems(List<ItemStack> stacks) implements CustomPacketPayload {
+        public static final Type<StorageItems> TYPE = new Type<>(AE2Intelligence.id("smart_tree_storage"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, StorageItems> CODEC = StreamCodec.composite(
+                ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(2048)), StorageItems::stacks,
+                StorageItems::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    // ---------- C2S：请求网络存储清单 ----------
+
+    public record RequestStorage(BlockPos pos, Direction side) implements CustomPacketPayload {
+        public static final Type<RequestStorage> TYPE = new Type<>(AE2Intelligence.id("smart_tree_req_storage"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RequestStorage> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, RequestStorage::pos,
+                Direction.STREAM_CODEC, RequestStorage::side,
+                RequestStorage::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -87,22 +102,6 @@ public final class SmartTreeNetwork {
         public static final StreamCodec<RegistryFriendlyByteBuf, TreeData> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, TreeData::data,
                 TreeData::new);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    // ---------- C2S：搜索网络物品 ----------
-
-    public record SearchQuery(BlockPos pos, Direction side, String query) implements CustomPacketPayload {
-        public static final Type<SearchQuery> TYPE = new Type<>(AE2Intelligence.id("smart_tree_query"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, SearchQuery> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, SearchQuery::pos,
-                Direction.STREAM_CODEC, SearchQuery::side,
-                ByteBufCodecs.STRING_UTF8, SearchQuery::query,
-                SearchQuery::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -149,20 +148,17 @@ public final class SmartTreeNetwork {
         PayloadRegistrar registrar = event.registrar("1");
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen.open(payload)));
-        registrar.playToClient(SearchResults.TYPE, SearchResults.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeScreenHooks.searchResults(payload)));
+        registrar.playToClient(StorageItems.TYPE, StorageItems.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> SmartTreeScreenHooks.storageItems(payload)));
         registrar.playToClient(TreeData.TYPE, TreeData.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeScreenHooks.treeData(payload)));
-        registrar.playToServer(SearchQuery.TYPE, SearchQuery.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> handleSearch(ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
+        registrar.playToServer(RequestStorage.TYPE, RequestStorage.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleRequestStorage(
+                        ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(SetTarget.TYPE, SetTarget.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> handleTarget(ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(ToggleTruncation.TYPE, ToggleTruncation.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> handleToggle(ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
-    }
-
-    private static void handleSearch(ServerPlayer player, SearchQuery payload) {
-        io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleSearch(player, payload);
     }
 
     private static void handleTarget(ServerPlayer player, SetTarget payload) {

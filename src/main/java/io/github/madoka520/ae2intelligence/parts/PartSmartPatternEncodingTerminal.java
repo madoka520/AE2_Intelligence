@@ -53,6 +53,8 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             var tile = this.getHost().getBlockEntity();
             PacketDistributor.sendToPlayer(serverPlayer, new SmartTreeNetwork.OpenScreen(
                     tile.getBlockPos(), this.getSide()));
+            PacketDistributor.sendToPlayer(serverPlayer, new SmartTreeNetwork.StorageItems(collectStorage()));
+            PacketDistributor.sendToPlayer(serverPlayer, new SmartTreeNetwork.TreeData(this.serializeTree()));
         }
         return true;
     }
@@ -122,38 +124,35 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     // ---------- C2S 处理 ----------
 
-    public static void handleSearch(ServerPlayer player, SmartTreeNetwork.SearchQuery payload) {
-        var part = locate(player, payload.pos(), payload.side());
-        if (part == null) {
-            return;
-        }
-        String query = payload.query().trim().toLowerCase();
+    /** 收集网络存储的全部物品（按名称排序，上限 2048 种） */
+    public List<ItemStack> collectStorage() {
         List<ItemStack> results = new ArrayList<>();
-        if (!query.isEmpty()) {
-            IGridNode node = part.getMainNode().getNode();
-            if (node != null && node.getGrid() != null) {
-                IStorageService storage = node.getGrid().getStorageService();
-                for (var key : storage.getCachedInventory().keySet()) {
-                    if (!(key instanceof appeng.api.stacks.AEItemKey itemKey)) {
-                        continue;
-                    }
-                    ItemStack stack = itemKey.toStack();
-                    if (stack.isEmpty()) {
-                        continue;
-                    }
-                    if (stack.getHoverName().getString().toLowerCase().contains(query)) {
-                        boolean dup = results.stream().anyMatch(s -> s.is(stack.getItem()));
-                        if (!dup) {
-                            results.add(new ItemStack(stack.getItem()));
-                            if (results.size() >= 27) {
-                                break;
-                            }
-                        }
+        IGridNode node = this.getMainNode().getNode();
+        if (node != null && node.getGrid() != null) {
+            IStorageService storage = node.getGrid().getStorageService();
+            for (var key : storage.getCachedInventory().keySet()) {
+                if (!(key instanceof appeng.api.stacks.AEItemKey itemKey)) {
+                    continue;
+                }
+                ItemStack stack = itemKey.toStack();
+                if (!stack.isEmpty()) {
+                    results.add(stack);
+                    if (results.size() >= 2048) {
+                        break;
                     }
                 }
             }
         }
-        PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.SearchResults(results));
+        results.sort((a, b) -> a.getHoverName().getString().compareToIgnoreCase(b.getHoverName().getString()));
+        return results;
+    }
+
+    public static void handleRequestStorage(ServerPlayer player, SmartTreeNetwork.RequestStorage payload) {
+        var part = locate(player, payload.pos(), payload.side());
+        if (part == null) {
+            return;
+        }
+        PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.StorageItems(part.collectStorage()));
     }
 
     public static void handleSetTarget(ServerPlayer player, SmartTreeNetwork.SetTarget payload) {

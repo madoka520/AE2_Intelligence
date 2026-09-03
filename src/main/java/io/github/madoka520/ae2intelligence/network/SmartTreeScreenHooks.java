@@ -11,11 +11,11 @@ public final class SmartTreeScreenHooks {
     private SmartTreeScreenHooks() {
     }
 
-    public static void searchResults(SmartTreeNetwork.SearchResults payload) {
+    public static void storageItems(SmartTreeNetwork.StorageItems payload) {
         if (!FMLEnvironment.dist.isClient()) {
             return;
         }
-        io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen.ifOpen(screen -> screen.onSearchResults(payload));
+        io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen.ifOpen(screen -> screen.onStorageItems(payload));
     }
 
     public static void treeData(SmartTreeNetwork.TreeData payload) {

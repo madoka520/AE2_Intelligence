@@ -48,8 +48,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private final Direction side;
 
     private final List<Row> rows = new ArrayList<>();
-    private final List<ItemStack> candidates = new ArrayList<>();
+    private final List<ItemStack> storageItems = new ArrayList<>();
 
+    @Nullable
+    private TextBoxComponent searchBox;
     @Nullable
     private FlowLayout candidatesFlow;
     @Nullable
@@ -75,10 +77,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     // ---------- 数据回调（网络线程已切主线程） ----------
 
-    public void onSearchResults(SmartTreeNetwork.SearchResults payload) {
-        this.candidates.clear();
-        this.candidates.addAll(payload.stacks());
-        this.rebuildCandidates();
+    public void onStorageItems(SmartTreeNetwork.StorageItems payload) {
+        this.storageItems.clear();
+        this.storageItems.addAll(payload.stacks());
+        this.rebuildGrid();
     }
 
     public void onTreeData(SmartTreeNetwork.TreeData payload) {
@@ -119,7 +121,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         // 目标行：搜索框 + 当前目标
         var topRow = Containers.horizontalFlow(Sizing.content(), Sizing.content())
                 .gap(6);
-        TextBoxComponent search = Components.textBox(Sizing.fixed(160));
+        this.searchBox = Components.textBox(Sizing.fixed(160));
+        TextBoxComponent search = this.searchBox;
         search.onChanged().subscribe(this::onSearchChanged);
         // EditBox 经 owo 的 mixin 在运行时实现 Component 接口（见 EditBoxWidgetMixin），
         // 编译期不可见，故经 Object 强转桥接
@@ -129,11 +132,13 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         topRow.child(this.targetItem);
         root.child(topRow);
 
-        // 搜索说明 + 候选区
-        root.child(Components.label(Component.literal("搜索网络物品，点击结果设为目标").copy().withStyle(ChatFormatting.GRAY))
-                .color(DIM).margins(Insets.of(2, 0, 4, 0)));
-        this.candidatesFlow = Containers.verticalFlow(Sizing.fixed(180), Sizing.content());
-        root.child(this.candidatesFlow);
+        // 网络物品网格（浏览/过滤/点击设为目标）
+        root.child(Components.label(Component.literal("网络物品（点击设为目标）").copy().withStyle(ChatFormatting.GRAY))
+                .color(DIM).margins(Insets.of(2, 0, 2, 0)));
+        var gridInner = Containers.verticalFlow(Sizing.content(), Sizing.content());
+        this.candidatesFlow = gridInner;
+        root.child(Containers.verticalScroll(Sizing.fixed(180), Sizing.fixed(64), gridInner)
+                .margins(Insets.bottom(2)));
 
         // 树标题 + 滚动树列表
         root.child(Components.label(Component.literal("合成树（点击节点切换截断）").copy().withStyle(ChatFormatting.LIGHT_PURPLE))
@@ -142,26 +147,34 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         ScrollContainer<FlowLayout> scroll = Containers.verticalScroll(Sizing.fixed(180), Sizing.fixed(130), this.treeFlow);
         root.child(scroll);
 
-        this.rebuildCandidates();
+        this.rebuildGrid();
         this.rebuildTree();
+        if (this.storageItems.isEmpty()) {
+            PacketDistributor.sendToServer(new SmartTreeNetwork.RequestStorage(this.pos, this.side));
+        }
     }
 
     private void onSearchChanged(String query) {
-        PacketDistributor.sendToServer(new SmartTreeNetwork.SearchQuery(this.pos, this.side, query));
+        this.rebuildGrid();
     }
 
-    private void rebuildCandidates() {
+    private void rebuildGrid() {
         if (this.candidatesFlow == null) {
             return;
         }
         this.candidatesFlow.clearChildren();
+        String filter = this.searchBox == null ? "" : this.searchBox.getValue().trim().toLowerCase();
         var row = Containers.horizontalFlow(Sizing.content(), Sizing.content());
-        for (int i = 0; i < this.candidates.size(); i++) {
-            if (i > 0 && i % 9 == 0) {
+        int col = 0;
+        for (ItemStack stack : this.storageItems) {
+            if (!filter.isEmpty() && !stack.getHoverName().getString().toLowerCase().contains(filter)) {
+                continue;
+            }
+            if (col == 9) {
                 this.candidatesFlow.child(row);
                 row = Containers.horizontalFlow(Sizing.content(), Sizing.content());
+                col = 0;
             }
-            ItemStack stack = this.candidates.get(i);
             var comp = Components.item(stack);
             comp.setTooltipFromStack(true);
             String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
@@ -170,6 +183,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 return true;
             });
             row.child(comp);
+            col++;
         }
         this.candidatesFlow.child(row);
     }
@@ -187,7 +201,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         }
         if (this.rows.isEmpty()) {
             this.treeFlow.child(Components.label(
-                    Component.literal("（空）先用上方搜索选择目标").copy().withStyle(ChatFormatting.GRAY)));
+                    Component.literal("（空）点击上方网络物品设为目标").copy().withStyle(ChatFormatting.GRAY)));
             return;
         }
         for (Row row : this.rows) {
