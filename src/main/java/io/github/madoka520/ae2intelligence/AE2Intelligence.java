@@ -27,13 +27,20 @@ public class AE2Intelligence {
     public static final DeferredItem<Item> NEURAL_PROCESSOR =
             ITEMS.registerSimpleItem("neural_processor", new Item.Properties());
 
+    // 智能样板终端：功能待定，先注册物品本体
+    public static final DeferredItem<Item> SMART_PATTERN_TERMINAL =
+            ITEMS.registerSimpleItem("smart_pattern_terminal", new Item.Properties());
+
     // 本模组专属的创造物品栏：以后新增物品都在 displayItems 里登记一行
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN_TAB =
             CREATIVE_MODE_TABS.register("main", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.ae2intelligence.main"))
                     .icon(() -> new ItemStack(NEURAL_PROCESSOR.get()))
                     .withSearchBar()
-                    .displayItems((parameters, output) -> output.accept(NEURAL_PROCESSOR.get()))
+                    .displayItems((parameters, output) -> {
+                        output.accept(NEURAL_PROCESSOR.get());
+                        output.accept(SMART_PATTERN_TERMINAL.get());
+                    })
                     .build());
 
     public AE2Intelligence(IEventBus modEventBus) {
