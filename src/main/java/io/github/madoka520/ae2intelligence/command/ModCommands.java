@@ -17,22 +17,29 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import java.util.Set;
 
 /**
- * 阶段 A 的验证工具：/ae2tree <物品id> 在聊天栏打印合成树。
- * 后续阶段 B 的可视化界面就绪后，此命令保留作为快速调试入口。
+ * 模组指令入口，模仿 AE2 的 /ae2 <子命令> 架构：
+ * 根指令为模组全名 ae2intelligence，另注册短别名 ae2int；
+ * 每个功能是一个子命令，便于后续扩展。
+ * tree 子命令：/ae2intelligence tree <物品id> 在聊天栏打印合成树（阶段 A 验证工具）。
  */
 @EventBusSubscriber(modid = AE2Intelligence.MOD_ID)
-public final class AE2TreeCommand {
+public final class ModCommands {
 
-    private AE2TreeCommand() {
+    private ModCommands() {
     }
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(
-                Commands.literal("ae2tree")
+        var tree = Commands.literal("tree")
+                .requires(source -> source.hasPermission(0))
+                .then(Commands.argument("item", ItemArgument.item(event.getBuildContext()))
+                        .executes(ModCommands::printTree));
+        event.getDispatcher().register(Commands.literal("ae2intelligence").then(tree));
+        event.getDispatcher().register(Commands.literal("ae2int")
+                .then(Commands.literal("tree")
                         .requires(source -> source.hasPermission(0))
                         .then(Commands.argument("item", ItemArgument.item(event.getBuildContext()))
-                                .executes(AE2TreeCommand::printTree)));
+                                .executes(ModCommands::printTree))));
     }
 
     private static int printTree(CommandContext<CommandSourceStack> context) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
