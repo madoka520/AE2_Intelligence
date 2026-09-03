@@ -52,19 +52,21 @@ public class SmartTreeScreen extends MEStorageScreen<SmartTreeMenu> {
         }
     }
 
-    // 带区几何：样式将 terminalStyle.bottom 覆盖为合成终端的高底图（195x180），
-    // 其中下部 99px 为玩家背包区，上部 81px 即树带区（与原版合成区同位）。
-    private static final int BOTTOM_TEX_H = 180;
-    private static final int PLAYER_INV_H = 99;
+    // 带区几何：运行时锚定到玩家背包槽位的实际 y 坐标（不依赖样式纹理高度）。
+    // 带区 = 背包上方 78px 的区域（与原版合成区同位），渲染时先铺不透明底板盖住合成区图案。
+    private static final int BAND_H = 78;
 
-    /** 树带区顶部（背景底部纹理的上沿） */
-    private int bandTop() {
-        return this.topPos + this.imageHeight - BOTTOM_TEX_H;
+    /** 树带区底部（玩家背包首槽上方 4px） */
+    private int bandBottom() {
+        for (var slot : this.menu.getSlots(SlotSemantics.PLAYER_INVENTORY)) {
+            return this.topPos + slot.y - 4;
+        }
+        return this.topPos + this.imageHeight - 103; // 兜底
     }
 
-    /** 树带区底部（玩家背包区上沿，留 2px 边） */
-    private int bandBottom() {
-        return this.topPos + this.imageHeight - PLAYER_INV_H - 2;
+    /** 树带区顶部 */
+    private int bandTop() {
+        return this.bandBottom() - BAND_H;
     }
 
     @Override
@@ -101,6 +103,10 @@ public class SmartTreeScreen extends MEStorageScreen<SmartTreeMenu> {
         int w = this.imageWidth - 12;
         int top = this.bandTop();
         int bottom = this.bandBottom();
+
+        // 不透明底板：盖住原版合成区的全部图案，树区自成一体
+        guiGraphics.fill(this.leftPos + 2, top, this.leftPos + this.imageWidth - 2, bottom, 0xFF26_2626);
+        guiGraphics.renderOutline(this.leftPos + 2, top, this.leftPos + this.imageWidth - 2, bottom, 0xFF54_5460);
 
         // 头部条：标题（左）+ 目标框（右）
         guiGraphics.drawString(this.font, "合成树", x, top + 5, 0xE2A3E3, false);
