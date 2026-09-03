@@ -40,8 +40,8 @@ export JAVA_HOME="D:/apps/sdks/java/openjdk-21.0.2"
 ./gradlew build       # 构建发布用 jar，产物在 build/libs/
 ```
 
-验证成功的标志：进入创造模式物品栏 →「原材料」分类页，能找到「神经处理器」；
-游戏内 Mod 列表里能看到 AE2 Intelligence 和 AE2。
+验证成功的标志：创造物品栏的标签行里出现独立的「AE2 智能」标签页（图标是神经处理器、自带搜索框），
+里面能找到「神经处理器」；游戏内 Mod 列表里能看到 AE2 Intelligence 和 AE2。
 
 ## 依赖机制说明
 
@@ -76,13 +76,14 @@ localRuntime "org.appliedenergistics:guideme:${guideme_version}"            // A
         └── textures/item/neural_processor.png  # 16x16 材质
 ```
 
-## 怎么再加一个物品（四步）
+## 怎么再加一个物品（五步）
 
 1. `AE2Intelligence.java` 里加一行注册：
    `public static final DeferredItem<Item> XXX = ITEMS.registerSimpleItem("xxx", new Item.Properties());`
-2. `lang/en_us.json` 和 `zh_cn.json` 里加 `"item.ae2intelligence.xxx": "名称"`。
-3. 复制一份 `models/item/neural_processor.json`，改名并替换里面的材质路径。
-4. 放一张 `textures/item/xxx.png`（16x16，透明背景）。
+2. 把 `XXX.get()` 加进 `MAIN_TAB` 的 `displayItems`：`output.accept(XXX.get());`
+3. `lang/en_us.json` 和 `zh_cn.json` 里加 `"item.ae2intelligence.xxx": "名称"`。
+4. 复制一份 `models/item/neural_processor.json`，改名并替换里面的材质路径。
+5. 放一张 `textures/item/xxx.png`（16x16，透明背景）。
 
 ## 常见问题
 
