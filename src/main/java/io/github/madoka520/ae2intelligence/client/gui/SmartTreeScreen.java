@@ -65,6 +65,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private ItemComponent targetItem;
     private String lastInvSignature = "";
     private io.wispforest.owo.ui.component.LabelComponent treeSummaryLabel;
+    private int treeViewportH = 100;
 
     public SmartTreeScreen(SmartTreeNetwork.OpenScreen payload) {
         super(Component.translatable("gui.ae2intelligence.smart_tree"));
@@ -130,6 +131,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         // 固定区块的高度预算（标题 12 + 搜索 20 + 三个分区标签 ~36 + 网格 54 + 物品栏 ~84 + 间距 12）
         int fixedBudget = 218;
         int treeH = Math.max(36, guiHeight - 10 - fixedBudget);
+        this.treeViewportH = treeH;
 
         FlowLayout panel = Containers.verticalFlow(
                 Sizing.fixed(CONTENT_W + 12), Sizing.fixed(Math.max(200, guiHeight - 10)));
@@ -245,7 +247,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             entries.add(new TreeGraphComponent.Entry(row.depth(), row.stack(), row.recipeId(), row.truncated(),
                     row.cycle(), row.blacklisted(), row.bytes(), row.inputsSummary()));
         }
-        var graph = new TreeGraphComponent(entries, CONTENT_W, (entry, button, shift) -> {
+        var graph = new TreeGraphComponent(entries, CONTENT_W, this.treeViewportH, (entry, button, shift) -> {
             String itemId = BuiltInRegistries.ITEM.getKey(entry.stack().getItem()).toString();
             if (button == 1) {
                 // 右键：切换截断
@@ -267,7 +269,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 }
             }
             this.treeSummaryLabel.text(Component.literal(
-                    "合成树 · " + patterns + " 配方 · " + totalBytes + "B（右键截断 Shift+左键拉黑 拖拽平移）")
+                    "合成树 · " + patterns + " 配方 · " + totalBytes + "B（滚轮缩放 拖拽平移 右键截断 Shift+左键拉黑）")
                     .withStyle(ChatFormatting.GRAY));
         }
     }

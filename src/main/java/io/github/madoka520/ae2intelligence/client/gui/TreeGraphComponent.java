@@ -52,16 +52,20 @@ public class TreeGraphComponent extends BaseComponent {
     private final List<Node> flat = new ArrayList<>();
     private final ClickHandler handler;
     private final int viewWidth;
+    private final int viewHeight;
 
     private int graphWidth = 60;
     private int graphHeight = 20;
     private int panX = 0;
+    private int panY = 0;
+    private double zoom = 1.0;
     @Nullable
     private Entry hovered;
 
-    public TreeGraphComponent(List<Entry> entries, int viewWidth, ClickHandler handler) {
+    public TreeGraphComponent(List<Entry> entries, int viewWidth, int viewHeight, ClickHandler handler) {
         this.handler = handler;
         this.viewWidth = viewWidth;
+        this.viewHeight = viewHeight;
 
         // 由扁平深度表构建树（栈法，depth 即层级）
         List<Node> stack = new ArrayList<>();
@@ -89,7 +93,7 @@ public class TreeGraphComponent extends BaseComponent {
         }
 
         this.layout();
-        this.sizing(Sizing.fixed(viewWidth), Sizing.fixed(graphHeight));
+        this.sizing(Sizing.fixed(viewWidth), Sizing.fixed(viewHeight));
 
         this.mouseDown().subscribe((x, y, button) -> {
             Entry hit = this.hit(x, y);
@@ -100,14 +104,34 @@ public class TreeGraphComponent extends BaseComponent {
             return false;
         });
         this.mouseDrag().subscribe((x, y, deltaX, deltaY, button) -> {
-            // 横向拖拽平移（树比视口宽时）
-            if (this.graphWidth > this.viewWidth) {
-                this.panX += deltaX;
-                this.panX = Math.min(0, Math.max(this.viewWidth - this.graphWidth, this.panX));
-                return true;
-            }
-            return false;
+            // 拖拽平移（任意方向，内容超出视口时）
+            this.panX = clampPan(this.panX + (int) deltaX, this.viewWidth, contentWidth());
+            this.panY = clampPan(this.panY + (int) deltaY, this.viewHeight, contentHeight());
+            return true;
         });
+        this.mouseScroll().subscribe((x, y, scrollY) -> {
+            // 滚轮缩放（仅本区域）：0.5x ~ 2.5x
+            double next = this.zoom * (scrollY > 0 ? 1.1 : 0.9);
+            this.zoom = Math.max(0.5, Math.min(2.5, next));
+            this.panX = clampPan(this.panX, this.viewWidth, contentWidth());
+            this.panY = clampPan(this.panY, this.viewHeight, contentHeight());
+            return true;
+        });
+    }
+
+    private int contentWidth() {
+        return (int) (this.graphWidth * this.zoom);
+    }
+
+    private int contentHeight() {
+        return (int) (this.graphHeight * this.zoom);
+    }
+
+    private static int clampPan(int value, int view, int content) {
+        if (content <= view) {
+            return (view - content) / 2; // 内容小于视口时居中
+        }
+        return Math.min(0, Math.max(view - content, value));
     }
 
     private double cursor = 8;
@@ -175,13 +199,13 @@ public class TreeGraphComponent extends BaseComponent {
     }
 
     private void drawNode(OwoUIDrawContext context, Node node, int mouseX, int mouseY) {
-        int px = this.x + (int) node.x + this.panX;
-        int py = this.y + node.y;
+        int px = this.x + (int) (node.x * this.zoom) + this.panX;
+        int py = this.y + (int) (node.y * this.zoom) + this.panY;
 
         // 肘形连线：父底中心 → 中线水平 → 子顶中心
         for (Node child : node.children) {
-            int cx = this.x + (int) child.x + this.panX;
-            int cy = this.y + child.y;
+            int cx = this.x + (int) (child.x * this.zoom) + this.panX;
+            int cy = this.y + (int) (child.y * this.zoom) + this.panY;
             int midY = cy - LEVEL_H / 2;
             context.fill(px + NODE / 2, py + NODE, px + NODE / 2 + 1, midY, LINE);
             int left = Math.min(px + NODE / 2, cx + NODE / 2);
@@ -191,8 +215,13 @@ public class TreeGraphComponent extends BaseComponent {
             this.drawNode(context, child, mouseX, mouseY);
         }
 
-        // 节点图标与角标
-        context.renderItem(node.entry.stack(), px, py);
+        // 节点图标（按缩放渲染）与角标
+        var pose = context.pose();
+        pose.pushPose();
+        pose.translate(px, py, 0);
+        pose.scale((float) this.zoom, (float) this.zoom, 1);
+        context.renderItem(node.entry.stack(), 0, 0);
+        pose.popPose();
         int badge = 0;
         if (node.entry.truncated()) {
             badge = 0xFFE5B54B;
@@ -204,12 +233,14 @@ public class TreeGraphComponent extends BaseComponent {
             badge = 0xFF8B8B8B;
         }
         if (badge != 0) {
-            context.fill(px + NODE - 4, py, px + NODE, py + 4, badge);
+            int b = Math.max(3, (int) (4 * this.zoom));
+            context.fill(px + NODE - b, py, px + NODE, py + b, badge);
         }
 
         // 悬停高亮
-        if (mouseX >= px && mouseX < px + NODE && mouseY >= py && mouseY < py + NODE) {
-            context.fill(px - 1, py - 1, px + NODE + 1, py + NODE + 1, 0x405A479E);
+        int size = (int) (NODE * this.zoom);
+        if (mouseX >= px && mouseX < px + size && mouseY >= py && mouseY < py + size) {
+            context.fill(px - 1, py - 1, px + size + 1, py + size + 1, 0x405A479E);
             this.hovered = node.entry;
         }
     }
@@ -217,9 +248,10 @@ public class TreeGraphComponent extends BaseComponent {
     @Nullable
     private Entry hit(double mouseX, double mouseY) {
         for (Node node : this.flat) {
-            int px = this.x + (int) node.x + this.panX;
-            int py = this.y + node.y;
-            if (mouseX >= px && mouseX < px + NODE && mouseY >= py && mouseY < py + NODE) {
+            int px = this.x + (int) (node.x * this.zoom) + this.panX;
+            int py = this.y + (int) (node.y * this.zoom) + this.panY;
+            int size = (int) (NODE * this.zoom);
+            if (mouseX >= px && mouseX < px + size && mouseY >= py && mouseY < py + size) {
                 return node.entry;
             }
         }
