@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(CreativeModeInventoryScreen.class)
 public abstract class CreativeModeInventoryScreenMixin {
@@ -27,6 +28,20 @@ public abstract class CreativeModeInventoryScreenMixin {
         if (selectedTab == AE2Intelligence.MAIN_TAB.get()) {
             this.searchBox.setCanLoseFocus(true);
             this.searchBox.setFocused(false);
+        }
+    }
+
+    // 1.21.1 起 EditBox 不再处理"点击外部失焦"（canLoseFocus 只剩开关作用，
+    // 没人调用 setFocused(false)）。这里补上：点击搜索框以外的任意位置即释放焦点。
+    @Inject(method = "mouseClicked", at = @At("HEAD"))
+    private void ae2intelligence$releaseSearchFocusOnClick(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
+        if (selectedTab != AE2Intelligence.MAIN_TAB.get() || this.searchBox == null || !this.searchBox.isFocused()) {
+            return;
+        }
+        boolean inside = mouseX >= this.searchBox.getX() && mouseX < this.searchBox.getX() + this.searchBox.getWidth()
+                && mouseY >= this.searchBox.getY() && mouseY < this.searchBox.getY() + this.searchBox.getHeight();
+        if (!inside) {
+            ((CreativeModeInventoryScreen)(Object)this).setFocused(null);
         }
     }
 }
