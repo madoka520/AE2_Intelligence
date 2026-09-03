@@ -52,6 +52,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     private final List<Row> rows = new ArrayList<>();
     private final List<ItemStack> storageItems = new ArrayList<>();
+    private final List<String> bannedMods = new ArrayList<>();
 
     @Nullable
     private TextBoxComponent searchBox;
@@ -65,6 +66,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private ItemComponent targetItem;
     private String lastInvSignature = "";
     private io.wispforest.owo.ui.component.LabelComponent treeSummaryLabel;
+    @Nullable
+    private FlowLayout bannedModsRow;
 
     public SmartTreeScreen(SmartTreeNetwork.OpenScreen payload) {
         super(Component.translatable("gui.ae2intelligence.smart_tree"));
@@ -160,6 +163,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         panel.child(this.treeSummaryLabel);
         this.treeFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
         panel.child(Containers.verticalScroll(Sizing.fixed(CONTENT_W + 2), Sizing.fixed(treeH), this.treeFlow));
+
+        // 已屏蔽模组标签行
+        this.bannedModsRow = Containers.horizontalFlow(Sizing.fixed(CONTENT_W), Sizing.content());
+        panel.child(this.bannedModsRow);
 
         // ── 底部固定：玩家物品栏（永远可见）──
         panel.child(sectionLabel("物品栏（点击设为目标）"));
@@ -291,8 +298,12 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             line.child(label);
             String itemId = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).toString();
             line.mouseDown().subscribe((x, y, button) -> {
-                if (button == 1) {
-                    // 右键：加入/移出黑名单
+                String namespace = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).getNamespace();
+                if (button == 1 && net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
+                    // Shift+右键：屏蔽/解除整个模组（写入配置文件）
+                    PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleModBan(this.pos, this.side, namespace));
+                } else if (button == 1) {
+                    // 右键：加入/移出物品黑名单
                     PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
                 } else {
                     // 左键：切换截断

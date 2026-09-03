@@ -40,10 +40,12 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     private static final String TAG_TARGET = "smart_target";
     private static final String TAG_TRUNCATIONS = "smart_truncations";
     private static final String TAG_BLACKLIST = "smart_blacklist";
+    private static final String TAG_BANNED_MODS = "smart_banned_mods"; // 兼容旧存档，读入后并入配置
 
     private Item target = null;
     private final Set<Item> truncations = new HashSet<>();
     private final Set<Item> blacklist = new HashSet<>();
+    private final Set<String> bannedMods = new HashSet<>();
 
     public PartSmartPatternEncodingTerminal(IPartItem<?> partItem) {
         super(partItem);
@@ -77,6 +79,18 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         ListTag bList = data.getList(TAG_BLACKLIST, Tag.TAG_STRING);
         for (int i = 0; i < bList.size(); i++) {
             this.blacklist.add(BuiltInRegistries.ITEM.get(ResourceLocation.parse(bList.getString(i))));
+        }
+        // 旧 NBT 中的模组屏蔽并入全局配置（单一数据源）
+        ListTag mList = data.getList(TAG_BANNED_MODS, Tag.TAG_STRING);
+        if (mList.size() > 0) {
+            var current = new java.util.ArrayList<String>(io.github.madoka520.ae2intelligence.SmartTreeConfig.BANNED_MODS.get());
+            for (int i = 0; i < mList.size(); i++) {
+                if (!current.contains(mList.getString(i))) {
+                    current.add(mList.getString(i));
+                }
+            }
+            io.github.madoka520.ae2intelligence.SmartTreeConfig.BANNED_MODS.set(current);
+            io.github.madoka520.ae2intelligence.SmartTreeConfig.SPEC.save();
         }
     }
 
@@ -114,8 +128,9 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         }
         var recipes = level.getServer().getRecipeManager();
         var registryAccess = level.registryAccess();
-        RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(recipes, registryAccess, this.target, this.truncations, this.blacklist);
+        RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(recipes, registryAccess, this.target, this.truncations, this.blacklist, this.bannedMods);
         StringBuilder sb = new StringBuilder();
+        sb.append("#mods;").append(String.join(",", this.bannedMods)).append('\n');
         append(sb, root, 0);
         return sb.toString();
     }
@@ -214,6 +229,15 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             part.truncations.remove(item); // 黑名单优先于截断
         }
         part.getHost().markForSave();
+        PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.TreeData(part.serializeTree()));
+    }
+
+    public static void handleToggleModBan(ServerPlayer player, SmartTreeNetwork.ToggleModBan payload) {
+        var part = locate(player, payload.pos(), payload.side());
+        if (part == null) {
+            return;
+        }
+        io.github.madoka520.ae2intelligence.SmartTreeConfig.toggleBannedMod(payload.modId());
         PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.TreeData(part.serializeTree()));
     }
 

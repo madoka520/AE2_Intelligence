@@ -66,27 +66,33 @@ public final class RecipeTreeResolver {
 
     public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                                Set<Item> truncations, Set<Item> blacklist) {
-        return resolve(recipes, registryAccess, target, truncations, blacklist, new LinkedHashSet<>(), 0);
+        return resolve(recipes, registryAccess, target, truncations, blacklist, Set.of(), new LinkedHashSet<>(), 0);
+    }
+
+    public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
+                               Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods) {
+        return resolve(recipes, registryAccess, target, truncations, blacklist, bannedMods, new LinkedHashSet<>(), 0);
     }
 
     private static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
-                                Set<Item> truncations, Set<Item> blacklist, LinkedHashSet<Item> visiting, int depth) {
+                                Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
+                                LinkedHashSet<Item> visiting, int depth) {
         ItemStack stack = new ItemStack(target);
         if (truncations.contains(target)) {
             return new Node(stack, null, true, false, 0, "", false);
         }
         if (visiting.contains(target)) {
-            return new Node(stack, null, false, true, 0, "", blacklist.contains(target));
+            return new Node(stack, null, false, true, 0, "", blacklist.contains(target) || isModBanned(target, bannedMods));
         }
         if (depth >= MAX_DEPTH) {
-            return new Node(stack, null, false, false, 0, "", blacklist.contains(target));
+            return new Node(stack, null, false, false, 0, "", blacklist.contains(target) || isModBanned(target, bannedMods));
         }
 
-        Candidate best = findBestRecipe(recipes, registryAccess, target, visiting, blacklist);
+        Candidate best = findBestRecipe(recipes, registryAccess, target, visiting, blacklist, bannedMods);
         if (best == null) {
             boolean hadRecipes = !listCandidates(recipes, registryAccess, target).isEmpty();
             // 有配方但全部成环 → 环节点；完全没有配方 → 原材料
-            return new Node(stack, null, false, hadRecipes, 0, "", blacklist.contains(target));
+            return new Node(stack, null, false, hadRecipes, 0, "", blacklist.contains(target) || isModBanned(target, bannedMods));
         }
 
         visiting.add(target);
@@ -99,7 +105,7 @@ public final class RecipeTreeResolver {
             if (input.isEmpty() || !seen.add(input.getItem())) {
                 continue;
             }
-            node.children.add(resolve(recipes, registryAccess, input.getItem(), truncations, blacklist, visiting, depth + 1));
+            node.children.add(resolve(recipes, registryAccess, input.getItem(), truncations, blacklist, bannedMods, visiting, depth + 1));
         }
         visiting.remove(target);
         return node;
@@ -114,16 +120,17 @@ public final class RecipeTreeResolver {
      * 则 R 视为环配方跳过。全部候选皆环时返回 null（上层标记为环节点）。
      */
     private static Candidate findBestRecipe(RecipeManager recipes, RegistryAccess registryAccess,
-                                            Item target, LinkedHashSet<Item> path, Set<Item> blacklist) {
+                                            Item target, LinkedHashSet<Item> path, Set<Item> blacklist,
+                                            Set<String> blacklistMods) {
         Candidate best = null;
         for (Candidate candidate : listCandidates(recipes, registryAccess, target)) {
             if (isCircular(recipes, registryAccess, target, candidate, path)) {
                 continue;
             }
-            // 材料里含黑名单物品的配方不选用（如各种装饰性转换配方）
+            // 材料里含黑名单物品、或来自被屏蔽模组（如凿子的装饰变体）的配方不选用
             boolean usesBlacklisted = false;
             for (ItemStack input : candidate.inputs()) {
-                if (blacklist.contains(input.getItem())) {
+                if (blacklist.contains(input.getItem()) || isModBanned(input.getItem(), blacklistMods)) {
                     usesBlacklisted = true;
                     break;
                 }
@@ -230,6 +237,11 @@ public final class RecipeTreeResolver {
             }
         }
         return new Candidate(holder.id(), output, inputs, modAffinityScore(output, inputs), holder);
+    }
+
+    /** 该物品的命名空间是否在被屏蔽模组列表中 */
+    private static boolean isModBanned(Item item, Set<String> bannedMods) {
+        return bannedMods.contains(item.builtInRegistryHolder().key().location().getNamespace());
     }
 
     /** 模组亲和评分：模组物品的配方中，同命名空间输入材料的数量 */

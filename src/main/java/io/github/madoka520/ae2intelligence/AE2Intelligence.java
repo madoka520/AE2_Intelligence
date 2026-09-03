@@ -52,7 +52,8 @@ public class AE2Intelligence {
                     })
                     .build());
 
-    public AE2Intelligence(IEventBus modEventBus) {
+    public AE2Intelligence(IEventBus modEventBus, net.neoforged.fml.ModContainer modContainer) {
+        modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, SmartTreeConfig.SPEC);
         ITEMS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
         LOGGER.info("AE2 Intelligence loaded");
