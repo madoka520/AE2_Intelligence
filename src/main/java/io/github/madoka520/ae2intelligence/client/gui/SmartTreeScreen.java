@@ -29,7 +29,6 @@ public class SmartTreeScreen extends MEStorageScreen<SmartTreeMenu> {
     private record Row(int depth, ItemStack stack, @Nullable ResourceLocation recipeId, boolean truncated) {
     }
 
-    private static final int PANEL_H = 102; // 标题行 24 + 4 行树 + 边距
     private static final int ROW_H = 18;
     private static final int TARGET_BOX = 18;
 
@@ -53,9 +52,19 @@ public class SmartTreeScreen extends MEStorageScreen<SmartTreeMenu> {
         }
     }
 
-    /** 树面板：终端背景正下方 */
-    private int panelTop() {
-        return this.topPos + this.imageHeight + 4;
+    // 带区几何：样式将 terminalStyle.bottom 覆盖为合成终端的高底图（195x180），
+    // 其中下部 99px 为玩家背包区，上部 81px 即树带区（与原版合成区同位）。
+    private static final int BOTTOM_TEX_H = 180;
+    private static final int PLAYER_INV_H = 99;
+
+    /** 树带区顶部（背景底部纹理的上沿） */
+    private int bandTop() {
+        return this.topPos + this.imageHeight - BOTTOM_TEX_H;
+    }
+
+    /** 树带区底部（玩家背包区上沿，留 2px 边） */
+    private int bandBottom() {
+        return this.topPos + this.imageHeight - PLAYER_INV_H - 2;
     }
 
     @Override
@@ -88,19 +97,16 @@ public class SmartTreeScreen extends MEStorageScreen<SmartTreeMenu> {
     }
 
     private void renderPanel(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        int x = this.leftPos;
-        int y = this.panelTop();
-        int w = this.imageWidth;
+        int x = this.leftPos + 6;
+        int w = this.imageWidth - 12;
+        int top = this.bandTop();
+        int bottom = this.bandBottom();
 
-        // 面板底与标题
-        guiGraphics.fill(x, y, x + w, y + PANEL_H, 0xFF1D_1D21);
-        guiGraphics.renderOutline(x, y, x + w, y + PANEL_H, 0xFF54_5460);
-        guiGraphics.drawString(this.font, "合成树", x + 6, y + 5, 0xE2A3E3, false);
-
-        // 目标框（右上）：手持物品点击设为目标
-        int boxX = x + w - TARGET_BOX - 6;
-        int boxY = y + 2;
-        guiGraphics.fill(boxX, boxY, boxX + TARGET_BOX, boxY + TARGET_BOX, 0xFF37_3737);
+        // 头部条：标题（左）+ 目标框（右）
+        guiGraphics.drawString(this.font, "合成树", x, top + 5, 0xE2A3E3, false);
+        int boxX = x + w - TARGET_BOX;
+        int boxY = top + 1;
+        guiGraphics.fill(boxX, boxY, boxX + TARGET_BOX, boxY + TARGET_BOX, 0x8037_3737);
         guiGraphics.renderOutline(boxX, boxY, boxX + TARGET_BOX, boxY + TARGET_BOX, 0xFF82_8282);
         if (!this.menu.targetData.isEmpty()) {
             var targetItem = BuiltInRegistries.ITEM.get(ResourceLocation.parse(this.menu.targetData));
@@ -109,14 +115,17 @@ public class SmartTreeScreen extends MEStorageScreen<SmartTreeMenu> {
             guiGraphics.drawString(this.font, "?", boxX + 6, boxY + 5, 0xFF81_8181, false);
         }
 
-        // 树列表
-        int listY = y + 24;
-        int listH = y + PANEL_H - listY - 4;
+        // 树列表（头部条下方）
+        int listY = top + 22;
+        int listH = bottom - listY;
+        if (listH < ROW_H) {
+            return;
+        }
         int visible = listH / ROW_H;
 
         if (this.rows.isEmpty()) {
             guiGraphics.drawCenteredString(this.font, "手持物品点击右上角方框设置目标",
-                    x + w / 2, listY + 8, 0x9BF0F6);
+                    this.leftPos + this.imageWidth / 2, listY + 4, 0x9BF0F6);
             return;
         }
 
@@ -124,10 +133,10 @@ public class SmartTreeScreen extends MEStorageScreen<SmartTreeMenu> {
         for (int i = 0; i < visible && this.scrollOffset + i < this.rows.size(); i++) {
             Row row = this.rows.get(this.scrollOffset + i);
             int rowY = listY + i * ROW_H;
-            int rowX = x + 6 + Math.min(row.depth, 6) * 8;
+            int rowX = x + Math.min(row.depth, 6) * 8;
 
-            if (mouseX >= x + 2 && mouseX < x + w - 2 && mouseY >= rowY && mouseY < rowY + ROW_H) {
-                guiGraphics.fill(x + 2, rowY - 1, x + w - 2, rowY + ROW_H - 1, 0x405A479E);
+            if (mouseX >= x - 2 && mouseX < x + w && mouseY >= rowY && mouseY < rowY + ROW_H) {
+                guiGraphics.fill(x - 2, rowY, x + w, rowY + ROW_H, 0x405A479E);
             }
             guiGraphics.renderItem(row.stack, rowX, rowY);
             var name = row.stack.getHoverName().copy();
@@ -136,7 +145,7 @@ public class SmartTreeScreen extends MEStorageScreen<SmartTreeMenu> {
             } else if (row.recipeId == null) {
                 name.append(" §7(原料)");
             }
-            String text = this.font.plainSubstrByWidth(name.getString(), x + w - rowX - 26);
+            String text = this.font.plainSubstrByWidth(name.getString(), this.leftPos + this.imageWidth - 8 - rowX - 20);
             guiGraphics.drawString(this.font, text, rowX + 18, rowY + 5,
                     row.depth == 0 ? 0x9BF0F6 : 0xFFFFFF, false);
         }
@@ -144,13 +153,14 @@ public class SmartTreeScreen extends MEStorageScreen<SmartTreeMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int x = this.leftPos;
-        int y = this.panelTop();
-        int w = this.imageWidth;
+        int x = this.leftPos + 6;
+        int w = this.imageWidth - 12;
+        int top = this.bandTop();
+        int bottom = this.bandBottom();
 
         // 目标框：光标上有物品时点击 → 设为目标
-        int boxX = x + w - TARGET_BOX - 6;
-        int boxY = y + 2;
+        int boxX = x + w - TARGET_BOX;
+        int boxY = top + 1;
         if (mouseX >= boxX && mouseX < boxX + TARGET_BOX && mouseY >= boxY && mouseY < boxY + TARGET_BOX) {
             ItemStack carried = this.menu.getCarried();
             if (!carried.isEmpty()) {
@@ -160,7 +170,7 @@ public class SmartTreeScreen extends MEStorageScreen<SmartTreeMenu> {
         }
 
         // 树行：点击切换截断
-        if (mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + PANEL_H) {
+        if (mouseX >= x && mouseX < x + w && mouseY >= top && mouseY < bottom) {
             Row hit = this.hitRow(mouseX, mouseY);
             if (hit != null) {
                 this.menu.toggleTruncationClient(hit.stack);
@@ -174,7 +184,7 @@ public class SmartTreeScreen extends MEStorageScreen<SmartTreeMenu> {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (mouseX >= this.leftPos && mouseX < this.leftPos + this.imageWidth
-                && mouseY >= this.panelTop() && mouseY < this.panelTop() + PANEL_H) {
+                && mouseY >= this.bandTop() && mouseY < this.bandBottom()) {
             this.scrollOffset = Math.max(0, this.scrollOffset - (int) Math.signum(scrollY));
             return true;
         }
@@ -183,13 +193,13 @@ public class SmartTreeScreen extends MEStorageScreen<SmartTreeMenu> {
 
     @Nullable
     private Row hitRow(double mouseX, double mouseY) {
-        int x = this.leftPos;
-        int listY = this.panelTop() + 24;
-        int listH = this.panelTop() + PANEL_H - listY - 4;
+        int x = this.leftPos + 6;
+        int listY = this.bandTop() + 22;
+        int listH = this.bandBottom() - listY;
         int visible = Math.max(1, listH / ROW_H);
         for (int i = 0; i < visible && this.scrollOffset + i < this.rows.size(); i++) {
             int rowY = listY + i * ROW_H;
-            if (mouseY >= rowY && mouseY < rowY + ROW_H && mouseX >= x + 2) {
+            if (mouseY >= rowY && mouseY < rowY + ROW_H && mouseX >= x - 2) {
                 return this.rows.get(this.scrollOffset + i);
             }
         }
