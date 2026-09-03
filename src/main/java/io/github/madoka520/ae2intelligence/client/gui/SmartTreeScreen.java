@@ -52,8 +52,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     private final List<Row> rows = new ArrayList<>();
     private final List<ItemStack> storageItems = new ArrayList<>();
-    /** 已收起子树的节点（物品 id），纯客户端显示状态 */
-    private final java.util.Set<String> collapsed = new java.util.HashSet<>();
 
     @Nullable
     private TextBoxComponent searchBox;
@@ -241,107 +239,35 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                     Component.literal("（空）点击上方物品设为目标").withStyle(ChatFormatting.GRAY)));
             return;
         }
-        int suppressDepth = -1;
+
+        var entries = new ArrayList<TreeGraphComponent.Entry>();
         for (Row row : this.rows) {
-            if (suppressDepth >= 0) {
-                if (row.depth > suppressDepth) {
-                    continue; // 收起节点的子孙，跳过
-                }
-                suppressDepth = -1;
-            }
-            var line = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(4);
-            line.margins(Insets.left(Math.min(row.depth, 6) * 10));
-            line.child(slotItem(row.stack, null));
-            var name = row.stack.getHoverName().copy();
-            String rowItemId = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).toString();
-            boolean hasChildren = false;
-            for (int i2 = this.rows.indexOf(row) + 1; i2 < this.rows.size() && this.rows.get(i2).depth > row.depth; i2++) {
-                hasChildren = true;
-                break;
-            }
-            if (hasChildren && this.collapsed.contains(rowItemId)) {
-                name.append(Component.literal(" [+]").withStyle(ChatFormatting.YELLOW));
-                suppressDepth = row.depth;
-            } else if (row.blacklisted) {
-                name.append(Component.literal(" [黑名单]").withStyle(ChatFormatting.DARK_RED));
-            } else if (row.truncated) {
-                name.append(Component.literal(" [截断]").withStyle(ChatFormatting.GOLD));
-            } else if (row.cycle) {
-                name.append(Component.literal(" [环]").withStyle(ChatFormatting.RED));
-            } else if (row.recipeId == null) {
-                name.append(Component.literal(" (原料)").withStyle(ChatFormatting.GRAY));
-            }
-            // 材料数量（绿色，仿样板供应器样式）与占用字节（暗色）
-            var summary = new StringBuilder();
-            for (String pair : row.inputsSummary.split(",")) {
-                if (pair.isBlank()) {
-                    continue;
-                }
-                String[] kv = pair.split(Pattern.quote("*"));
-                if (kv.length < 2) {
-                    continue;
-                }
-                try {
-                    var inItem = BuiltInRegistries.ITEM.get(ResourceLocation.parse(kv[0]));
-                    String prefix = kv.length >= 3 && kv[2].equals("1") ? "任意" : "";
-                    summary.append(prefix).append(new ItemStack(inItem).getHoverName().getString())
-                            .append('×').append(kv[1]).append(' ');
-                } catch (Exception ignored) {
-                }
-            }
-            // 材料数量（绿色）+ 字节（暗色），拼接后按剩余宽度截断防止溢出
-            String suffix = "";
-            if (!summary.isEmpty()) {
-                suffix = summary.toString().trim();
-            }
-            if (row.bytes > 0) {
-                suffix = suffix.isEmpty() ? row.bytes + "B" : suffix + "  ·" + row.bytes + "B";
-            }
-            if (!suffix.isEmpty()) {
-                int nameW = this.font.width(name);
-                int indent = Math.min(row.depth, 6) * 10;
-                int left = CONTENT_W - indent - 18 - 4 - nameW - 10;
-                if (left > 12) {
-                    String trimmed = this.font.plainSubstrByWidth(suffix, left);
-                    name.append(Component.literal("  " + trimmed).withStyle(ChatFormatting.GREEN));
-                }
-            }
-            LabelComponent label = Components.label(name);
-            label.color(row.depth == 0 ? FLUIX : Color.ofRgb(0xFFFFFF));
-            line.child(label);
-            String itemId = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).toString();
-            line.mouseDown().subscribe((x, y, button) -> {
-                boolean shift = net.minecraft.client.gui.screens.Screen.hasShiftDown();
-                if (button == 1) {
-                    // 右键：切换截断
-                    PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.pos, this.side, itemId));
-                } else if (shift) {
-                    // Shift+左键：加入/移出物品黑名单
-                    PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
-                } else {
-                    // 左键：收起/展开子树
-                    if (this.collapsed.contains(rowItemId)) {
-                        this.collapsed.remove(rowItemId);
-                    } else {
-                        this.collapsed.add(rowItemId);
-                    }
-                    this.rebuildTree();
-                }
-                return true;
-            });
-            this.treeFlow.child(line);
+            entries.add(new TreeGraphComponent.Entry(row.depth(), row.stack(), row.recipeId(), row.truncated(),
+                    row.cycle(), row.blacklisted(), row.bytes(), row.inputsSummary()));
         }
+        var graph = new TreeGraphComponent(entries, CONTENT_W, (entry, button, shift) -> {
+            String itemId = BuiltInRegistries.ITEM.getKey(entry.stack().getItem()).toString();
+            if (button == 1) {
+                // 右键：切换截断
+                PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.pos, this.side, itemId));
+            } else if (shift) {
+                // Shift+左键：加入/移出物品黑名单
+                PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
+            }
+        });
+        this.treeFlow.child(graph);
+
         if (this.treeSummaryLabel != null) {
             int patterns = 0;
             long totalBytes = 0;
             for (Row row : this.rows) {
-                if (row.recipeId != null && !row.truncated) {
+                if (row.recipeId() != null && !row.truncated()) {
                     patterns++;
-                    totalBytes += row.bytes;
+                    totalBytes += row.bytes();
                 }
             }
             this.treeSummaryLabel.text(Component.literal(
-                    "合成树 · " + patterns + " 个配方 · 约 " + totalBytes + " 字节（点击节点切换截断）")
+                    "合成树 · " + patterns + " 配方 · " + totalBytes + "B（右键截断 Shift+左键拉黑 拖拽平移）")
                     .withStyle(ChatFormatting.GRAY));
         }
     }
