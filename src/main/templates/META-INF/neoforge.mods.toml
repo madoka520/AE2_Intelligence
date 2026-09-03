@@ -10,6 +10,10 @@ description='''
 AE2 Intelligence - an addon for Applied Energistics 2.
 '''
 
+# 客户端 mixin（创造物品栏搜索框聚焦行为）
+[[mixins]]
+config="ae2intelligence.mixins.json"
+
 # NeoForge 本体
 [[dependencies.${mod_id}]]
     modId="neoforge"
