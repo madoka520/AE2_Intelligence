@@ -113,43 +113,48 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     @Override
     protected void build(FlowLayout root) {
-        // 外层滚动：高度贴合窗口，任何 GUI 缩放都不超屏
         int guiHeight = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        var content = Containers.verticalFlow(Sizing.fixed(CONTENT_W), Sizing.content())
-                .gap(2);
 
-        // 标题
-        content.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
-                .color(FLUIX));
+        // 整体水平居中、垂直居中；面板总高贴合屏幕（任何缩放不超屏）
+        root.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
+        root.verticalAlignment(io.wispforest.owo.ui.core.VerticalAlignment.CENTER);
 
-        // 搜索 + 当前目标
+        // 固定区块的高度预算（标题 12 + 搜索 20 + 三个分区标签 ~36 + 网格 54 + 物品栏 ~84 + 间距 12）
+        int fixedBudget = 218;
+        int treeH = Math.max(36, guiHeight - 10 - fixedBudget);
+
+        FlowLayout panel = Containers.verticalFlow(
+                Sizing.fixed(CONTENT_W + 12), Sizing.fixed(Math.max(200, guiHeight - 10)));
+        panel.gap(2);
+        panel.surface(Surface.DARK_PANEL);
+        panel.padding(Insets.of(5));
+
+        // ── 顶部固定：标题 + 搜索行 ──
+        panel.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE)).color(FLUIX));
         var topRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(6);
         this.searchBox = Components.textBox(Sizing.fixed(150));
         this.searchBox.onChanged().subscribe(this::onSearchChanged);
         topRow.child((io.wispforest.owo.ui.core.Component) (Object) this.searchBox);
         this.targetItem = slotItem(ItemStack.EMPTY, null);
         topRow.child(this.targetItem);
-        content.child(topRow);
+        panel.child(topRow);
 
-        // 网络物品
-        content.child(sectionLabel("网络物品（点击设为目标）"));
-        this.storageFlow = Containers.verticalFlow(Sizing.fixed(CONTENT_W), Sizing.content());
-        content.child(this.storageFlow);
+        // ── 中部滚动区 1：网络物品网格 ──
+        panel.child(sectionLabel("网络物品（点击设为目标）"));
+        this.storageFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
+        panel.child(Containers.verticalScroll(Sizing.fixed(CONTENT_W + 2), Sizing.fixed(54), this.storageFlow));
 
-        // 合成树
-        content.child(sectionLabel("合成树（点击节点切换截断）"));
-        this.treeFlow = Containers.verticalFlow(Sizing.fixed(CONTENT_W), Sizing.content());
-        content.child(this.treeFlow);
+        // ── 中部滚动区 2：合成树（吃掉剩余高度，只有它随窗口伸缩）──
+        panel.child(sectionLabel("合成树（点击节点切换截断）"));
+        this.treeFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
+        panel.child(Containers.verticalScroll(Sizing.fixed(CONTENT_W + 2), Sizing.fixed(treeH), this.treeFlow));
 
-        // 玩家物品栏
-        content.child(sectionLabel("物品栏（点击设为目标）"));
+        // ── 底部固定：玩家物品栏（永远可见）──
+        panel.child(sectionLabel("物品栏（点击设为目标）"));
         this.playerInvFlow = Containers.verticalFlow(Sizing.fixed(CONTENT_W), Sizing.content());
-        content.child(this.playerInvFlow);
+        panel.child(this.playerInvFlow);
 
-        root.surface(Surface.DARK_PANEL);
-        root.padding(Insets.of(5));
-        root.child(Containers.verticalScroll(
-                Sizing.fixed(CONTENT_W + 12), Sizing.fixed(Math.max(80, guiHeight - 12)), content));
+        root.child(panel);
 
         this.rebuildGrid();
         this.rebuildTree();
