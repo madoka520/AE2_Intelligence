@@ -267,12 +267,14 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                     continue;
                 }
                 String[] kv = pair.split(Pattern.quote("*"));
-                if (kv.length != 2) {
+                if (kv.length < 2) {
                     continue;
                 }
                 try {
                     var inItem = BuiltInRegistries.ITEM.get(ResourceLocation.parse(kv[0]));
-                    summary.append(new ItemStack(inItem).getHoverName().getString()).append('×').append(kv[1]).append(' ');
+                    String prefix = kv.length >= 3 && kv[2].equals("1") ? "任意" : "";
+                    summary.append(prefix).append(new ItemStack(inItem).getHoverName().getString())
+                            .append('×').append(kv[1]).append(' ');
                 } catch (Exception ignored) {
                 }
             }

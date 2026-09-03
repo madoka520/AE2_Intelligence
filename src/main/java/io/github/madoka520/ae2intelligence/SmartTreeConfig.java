@@ -36,6 +36,12 @@ public final class SmartTreeConfig {
             .defineListAllowEmpty("bannedItems", List.of(),
                     () -> "", o -> o instanceof String s && s.contains(":"));
 
+    public static final ModConfigSpec.BooleanValue ALLOW_TAG_SUBSTITUTION = BUILDER
+            .comment("Allow ore-dictionary/tag substitution by default when encoding patterns:",
+                    "ingredients defined by tags (e.g. any planks) accept any matching item.",
+                    "Tree rows show such ingredients as 任意<物品>.")
+            .define("allowTagSubstitution", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private SmartTreeConfig() {

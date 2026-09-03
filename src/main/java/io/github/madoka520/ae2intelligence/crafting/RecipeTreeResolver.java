@@ -61,7 +61,7 @@ public final class RecipeTreeResolver {
 
     /** 单个候选配方：产物 + 配方 id + 输入代表物品，附带优先级评分 */
     private record Candidate(ResourceLocation recipeId, ItemStack output, List<ItemStack> inputs, int score,
-                             RecipeHolder<?> holder) {
+                             RecipeHolder<?> holder, java.util.Set<String> substitutableIds) {
     }
 
     public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
@@ -208,25 +208,27 @@ public final class RecipeTreeResolver {
         return (RecipeHolder<CraftingRecipe>) holder;
     }
 
-    /** 材料数量汇总："id*数量,..."（每种材料占用的合成格数） */
+    /** 材料数量汇总："id*数量*0|1,..."（第三位 1=矿辞类可替换材料） */
     private static String summarizeInputs(Candidate candidate) {
-        var counts = new java.util.LinkedHashMap<String, Integer>();
+        var counts = new java.util.LinkedHashMap<String, int[]>();
         for (ItemStack input : candidate.inputs()) {
             String id = input.getItem().builtInRegistryHolder().key().location().toString();
-            counts.merge(id, 1, Integer::sum);
+            counts.computeIfAbsent(id, k -> new int[2])[0]++;
         }
         var sb = new StringBuilder();
         for (var entry : counts.entrySet()) {
             if (!sb.isEmpty()) {
                 sb.append(',');
             }
-            sb.append(entry.getKey()).append('*').append(entry.getValue());
+            sb.append(entry.getKey()).append('*').append(entry.getValue()[0])
+              .append('*').append(candidate.substitutableIds().contains(entry.getKey()) ? 1 : 0);
         }
         return sb.toString();
     }
 
     private static Candidate toCandidate(RecipeHolder<?> holder, ItemStack output, List<Ingredient> ingredients) {
         List<ItemStack> inputs = new ArrayList<>();
+        var substitutable = new java.util.HashSet<String>();
         for (Ingredient ingredient : ingredients) {
             if (ingredient.isEmpty()) {
                 continue;
@@ -234,9 +236,13 @@ public final class RecipeTreeResolver {
             ItemStack[] stacks = ingredient.getItems();
             if (stacks.length > 0) {
                 inputs.add(stacks[0]);
+                if (stacks.length > 1) {
+                    // 矿辞/标签类材料：多选项，编码时默认允许替换
+                    substitutable.add(stacks[0].getItem().builtInRegistryHolder().key().location().toString());
+                }
             }
         }
-        return new Candidate(holder.id(), output, inputs, modAffinityScore(output, inputs), holder);
+        return new Candidate(holder.id(), output, inputs, modAffinityScore(output, inputs), holder, substitutable);
     }
 
     /** 该物品的命名空间是否在被屏蔽模组列表中 */
