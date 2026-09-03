@@ -29,7 +29,7 @@ public class AE2Intelligence {
     }
 
     private void addCreative(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.COMPONENTS) {
+        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
             event.accept(NEURAL_PROCESSOR);
         }
     }

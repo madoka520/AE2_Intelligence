@@ -40,7 +40,7 @@ export JAVA_HOME="D:/apps/sdks/java/openjdk-21.0.2"
 ./gradlew build       # 构建发布用 jar，产物在 build/libs/
 ```
 
-验证成功的标志：进入创造模式物品栏 →「物品」分类页，能找到「神经处理器」；
+验证成功的标志：进入创造模式物品栏 →「原材料」分类页，能找到「神经处理器」；
 游戏内 Mod 列表里能看到 AE2 Intelligence 和 AE2。
 
 ## 依赖机制说明
