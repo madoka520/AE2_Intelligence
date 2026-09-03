@@ -3,8 +3,8 @@
   "includes": ["terminals/terminal.json"],
   "terminalStyle": {
     "bottom": {
-      "texture": "guis/crafting.png",
-      "srcRect": [0, 71, 195, 180]
+      "texture": "guis/smart_tree_bottom.png",
+      "srcRect": [0, 0, 195, 180]
     }
   }
 }
