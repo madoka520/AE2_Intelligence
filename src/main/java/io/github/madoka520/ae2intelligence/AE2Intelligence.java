@@ -27,9 +27,9 @@ public class AE2Intelligence {
     public static final DeferredItem<Item> NEURAL_PROCESSOR =
             ITEMS.registerSimpleItem("neural_processor", new Item.Properties());
 
-    // 智能样板终端：功能待定，先注册物品本体
-    public static final DeferredItem<Item> SMART_PATTERN_TERMINAL =
-            ITEMS.registerSimpleItem("smart_pattern_terminal", new Item.Properties());
+    // 智能样板编码终端：功能待定，先注册物品本体
+    public static final DeferredItem<Item> SMART_PATTERN_ENCODING_TERMINAL =
+            ITEMS.registerSimpleItem("smart_pattern_encoding_terminal", new Item.Properties());
 
     // 本模组专属的创造物品栏：以后新增物品都在 displayItems 里登记一行
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN_TAB =
@@ -39,7 +39,7 @@ public class AE2Intelligence {
                     .withSearchBar()
                     .displayItems((parameters, output) -> {
                         output.accept(NEURAL_PROCESSOR.get());
-                        output.accept(SMART_PATTERN_TERMINAL.get());
+                        output.accept(SMART_PATTERN_ENCODING_TERMINAL.get());
                     })
                     .build());
 
