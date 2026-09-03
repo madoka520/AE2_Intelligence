@@ -53,6 +53,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private final List<Row> rows = new ArrayList<>();
     private final List<ItemStack> storageItems = new ArrayList<>();
     private final List<String> bannedMods = new ArrayList<>();
+    /** 已收起子树的节点（物品 id），纯客户端显示状态 */
+    private final java.util.Set<String> collapsed = new java.util.HashSet<>();
 
     @Nullable
     private TextBoxComponent searchBox;
@@ -246,12 +248,28 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                     Component.literal("（空）点击上方物品设为目标").withStyle(ChatFormatting.GRAY)));
             return;
         }
+        int suppressDepth = -1;
         for (Row row : this.rows) {
+            if (suppressDepth >= 0) {
+                if (row.depth > suppressDepth) {
+                    continue; // 收起节点的子孙，跳过
+                }
+                suppressDepth = -1;
+            }
             var line = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(4);
             line.margins(Insets.left(Math.min(row.depth, 6) * 10));
             line.child(slotItem(row.stack, null));
             var name = row.stack.getHoverName().copy();
-            if (row.blacklisted) {
+            String rowItemId = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).toString();
+            boolean hasChildren = false;
+            for (int i2 = this.rows.indexOf(row) + 1; i2 < this.rows.size() && this.rows.get(i2).depth > row.depth; i2++) {
+                hasChildren = true;
+                break;
+            }
+            if (hasChildren && this.collapsed.contains(rowItemId)) {
+                name.append(Component.literal(" [+]").withStyle(ChatFormatting.YELLOW));
+                suppressDepth = row.depth;
+            } else if (row.blacklisted) {
                 name.append(Component.literal(" [黑名单]").withStyle(ChatFormatting.DARK_RED));
             } else if (row.truncated) {
                 name.append(Component.literal(" [截断]").withStyle(ChatFormatting.GOLD));
@@ -301,15 +319,24 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             String itemId = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).toString();
             line.mouseDown().subscribe((x, y, button) -> {
                 String namespace = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).getNamespace();
-                if (button == 1 && net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
+                boolean shift = net.minecraft.client.gui.screens.Screen.hasShiftDown();
+                if (button == 1 && shift) {
                     // Shift+右键：屏蔽/解除整个模组（写入配置文件）
                     PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleModBan(this.pos, this.side, namespace));
                 } else if (button == 1) {
-                    // 右键：加入/移出物品黑名单
+                    // 右键：切换截断
+                    PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.pos, this.side, itemId));
+                } else if (shift) {
+                    // Shift+左键：加入/移出物品黑名单
                     PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
                 } else {
-                    // 左键：切换截断
-                    PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.pos, this.side, itemId));
+                    // 左键：收起/展开子树
+                    if (this.collapsed.contains(rowItemId)) {
+                        this.collapsed.remove(rowItemId);
+                    } else {
+                        this.collapsed.add(rowItemId);
+                    }
+                    this.rebuildTree();
                 }
                 return true;
             });
