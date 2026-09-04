@@ -40,14 +40,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     private static final String TAG_TARGET = "smart_target";
     private static final String TAG_TRUNCATIONS = "smart_truncations";
     private static final String TAG_BLACKLIST = "smart_blacklist";
-    private static final String TAG_RECIPE_CHOICES = "smart_recipe_choices";
     private static final String TAG_BANNED_MODS = "smart_banned_mods"; // 兼容旧存档，读入后并入配置
 
     private Item target = null;
     private final Set<Item> truncations = new HashSet<>();
     private final Set<Item> blacklist = new HashSet<>();
-    /** 物品 → 玩家指定的配方 id */
-    private final java.util.Map<String, String> recipeChoices = new java.util.HashMap<>();
     private final Set<String> bannedMods = new HashSet<>();
 
     public PartSmartPatternEncodingTerminal(IPartItem<?> partItem) {
@@ -83,11 +80,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         for (int i = 0; i < bList.size(); i++) {
             this.blacklist.add(BuiltInRegistries.ITEM.get(ResourceLocation.parse(bList.getString(i))));
         }
-        this.recipeChoices.clear();
-        CompoundTag choices = data.getCompound(TAG_RECIPE_CHOICES);
-        for (String key : choices.getAllKeys()) {
-            this.recipeChoices.put(key, choices.getString(key));
-        }
         // 旧 NBT 中的模组屏蔽并入全局配置（单一数据源）
         ListTag mList = data.getList(TAG_BANNED_MODS, Tag.TAG_STRING);
         if (mList.size() > 0) {
@@ -118,11 +110,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             bList.add(StringTag.valueOf(BuiltInRegistries.ITEM.getKey(item).toString()));
         }
         data.put(TAG_BLACKLIST, bList);
-        CompoundTag choices = new CompoundTag();
-        for (var entry : this.recipeChoices.entrySet()) {
-            choices.putString(entry.getKey(), entry.getValue());
-        }
-        data.put(TAG_RECIPE_CHOICES, choices);
     }
 
     public Item getTarget() {
@@ -153,42 +140,20 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             }
         }
 
-        var alts = new java.util.HashMap<String, java.util.List<RecipeTreeResolver.AltInfo>>();
         RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(recipes, registryAccess, this.target,
-                this.truncations, effectiveItems, effectiveMods, this.recipeChoices, alts);
-
-        // 每个物品实际生效的配方（作为配方切换的"当前项"基准）
-        var actualRecipe = new java.util.HashMap<String, String>();
-        collectActualRecipes(root, actualRecipe);
+                this.truncations, effectiveItems, effectiveMods);
 
         StringBuilder sb = new StringBuilder();
-        for (var entry : alts.entrySet()) {
-            String current = actualRecipe.getOrDefault(entry.getKey(),
-                    this.recipeChoices.getOrDefault(entry.getKey(), ""));
-            sb.append("#alt;").append(entry.getKey()).append(';').append(current).append('\n');
-            for (RecipeTreeResolver.AltInfo alt : entry.getValue()) {
-                sb.append("#opt;").append(entry.getKey()).append(';').append(alt.recipeId()).append(';')
-                        .append(alt.outputCount()).append(';').append(alt.inputsSummary()).append('\n');
-            }
-        }
         append(sb, root, 0);
         return sb.toString();
-    }
-
-    private static void collectActualRecipes(RecipeTreeResolver.Node node, java.util.Map<String, String> out) {
-        if (node.recipeId != null) {
-            out.putIfAbsent(BuiltInRegistries.ITEM.getKey(node.output.getItem()).toString(),
-                    node.recipeId.toString());
-        }
-        for (RecipeTreeResolver.Node child : node.children) {
-            collectActualRecipes(child, out);
-        }
     }
 
     private static void append(StringBuilder sb, RecipeTreeResolver.Node node, int depth) {
         sb.append(depth)
                 .append(';')
                 .append(BuiltInRegistries.ITEM.getKey(node.output.getItem()))
+                .append(';')
+                .append(node.branchRecipe == null ? "-" : node.branchRecipe)
                 .append(';')
                 .append(node.recipeId == null ? "-" : node.recipeId)
                 .append(';')
@@ -282,19 +247,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.TreeData(part.serializeTree()));
     }
 
-    public static void handleSelectRecipe(ServerPlayer player, SmartTreeNetwork.SelectRecipe payload) {
-        var part = locate(player, payload.pos(), payload.side());
-        if (part == null) {
-            return;
-        }
-        if (payload.recipeId().isEmpty()) {
-            part.recipeChoices.remove(payload.itemId());
-        } else {
-            part.recipeChoices.put(payload.itemId(), payload.recipeId());
-        }
-        part.getHost().markForSave();
-        PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.TreeData(part.serializeTree()));
-    }
 
     private static PartSmartPatternEncodingTerminal locate(ServerPlayer player, BlockPos pos, Direction side) {
         if (player.level().getBlockEntity(pos) instanceof CableBusBlockEntity bus) {

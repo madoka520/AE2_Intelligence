@@ -22,40 +22,37 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.regex.Pattern;
 import java.util.List;
 
 /**
- * 智能合成树界面（阶段 B v9：owo-lib，自适应高度 + 完整物品栏格）。
+ * 智能合成树界面。
  * <p>
- * 全部内容放在一个外层滚动容器中（高度随窗口 GUI 尺寸自适应，任何缩放都不会超出屏幕）：
- * 搜索框 + 网络物品网格 + 合成树 + 玩家物品栏（36 格含空格底，点击设为目标）。
- * 背包变化经渲染帧签名检测自动刷新。
+ * 树形：多配方物品的每条配方是一条分支，全部同时展开。
+ * 树区交互（滚轮缩放、拖拽平移、右键截断、Shift+左键拉黑）由本屏幕
+ * 以全屏坐标直接路由到 TreeGraphComponent，不依赖 UI 框架的事件派发。
  */
 public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
-    private record Row(int depth, ItemStack stack, @Nullable ResourceLocation recipeId, boolean truncated,
-                       boolean cycle, int bytes, String inputsSummary, boolean blacklisted) {
+    private record Row(int depth, ItemStack stack, @Nullable ResourceLocation branchRecipe,
+                      @Nullable ResourceLocation recipeId, boolean truncated, boolean cycle,
+                      int bytes, String inputsSummary, boolean blacklisted) {
     }
 
     private static final Color FLUIX = Color.ofRgb(0xE2A3E3);
     private static final Color DIM = Color.ofRgb(0x9E9E9E);
     private static final Color SLOT_BG = Color.ofRgb(0x37373B);
-    private static final int CONTENT_W = 180;
+    private static final int CONTENT_W = 236;
 
     private final BlockPos pos;
     private final Direction side;
 
     private final List<Row> rows = new ArrayList<>();
-    /** 多配方物品的候选清单：itemId → 候选（recipeId、产物数、材料汇总） */
-    private final java.util.Map<String, List<String[]>> recipeAlts = new java.util.HashMap<>();
-    /** 玩家当前指定：itemId → recipeId（空串表示自动） */
-    private final java.util.Map<String, String> recipeCurrent = new java.util.HashMap<>();
     private final List<ItemStack> storageItems = new ArrayList<>();
 
     @Nullable
@@ -69,8 +66,12 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     @Nullable
     private ItemComponent targetItem;
     private String lastInvSignature = "";
-    private io.wispforest.owo.ui.component.LabelComponent treeSummaryLabel;
+    private LabelComponent treeSummaryLabel;
     private int treeViewportH = 100;
+    @Nullable
+    private TreeGraphComponent graph;
+    private boolean dragging = false;
+    private double lastDragX, lastDragY;
 
     public SmartTreeScreen(SmartTreeNetwork.OpenScreen payload) {
         super(Component.translatable("gui.ae2intelligence.smart_tree"));
@@ -98,43 +99,22 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     public void onTreeData(SmartTreeNetwork.TreeData payload) {
         this.rows.clear();
-        this.recipeAlts.clear();
-        this.recipeCurrent.clear();
         for (String line : payload.data().split("\n")) {
-            if (line.startsWith("#alt;")) {
-                // 多配方物品：#alt;<itemId>;<当前生效配方Id>
-                String[] header = line.split(";");
-                if (header.length >= 3) {
-                    this.recipeCurrent.put(header[1], header[2]);
-                    this.recipeAlts.computeIfAbsent(header[1], k -> new ArrayList<>());
-                }
-                continue;
-            }
-            if (line.startsWith("#opt;")) {
-                // 候选配方：#opt;<itemId>;<配方Id>;<产物数>;<材料汇总>
-                String[] opt = line.split(";", 5);
-                if (opt.length >= 5) {
-                    this.recipeAlts.computeIfAbsent(opt[1], k -> new ArrayList<>())
-                            .add(new String[]{opt[2], opt[3], opt[4]});
-                }
-                continue;
-            }
             if (line.isBlank()) {
                 continue;
             }
             try {
                 String[] parts = line.split(";");
-                if (parts.length < 4) {
+                if (parts.length < 9) {
                     continue;
                 }
                 var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(parts[1]));
-                ResourceLocation recipeId = parts[2].equals("-") ? null : ResourceLocation.parse(parts[2]);
-                boolean cycle = parts.length >= 5 && parts[4].equals("1");
-                int bytes = parts.length >= 6 ? Integer.parseInt(parts[5]) : 0;
-                String inputs = parts.length >= 7 && !parts[6].equals("-") ? parts[6] : "";
-                boolean blacklisted = parts.length >= 8 && parts[7].equals("1");
-                this.rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), recipeId, parts[3].equals("1"),
-                        cycle, bytes, inputs, blacklisted));
+                ResourceLocation branch = parts[2].equals("-") ? null : ResourceLocation.parse(parts[2]);
+                ResourceLocation own = parts[3].equals("-") ? null : ResourceLocation.parse(parts[3]);
+                int bytes = Integer.parseInt(parts[6]);
+                String inputs = parts[7].equals("-") ? "" : parts[7];
+                this.rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), branch, own,
+                        parts[4].equals("1"), parts[5].equals("1"), bytes, inputs, parts[8].equals("1")));
             } catch (Exception e) {
                 AE2Intelligence.LOGGER.warn("树数据行解析失败: {}", line, e);
             }
@@ -153,11 +133,9 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     protected void build(FlowLayout root) {
         int guiHeight = Minecraft.getInstance().getWindow().getGuiScaledHeight();
 
-        // 整体水平居中、垂直居中；面板总高贴合屏幕（任何缩放不超屏）
         root.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
         root.verticalAlignment(io.wispforest.owo.ui.core.VerticalAlignment.CENTER);
 
-        // 固定区块的高度预算（标题 12 + 搜索 20 + 三个分区标签 ~36 + 网格 54 + 物品栏 ~84 + 间距 12）
         int fixedBudget = 218;
         int treeH = Math.max(36, guiHeight - 10 - fixedBudget);
         this.treeViewportH = treeH;
@@ -168,7 +146,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         panel.surface(Surface.DARK_PANEL);
         panel.padding(Insets.of(5));
 
-        // ── 顶部固定：标题 + 搜索行 ──
         panel.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE)).color(FLUIX));
         var topRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(6);
         this.searchBox = Components.textBox(Sizing.fixed(150));
@@ -178,21 +155,14 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         topRow.child(this.targetItem);
         panel.child(topRow);
 
-        // ── 中部滚动区 1：网络物品网格 ──
         panel.child(sectionLabel("网络物品（点击设为目标）"));
-        this.storageFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
+        this.storageFlow = Containers.verticalFlow(Sizing.fixed(CONTENT_W), Sizing.content());
         panel.child(Containers.verticalScroll(Sizing.fixed(CONTENT_W + 2), Sizing.fixed(54), this.storageFlow));
 
-        // ── 中部滚动区 2：合成树（吃掉剩余高度，只有它随窗口伸缩）──
-        this.treeSummaryLabel = Components.label(Component.literal("合成树（点击节点切换截断）")
-                .withStyle(ChatFormatting.GRAY));
-        this.treeSummaryLabel.color(DIM);
-        this.treeSummaryLabel.margins(Insets.top(4));
-        panel.child(this.treeSummaryLabel);
-        this.treeFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
-        panel.child(Containers.verticalScroll(Sizing.fixed(CONTENT_W + 2), Sizing.fixed(treeH), this.treeFlow));
+        panel.child(sectionLabel("合成树（多配方全部分支展开）"));
+        this.treeFlow = Containers.verticalFlow(Sizing.fixed(CONTENT_W + 2), Sizing.fixed(treeH));
+        panel.child(this.treeFlow);
 
-        // ── 底部固定：玩家物品栏（永远可见）──
         panel.child(sectionLabel("物品栏（点击设为目标）"));
         this.playerInvFlow = Containers.verticalFlow(Sizing.fixed(CONTENT_W), Sizing.content());
         panel.child(this.playerInvFlow);
@@ -207,14 +177,13 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         }
     }
 
-    private static io.wispforest.owo.ui.core.Component sectionLabel(String text) {
+    private static LabelComponent sectionLabel(String text) {
         var label = Components.label(Component.literal(text).withStyle(ChatFormatting.GRAY));
         label.color(DIM);
         label.margins(Insets.top(4));
         return label;
     }
 
-    /** 带格子底色的物品格：空则只画底，非空可点击（点击设为目标） */
     private ItemComponent slotItem(ItemStack stack, @Nullable String itemId) {
         var comp = Components.item(stack);
         comp.sizing(Sizing.fixed(18), Sizing.fixed(18));
@@ -268,41 +237,17 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         if (this.rows.isEmpty()) {
             this.treeFlow.child(Components.label(
                     Component.literal("（空）点击上方物品设为目标").withStyle(ChatFormatting.GRAY)));
+            this.graph = null;
             return;
         }
 
         var entries = new ArrayList<TreeGraphComponent.Entry>();
         for (Row row : this.rows) {
-            entries.add(new TreeGraphComponent.Entry(row.depth(), row.stack(), row.recipeId(), row.truncated(),
-                    row.cycle(), row.blacklisted(), row.bytes(), row.inputsSummary()));
+            entries.add(new TreeGraphComponent.Entry(row.depth(), row.stack(), row.branchRecipe(), row.recipeId(),
+                    row.truncated(), row.cycle(), row.blacklisted(), row.bytes(), row.inputsSummary()));
         }
-        var graph = new TreeGraphComponent(entries, CONTENT_W, this.treeViewportH,
-                this.recipeAlts, this.recipeCurrent, (entry, button, shift) -> {
-            String itemId = BuiltInRegistries.ITEM.getKey(entry.stack().getItem()).toString();
-            if (button == 1) {
-                // 右键：切换截断
-                PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.pos, this.side, itemId));
-            } else if (shift) {
-                // Shift+左键：加入/移出物品黑名单
-                PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
-            } else {
-                // 左键：多配方物品循环切换配方（单配方无操作）
-                var alts = this.recipeAlts.get(itemId);
-                if (alts != null && alts.size() > 1) {
-                    String current = this.recipeCurrent.getOrDefault(itemId, "");
-                    int idx = -1;
-                    for (int i = 0; i < alts.size(); i++) {
-                        if (alts.get(i)[0].equals(current)) {
-                            idx = i;
-                            break;
-                        }
-                    }
-                    String next = alts.get((idx + 1) % alts.size())[0];
-                    PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(this.pos, this.side, itemId, next));
-                }
-            }
-        });
-        this.treeFlow.child(graph);
+        this.graph = new TreeGraphComponent(entries, CONTENT_W + 2, this.treeViewportH);
+        this.treeFlow.child(this.graph);
 
         if (this.treeSummaryLabel != null) {
             int patterns = 0;
@@ -314,7 +259,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 }
             }
             this.treeSummaryLabel.text(Component.literal(
-                    "合成树 · " + patterns + " 配方 · " + totalBytes + "B（左键换配方 右键截断 Shift+左键拉黑 滚轮缩放）")
+                    "合成树 · " + patterns + " 配方 · " + totalBytes + "B（右键截断 Shift+左键拉黑 滚轮缩放 拖拽平移）")
                     .withStyle(ChatFormatting.GRAY));
         }
     }
@@ -336,7 +281,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             }
             ItemStack stack = inv.getItem(i);
             if (stack.isEmpty()) {
-                // 空格：只画格子底
                 var box = Components.box(Sizing.fixed(18), Sizing.fixed(18));
                 box.color(SLOT_BG);
                 row.child(box);
@@ -370,11 +314,62 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         }
     }
 
+    // ---------- 输入：屏幕层直接路由到树画布 ----------
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (this.graph != null && this.graph.isInsideView(mouseX, mouseY)) {
+            var hit = this.graph.hitGlobal(mouseX, mouseY);
+            if (hit != null) {
+                String itemId = BuiltInRegistries.ITEM.getKey(hit.stack().getItem()).toString();
+                if (button == 1) {
+                    // 右键：截断
+                    PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.pos, this.side, itemId));
+                } else if (net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
+                    // Shift+左键：拉黑
+                    PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
+                }
+                return true;
+            }
+            // 空白处：接管拖拽平移
+            this.dragging = true;
+            this.lastDragX = mouseX;
+            this.lastDragY = mouseY;
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.dragging && this.graph != null) {
+            this.graph.panBy(mouseX - this.lastDragX, mouseY - this.lastDragY);
+            this.lastDragX = mouseX;
+            this.lastDragY = mouseY;
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        this.dragging = false;
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (this.graph != null && this.graph.isInsideView(mouseX, mouseY)) {
+            this.graph.zoomBy(scrollY);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
     // ---------- 按键 ----------
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // E 键关闭（输入框聚焦时除外）
         if (keyCode == 69 && !(this.getFocused() instanceof EditBox)) {
             this.onClose();
             return true;
