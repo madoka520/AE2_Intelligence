@@ -23,7 +23,8 @@ public class TreeGraphComponent extends BaseComponent {
 
     public record Entry(int depth, ItemStack stack,
                         @Nullable ResourceLocation branchRecipe, @Nullable ResourceLocation recipeId,
-                        boolean truncated, boolean cycle, boolean blacklisted, int bytes, String inputsSummary) {
+                        boolean truncated, boolean cycle, boolean blacklisted, int bytes, String inputsSummary,
+                        int amount) {
     }
 
     private static final int NODE = 16;
@@ -267,24 +268,43 @@ public class TreeGraphComponent extends BaseComponent {
         context.renderItem(node.entry.stack(), 0, 0);
         pose.popPose();
 
-        int badge = 0;
+        // 状态色
+        int status = 0xFF8B8B8B; // 原料：灰
         if (node.entry.truncated()) {
-            badge = 0xFFE5B54B;
+            status = 0xFFE5B54B;   // 截断：金
         } else if (node.entry.blacklisted()) {
-            badge = 0xFFAA0000;
+            status = 0xFFAA0000;   // 黑名单：深红
         } else if (node.entry.cycle()) {
-            badge = 0xFF5555FF;
-        } else if (node.entry.recipeId() == null) {
-            badge = 0xFF8B8B8B;
+            status = 0xFF5555FF;   // 环：蓝
+        } else if (node.entry.recipeId() != null) {
+            status = 0xFF45D6E0;   // 正常配方节点：青
         }
-        if (badge != 0) {
-            int b = Math.max(3, (int) (4 * this.zoom));
-            context.fill(px + NODE - b, py, px + NODE, py + b, badge);
+        // 状态色方框包裹（半透明底 + 亮描边）
+        int size = (int) (NODE * this.zoom);
+        context.fill(px - 1, py - 1, px + size + 1, py + size + 1, (status & 0x00FFFFFF) | 0x30000000);
+        // 四边描边
+        context.fill(px - 1, py - 1, px + size + 1, py, status);
+        context.fill(px - 1, py + size, px + size + 1, py + size + 1, status);
+        context.fill(px - 1, py, px, py + size, status);
+        context.fill(px + size, py, px + size + 1, py + size, status);
+
+        // 右下角数量（产物数量）
+        if (node.entry.amount() > 1) {
+            var font = net.minecraft.client.Minecraft.getInstance().font;
+            String text = String.valueOf(node.entry.amount());
+            float scale = (float) (0.9 * this.zoom);
+            int tw = font.width(text);
+            int tx = px + size - (int) (tw * scale);
+            int ty = py + size - (int) (9 * scale);
+            pose.pushPose();
+            pose.translate(tx, ty, 0);
+            pose.scale(scale, scale, 1);
+            context.drawString(font, text, 0, 0, 0xFFFFFF, true);
+            pose.popPose();
         }
 
-        int size = (int) (NODE * this.zoom);
         if (mouseX >= px && mouseX < px + size && mouseY >= py && mouseY < py + size) {
-            context.fill(px - 1, py - 1, px + size + 1, py + size + 1, 0x405A479E);
+            context.fill(px - 2, py - 2, px + size + 2, py + size + 2, 0x405A479E);
             this.hovered = node.entry;
         }
     }

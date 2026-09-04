@@ -41,7 +41,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     private record Row(int depth, ItemStack stack, @Nullable ResourceLocation branchRecipe,
                       @Nullable ResourceLocation recipeId, boolean truncated, boolean cycle,
-                      int bytes, String inputsSummary, boolean blacklisted) {
+                      int bytes, String inputsSummary, boolean blacklisted, int amount) {
     }
 
     private static final Color FLUIX = Color.ofRgb(0xE2A3E3);
@@ -115,8 +115,9 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 ResourceLocation own = parts[3].equals("-") ? null : ResourceLocation.parse(parts[3]);
                 int bytes = Integer.parseInt(parts[6]);
                 String inputs = parts[7].equals("-") ? "" : parts[7];
+                int amount = parts.length >= 10 ? Integer.parseInt(parts[9]) : 1;
                 this.rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), branch, own,
-                        parts[4].equals("1"), parts[5].equals("1"), bytes, inputs, parts[8].equals("1")));
+                        parts[4].equals("1"), parts[5].equals("1"), bytes, inputs, parts[8].equals("1"), amount));
             } catch (Exception e) {
                 AE2Intelligence.LOGGER.warn("树数据行解析失败: {}", line, e);
             }
@@ -262,7 +263,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         var entries = new ArrayList<TreeGraphComponent.Entry>();
         for (Row row : this.rows) {
             entries.add(new TreeGraphComponent.Entry(row.depth(), row.stack(), row.branchRecipe(), row.recipeId(),
-                    row.truncated(), row.cycle(), row.blacklisted(), row.bytes(), row.inputsSummary()));
+                    row.truncated(), row.cycle(), row.blacklisted(), row.bytes(), row.inputsSummary(), row.amount()));
         }
         this.graph = new TreeGraphComponent(entries, this.contentW + 2, this.treeViewportH);
         this.treeFlow.child(this.graph);
