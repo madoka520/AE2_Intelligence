@@ -135,8 +135,8 @@ public class TreeGraphComponent extends BaseComponent {
             node.x -= minLeft;
             node.y -= minTop;
         }
-        this.graphWidth = (int) Math.max(maxRight - minLeft + 10, viewWidth);
-        this.graphHeight = (int) Math.max(maxBottom - minTop + 6, 1);
+        this.graphWidth = (int) (maxRight - minLeft + 10);
+        this.graphHeight = (int) (maxBottom - minTop + 6);
 
         // 默认居中：根已在内容中心，再把内容中心对齐视口中心
         this.panX = (this.viewWidth - contentWidth()) / 2;
