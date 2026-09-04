@@ -69,6 +69,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private SlotComponent targetItem;
     private String lastInvSignature = "";
     private int treeViewportH = 100;
+    private LabelComponent planSummaryLabel;
     @Nullable
     private TreeGraphComponent graph;
     private boolean dragging = false;
@@ -176,6 +177,11 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.treeFlow = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         panel.child(this.treeFlow);
 
+        // 合成计划摘要（字节 + 材料需求，AE2 下单确认风格）
+        this.planSummaryLabel = Components.label(Component.empty());
+        this.planSummaryLabel.margins(Insets.top(4));
+        panel.child(this.planSummaryLabel);
+
         var invSection = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
         this.playerInvFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
         invSection.child(this.playerInvFlow);
@@ -266,6 +272,51 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         }
         this.graph = new TreeGraphComponent(entries, this.contentW + 2, this.treeViewportH);
         this.treeFlow.child(this.graph);
+
+        // 合成计划摘要（AE2 下单确认风格）：字节 + 材料需求
+        if (this.planSummaryLabel != null) {
+            long totalBytes = 0;
+            var materials = new java.util.LinkedHashMap<String, Integer>();
+            for (Row row : this.rows) {
+                if (row.recipeId() != null && !row.truncated()) {
+                    totalBytes += row.bytes();
+                }
+                // 原料节点（无配方、未截断、未拉黑）汇总材料需求
+                if (row.recipeId() == null && !row.truncated() && !row.blacklisted() && !row.cycle
+                        && row.amount() > 0) {
+                    String id = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).toString();
+                    materials.merge(id, row.amount(), Integer::sum);
+                }
+            }
+            var text = new StringBuilder();
+            if (totalBytes > 0) {
+                text.append("§7字节: §f").append(java.text.NumberFormat.getInstance().format(totalBytes));
+            }
+            if (!materials.isEmpty()) {
+                if (text.length() > 0) {
+                    text.append("  §8|  ");
+                }
+                text.append("§7材料: ");
+                var parts = new ArrayList<String>();
+                for (var entry : materials.entrySet()) {
+                    var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(entry.getKey()));
+                    parts.add("§f" + new ItemStack(item).getHoverName().getString() + "§7×§a" + entry.getValue());
+                }
+                // 截断到面板宽度
+                String full = String.join("§7, ", parts);
+                var font = Minecraft.getInstance().font;
+                String trimmed = font.plainSubstrByWidth(full.replaceAll("§.", ""), this.contentW - 20);
+                if (trimmed.length() < full.replaceAll("§.", "").length()) {
+                    trimmed += "…";
+                }
+                text.append(full);
+            }
+            if (text.length() > 0) {
+                this.planSummaryLabel.text(Component.literal(text.toString()));
+            } else {
+                this.planSummaryLabel.text(Component.empty());
+            }
+        }
     }
 
     private void rebuildPlayerInv() {
