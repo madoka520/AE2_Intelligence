@@ -86,6 +86,10 @@ dependencies {
     compileOnly "maven.modrinth:owo-lib:${owo_version}"
     localRuntime "maven.modrinth:owo-lib:${owo_version}"
 
+    // ModernUI (MUI)：真·圆角/描边渲染（强依赖，界面皮肤基于 ExtendedGuiGraphics）
+    compileOnly "maven.modrinth:modern-ui:${mui_version}"
+    localRuntime "maven.modrinth:modern-ui:${mui_version}"
+
     // ---- 联调测试用的第三方模组（只进开发运行时，不进发布产物）----
     // Modrinth maven 坐标格式：maven.modrinth:<项目slug>:<版本号>
     // Mekanism：大型科技模组，测试 AE2 附属与它的兼容性
