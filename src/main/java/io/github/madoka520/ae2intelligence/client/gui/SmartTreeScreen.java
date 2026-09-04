@@ -47,7 +47,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private static final Color FLUIX = Color.ofRgb(0xE2A3E3);
     private static final Color DIM = Color.ofRgb(0x9E9E9E);
     private static final Color SLOT_BG = Color.ofRgb(0x37373B);
-    private static final int CONTENT_W = 236;
+    private static final int CONTENT_W = 280;
 
     private final BlockPos pos;
     private final Direction side;
@@ -157,6 +157,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
         panel.child(sectionLabel("网络物品（点击设为目标）"));
         this.storageFlow = Containers.verticalFlow(Sizing.fixed(CONTENT_W), Sizing.content());
+        this.storageFlow.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
         panel.child(Containers.verticalScroll(Sizing.fixed(CONTENT_W + 2), Sizing.fixed(54), this.storageFlow));
 
         panel.child(sectionLabel("合成树（多配方全部分支展开）"));
@@ -165,6 +166,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
         panel.child(sectionLabel("物品栏（点击设为目标）"));
         this.playerInvFlow = Containers.verticalFlow(Sizing.fixed(CONTENT_W), Sizing.content());
+        this.playerInvFlow.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
         panel.child(this.playerInvFlow);
 
         root.child(panel);
