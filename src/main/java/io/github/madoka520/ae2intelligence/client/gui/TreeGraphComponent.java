@@ -211,10 +211,18 @@ public class TreeGraphComponent extends BaseComponent {
         this.panY += (int) deltaY;
     }
 
-    /** 缩放（滚轮增量），仅本区域生效 */
+    /** 缩放以视口中心为锚点 */
     public void zoomBy(double scrollDelta) {
-        double next = this.zoom * (scrollDelta > 0 ? 1.1 : 0.9);
-        this.zoom = Math.max(0.5, Math.min(2.5, next));
+        double oldZoom = this.zoom;
+        this.zoom = Math.max(0.5, Math.min(2.5, this.zoom * (scrollDelta > 0 ? 1.1 : 0.9)));
+        if (this.zoom == oldZoom) {
+            return;
+        }
+        // 保持视口中心对应的内容点不动
+        double centerContentX = (this.viewWidth / 2.0 - this.panX) / oldZoom;
+        double centerContentY = (this.viewHeight / 2.0 - this.panY) / oldZoom;
+        this.panX = (int) (this.viewWidth / 2.0 - centerContentX * this.zoom);
+        this.panY = (int) (this.viewHeight / 2.0 - centerContentY * this.zoom);
     }
 
     @Nullable

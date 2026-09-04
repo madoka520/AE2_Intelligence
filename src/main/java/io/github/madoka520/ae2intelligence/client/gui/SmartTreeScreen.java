@@ -99,6 +99,29 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.storageItems.clear();
         this.storageItems.addAll(payload.stacks());
         this.rebuildGrid();
+        this.updateBlankPatternSlot();
+    }
+
+    /** 空白样板格：从 ME 网络查 ae2:blank_pattern 的存量并显示 */
+    private void updateBlankPatternSlot() {
+        if (this.blankPatternSlot == null) {
+            return;
+        }
+        var pattern = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:blank_pattern")));
+        int available = 0;
+        for (ItemStack stack : this.storageItems) {
+            if (stack.is(pattern.getItem())) {
+                available = stack.getCount();
+                break;
+            }
+        }
+        if (available > 0) {
+            var display = pattern.copy();
+            display.setCount(available);
+            this.blankPatternSlot.stack(display);
+        } else {
+            this.blankPatternSlot.stack(pattern); // 显示样板图标但数量为 1（不显示数字）
+        }
     }
 
     public void onTreeData(SmartTreeNetwork.TreeData payload) {
