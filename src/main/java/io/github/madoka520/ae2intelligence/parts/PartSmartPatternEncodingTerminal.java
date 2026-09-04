@@ -167,7 +167,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
                 .append(';')
                 .append(node.blacklisted ? 1 : 0)
                 .append(';')
-                .append(node.output.getCount())
+                .append(node.amount)
                 .append('\n');
         for (RecipeTreeResolver.Node child : node.children) {
             append(sb, child, depth + 1);

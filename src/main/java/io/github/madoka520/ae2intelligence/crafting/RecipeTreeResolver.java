@@ -38,6 +38,8 @@ public final class RecipeTreeResolver {
         public final ResourceLocation recipeId;
         /** 本节点挂在父物品的哪条配方分支下 */
         public final ResourceLocation branchRecipe;
+        /** 父配方消耗本物品的数量（如工作台用 4 块木板 → 木板节点 amount=4；根节点=1） */
+        public final int amount;
         public final boolean truncated;
         public final boolean cycle;
         public final boolean blacklisted;
@@ -45,11 +47,12 @@ public final class RecipeTreeResolver {
         public final String inputsSummary;
         public final List<Node> children = new ArrayList<>();
 
-        Node(ItemStack output, ResourceLocation recipeId, ResourceLocation branchRecipe,
+        Node(ItemStack output, ResourceLocation recipeId, ResourceLocation branchRecipe, int amount,
              boolean truncated, boolean cycle, boolean blacklisted, int bytes, String inputsSummary) {
             this.output = output;
             this.recipeId = recipeId;
             this.branchRecipe = branchRecipe;
+            this.amount = amount;
             this.truncated = truncated;
             this.cycle = cycle;
             this.blacklisted = blacklisted;
@@ -67,27 +70,28 @@ public final class RecipeTreeResolver {
                                Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods) {
         var resolver = new RecipeTreeResolver();
         return resolver.doResolve(recipes, registryAccess, target, truncations, blacklist, bannedMods,
-                null, new LinkedHashSet<>(), 0);
+                null, 1, new LinkedHashSet<>(), 0);
     }
 
     private Node doResolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                            Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
-                           ResourceLocation branchRecipe, LinkedHashSet<Item> visiting, int depth) {
+                           ResourceLocation branchRecipe, int amount,
+                           LinkedHashSet<Item> visiting, int depth) {
         ItemStack stack = new ItemStack(target);
         if (truncations.contains(target)) {
-            return leaf(stack, branchRecipe, true, false, false);
+            return leaf(stack, branchRecipe, amount, true, false, false);
         }
         if (visiting.contains(target)) {
-            return leaf(stack, branchRecipe, false, true, false);
+            return leaf(stack, branchRecipe, amount, false, true, false);
         }
         if (depth >= MAX_DEPTH || this.nodeCount >= NODE_BUDGET) {
-            return leaf(stack, branchRecipe, false, false, false);
+            return leaf(stack, branchRecipe, amount, false, false, false);
         }
 
         List<Candidate> eligible = eligibleCandidates(recipes, registryAccess, target, visiting, blacklist, bannedMods);
         if (eligible.isEmpty()) {
             boolean had = !listCandidates(recipes, registryAccess, target).isEmpty();
-            return leaf(stack, branchRecipe, false, had,
+            return leaf(stack, branchRecipe, amount, false, had,
                     blacklist.contains(target)
                             || bannedMods.contains(target.builtInRegistryHolder().key().location().getNamespace()));
         }
@@ -97,13 +101,13 @@ public final class RecipeTreeResolver {
         try {
             if (eligible.size() == 1) {
                 Candidate only = eligible.get(0);
-                Node node = new Node(stack, only.recipeId(), branchRecipe, false, false, false,
+                Node node = new Node(stack, only.recipeId(), branchRecipe, amount, false, false, false,
                         computeBytes(only), summarizeInputs(only));
                 appendInputs(node, recipes, registryAccess, only, truncations, blacklist, bannedMods, visiting, depth);
                 return node;
             }
             // 多配方：每条配方一条分支，全部展开
-            Node hub = new Node(stack, null, branchRecipe, false, false, false, 0, "");
+            Node hub = new Node(stack, null, branchRecipe, amount, false, false, false, 0, "");
             int branches = Math.min(eligible.size(), MAX_BRANCHES);
             for (int i = 0; i < branches; i++) {
                 appendInputs(hub, recipes, registryAccess, eligible.get(i), truncations, blacklist, bannedMods,
@@ -118,19 +122,23 @@ public final class RecipeTreeResolver {
     private void appendInputs(Node parent, RecipeManager recipes, RegistryAccess registryAccess,
                               Candidate recipe, Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
                               LinkedHashSet<Item> visiting, int depth) {
-        Set<Item> seen = new LinkedHashSet<>();
+        // 统计每种材料被几个合成格使用（=父配方消耗该物品的数量）
+        var counts = new java.util.LinkedHashMap<Item, Integer>();
         for (ItemStack input : recipe.inputs()) {
-            if (input.isEmpty() || !seen.add(input.getItem())) {
+            if (input.isEmpty()) {
                 continue;
             }
-            parent.children.add(doResolve(recipes, registryAccess, input.getItem(), truncations, blacklist,
-                    bannedMods, recipe.recipeId(), visiting, depth + 1));
+            counts.merge(input.getItem(), 1, Integer::sum);
+        }
+        for (var entry : counts.entrySet()) {
+            parent.children.add(doResolve(recipes, registryAccess, entry.getKey(), truncations, blacklist,
+                    bannedMods, recipe.recipeId(), entry.getValue(), visiting, depth + 1));
         }
     }
 
-    private static Node leaf(ItemStack stack, ResourceLocation branchRecipe, boolean truncated,
-                             boolean cycle, boolean blacklisted) {
-        return new Node(stack, null, branchRecipe, truncated, cycle, blacklisted, 0, "");
+    private static Node leaf(ItemStack stack, ResourceLocation branchRecipe, int amount,
+                             boolean truncated, boolean cycle, boolean blacklisted) {
+        return new Node(stack, null, branchRecipe, amount, truncated, cycle, blacklisted, 0, "");
     }
 
     // ---------- 候选与过滤 ----------
