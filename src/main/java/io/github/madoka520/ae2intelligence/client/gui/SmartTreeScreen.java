@@ -301,42 +301,44 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
         // 合成计划摘要（AE2 下单确认风格）：字节 + 材料需求
         if (this.planSummaryLabel != null) {
-            // 总字节 = 根节点的 bytes 字段（整棵树计算，非逐节点累加）
             long totalBytes = this.rows.isEmpty() ? 0 : this.rows.get(0).bytes();
             var materials = new java.util.LinkedHashMap<String, Integer>();
             for (Row row : this.rows) {
-                // 原料节点（无配方、未截断、未拉黑）汇总材料需求
                 if (row.recipeId() == null && !row.truncated() && !row.blacklisted() && !row.cycle
                         && row.amount() > 0) {
                     String id = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).toString();
                     materials.merge(id, row.amount(), Integer::sum);
                 }
             }
-            var text = new StringBuilder();
+            var text = Component.empty();
+            boolean hasContent = false;
             if (totalBytes > 0) {
-                text.append("§7字节: §f").append(java.text.NumberFormat.getInstance().format(totalBytes));
+                text.append("字节: ");
+                text.append(Component.literal(java.text.NumberFormat.getInstance().format(totalBytes))
+                        .withStyle(ChatFormatting.WHITE));
+                hasContent = true;
             }
             if (!materials.isEmpty()) {
-                if (text.length() > 0) {
-                    text.append("  §8|  ");
+                if (hasContent) {
+                    text.append("  |  ");
                 }
-                text.append("§7材料: ");
-                var parts = new ArrayList<String>();
+                text.append("材料: ");
+                var parts = new ArrayList<Component>();
                 for (var entry : materials.entrySet()) {
                     var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(entry.getKey()));
-                    parts.add("§f" + new ItemStack(item).getHoverName().getString() + "§7×§a" + entry.getValue());
+                    parts.add(Component.literal(new ItemStack(item).getHoverName().getString()
+                            + "×" + entry.getValue()).withStyle(ChatFormatting.GREEN));
                 }
-                // 截断到面板宽度
-                String full = String.join("§7, ", parts);
-                var font = Minecraft.getInstance().font;
-                String trimmed = font.plainSubstrByWidth(full.replaceAll("§.", ""), this.contentW - 20);
-                if (trimmed.length() < full.replaceAll("§.", "").length()) {
-                    trimmed += "…";
+                for (int i = 0; i < parts.size(); i++) {
+                    if (i > 0) {
+                        text.append(", ");
+                    }
+                    text.append(parts.get(i));
                 }
-                text.append(full);
+                hasContent = true;
             }
-            if (text.length() > 0) {
-                this.planSummaryLabel.text(Component.literal(text.toString()));
+            if (hasContent) {
+                this.planSummaryLabel.text(text);
             } else {
                 this.planSummaryLabel.text(Component.empty());
             }
@@ -369,17 +371,20 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     // ---------- JEI 集成辅助 ----------
 
-    /** 界面面板的边界（JEI 用此避免物品面板重叠） */
+    /** 界面面板的边界（JEI 用此定位物品面板） */
     public net.minecraft.client.renderer.Rect2i getGuiBounds() {
+        // 用实际 panel 组件（不是 owo 全屏根容器）
         if (this.uiAdapter == null) {
             return null;
         }
         var root = this.uiAdapter.rootComponent;
-        if (root == null) {
+        if (root == null || root.children().isEmpty()) {
             return null;
         }
+        // panel 是 root 的第一个子组件（居中的面板）
+        var panel = root.children().get(0);
         return new net.minecraft.client.renderer.Rect2i(
-                root.x(), root.y(), root.width(), root.height());
+                panel.x(), panel.y(), panel.width(), panel.height());
     }
 
     /** 目标格的屏幕边界（JEI ghost ingredient 的投放目标） */
