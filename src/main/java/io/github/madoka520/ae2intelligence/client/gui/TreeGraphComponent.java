@@ -98,20 +98,34 @@ public class TreeGraphComponent extends BaseComponent {
         for (Node root : this.roots) {
             this.place(root, 0);
         }
-        this.graphWidth = (int) Math.max(this.cursor + 10, viewWidth);
-        this.graphHeight = (this.maxDepth + 1) * LEVEL_H + 6;
 
         if (!this.roots.isEmpty()) {
+            // 根节点水平居中
             double rootCenter = 0;
             for (Node root : this.roots) {
                 rootCenter += root.x;
             }
             rootCenter /= this.roots.size();
-            double shift = this.graphWidth / 2.0 - rootCenter;
+            double graphW = Math.max(this.cursor + 10, viewWidth);
+            double shift = graphW / 2.0 - rootCenter;
             for (Node node : this.flat) {
                 node.x += shift;
             }
         }
+
+        // 平移后重新计算实际内容边界（根居中可能把节点推出原边界）
+        double maxRight = 0;
+        double minLeft = Double.MAX_VALUE;
+        for (Node node : this.flat) {
+            maxRight = Math.max(maxRight, node.x + NODE);
+            minLeft = Math.min(minLeft, node.x);
+        }
+        if (minLeft == Double.MAX_VALUE) {
+            minLeft = 0;
+        }
+        this.graphWidth = (int) Math.max(maxRight - Math.min(0, minLeft) + 10, viewWidth);
+        this.graphHeight = (this.maxDepth + 1) * LEVEL_H + 6;
+
         this.panX = clampPan(0, this.viewWidth, contentWidth());
         this.panY = clampPan(0, this.viewHeight, contentHeight());
     }
