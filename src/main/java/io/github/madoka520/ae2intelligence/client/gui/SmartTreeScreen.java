@@ -301,12 +301,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
         // 合成计划摘要（AE2 下单确认风格）：字节 + 材料需求
         if (this.planSummaryLabel != null) {
-            long totalBytes = 0;
+            // 总字节 = 根节点的 bytes 字段（整棵树计算，非逐节点累加）
+            long totalBytes = this.rows.isEmpty() ? 0 : this.rows.get(0).bytes();
             var materials = new java.util.LinkedHashMap<String, Integer>();
             for (Row row : this.rows) {
-                if (row.recipeId() != null && !row.truncated()) {
-                    totalBytes += row.bytes();
-                }
                 // 原料节点（无配方、未截断、未拉黑）汇总材料需求
                 if (row.recipeId() == null && !row.truncated() && !row.blacklisted() && !row.cycle
                         && row.amount() > 0) {

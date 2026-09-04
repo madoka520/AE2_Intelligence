@@ -102,7 +102,7 @@ public final class RecipeTreeResolver {
             if (eligible.size() == 1) {
                 Candidate only = eligible.get(0);
                 Node node = new Node(stack, only.recipeId(), branchRecipe, amount, false, false, false,
-                        computeBytes(only), summarizeInputs(only));
+                        0, summarizeInputs(only));
                 appendInputs(node, recipes, registryAccess, only, truncations, blacklist, bannedMods, visiting, depth);
                 return node;
             }
@@ -234,21 +234,33 @@ public final class RecipeTreeResolver {
     // ---------- 字节与材料汇总 ----------
 
     /**
-     * AE2 同源字节公式：每配方节点 8 字节 + 每物品堆 ceil(amount/amountPerByte×8)。
+     * AE2 同源总字节数：整棵树的合成计划字节。
+     * <p>
+     * 公式（AE2 CraftingCalculation + ICraftingSimulationState）：
+     * - 每个配方节点 8 字节（nodeCount × 8）
+     * - 每种物品的最大流转量（对物品 amountPerByte=8，即每单位 1 字节）
+     * <p>
+     * 例：工作台 = 2 节点×8 + (原木1 + 木板4 + 工作台1) = 16 + 6 = 22 字节
      */
-    private static int computeBytes(Candidate candidate) {
-        double amountPerByte = appeng.api.stacks.AEItemKey.of(candidate.inputs().isEmpty()
-                ? candidate.output() : candidate.inputs().get(0)).getType().getAmountPerByte();
-        double bytes = 8;
-        var counts = new java.util.LinkedHashMap<String, Integer>();
-        for (ItemStack input : candidate.inputs()) {
-            counts.merge(input.getItem().builtInRegistryHolder().key().location().toString(), 1, Integer::sum);
+    public static int computeTreeBytes(Node root) {
+        Set<Item> recipeItems = new LinkedHashSet<>();
+        var maxAmounts = new java.util.LinkedHashMap<Item, Integer>();
+        collectTreeStats(root, recipeItems, maxAmounts);
+        int nodeBytes = recipeItems.size() * 8;
+        int stackBytes = maxAmounts.values().stream().mapToInt(Integer::intValue).sum();
+        return nodeBytes + stackBytes;
+    }
+
+    private static void collectTreeStats(Node node, Set<Item> recipeItems, java.util.Map<Item, Integer> maxAmounts) {
+        if (node.recipeId != null) {
+            recipeItems.add(node.output.getItem());
         }
-        for (int count : counts.values()) {
-            bytes += Math.ceil(count * 8.0 / amountPerByte);
+        if (node.amount > 0) {
+            maxAmounts.merge(node.output.getItem(), node.amount, Math::max);
         }
-        bytes += Math.ceil(candidate.output().getCount() * 8.0 / amountPerByte);
-        return (int) bytes;
+        for (Node child : node.children) {
+            collectTreeStats(child, recipeItems, maxAmounts);
+        }
     }
 
     /** 材料数量汇总："id*数量*0,..." */

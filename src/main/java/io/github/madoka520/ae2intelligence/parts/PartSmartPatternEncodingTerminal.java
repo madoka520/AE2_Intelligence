@@ -143,12 +143,17 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(recipes, registryAccess, this.target,
                 this.truncations, effectiveItems, effectiveMods);
 
+        // 整棵树的总字节数（AE2 同源：节点×8 + 物品量）
+        int treeBytes = RecipeTreeResolver.computeTreeBytes(root);
+
         StringBuilder sb = new StringBuilder();
-        append(sb, root, 0);
+        append(sb, root, 0, treeBytes);
         return sb.toString();
     }
 
-    private static void append(StringBuilder sb, RecipeTreeResolver.Node node, int depth) {
+    private static void append(StringBuilder sb, RecipeTreeResolver.Node node, int depth, int treeBytes) {
+        // 只在根节点（depth=0）序列化总字节，子节点填 0
+        int bytes = depth == 0 ? treeBytes : 0;
         sb.append(depth)
                 .append(';')
                 .append(BuiltInRegistries.ITEM.getKey(node.output.getItem()))
@@ -170,7 +175,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
                 .append(node.amount)
                 .append('\n');
         for (RecipeTreeResolver.Node child : node.children) {
-            append(sb, child, depth + 1);
+            append(sb, child, depth + 1, treeBytes);
         }
     }
 
