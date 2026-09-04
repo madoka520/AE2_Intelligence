@@ -40,11 +40,14 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     private static final String TAG_TARGET = "smart_target";
     private static final String TAG_TRUNCATIONS = "smart_truncations";
     private static final String TAG_BLACKLIST = "smart_blacklist";
+    private static final String TAG_RECIPE_CHOICES = "smart_recipe_choices";
     private static final String TAG_BANNED_MODS = "smart_banned_mods"; // 兼容旧存档，读入后并入配置
 
     private Item target = null;
     private final Set<Item> truncations = new HashSet<>();
     private final Set<Item> blacklist = new HashSet<>();
+    /** 物品 → 玩家指定的配方 id */
+    private final java.util.Map<String, String> recipeChoices = new java.util.HashMap<>();
     private final Set<String> bannedMods = new HashSet<>();
 
     public PartSmartPatternEncodingTerminal(IPartItem<?> partItem) {
@@ -80,6 +83,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         for (int i = 0; i < bList.size(); i++) {
             this.blacklist.add(BuiltInRegistries.ITEM.get(ResourceLocation.parse(bList.getString(i))));
         }
+        this.recipeChoices.clear();
+        CompoundTag choices = data.getCompound(TAG_RECIPE_CHOICES);
+        for (String key : choices.getAllKeys()) {
+            this.recipeChoices.put(key, choices.getString(key));
+        }
         // 旧 NBT 中的模组屏蔽并入全局配置（单一数据源）
         ListTag mList = data.getList(TAG_BANNED_MODS, Tag.TAG_STRING);
         if (mList.size() > 0) {
@@ -110,6 +118,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             bList.add(StringTag.valueOf(BuiltInRegistries.ITEM.getKey(item).toString()));
         }
         data.put(TAG_BLACKLIST, bList);
+        CompoundTag choices = new CompoundTag();
+        for (var entry : this.recipeChoices.entrySet()) {
+            choices.putString(entry.getKey(), entry.getValue());
+        }
+        data.put(TAG_RECIPE_CHOICES, choices);
     }
 
     public Item getTarget() {
@@ -227,6 +240,20 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         } else {
             part.blacklist.add(item);
             part.truncations.remove(item); // 黑名单优先于截断
+        }
+        part.getHost().markForSave();
+        PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.TreeData(part.serializeTree()));
+    }
+
+    public static void handleSelectRecipe(ServerPlayer player, SmartTreeNetwork.SelectRecipe payload) {
+        var part = locate(player, payload.pos(), payload.side());
+        if (part == null) {
+            return;
+        }
+        if (payload.recipeId().isEmpty()) {
+            part.recipeChoices.remove(payload.itemId());
+        } else {
+            part.recipeChoices.put(payload.itemId(), payload.recipeId());
         }
         part.getHost().markForSave();
         PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.TreeData(part.serializeTree()));

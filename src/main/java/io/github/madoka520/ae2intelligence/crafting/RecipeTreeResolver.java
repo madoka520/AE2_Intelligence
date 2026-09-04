@@ -29,6 +29,10 @@ public final class RecipeTreeResolver {
 
     private static final int MAX_DEPTH = 16;
 
+    /** 候选配方信息（供界面列举与切换） */
+    public record AltInfo(ResourceLocation recipeId, int outputCount, String inputsSummary) {
+    }
+
     /**
      * 树节点。recipeId 为 null 表示原材料（无配方）；
      * truncated 为 true 表示被玩家选为截断点，不再展开。
@@ -66,16 +70,34 @@ public final class RecipeTreeResolver {
 
     public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                                Set<Item> truncations, Set<Item> blacklist) {
-        return resolve(recipes, registryAccess, target, truncations, blacklist, Set.of(), new LinkedHashSet<>(), 0);
+        return resolve(recipes, registryAccess, target, truncations, blacklist, Set.of(),
+                java.util.Map.of(), null, new LinkedHashSet<>(), 0);
     }
 
     public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                                Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods) {
-        return resolve(recipes, registryAccess, target, truncations, blacklist, bannedMods, new LinkedHashSet<>(), 0);
+        return resolve(recipes, registryAccess, target, truncations, blacklist, bannedMods,
+                java.util.Map.of(), null, new LinkedHashSet<>(), 0);
+    }
+
+    /**
+     * 带配方选择的解析。
+     *
+     * @param recipeChoices 玩家的显式配方选择（物品 → 配方 id），优先于自动评分
+     * @param altOut        输出：多配方物品的候选清单（物品 id → 候选列表），可为 null
+     */
+    public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
+                               Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
+                               java.util.Map<String, String> recipeChoices,
+                               java.util.Map<String, List<AltInfo>> altOut) {
+        return resolve(recipes, registryAccess, target, truncations, blacklist, bannedMods,
+                recipeChoices, altOut, new LinkedHashSet<>(), 0);
     }
 
     private static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                                 Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
+                                java.util.Map<String, String> recipeChoices,
+                                java.util.Map<String, List<AltInfo>> altOut,
                                 LinkedHashSet<Item> visiting, int depth) {
         ItemStack stack = new ItemStack(target);
         if (truncations.contains(target)) {
@@ -88,7 +110,26 @@ public final class RecipeTreeResolver {
             return new Node(stack, null, false, false, 0, "", blacklist.contains(target) || isModBanned(target, bannedMods));
         }
 
-        Candidate best = findBestRecipe(recipes, registryAccess, target, visiting, blacklist, bannedMods);
+        var eligible = eligibleCandidates(recipes, registryAccess, target, visiting, blacklist, bannedMods);
+        Candidate best = pickByChoice(eligible, recipeChoices.get(
+                target.builtInRegistryHolder().key().location().toString()));
+        if (best == null && !eligible.isEmpty()) {
+            best = eligible.get(0);
+        }
+        if (altOut != null) {
+            var all = listCandidates(recipes, registryAccess, target);
+            if (all.size() > 1) {
+                var list = new ArrayList<AltInfo>();
+                for (Candidate c : all) {
+                    if (eligible.contains(c)) {
+                        list.add(new AltInfo(c.recipeId(), c.output().getCount(), summarizeInputs(c)));
+                    }
+                }
+                if (list.size() > 1) {
+                    altOut.put(target.builtInRegistryHolder().key().location().toString(), list);
+                }
+            }
+        }
         if (best == null) {
             boolean hadRecipes = !listCandidates(recipes, registryAccess, target).isEmpty();
             // 有配方但全部成环 → 环节点；完全没有配方 → 原材料
@@ -105,7 +146,7 @@ public final class RecipeTreeResolver {
             if (input.isEmpty() || !seen.add(input.getItem())) {
                 continue;
             }
-            node.children.add(resolve(recipes, registryAccess, input.getItem(), truncations, blacklist, bannedMods, visiting, depth + 1));
+            node.children.add(resolve(recipes, registryAccess, input.getItem(), truncations, blacklist, bannedMods, recipeChoices, altOut, visiting, depth + 1));
         }
         visiting.remove(target);
         return node;
@@ -119,15 +160,15 @@ public final class RecipeTreeResolver {
      * b) R 的某个输入 I 的某条配方又以 X 为输入（如 铁锭←铁块分解、铁块←9铁锭），
      * 则 R 视为环配方跳过。全部候选皆环时返回 null（上层标记为环节点）。
      */
-    private static Candidate findBestRecipe(RecipeManager recipes, RegistryAccess registryAccess,
-                                            Item target, LinkedHashSet<Item> path, Set<Item> blacklist,
-                                            Set<String> blacklistMods) {
-        Candidate best = null;
+    /** 过滤出可用候选（去环、去黑名单/屏蔽模组材料），按评分排序 */
+    private static List<Candidate> eligibleCandidates(RecipeManager recipes, RegistryAccess registryAccess,
+                                                      Item target, LinkedHashSet<Item> path, Set<Item> blacklist,
+                                                      Set<String> blacklistMods) {
+        var result = new ArrayList<Candidate>();
         for (Candidate candidate : listCandidates(recipes, registryAccess, target)) {
             if (isCircular(recipes, registryAccess, target, candidate, path)) {
                 continue;
             }
-            // 材料里含黑名单物品、或来自被屏蔽模组（如凿子的装饰变体）的配方不选用
             boolean usesBlacklisted = false;
             for (ItemStack input : candidate.inputs()) {
                 if (blacklist.contains(input.getItem()) || isModBanned(input.getItem(), blacklistMods)) {
@@ -135,14 +176,24 @@ public final class RecipeTreeResolver {
                     break;
                 }
             }
-            if (usesBlacklisted) {
-                continue;
-            }
-            if (best == null || candidate.score() > best.score()) {
-                best = candidate;
+            if (!usesBlacklisted) {
+                result.add(candidate);
             }
         }
-        return best;
+        result.sort(Comparator.comparingInt(Candidate::score).reversed());
+        return result;
+    }
+
+    /** 玩家显式选择优先，否则取评分最高 */
+    private static Candidate pickByChoice(List<Candidate> eligible, String chosenRecipeId) {
+        if (chosenRecipeId != null) {
+            for (Candidate c : eligible) {
+                if (c.recipeId().toString().equals(chosenRecipeId)) {
+                    return c;
+                }
+            }
+        }
+        return null;
     }
 
     private static boolean isCircular(RecipeManager recipes, RegistryAccess registryAccess,

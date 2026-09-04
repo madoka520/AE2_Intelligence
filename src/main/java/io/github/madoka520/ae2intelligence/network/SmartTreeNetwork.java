@@ -157,6 +157,23 @@ public final class SmartTreeNetwork {
         }
     }
 
+    // ---------- C2S：为物品指定配方 ----------
+
+    public record SelectRecipe(BlockPos pos, Direction side, String itemId, String recipeId) implements CustomPacketPayload {
+        public static final Type<SelectRecipe> TYPE = new Type<>(AE2Intelligence.id("smart_tree_select"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SelectRecipe> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, SelectRecipe::pos,
+                Direction.STREAM_CODEC, SelectRecipe::side,
+                ByteBufCodecs.STRING_UTF8, SelectRecipe::itemId,
+                ByteBufCodecs.STRING_UTF8, SelectRecipe::recipeId,
+                SelectRecipe::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     // ---------- 注册 ----------
 
     @SubscribeEvent
@@ -173,6 +190,9 @@ public final class SmartTreeNetwork {
                         ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(SetTarget.TYPE, SetTarget.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> handleTarget(ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
+        registrar.playToServer(SelectRecipe.TYPE, SelectRecipe.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleSelectRecipe(
+                        ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(ToggleTruncation.TYPE, ToggleTruncation.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> handleToggle(ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(ToggleBlacklist.TYPE, ToggleBlacklist.CODEC, (payload, ctx) ->

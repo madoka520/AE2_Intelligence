@@ -51,6 +51,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private final Direction side;
 
     private final List<Row> rows = new ArrayList<>();
+    /** 多配方物品的候选清单：itemId → 候选（recipeId、产物数、材料汇总） */
+    private final java.util.Map<String, List<String[]>> recipeAlts = new java.util.HashMap<>();
+    /** 玩家当前指定：itemId → recipeId（空串表示自动） */
+    private final java.util.Map<String, String> recipeCurrent = new java.util.HashMap<>();
     private final List<ItemStack> storageItems = new ArrayList<>();
 
     @Nullable
@@ -247,7 +251,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             entries.add(new TreeGraphComponent.Entry(row.depth(), row.stack(), row.recipeId(), row.truncated(),
                     row.cycle(), row.blacklisted(), row.bytes(), row.inputsSummary()));
         }
-        var graph = new TreeGraphComponent(entries, CONTENT_W, this.treeViewportH, (entry, button, shift) -> {
+        var graph = new TreeGraphComponent(entries, CONTENT_W, this.treeViewportH,
+                this.recipeAlts, this.recipeCurrent, (entry, button, shift) -> {
             String itemId = BuiltInRegistries.ITEM.getKey(entry.stack().getItem()).toString();
             if (button == 1) {
                 // 右键：切换截断
@@ -255,6 +260,21 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             } else if (shift) {
                 // Shift+左键：加入/移出物品黑名单
                 PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
+            } else {
+                // 左键：多配方物品循环切换配方（单配方无操作）
+                var alts = this.recipeAlts.get(itemId);
+                if (alts != null && alts.size() > 1) {
+                    String current = this.recipeCurrent.getOrDefault(itemId, "");
+                    int idx = -1;
+                    for (int i = 0; i < alts.size(); i++) {
+                        if (alts.get(i)[0].equals(current)) {
+                            idx = i;
+                            break;
+                        }
+                    }
+                    String next = alts.get((idx + 1) % alts.size())[0];
+                    PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(this.pos, this.side, itemId, next));
+                }
             }
         });
         this.treeFlow.child(graph);
@@ -269,7 +289,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 }
             }
             this.treeSummaryLabel.text(Component.literal(
-                    "合成树 · " + patterns + " 配方 · " + totalBytes + "B（滚轮缩放 拖拽平移 右键截断 Shift+左键拉黑）")
+                    "合成树 · " + patterns + " 配方 · " + totalBytes + "B（左键换配方 右键截断 Shift+左键拉黑 滚轮缩放）")
                     .withStyle(ChatFormatting.GRAY));
         }
     }

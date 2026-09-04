@@ -53,6 +53,8 @@ public class TreeGraphComponent extends BaseComponent {
     private final ClickHandler handler;
     private final int viewWidth;
     private final int viewHeight;
+    private final java.util.Map<String, List<String[]>> recipeAlts;
+    private final java.util.Map<String, String> recipeCurrent;
 
     private int graphWidth = 60;
     private int graphHeight = 20;
@@ -62,10 +64,14 @@ public class TreeGraphComponent extends BaseComponent {
     @Nullable
     private Entry hovered;
 
-    public TreeGraphComponent(List<Entry> entries, int viewWidth, int viewHeight, ClickHandler handler) {
+    public TreeGraphComponent(List<Entry> entries, int viewWidth, int viewHeight,
+                              java.util.Map<String, List<String[]>> recipeAlts,
+                              java.util.Map<String, String> recipeCurrent, ClickHandler handler) {
         this.handler = handler;
         this.viewWidth = viewWidth;
         this.viewHeight = viewHeight;
+        this.recipeAlts = recipeAlts;
+        this.recipeCurrent = recipeCurrent;
 
         // 由扁平深度表构建树（栈法，depth 即层级）
         List<Node> stack = new ArrayList<>();
@@ -204,6 +210,18 @@ public class TreeGraphComponent extends BaseComponent {
             }
             if (!this.hovered.inputsSummary().isEmpty()) {
                 lines.add(Component.literal(this.hovered.inputsSummary()).withStyle(ChatFormatting.GREEN));
+            }
+            String hovId = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                    .getKey(this.hovered.stack().getItem()).toString();
+            var alts = this.recipeAlts.get(hovId);
+            if (alts != null && alts.size() > 1) {
+                lines.add(Component.literal("共 " + alts.size() + " 种配方（左键切换）：")
+                        .withStyle(ChatFormatting.AQUA));
+                String current = this.recipeCurrent.getOrDefault(hovId, "");
+                for (String[] alt : alts) {
+                    String mark = alt[0].equals(current) ? "● " : "○ ";
+                    lines.add(Component.literal(mark + alt[1] + "×" + alt[2]).withStyle(ChatFormatting.GRAY));
+                }
             }
             if (this.hovered.bytes() > 0) {
                 lines.add(Component.literal("约 " + this.hovered.bytes() + " 字节").withStyle(ChatFormatting.DARK_GRAY));
