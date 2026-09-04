@@ -66,7 +66,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     @Nullable
     private FlowLayout playerInvFlow;
     @Nullable
-    private ItemComponent targetItem;
+    private SlotComponent targetItem;
     private String lastInvSignature = "";
     private LabelComponent treeSummaryLabel;
     private int treeViewportH = 100;
@@ -203,15 +203,11 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         return label;
     }
 
-    private ItemComponent slotItem(ItemStack stack, @Nullable String itemId) {
-        var comp = Components.item(stack);
-        comp.sizing(Sizing.fixed(18), Sizing.fixed(18));
-        comp.setTooltipFromStack(true);
+    private SlotComponent slotItem(ItemStack stack, @Nullable String itemId) {
+        var comp = new SlotComponent(stack, itemId, 0xFF8B8B8B);
         if (itemId != null) {
-            comp.mouseDown().subscribe((x, y, button) -> {
-                PacketDistributor.sendToServer(new SmartTreeNetwork.SetTarget(this.pos, this.side, itemId));
-                return true;
-            });
+            comp.onLeftClick(() ->
+                    PacketDistributor.sendToServer(new SmartTreeNetwork.SetTarget(this.pos, this.side, itemId)));
         }
         return comp;
     }
@@ -299,13 +295,9 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 col = 0;
             }
             ItemStack stack = inv.getItem(i);
-            if (stack.isEmpty()) {
-                var box = Components.box(Sizing.fixed(18), Sizing.fixed(18));
-                box.color(SLOT_BG);
-                row.child(box);
-            } else {
-                row.child(slotItem(stack, BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
-            }
+            // 统一用 SlotComponent：有物品显示数量，空格也画格子底
+            row.child(slotItem(stack.isEmpty() ? ItemStack.EMPTY : stack,
+                    stack.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
             col++;
         }
         this.playerInvFlow.child(row);
