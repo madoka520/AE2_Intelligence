@@ -194,11 +194,12 @@ public class TreeGraphComponent extends BaseComponent {
 
     @Nullable
     private Entry hit(double gx, double gy) {
+        int size = frameSize();
         for (Node node : this.flat) {
-            int px = this.x + (int) (node.x * this.zoom) + this.panX;
-            int py = this.y + (int) (node.y * this.zoom) + this.panY;
-            int size = (int) (NODE * this.zoom);
-            if (gx >= px && gx < px + size && gy >= py && gy < py + size) {
+            int sx = screenX(node);
+            int sy = screenY(node);
+            // 命中区域 = 方框外沿（与绘制完全一致）
+            if (gx >= sx - 1 && gx < sx + size - 1 && gy >= sy - 1 && gy < sy + size - 1) {
                 return node.entry;
             }
         }
@@ -245,25 +246,46 @@ public class TreeGraphComponent extends BaseComponent {
         return id.getPath().length() > 24 ? id.getPath().substring(0, 24) + "…" : id.getPath();
     }
 
-    private void drawNode(OwoUIDrawContext context, Node node, int mouseX, int mouseY) {
-        int px = this.x + (int) (node.x * this.zoom) + this.panX;
-        int py = this.y + (int) (node.y * this.zoom) + this.panY;
+    /** 节点方框外沿的屏幕尺寸（方框比图标四周各大 1px） */
+    private int frameSize() {
+        return (int) (NODE * this.zoom) + 2;
+    }
 
+    private int screenX(Node node) {
+        return this.x + (int) Math.round(node.x * this.zoom) + this.panX;
+    }
+
+    private int screenY(Node node) {
+        return this.y + (int) Math.round(node.y * this.zoom) + this.panY;
+    }
+
+    private void drawNode(OwoUIDrawContext context, Node node, int mouseX, int mouseY) {
+        int size = frameSize();          // 方框外沿尺寸
+        int half = size / 2;             // 方框中心（x 方向）
+        int sx = screenX(node);          // 方框左上（图标在 sx..sx+size-2）
+        int sy = screenY(node);
+
+        // 肘形连线：严格锚定在方框外沿——父底边中点 → 子顶边中点
         for (Node child : node.children) {
-            int cx = this.x + (int) (child.x * this.zoom) + this.panX;
-            int cy = this.y + (int) (child.y * this.zoom) + this.panY;
-            int midY = cy - LEVEL_H / 2;
-            context.fill(px + NODE / 2, py + NODE, px + NODE / 2 + 1, midY, LINE);
-            int left = Math.min(px + NODE / 2, cx + NODE / 2);
-            int right = Math.max(px + NODE / 2, cx + NODE / 2);
+            int csx = screenX(child);
+            int csy = screenY(child);
+            int parentBottomX = sx + half;
+            int parentBottomY = sy + size;          // 父方框底边（外沿下一行）
+            int childTopX = csx + half;
+            int childTopY = csy - 1;                // 子方框顶边（外沿行）
+            int midY = (parentBottomY + childTopY) / 2;
+            context.fill(parentBottomX, parentBottomY, parentBottomX + 1, midY, LINE);
+            int left = Math.min(parentBottomX, childTopX);
+            int right = Math.max(parentBottomX, childTopX);
             context.fill(left, midY, right + 1, midY + 1, LINE);
-            context.fill(cx + NODE / 2, midY, cx + NODE / 2 + 1, cy, LINE);
+            context.fill(childTopX, midY, childTopX + 1, childTopY + 1, LINE);
             this.drawNode(context, child, mouseX, mouseY);
         }
 
+        // 物品图标（缩放渲染，位于方框内 1px 内缩处）
         var pose = context.pose();
         pose.pushPose();
-        pose.translate(px, py, 0);
+        pose.translate(sx + 1, sy + 1, 0);
         pose.scale((float) this.zoom, (float) this.zoom, 1);
         context.renderItem(node.entry.stack(), 0, 0);
         pose.popPose();
@@ -279,23 +301,22 @@ public class TreeGraphComponent extends BaseComponent {
         } else if (node.entry.recipeId() != null) {
             status = 0xFF45D6E0;   // 正常配方节点：青
         }
-        // 状态色方框包裹（半透明底 + 亮描边）
-        int size = (int) (NODE * this.zoom);
-        context.fill(px - 1, py - 1, px + size + 1, py + size + 1, (status & 0x00FFFFFF) | 0x30000000);
-        // 四边描边
-        context.fill(px - 1, py - 1, px + size + 1, py, status);
-        context.fill(px - 1, py + size, px + size + 1, py + size + 1, status);
-        context.fill(px - 1, py, px, py + size, status);
-        context.fill(px + size, py, px + size + 1, py + size, status);
+        // 状态色方框（半透明底 + 四边描边，外沿 = sx-1 .. sx+size）
+        context.fill(sx, sy, sx + size - 1, sy + size - 1, (status & 0x00FFFFFF) | 0x30000000);
+        context.fill(sx - 1, sy - 1, sx + size, sy, status);
+        context.fill(sx - 1, sy + size - 1, sx + size, sy + size, status);
+        context.fill(sx - 1, sy, sx, sy + size - 1, status);
+        context.fill(sx + size - 1, sy, sx + size, sy + size - 1, status);
 
-        // 右下角数量（产物数量）
+        var font = net.minecraft.client.Minecraft.getInstance().font;
+
+        // 右下角产物数量（方框内）
         if (node.entry.amount() > 1) {
-            var font = net.minecraft.client.Minecraft.getInstance().font;
             String text = String.valueOf(node.entry.amount());
-            float scale = (float) (0.9 * this.zoom);
+            float scale = (float) (0.85 * this.zoom);
             int tw = font.width(text);
-            int tx = px + size - (int) (tw * scale);
-            int ty = py + size - (int) (9 * scale);
+            int tx = sx + size - 1 - (int) (tw * scale);
+            int ty = sy + size - 1 - (int) (9 * scale);
             pose.pushPose();
             pose.translate(tx, ty, 0);
             pose.scale(scale, scale, 1);
@@ -303,8 +324,42 @@ public class TreeGraphComponent extends BaseComponent {
             pose.popPose();
         }
 
-        if (mouseX >= px && mouseX < px + size && mouseY >= py && mouseY < py + size) {
-            context.fill(px - 2, py - 2, px + size + 2, py + size + 2, 0x405A479E);
+        // 材料数量（绿色，方框右侧）：圆石*8 → "圆石×8"
+        if (!node.entry.inputsSummary().isEmpty()) {
+            var summary = new StringBuilder();
+            for (String pair : node.entry.inputsSummary().split(",")) {
+                if (pair.isBlank()) {
+                    continue;
+                }
+                String[] kv = pair.split(java.util.regex.Pattern.quote("*"));
+                if (kv.length < 2) {
+                    continue;
+                }
+                try {
+                    var inItem = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                            .get(ResourceLocation.parse(kv[0]));
+                    summary.append(new ItemStack(inItem).getHoverName().getString())
+                            .append('×').append(kv[1]).append(' ');
+                } catch (Exception ignored) {
+                }
+            }
+            if (!summary.isEmpty()) {
+                String text = summary.toString().trim();
+                float scale = (float) (0.85 * this.zoom);
+                int maxW = (int) (150 * this.zoom);
+                text = font.plainSubstrByWidth(text, (int) (maxW / scale));
+                int tx = sx + size + 3;
+                int ty = sy + half - (int) (4 * scale);
+                pose.pushPose();
+                pose.translate(tx, ty, 0);
+                pose.scale(scale, scale, 1);
+                context.drawString(font, text, 0, 0, 0x7FE0A0, true);
+                pose.popPose();
+            }
+        }
+
+        if (mouseX >= sx - 1 && mouseX < sx + size && mouseY >= sy - 1 && mouseY < sy + size) {
+            context.fill(sx - 2, sy - 2, sx + size + 1, sy + size + 1, 0x405A479E);
             this.hovered = node.entry;
         }
     }
