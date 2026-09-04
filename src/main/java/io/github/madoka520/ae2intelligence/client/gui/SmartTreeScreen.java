@@ -1,5 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import io.wispforest.owo.ui.base.BaseOwoScreen;
 import io.wispforest.owo.ui.component.Components;
@@ -97,22 +98,46 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     public void onTreeData(SmartTreeNetwork.TreeData payload) {
         this.rows.clear();
+        this.recipeAlts.clear();
+        this.recipeCurrent.clear();
         for (String line : payload.data().split("\n")) {
+            if (line.startsWith("#alt;")) {
+                // 多配方物品：#alt;<itemId>;<当前生效配方Id>
+                String[] header = line.split(";");
+                if (header.length >= 3) {
+                    this.recipeCurrent.put(header[1], header[2]);
+                    this.recipeAlts.computeIfAbsent(header[1], k -> new ArrayList<>());
+                }
+                continue;
+            }
+            if (line.startsWith("#opt;")) {
+                // 候选配方：#opt;<itemId>;<配方Id>;<产物数>;<材料汇总>
+                String[] opt = line.split(";", 5);
+                if (opt.length >= 5) {
+                    this.recipeAlts.computeIfAbsent(opt[1], k -> new ArrayList<>())
+                            .add(new String[]{opt[2], opt[3], opt[4]});
+                }
+                continue;
+            }
             if (line.isBlank()) {
                 continue;
             }
-            String[] parts = line.split(";");
-            if (parts.length < 4) {
-                continue;
+            try {
+                String[] parts = line.split(";");
+                if (parts.length < 4) {
+                    continue;
+                }
+                var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(parts[1]));
+                ResourceLocation recipeId = parts[2].equals("-") ? null : ResourceLocation.parse(parts[2]);
+                boolean cycle = parts.length >= 5 && parts[4].equals("1");
+                int bytes = parts.length >= 6 ? Integer.parseInt(parts[5]) : 0;
+                String inputs = parts.length >= 7 && !parts[6].equals("-") ? parts[6] : "";
+                boolean blacklisted = parts.length >= 8 && parts[7].equals("1");
+                this.rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), recipeId, parts[3].equals("1"),
+                        cycle, bytes, inputs, blacklisted));
+            } catch (Exception e) {
+                AE2Intelligence.LOGGER.warn("树数据行解析失败: {}", line, e);
             }
-            var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(parts[1]));
-            ResourceLocation recipeId = parts[2].equals("-") ? null : ResourceLocation.parse(parts[2]);
-            boolean cycle = parts.length >= 5 && parts[4].equals("1");
-            int bytes = parts.length >= 6 ? Integer.parseInt(parts[5]) : 0;
-            String inputs = parts.length >= 7 && !parts[6].equals("-") ? parts[6] : "";
-            boolean blacklisted = parts.length >= 8 && parts[7].equals("1");
-            this.rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), recipeId, parts[3].equals("1"),
-                    cycle, bytes, inputs, blacklisted));
         }
         this.rebuildTree();
     }
