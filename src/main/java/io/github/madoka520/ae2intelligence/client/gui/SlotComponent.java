@@ -78,9 +78,11 @@ public class SlotComponent extends BaseComponent {
             return;
         }
 
-        // 拖拽期间（左键按住）不渲染物品图标，让 JEI ghost 可见
-        boolean dragging = Minecraft.getInstance().mouseHandler.isLeftPressed();
-        if (!dragging) {
+        // JEI 拖拽期间（左键按住且不是树区平移）不渲染物品图标，让 JEI ghost 可见；
+        // 树区平移时物品正常显示，不受影响
+        boolean jeiDragging = Minecraft.getInstance().mouseHandler.isLeftPressed()
+                && !SmartTreeScreen.treePanning;
+        if (!jeiDragging) {
             context.renderItem(this.stack, x + 1, y + 1);
         }
 

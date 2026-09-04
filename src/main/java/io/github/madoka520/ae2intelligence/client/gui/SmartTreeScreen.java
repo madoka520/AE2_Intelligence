@@ -75,6 +75,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     @Nullable
     private TreeGraphComponent graph;
     private boolean dragging = false;
+    /** 树区拖拽平移进行中（区分 JEI 拖拽和树平移，控制 SlotComponent 是否隐藏物品） */
+    public static boolean treePanning = false;
     private double lastDragX, lastDragY;
 
     public SmartTreeScreen(SmartTreeNetwork.OpenScreen payload) {
@@ -451,6 +453,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             }
             // 空白处：接管拖拽平移
             this.dragging = true;
+            treePanning = true;
             this.lastDragX = mouseX;
             this.lastDragY = mouseY;
             return true;
@@ -472,6 +475,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         this.dragging = false;
+        treePanning = false;
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
