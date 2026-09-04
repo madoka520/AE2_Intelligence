@@ -29,11 +29,35 @@ public final class SmartTreeConfig {
             .defineListAllowEmpty("bannedMods", DEFAULT_BANNED_MODS,
                     () -> "", o -> o instanceof String s && s.matches("[a-z0-9_-]+"));
 
+    /** AE2 装饰性赛特斯石英变体（切制/雕纹/砖纹/柱状/光滑及其台阶楼梯墙） */
+    private static final List<String> DEFAULT_BANNED_ITEMS = List.of(
+            "ae2:cut_quartz_block",
+            "ae2:chiseled_quartz_block",
+            "ae2:smooth_quartz_block",
+            "ae2:quartz_bricks",
+            "ae2:quartz_pillar",
+            "ae2:cut_quartz_slab",
+            "ae2:cut_quartz_stairs",
+            "ae2:cut_quartz_wall",
+            "ae2:chiseled_quartz_slab",
+            "ae2:chiseled_quartz_stairs",
+            "ae2:chiseled_quartz_wall",
+            "ae2:quartz_brick_slab",
+            "ae2:quartz_brick_stairs",
+            "ae2:quartz_brick_wall",
+            "ae2:quartz_pillar_slab",
+            "ae2:quartz_pillar_stairs",
+            "ae2:quartz_pillar_wall",
+            "ae2:smooth_quartz_slab",
+            "ae2:smooth_quartz_stairs",
+            "ae2:smooth_quartz_wall"
+    );
+
     public static final ModConfigSpec.ConfigValue<List<? extends String>> BANNED_ITEMS = BUILDER
             .comment("Banned items (full id like 'ae2:chiseled_quartz_block'):",
                     "treated like the per-terminal blacklist, but global.",
-                    "In-game per-terminal blacklist is stored in the terminal itself.")
-            .defineListAllowEmpty("bannedItems", List.of(),
+                    "Preset with AE2 decorative quartz variants; edit freely.")
+            .defineListAllowEmpty("bannedItems", DEFAULT_BANNED_ITEMS,
                     () -> "", o -> o instanceof String s && s.contains(":"));
 
     public static final ModConfigSpec.BooleanValue ALLOW_TAG_SUBSTITUTION = BUILDER
