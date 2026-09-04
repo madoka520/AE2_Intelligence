@@ -85,6 +85,8 @@ dependencies {
     // Modrinth maven 坐标格式：maven.modrinth:<项目slug>:<版本号>
     // Mekanism：大型科技模组，测试 AE2 附属与它的兼容性
     localRuntime "maven.modrinth:mekanism:${mekanism_version}"
+    // JEI：配方查看，测试用
+    localRuntime "maven.modrinth:jei:${jei_version}"
 }
 
 // 把 src/main/templates 里的 neoforge.mods.toml 做 ${属性} 替换后
