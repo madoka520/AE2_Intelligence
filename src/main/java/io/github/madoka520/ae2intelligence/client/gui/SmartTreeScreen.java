@@ -175,12 +175,12 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         root.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
         root.verticalAlignment(io.wispforest.owo.ui.core.VerticalAlignment.CENTER);
 
-        int fixedBudget = 218;
-        int treeH = Math.max(36, guiHeight - 10 - fixedBudget);
+        int fixedBudget = 200;
+        int treeH = Math.max(36, guiHeight - 4 - fixedBudget);
         this.treeViewportH = treeH;
 
         FlowLayout panel = Containers.verticalFlow(
-                Sizing.fixed(this.contentW + 12), Sizing.fixed(Math.max(200, guiHeight - 10)));
+                Sizing.fixed(this.contentW + 12), Sizing.fixed(Math.max(200, guiHeight - 4)));
         panel.gap(2);
         panel.surface(new FluxSurface(0xCC0C101A, 0xFFB48CFF, 8));
         panel.padding(Insets.of(8));
@@ -241,47 +241,52 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     /** 黑名单弹窗区域（渲染时计算） */
     private int blPopupX, blPopupY, blPopupW, blPopupH;
 
-    /** 渲染黑名单弹窗（浮层，不占布局空间） */
+    /** 渲染黑名单弹窗（全屏遮罩 + 居中弹窗 + 右上角关闭） */
     private void renderBlacklistPopup(net.minecraft.client.gui.GuiGraphics g) {
-        if (!this.blacklistVisible || this.blacklistItems.isEmpty()) {
+        if (!this.blacklistVisible) {
             this.blPopupH = 0;
             return;
         }
         var font = Minecraft.getInstance().font;
         int rowH = 20;
-        int padding = 6;
-        this.blPopupW = 180;
-        this.blPopupH = padding * 2 + 12 + this.blacklistItems.size() * rowH;
-        // 弹窗位置：面板右上角
-        this.blPopupX = this.width - this.blPopupW - 10;
-        this.blPopupY = 30;
+        int padding = 8;
+        int titleH = 16;
+        this.blPopupW = Math.min(200, this.width / 2);
+        this.blPopupH = Math.min(padding * 2 + titleH + this.blacklistItems.size() * rowH, this.height - 40);
+        this.blPopupX = (this.width - this.blPopupW) / 2;
+        this.blPopupY = (this.height - this.blPopupH) / 2;
 
-        // 弹窗背景（MUI 圆角）
+        // 全屏遮罩
+        g.fill(0, 0, this.width, this.height, 0x90000000);
+
+        // 弹窗（MUI 圆角，紫色描边与主面板一致）
         var exGr = new icyllis.modernui.mc.ExtendedGuiGraphics(g);
-        exGr.setColor(0xE80A0A0E);
-        exGr.fillRoundRect(this.blPopupX, this.blPopupY, this.blPopupX + this.blPopupW, this.blPopupY + this.blPopupH, 6);
-        exGr.setColor(0xFFAA0000);
+        exGr.setColor(0xF00C0E14);
+        exGr.fillRoundRect(this.blPopupX, this.blPopupY, this.blPopupX + this.blPopupW, this.blPopupY + this.blPopupH, 8);
+        exGr.setColor(0xFFB48CFF);
         exGr.setStrokeWidth(1.5f);
-        exGr.strokeRoundRect(this.blPopupX, this.blPopupY, this.blPopupX + this.blPopupW, this.blPopupY + this.blPopupH, 6);
+        exGr.strokeRoundRect(this.blPopupX, this.blPopupY, this.blPopupX + this.blPopupW, this.blPopupY + this.blPopupH, 8);
 
-        // 标题
-        g.drawString(font, "黑名单（点击移除）", this.blPopupX + padding, this.blPopupY + padding, 0xFF5555, false);
+        // 标题栏 + 右上角 ✕
+        g.drawString(font, "黑名单管理", this.blPopupX + padding, this.blPopupY + padding, 0xE2A3E3, false);
+        g.drawString(font, "✕", this.blPopupX + this.blPopupW - padding - font.width("✕"), this.blPopupY + padding, 0xFF5555, false);
 
         // 物品列表
-        int y = this.blPopupY + padding + 14;
-        for (String itemId : this.blacklistItems) {
+        int listY = this.blPopupY + padding + titleH;
+        int maxRows = (this.blPopupY + this.blPopupH - padding - listY) / rowH;
+        for (int i = 0; i < this.blacklistItems.size() && i < maxRows; i++) {
+            String itemId = this.blacklistItems.get(i);
+            int y = listY + i * rowH;
             try {
-                var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId));
-                var stack = new ItemStack(item);
+                var stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId)));
                 g.renderItem(stack, this.blPopupX + padding, y);
-                String name = stack.getHoverName().getString();
-                g.drawString(font, name, this.blPopupX + padding + 20, y + 5, 0xFFFFFF, false);
+                g.drawString(font, stack.getHoverName().getString(),
+                        this.blPopupX + padding + 20, y + 5, 0xFFFFFF, false);
             } catch (Exception e) {
                 g.drawString(font, itemId, this.blPopupX + padding + 20, y + 5, 0x888888, false);
             }
-            // ✕ 按钮（红色）
-            g.drawString(font, "✕", this.blPopupX + this.blPopupW - padding - 8, y + 5, 0xFF5555, false);
-            y += rowH;
+            g.drawString(font, "✕",
+                    this.blPopupX + this.blPopupW - padding - font.width("✕"), y + 5, 0xFF5555, false);
         }
     }
 
@@ -290,38 +295,37 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         if (!this.blacklistVisible || this.blPopupH == 0) {
             return false;
         }
+        // 弹窗外部 → 关闭
         if (mouseX < this.blPopupX || mouseX >= this.blPopupX + this.blPopupW
                 || mouseY < this.blPopupY || mouseY >= this.blPopupY + this.blPopupH) {
-            // 点击弹窗外部：关闭弹窗
-            if (mouseY < this.blPopupY || mouseY >= this.blPopupY + this.blPopupH
-                    || mouseX < this.blPopupX || mouseX >= this.blPopupX + this.blPopupW) {
-                this.blacklistVisible = false;
-            }
-            return false;
+            this.blacklistVisible = false;
+            return true;
         }
-        // 检查是否点击了某行的 ✕
-        int padding = 6;
+        var font = Minecraft.getInstance().font;
+        int padding = 8;
+        int titleH = 16;
         int rowH = 20;
-        int relY = (int) mouseY - this.blPopupY - padding - 14;
+        int closeXW = font.width("✕");
+        // 右上角关闭按钮
+        if (mouseY >= this.blPopupY + padding - 2 && mouseY <= this.blPopupY + padding + 12
+                && mouseX >= this.blPopupX + this.blPopupW - padding - closeXW - 4
+                && mouseX <= this.blPopupX + this.blPopupW - padding + 4) {
+            this.blacklistVisible = false;
+            return true;
+        }
+        // 物品行：点击任意处移除
+        int listY = this.blPopupY + padding + titleH;
+        int relY = (int) mouseY - listY;
         if (relY >= 0) {
+            int maxRows = (this.blPopupY + this.blPopupH - padding - listY) / rowH;
             int index = relY / rowH;
-            if (index >= 0 && index < this.blacklistItems.size()) {
-                // 检查是否点在 ✕ 区域（右侧 12px）
-                int xBtnX = this.blPopupX + this.blPopupW - padding - 12;
-                if (mouseX >= xBtnX) {
-                    String itemId = this.blacklistItems.get(index);
-                    PacketDistributor.sendToServer(
-                            new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
-                    return true;
-                }
-                // 点击行内任意处也移除（更易操作）
-                String itemId = this.blacklistItems.get(index);
+            if (index >= 0 && index < this.blacklistItems.size() && index < maxRows) {
                 PacketDistributor.sendToServer(
-                        new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
+                        new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, this.blacklistItems.get(index)));
                 return true;
             }
         }
-        return true; // 弹窗内其他区域，消费事件
+        return true;
     }
 
     /** 全宽容器内的子块整体水平居中 */
