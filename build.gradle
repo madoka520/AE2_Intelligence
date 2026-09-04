@@ -19,6 +19,11 @@ repositories {
     mavenCentral()
     // Modrinth 的 maven 仓库：测试用第三方模组从这里拉
     maven { url = "https://api.modrinth.com/maven" }
+    // CurseMaven：按文件 ID 精确拉取（多加载器共用版本号时避免拉错，如 JEI）
+    maven {
+        url = "https://cursemaven.com"
+        content { includeGroup "curse.maven" }
+    }
 }
 
 neoForge {
@@ -85,8 +90,9 @@ dependencies {
     // Modrinth maven 坐标格式：maven.modrinth:<项目slug>:<版本号>
     // Mekanism：大型科技模组，测试 AE2 附属与它的兼容性
     localRuntime "maven.modrinth:mekanism:${mekanism_version}"
-    // JEI：配方查看，测试用
-    localRuntime "maven.modrinth:jei:${jei_version}"
+    // JEI：配方查看，测试用（CurseMaven 按文件 ID 指定 NeoForge 版，
+    // Modrinth maven 的 jei:19.52.0.422 会解析到 Fabric 版）
+    localRuntime "curse.maven:jei-238222:${jei_file_id}"
 }
 
 // 把 src/main/templates 里的 neoforge.mods.toml 做 ${属性} 替换后
