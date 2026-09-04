@@ -204,18 +204,16 @@ public class TreeGraphComponent extends BaseComponent {
         return this.hit(globalX, globalY);
     }
 
-    /** 平移（增量） */
+    /** 平移（增量），不限边界，可自由拖动到任意位置 */
     public void panBy(double deltaX, double deltaY) {
-        this.panX = clampPan(this.panX + (int) deltaX, this.viewWidth, contentWidth());
-        this.panY = clampPan(this.panY + (int) deltaY, this.viewHeight, contentHeight());
+        this.panX += (int) deltaX;
+        this.panY += (int) deltaY;
     }
 
     /** 缩放（滚轮增量），仅本区域生效 */
     public void zoomBy(double scrollDelta) {
         double next = this.zoom * (scrollDelta > 0 ? 1.1 : 0.9);
         this.zoom = Math.max(0.5, Math.min(2.5, next));
-        this.panX = clampPan(this.panX, this.viewWidth, contentWidth());
-        this.panY = clampPan(this.panY, this.viewHeight, contentHeight());
     }
 
     @Nullable
