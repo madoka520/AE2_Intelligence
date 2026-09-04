@@ -167,19 +167,12 @@ public final class RecipeTreeResolver {
         return result;
     }
 
+    /** 祖先路径检查：输入物品是否已在当前展开路径上（防止无限递归） */
     private static boolean isCircular(RecipeManager recipes, RegistryAccess registryAccess,
                                       Item target, Candidate candidate, LinkedHashSet<Item> path) {
         for (ItemStack input : candidate.inputs()) {
-            Item in = input.getItem();
-            if (path.contains(in)) {
+            if (path.contains(input.getItem())) {
                 return true;
-            }
-            for (Candidate inputRecipe : listCandidates(recipes, registryAccess, in)) {
-                for (ItemStack back : inputRecipe.inputs()) {
-                    if (back.getItem() == target) {
-                        return true;
-                    }
-                }
             }
         }
         return false;
