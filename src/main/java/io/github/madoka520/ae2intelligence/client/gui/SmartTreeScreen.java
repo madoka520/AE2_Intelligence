@@ -68,7 +68,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     @Nullable
     private SlotComponent targetItem;
     private String lastInvSignature = "";
-    private LabelComponent treeSummaryLabel;
     private int treeViewportH = 100;
     @Nullable
     private TreeGraphComponent graph;
@@ -160,7 +159,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         targetRow.child(this.targetItem);
         panel.child(targetRow);
 
-        // 网络物品：搜索框居中在网格正上方（AE2 终端布局）
+        // 网络物品：搜索框居中在网格正上方
         var storageSection = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
         var searchRow = Containers.horizontalFlow(Sizing.content(), Sizing.content());
         this.searchBox = Components.textBox(Sizing.fixed(150));
@@ -170,18 +169,14 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         searchCenter.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
         searchCenter.child(searchRow);
         storageSection.child(searchCenter);
-        storageSection.child(sectionLabel("网络物品（点击设为目标）"));
         this.storageFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
         storageSection.child(Containers.verticalScroll(Sizing.fixed(GRID_W + 2), Sizing.fixed(54), this.storageFlow));
         panel.child(centered(storageSection));
 
-        panel.child(sectionLabel("合成树（多配方全部分支展开）"));
         this.treeFlow = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         panel.child(this.treeFlow);
 
-        // 物品栏：标题与格子同容器，左缘对齐，整体居中
         var invSection = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
-        invSection.child(sectionLabel("物品栏（点击设为目标）"));
         this.playerInvFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
         invSection.child(this.playerInvFlow);
         panel.child(centered(invSection));
@@ -271,20 +266,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         }
         this.graph = new TreeGraphComponent(entries, this.contentW + 2, this.treeViewportH);
         this.treeFlow.child(this.graph);
-
-        if (this.treeSummaryLabel != null) {
-            int patterns = 0;
-            long totalBytes = 0;
-            for (Row row : this.rows) {
-                if (row.recipeId() != null && !row.truncated()) {
-                    patterns++;
-                    totalBytes += row.bytes();
-                }
-            }
-            this.treeSummaryLabel.text(Component.literal(
-                    "合成树 · " + patterns + " 配方 · " + totalBytes + "B（右键截断 Shift+左键拉黑 滚轮缩放 拖拽平移）")
-                    .withStyle(ChatFormatting.GRAY));
-        }
     }
 
     private void rebuildPlayerInv() {
