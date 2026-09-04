@@ -187,9 +187,9 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
         panel.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE)).color(FLUIX));
 
-        // 搜索行：搜索框 + 目标格 + 样板格 + 黑名单按钮
-        var searchRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(4);
-        this.searchBox = Components.textBox(Sizing.fixed(100));
+        // 搜索行：搜索框 + 目标格 + 样板格 + 黑名单按钮（收窄搜索框给按钮腾位）
+        var searchRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(3);
+        this.searchBox = Components.textBox(Sizing.fixed(65));
         this.searchBox.onChanged().subscribe(this::onSearchChanged);
         searchRow.child((io.wispforest.owo.ui.core.Component) (Object) this.searchBox);
         this.targetItem = slotItem(ItemStack.EMPTY, null);
@@ -203,7 +203,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                     this.blacklistVisible = !this.blacklistVisible;
                 });
         searchRow.child((io.wispforest.owo.ui.core.Component) (Object) blButton);
-        var searchCenter = Containers.verticalFlow(Sizing.fixed(this.contentW), Sizing.content());
+        var searchCenter = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
         searchCenter.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
         searchCenter.child(searchRow);
         searchCenter.margins(Insets.bottom(6));
