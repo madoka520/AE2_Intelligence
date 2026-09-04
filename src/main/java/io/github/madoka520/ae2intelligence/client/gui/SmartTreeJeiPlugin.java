@@ -26,13 +26,11 @@ public class SmartTreeJeiPlugin implements IModPlugin {
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
-        AE2Intelligence.LOGGER.info("[JEI] Registering SmartTreeScreen handlers");
         // 让 JEI 知道我们的界面存在，并在右侧显示物品面板
         registration.addGuiScreenHandler(SmartTreeScreen.class, screen -> {
             var bounds = screen.getGuiBounds();
-            AE2Intelligence.LOGGER.info("[JEI] getGuiBounds -> {}", bounds);
             if (bounds == null || bounds.getWidth() <= 0 || bounds.getHeight() <= 0) {
-                return null; // 无效边界时不注册，让 JEI 自行处理
+                return null;
             }
             return new mezz.jei.api.gui.handlers.IGuiProperties() {
                 @Override
@@ -74,7 +72,6 @@ public class SmartTreeJeiPlugin implements IModPlugin {
 
         // 从 JEI 拖拽物品到目标格 → 设为合成树目标
         registration.addGhostIngredientHandler(SmartTreeScreen.class, new GhostHandler());
-        AE2Intelligence.LOGGER.info("[JEI] Ghost ingredient handler registered");
     }
 
     /**
