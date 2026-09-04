@@ -170,7 +170,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     protected void build(FlowLayout root) {
         int guiHeight = Minecraft.getInstance().getWindow().getGuiScaledHeight();
         int guiWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        this.contentW = Math.max(260, (int) (guiWidth * 0.7));
+        this.contentW = Math.max(240, (int) (guiWidth * 0.55));
 
         root.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
         root.verticalAlignment(io.wispforest.owo.ui.core.VerticalAlignment.CENTER);
