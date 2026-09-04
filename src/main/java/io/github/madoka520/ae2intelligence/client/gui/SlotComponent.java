@@ -9,9 +9,10 @@ import net.minecraft.world.item.ItemStack;
 import javax.annotation.Nullable;
 
 /**
- * 通用物品格子：图标 + AE2 风格数量（右下角）+ 可选状态色描边。
+ * 通用物品格子：图标 + AE2 风格数量 + 可选状态色描边。
  * <p>
- * 数量锚定在方框右下角（与方框尺寸联动），数量 ≤1 不显示。
+ * 拖拽期间（鼠标左键按住时）物品图标暂时不渲染，
+ * 让 JEI ghost ingredient 的悬浮物品可见，不被格子内容遮盖。
  */
 public class SlotComponent extends BaseComponent {
 
@@ -77,10 +78,13 @@ public class SlotComponent extends BaseComponent {
             return;
         }
 
-        // 物品图标
-        context.renderItem(this.stack, x + 1, y + 1);
+        // 拖拽期间（左键按住）不渲染物品图标，让 JEI ghost 可见
+        boolean dragging = Minecraft.getInstance().mouseHandler.isLeftPressed();
+        if (!dragging) {
+            context.renderItem(this.stack, x + 1, y + 1);
+        }
 
-        // 数量（右下角，相对于方框绝对定位）
+        // 数量（右下角）
         var font = Minecraft.getInstance().font;
         StackSizeRenderer.render(context, font, x, y, this.stack.getCount());
 
