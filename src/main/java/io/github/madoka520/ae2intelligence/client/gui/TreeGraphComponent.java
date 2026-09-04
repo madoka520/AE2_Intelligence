@@ -226,12 +226,6 @@ public class TreeGraphComponent extends BaseComponent {
             } else if (this.hovered.recipeId() == null) {
                 lines.add(Component.literal("(原料) 无配方").withStyle(ChatFormatting.GRAY));
             }
-            if (!this.hovered.inputsSummary().isEmpty()) {
-                lines.add(Component.literal(this.hovered.inputsSummary()).withStyle(ChatFormatting.GREEN));
-            }
-            if (this.hovered.bytes() > 0) {
-                lines.add(Component.literal("约 " + this.hovered.bytes() + " 字节").withStyle(ChatFormatting.DARK_GRAY));
-            }
             this.tooltip((java.util.Collection<Component>) lines);
         } else {
             this.tooltip(java.util.Collections.<Component>emptyList());
