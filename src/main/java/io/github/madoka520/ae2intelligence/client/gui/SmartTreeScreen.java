@@ -72,6 +72,11 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private String lastInvSignature = "";
     private int treeViewportH = 100;
     private LabelComponent planSummaryLabel;
+    /** 黑名单管理面板（点击切换显示/隐藏） */
+    @Nullable
+    private FlowLayout blacklistPanel;
+    private boolean blacklistVisible = false;
+    private final List<String> blacklistItems = new ArrayList<>();
     @Nullable
     private TreeGraphComponent graph;
     private boolean dragging = false;
@@ -128,7 +133,12 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     public void onTreeData(SmartTreeNetwork.TreeData payload) {
         this.rows.clear();
+        this.blacklistItems.clear();
         for (String line : payload.data().split("\n")) {
+            if (line.startsWith("#bl;")) {
+                this.blacklistItems.add(line.substring(4));
+                continue;
+            }
             if (line.isBlank()) {
                 continue;
             }
@@ -150,6 +160,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             }
         }
         this.rebuildTree();
+        this.updateBlacklistPanel();
     }
 
     // ---------- owo UI ----------
@@ -190,6 +201,14 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.blankPatternSlot = slotItem(ItemStack.EMPTY, null);
         this.blankPatternSlot.frameColor(0xFFE2A3E3);
         searchRow.child(this.blankPatternSlot);
+        // 黑名单管理按钮
+        var blButton = Components.button(
+                Component.literal("⛔").withStyle(ChatFormatting.RED),
+                btn -> {
+                    this.blacklistVisible = !this.blacklistVisible;
+                    this.updateBlacklistPanel();
+                });
+        searchRow.child((io.wispforest.owo.ui.core.Component) (Object) blButton);
         var searchCenter = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
         searchCenter.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
         searchCenter.child(searchRow);
@@ -210,6 +229,13 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.planSummaryLabel.margins(Insets.top(4));
         panel.child(this.planSummaryLabel);
 
+        // 黑名单管理面板（默认隐藏，点击 ⛔ 切换）
+        this.blacklistPanel = Containers.verticalFlow(Sizing.fixed(this.contentW), Sizing.content());
+        this.blacklistPanel.surface(new FluxSurface(0xE03A0A0A, 0xFFAA0000, 6));
+        this.blacklistPanel.padding(Insets.of(6));
+        this.blacklistPanel.margins(Insets.of(2));
+        panel.child(this.blacklistPanel);
+
         var invSection = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
         this.playerInvFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
         invSection.child(this.playerInvFlow);
@@ -220,8 +246,52 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.rebuildGrid();
         this.rebuildTree();
         this.rebuildPlayerInv();
+        this.updateBlacklistPanel();
         if (this.storageItems.isEmpty()) {
             PacketDistributor.sendToServer(new SmartTreeNetwork.RequestStorage(this.pos, this.side));
+        }
+    }
+
+    /** 更新黑名单管理面板内容 */
+    private void updateBlacklistPanel() {
+        if (this.blacklistPanel == null) {
+            return;
+        }
+        this.blacklistPanel.clearChildren();
+
+        if (!this.blacklistVisible) {
+            return; // 隐藏时清空内容
+        }
+
+        var title = Components.label(
+                Component.literal("黑名单管理（点击 X 移除）").withStyle(ChatFormatting.RED));
+        this.blacklistPanel.child(title);
+
+        if (this.blacklistItems.isEmpty()) {
+            this.blacklistPanel.child(Components.label(
+                    Component.literal("（空）Shift+左键 或 中键 树节点加入黑名单")
+                            .withStyle(ChatFormatting.GRAY)));
+            return;
+        }
+
+        for (String itemId : this.blacklistItems) {
+            var row = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(6);
+            try {
+                var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId));
+                var icon = new SlotComponent(new ItemStack(item), 0xFFAA0000);
+                row.child(icon);
+                var name = Components.label(new ItemStack(item).getHoverName());
+                row.child(name);
+            } catch (Exception e) {
+                row.child(Components.label(Component.literal(itemId).withStyle(ChatFormatting.GRAY)));
+            }
+            // X 移除按钮
+            var removeBtn = Components.button(
+                    Component.literal("✕").withStyle(ChatFormatting.RED),
+                    btn -> PacketDistributor.sendToServer(
+                            new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId)));
+            row.child((io.wispforest.owo.ui.core.Component) (Object) removeBtn);
+            this.blacklistPanel.child(row);
         }
     }
 

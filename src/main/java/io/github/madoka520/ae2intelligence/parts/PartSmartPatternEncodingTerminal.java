@@ -147,6 +147,10 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         int treeBytes = RecipeTreeResolver.computeTreeBytes(root);
 
         StringBuilder sb = new StringBuilder();
+        // 黑名单清单（管理用：客户端展示已拉黑的物品，可逐个移除）
+        for (Item item : this.blacklist) {
+            sb.append("#bl;").append(BuiltInRegistries.ITEM.getKey(item)).append('\n');
+        }
         append(sb, root, 0, treeBytes);
         return sb.toString();
     }
