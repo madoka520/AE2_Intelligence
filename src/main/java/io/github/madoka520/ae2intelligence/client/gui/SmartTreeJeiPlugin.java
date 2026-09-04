@@ -26,50 +26,55 @@ public class SmartTreeJeiPlugin implements IModPlugin {
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        AE2Intelligence.LOGGER.info("[JEI] Registering SmartTreeScreen handlers");
         // 让 JEI 知道我们的界面存在，并在右侧显示物品面板
-        registration.addGuiScreenHandler(SmartTreeScreen.class, screen -> new mezz.jei.api.gui.handlers.IGuiProperties() {
-            @Override
-            public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() {
-                return SmartTreeScreen.class;
+        registration.addGuiScreenHandler(SmartTreeScreen.class, screen -> {
+            var bounds = screen.getGuiBounds();
+            AE2Intelligence.LOGGER.info("[JEI] getGuiBounds -> {}", bounds);
+            if (bounds == null || bounds.getWidth() <= 0 || bounds.getHeight() <= 0) {
+                return null; // 无效边界时不注册，让 JEI 自行处理
             }
+            return new mezz.jei.api.gui.handlers.IGuiProperties() {
+                @Override
+                public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() {
+                    return SmartTreeScreen.class;
+                }
 
-            @Override
-            public int guiLeft() {
-                var b = screen.getGuiBounds();
-                return b != null ? b.getX() : 0;
-            }
+                @Override
+                public int guiLeft() {
+                    return bounds.getX();
+                }
 
-            @Override
-            public int guiTop() {
-                var b = screen.getGuiBounds();
-                return b != null ? b.getY() : 0;
-            }
+                @Override
+                public int guiTop() {
+                    return bounds.getY();
+                }
 
-            @Override
-            public int guiXSize() {
-                var b = screen.getGuiBounds();
-                return b != null ? b.getWidth() : 0;
-            }
+                @Override
+                public int guiXSize() {
+                    return bounds.getWidth();
+                }
 
-            @Override
-            public int guiYSize() {
-                var b = screen.getGuiBounds();
-                return b != null ? b.getHeight() : 0;
-            }
+                @Override
+                public int guiYSize() {
+                    return bounds.getHeight();
+                }
 
-            @Override
-            public int screenWidth() {
-                return screen.width;
-            }
+                @Override
+                public int screenWidth() {
+                    return screen.width;
+                }
 
-            @Override
-            public int screenHeight() {
-                return screen.height;
-            }
+                @Override
+                public int screenHeight() {
+                    return screen.height;
+                }
+            };
         });
 
         // 从 JEI 拖拽物品到目标格 → 设为合成树目标
         registration.addGhostIngredientHandler(SmartTreeScreen.class, new GhostHandler());
+        AE2Intelligence.LOGGER.info("[JEI] Ghost ingredient handler registered");
     }
 
     /**

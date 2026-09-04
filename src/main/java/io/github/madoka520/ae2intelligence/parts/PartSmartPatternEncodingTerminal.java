@@ -166,7 +166,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
                 .append(';')
                 .append(node.cycle ? 1 : 0)
                 .append(';')
-                .append(node.bytes)
+                .append(bytes)
                 .append(';')
                 .append(node.inputsSummary.isEmpty() ? "-" : node.inputsSummary)
                 .append(';')
