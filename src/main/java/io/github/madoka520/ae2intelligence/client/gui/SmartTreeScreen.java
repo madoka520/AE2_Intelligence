@@ -67,6 +67,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private FlowLayout playerInvFlow;
     @Nullable
     private SlotComponent targetItem;
+    /** 空白样板格（阶段 C 批量编码的样板来源，不限数量） */
+    private SlotComponent blankPatternSlot;
     private String lastInvSignature = "";
     private int treeViewportH = 100;
     private LabelComponent planSummaryLabel;
@@ -153,22 +155,23 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
         panel.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE)).color(FLUIX));
 
-        // 目标格（右上角独占一行，右对齐）
-        var targetRow = Containers.horizontalFlow(Sizing.fixed(this.contentW), Sizing.content());
-        targetRow.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.RIGHT);
-        this.targetItem = slotItem(ItemStack.EMPTY, null);
-        targetRow.child(this.targetItem);
-        panel.child(targetRow);
-
-        // 网络物品：搜索框居中在网格正上方
-        var storageSection = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
-        var searchRow = Containers.horizontalFlow(Sizing.content(), Sizing.content());
-        this.searchBox = Components.textBox(Sizing.fixed(150));
+        // 搜索行：搜索框（窄）+ 目标格 + 空白样板格，居中在网格正上方
+        var searchRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(4);
+        this.searchBox = Components.textBox(Sizing.fixed(100));
         this.searchBox.onChanged().subscribe(this::onSearchChanged);
         searchRow.child((io.wispforest.owo.ui.core.Component) (Object) this.searchBox);
+        this.targetItem = slotItem(ItemStack.EMPTY, null);
+        searchRow.child(this.targetItem);
+        this.blankPatternSlot = slotItem(ItemStack.EMPTY, null);
+        this.blankPatternSlot.frameColor(0xFFE2A3E3);
+        searchRow.child(this.blankPatternSlot);
         var searchCenter = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
         searchCenter.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
         searchCenter.child(searchRow);
+        searchCenter.margins(Insets.bottom(6));
+
+        // 网络物品网格
+        var storageSection = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
         storageSection.child(searchCenter);
         this.storageFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
         storageSection.child(Containers.verticalScroll(Sizing.fixed(GRID_W + 2), Sizing.fixed(54), this.storageFlow));
