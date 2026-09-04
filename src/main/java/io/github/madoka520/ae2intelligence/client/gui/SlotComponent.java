@@ -4,28 +4,23 @@ import io.wispforest.owo.ui.base.BaseComponent;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import io.wispforest.owo.ui.core.Sizing;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
 
 /**
- * 通用物品格子：图标 + AE2 风格数量（右下角，0.666x 缩放，白字+深底阴影）+ 可选状态色描边。
- * 用于网络物品网格、玩家物品栏、树图节点等一切需要展示"物品+数量"的场景。
+ * 通用物品格子：图标 + AE2 数量渲染 + 可选状态色描边。
  * <p>
- * 数量为 1 或 0 时不显示（与 MC 原版/ AE2 一致）。
+ * 数量绘制直接调用 AE2 自带的 StackSizeRenderer（像素级一致，无缩放问题）。
+ * 用于网络物品网格、玩家物品栏、目标格等场景。
  */
 public class SlotComponent extends BaseComponent {
 
-    private static final int SIZE = 18;
-    private static final float COUNT_SCALE = 0.666f;
-    private static final int SHADOW_COLOR = 0x413F54;
+    public static final int SIZE = 18;
 
     @Nullable
     private ItemStack stack;
-    @Nullable
-    private String itemId;
-    private int frameColor;
+    private int frameColor = 0xFF8B8B8B;
     @Nullable
     private Runnable onLeftClick;
 
@@ -40,10 +35,9 @@ public class SlotComponent extends BaseComponent {
         });
     }
 
-    public SlotComponent(ItemStack stack, @Nullable String itemId, int frameColor) {
+    public SlotComponent(@Nullable ItemStack stack, int frameColor) {
         this();
         this.stack = stack;
-        this.itemId = itemId;
         this.frameColor = frameColor;
     }
 
@@ -62,6 +56,7 @@ public class SlotComponent extends BaseComponent {
         return this;
     }
 
+    @Nullable
     public ItemStack stack() {
         return this.stack;
     }
@@ -79,35 +74,20 @@ public class SlotComponent extends BaseComponent {
         context.fill(x, y, x + 1, y + SIZE, this.frameColor);
         context.fill(x + SIZE - 1, y, x + SIZE, y + SIZE, this.frameColor);
 
-        // 物品图标
-        if (this.stack != null && !this.stack.isEmpty()) {
-            context.renderItem(this.stack, x + 1, y + 1);
-
-            // AE2 StackSizeRenderer 数量（右下角）
-            int count = this.stack.getCount();
-            if (count > 1) {
-                this.drawCount(context, x, y, String.valueOf(count));
-            }
-
-            // 悬停 tooltip（owo 层做，这里只画物品名）
-            if (mouseX >= x && mouseX < x + SIZE && mouseY >= y && mouseY < y + SIZE) {
-                this.tooltip(java.util.List.of(this.stack.getHoverName()));
-            }
+        if (this.stack == null || this.stack.isEmpty()) {
+            return;
         }
-    }
 
-    /** AE2 StackSizeRenderer 公式：x+16+2-tw*scale, y+16-5*scale */
-    private void drawCount(OwoUIDrawContext context, int slotX, int slotY, String text) {
+        // 物品图标（原生 16x16，居中在 18px 格子里）
+        context.renderItem(this.stack, x + 1, y + 1);
+
+        // AE2 原生数量渲染（右下角，无缩放问题）
         var font = Minecraft.getInstance().font;
-        int tw = font.width(text);
-        float tx = slotX + SIZE - 1 + 2 - tw * COUNT_SCALE;
-        float ty = slotY + SIZE - 1 - 5 * COUNT_SCALE;
-        var pose = context.pose();
-        pose.pushPose();
-        pose.translate(tx, ty, 0);
-        pose.scale(COUNT_SCALE, COUNT_SCALE, 1);
-        context.drawString(font, text, 1, 1, SHADOW_COLOR, false);
-        context.drawString(font, text, 0, 0, 0xFFFFFF, false);
-        pose.popPose();
+        StackSizeRenderer.renderCount(context, font, x, y, this.stack.getCount());
+
+        // 悬停 tooltip
+        if (mouseX >= x && mouseX < x + SIZE && mouseY >= y && mouseY < y + SIZE) {
+            this.tooltip(java.util.List.of(this.stack.getHoverName()));
+        }
     }
 }

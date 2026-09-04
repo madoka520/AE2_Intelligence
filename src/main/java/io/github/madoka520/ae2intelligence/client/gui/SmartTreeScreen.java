@@ -204,7 +204,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     }
 
     private SlotComponent slotItem(ItemStack stack, @Nullable String itemId) {
-        var comp = new SlotComponent(stack, itemId, 0xFF8B8B8B);
+        var comp = new SlotComponent(stack, 0xFF8B8B8B);
         if (itemId != null) {
             comp.onLeftClick(() ->
                     PacketDistributor.sendToServer(new SmartTreeNetwork.SetTarget(this.pos, this.side, itemId)));

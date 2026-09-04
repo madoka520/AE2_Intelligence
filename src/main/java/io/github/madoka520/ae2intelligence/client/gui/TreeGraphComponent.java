@@ -300,20 +300,9 @@ public class TreeGraphComponent extends BaseComponent {
 
         var font = net.minecraft.client.Minecraft.getInstance().font;
 
-        // 右下角产物数量（AE2 StackSizeRenderer 风格：0.666x 缩放，白字+深底阴影）
+        // 右下角产物数量：直接调用 AE2 StackSizeRenderer（像素级一致，无缩放偏差）
         if (node.entry.amount() > 1) {
-            String text = String.valueOf(node.entry.amount());
-            float scale = 0.666f * (float) this.zoom;
-            int tw = font.width(text);
-            // AE2 锚点：x + 16 + 2 - textW*scale, y + 16 - 5*scale
-            int tx = sx + size - 1 + 2 - (int) (tw * scale);
-            int ty = sy + size - 1 - (int) (5 * scale);
-            pose.pushPose();
-            pose.translate(tx, ty, 0);
-            pose.scale(scale, scale, 1);
-            context.drawString(font, text, 1, 1, 0x413F54, false); // 阴影
-            context.drawString(font, text, 0, 0, 0xFFFFFF, false); // 白字
-            pose.popPose();
+            StackSizeRenderer.renderCount(context, font, sx - 1, sy - 1, node.entry.amount());
         }
 
         if (mouseX >= sx - 1 && mouseX < sx + size && mouseY >= sy - 1 && mouseY < sy + size) {
