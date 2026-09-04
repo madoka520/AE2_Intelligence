@@ -176,17 +176,21 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     // ---------- C2S 处理 ----------
 
-    /** 收集网络存储的全部物品（按名称排序，上限 2048 种） */
+    /** 收集网络存储的全部物品（含实际数量，按名称排序，上限 2048 种） */
     public List<ItemStack> collectStorage() {
         List<ItemStack> results = new ArrayList<>();
         IGridNode node = this.getMainNode().getNode();
         if (node != null && node.getGrid() != null) {
             IStorageService storage = node.getGrid().getStorageService();
-            for (var key : storage.getCachedInventory().keySet()) {
-                if (!(key instanceof appeng.api.stacks.AEItemKey itemKey)) {
+            var inventory = storage.getCachedInventory();
+            for (var entry : inventory) {
+                if (!(entry.getKey() instanceof appeng.api.stacks.AEItemKey itemKey)) {
                     continue;
                 }
-                ItemStack stack = itemKey.toStack();
+                long amount = entry.getLongValue();
+                // 数量格式化：>9999 显示 K/M 缩写，上限 int
+                int displayCount = (int) Math.min(amount, 9999);
+                ItemStack stack = itemKey.toStack(displayCount);
                 if (!stack.isEmpty()) {
                     results.add(stack);
                     if (results.size() >= 2048) {
