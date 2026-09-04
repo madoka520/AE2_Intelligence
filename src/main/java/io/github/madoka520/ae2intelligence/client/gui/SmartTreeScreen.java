@@ -72,9 +72,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private String lastInvSignature = "";
     private int treeViewportH = 100;
     private LabelComponent planSummaryLabel;
-    /** 黑名单管理面板（点击切换显示/隐藏） */
-    @Nullable
-    private FlowLayout blacklistPanel;
     private boolean blacklistVisible = false;
     private final List<String> blacklistItems = new ArrayList<>();
     @Nullable
@@ -160,7 +157,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             }
         }
         this.rebuildTree();
-        this.updateBlacklistPanel();
     }
 
     // ---------- owo UI ----------
@@ -191,7 +187,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
         panel.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE)).color(FLUIX));
 
-        // 搜索行：搜索框（窄）+ 目标格 + 空白样板格，居中在网格正上方
+        // 搜索行：搜索框 + 目标格 + 样板格 + 黑名单按钮
         var searchRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(4);
         this.searchBox = Components.textBox(Sizing.fixed(100));
         this.searchBox.onChanged().subscribe(this::onSearchChanged);
@@ -201,15 +197,13 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.blankPatternSlot = slotItem(ItemStack.EMPTY, null);
         this.blankPatternSlot.frameColor(0xFFE2A3E3);
         searchRow.child(this.blankPatternSlot);
-        // 黑名单管理按钮
         var blButton = Components.button(
                 Component.literal("⛔").withStyle(ChatFormatting.RED),
                 btn -> {
                     this.blacklistVisible = !this.blacklistVisible;
-                    this.updateBlacklistPanel();
                 });
         searchRow.child((io.wispforest.owo.ui.core.Component) (Object) blButton);
-        var searchCenter = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
+        var searchCenter = Containers.verticalFlow(Sizing.fixed(this.contentW), Sizing.content());
         searchCenter.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
         searchCenter.child(searchRow);
         searchCenter.margins(Insets.bottom(6));
@@ -229,13 +223,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.planSummaryLabel.margins(Insets.top(4));
         panel.child(this.planSummaryLabel);
 
-        // 黑名单管理面板（默认隐藏，点击 ⛔ 切换）
-        this.blacklistPanel = Containers.verticalFlow(Sizing.fixed(this.contentW), Sizing.content());
-        this.blacklistPanel.surface(new FluxSurface(0xE03A0A0A, 0xFFAA0000, 6));
-        this.blacklistPanel.padding(Insets.of(6));
-        this.blacklistPanel.margins(Insets.of(2));
-        panel.child(this.blacklistPanel);
-
         var invSection = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
         this.playerInvFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
         invSection.child(this.playerInvFlow);
@@ -246,53 +233,95 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.rebuildGrid();
         this.rebuildTree();
         this.rebuildPlayerInv();
-        this.updateBlacklistPanel();
         if (this.storageItems.isEmpty()) {
             PacketDistributor.sendToServer(new SmartTreeNetwork.RequestStorage(this.pos, this.side));
         }
     }
 
-    /** 更新黑名单管理面板内容 */
-    private void updateBlacklistPanel() {
-        if (this.blacklistPanel == null) {
+    /** 黑名单弹窗区域（渲染时计算） */
+    private int blPopupX, blPopupY, blPopupW, blPopupH;
+
+    /** 渲染黑名单弹窗（浮层，不占布局空间） */
+    private void renderBlacklistPopup(net.minecraft.client.gui.GuiGraphics g) {
+        if (!this.blacklistVisible || this.blacklistItems.isEmpty()) {
+            this.blPopupH = 0;
             return;
         }
-        this.blacklistPanel.clearChildren();
+        var font = Minecraft.getInstance().font;
+        int rowH = 20;
+        int padding = 6;
+        this.blPopupW = 180;
+        this.blPopupH = padding * 2 + 12 + this.blacklistItems.size() * rowH;
+        // 弹窗位置：面板右上角
+        this.blPopupX = this.width - this.blPopupW - 10;
+        this.blPopupY = 30;
 
-        if (!this.blacklistVisible) {
-            return; // 隐藏时清空内容
-        }
+        // 弹窗背景（MUI 圆角）
+        var exGr = new icyllis.modernui.mc.ExtendedGuiGraphics(g);
+        exGr.setColor(0xE80A0A0E);
+        exGr.fillRoundRect(this.blPopupX, this.blPopupY, this.blPopupX + this.blPopupW, this.blPopupY + this.blPopupH, 6);
+        exGr.setColor(0xFFAA0000);
+        exGr.setStrokeWidth(1.5f);
+        exGr.strokeRoundRect(this.blPopupX, this.blPopupY, this.blPopupX + this.blPopupW, this.blPopupY + this.blPopupH, 6);
 
-        var title = Components.label(
-                Component.literal("黑名单管理（点击 X 移除）").withStyle(ChatFormatting.RED));
-        this.blacklistPanel.child(title);
+        // 标题
+        g.drawString(font, "黑名单（点击移除）", this.blPopupX + padding, this.blPopupY + padding, 0xFF5555, false);
 
-        if (this.blacklistItems.isEmpty()) {
-            this.blacklistPanel.child(Components.label(
-                    Component.literal("（空）Shift+左键 或 中键 树节点加入黑名单")
-                            .withStyle(ChatFormatting.GRAY)));
-            return;
-        }
-
+        // 物品列表
+        int y = this.blPopupY + padding + 14;
         for (String itemId : this.blacklistItems) {
-            var row = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(6);
             try {
                 var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId));
-                var icon = new SlotComponent(new ItemStack(item), 0xFFAA0000);
-                row.child(icon);
-                var name = Components.label(new ItemStack(item).getHoverName());
-                row.child(name);
+                var stack = new ItemStack(item);
+                g.renderItem(stack, this.blPopupX + padding, y);
+                String name = stack.getHoverName().getString();
+                g.drawString(font, name, this.blPopupX + padding + 20, y + 5, 0xFFFFFF, false);
             } catch (Exception e) {
-                row.child(Components.label(Component.literal(itemId).withStyle(ChatFormatting.GRAY)));
+                g.drawString(font, itemId, this.blPopupX + padding + 20, y + 5, 0x888888, false);
             }
-            // X 移除按钮
-            var removeBtn = Components.button(
-                    Component.literal("✕").withStyle(ChatFormatting.RED),
-                    btn -> PacketDistributor.sendToServer(
-                            new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId)));
-            row.child((io.wispforest.owo.ui.core.Component) (Object) removeBtn);
-            this.blacklistPanel.child(row);
+            // ✕ 按钮（红色）
+            g.drawString(font, "✕", this.blPopupX + this.blPopupW - padding - 8, y + 5, 0xFF5555, false);
+            y += rowH;
         }
+    }
+
+    /** 处理黑名单弹窗点击（返回 true = 已处理） */
+    private boolean handleBlacklistClick(double mouseX, double mouseY) {
+        if (!this.blacklistVisible || this.blPopupH == 0) {
+            return false;
+        }
+        if (mouseX < this.blPopupX || mouseX >= this.blPopupX + this.blPopupW
+                || mouseY < this.blPopupY || mouseY >= this.blPopupY + this.blPopupH) {
+            // 点击弹窗外部：关闭弹窗
+            if (mouseY < this.blPopupY || mouseY >= this.blPopupY + this.blPopupH
+                    || mouseX < this.blPopupX || mouseX >= this.blPopupX + this.blPopupW) {
+                this.blacklistVisible = false;
+            }
+            return false;
+        }
+        // 检查是否点击了某行的 ✕
+        int padding = 6;
+        int rowH = 20;
+        int relY = (int) mouseY - this.blPopupY - padding - 14;
+        if (relY >= 0) {
+            int index = relY / rowH;
+            if (index >= 0 && index < this.blacklistItems.size()) {
+                // 检查是否点在 ✕ 区域（右侧 12px）
+                int xBtnX = this.blPopupX + this.blPopupW - padding - 12;
+                if (mouseX >= xBtnX) {
+                    String itemId = this.blacklistItems.get(index);
+                    PacketDistributor.sendToServer(
+                            new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
+                    return true;
+                }
+                // 点击行内任意处也移除（更易操作）
+                String itemId = this.blacklistItems.get(index);
+                PacketDistributor.sendToServer(
+                        new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
+                return true;
+            }
+        }
+        return true; // 弹窗内其他区域，消费事件
     }
 
     /** 全宽容器内的子块整体水平居中 */
@@ -485,6 +514,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         // 世界背景压暗（仿通量网络的沉浸感）
         guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
+        // 黑名单弹窗（浮层，渲染在一切内容之上）
+        this.renderBlacklistPopup(guiGraphics);
         var player = Minecraft.getInstance().player;
         if (player == null) {
             return;
@@ -506,6 +537,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // 黑名单弹窗优先处理
+        if (this.handleBlacklistClick(mouseX, mouseY)) {
+            return true;
+        }
         if (this.graph != null && this.graph.isInsideView(mouseX, mouseY)) {
             var hit = this.graph.hitGlobal(mouseX, mouseY);
             if (hit != null) {
