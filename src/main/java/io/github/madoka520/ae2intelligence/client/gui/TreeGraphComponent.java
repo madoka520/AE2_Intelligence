@@ -217,10 +217,6 @@ public class TreeGraphComponent extends BaseComponent {
         if (this.hovered != null) {
             var lines = new ArrayList<Component>();
             lines.add(this.hovered.stack().getHoverName());
-            if (this.hovered.branchRecipe() != null) {
-                lines.add(Component.literal("分支配方: " + shortId(this.hovered.branchRecipe()))
-                        .withStyle(ChatFormatting.AQUA));
-            }
             if (this.hovered.truncated()) {
                 lines.add(Component.literal("[截断] 子树不生成样板").withStyle(ChatFormatting.GOLD));
             } else if (this.hovered.blacklisted()) {
@@ -310,17 +306,19 @@ public class TreeGraphComponent extends BaseComponent {
 
         var font = net.minecraft.client.Minecraft.getInstance().font;
 
-        // 右下角产物数量（方框内，数量为 1 时不显示）
+        // 右下角产物数量（AE2 StackSizeRenderer 风格：0.666x 缩放，白字+深底阴影）
         if (node.entry.amount() > 1) {
             String text = String.valueOf(node.entry.amount());
-            float scale = (float) (0.85 * this.zoom);
+            float scale = 0.666f * (float) this.zoom;
             int tw = font.width(text);
-            int tx = sx + size - 1 - (int) (tw * scale);
-            int ty = sy + size - 1 - (int) (9 * scale);
+            // AE2 锚点：x + 16 + 2 - textW*scale, y + 16 - 5*scale
+            int tx = sx + size - 1 + 2 - (int) (tw * scale);
+            int ty = sy + size - 1 - (int) (5 * scale);
             pose.pushPose();
             pose.translate(tx, ty, 0);
             pose.scale(scale, scale, 1);
-            context.drawString(font, text, 0, 0, 0xFFFFFF, true);
+            context.drawString(font, text, 1, 1, 0x413F54, false); // 阴影
+            context.drawString(font, text, 0, 0, 0xFFFFFF, false); // 白字
             pose.popPose();
         }
 
