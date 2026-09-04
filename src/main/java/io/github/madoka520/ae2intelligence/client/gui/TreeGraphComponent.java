@@ -324,9 +324,9 @@ public class TreeGraphComponent extends BaseComponent {
             pose.popPose();
         }
 
-        // 材料数量（绿色，方框右侧）：圆石*8 → "圆石×8"
+        // 材料数量（绿色，方框右侧）：只显示数量，如 "8 2"
         if (!node.entry.inputsSummary().isEmpty()) {
-            var summary = new StringBuilder();
+            var counts = new StringBuilder();
             for (String pair : node.entry.inputsSummary().split(",")) {
                 if (pair.isBlank()) {
                     continue;
@@ -335,18 +335,12 @@ public class TreeGraphComponent extends BaseComponent {
                 if (kv.length < 2) {
                     continue;
                 }
-                try {
-                    var inItem = net.minecraft.core.registries.BuiltInRegistries.ITEM
-                            .get(ResourceLocation.parse(kv[0]));
-                    summary.append(new ItemStack(inItem).getHoverName().getString())
-                            .append('×').append(kv[1]).append(' ');
-                } catch (Exception ignored) {
-                }
+                counts.append(kv[1]).append(' ');
             }
-            if (!summary.isEmpty()) {
-                String text = summary.toString().trim();
+            if (!counts.isEmpty()) {
+                String text = counts.toString().trim();
                 float scale = (float) (0.85 * this.zoom);
-                int maxW = (int) (150 * this.zoom);
+                int maxW = (int) (100 * this.zoom);
                 text = font.plainSubstrByWidth(text, (int) (maxW / scale));
                 int tx = sx + size + 3;
                 int ty = sy + half - (int) (4 * scale);
