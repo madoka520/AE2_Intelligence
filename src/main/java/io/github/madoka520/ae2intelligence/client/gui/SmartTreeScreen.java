@@ -147,8 +147,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         FlowLayout panel = Containers.verticalFlow(
                 Sizing.fixed(this.contentW + 12), Sizing.fixed(Math.max(200, guiHeight - 10)));
         panel.gap(2);
-        panel.surface(Surface.DARK_PANEL);
-        panel.padding(Insets.of(5));
+        panel.surface(new FluxSurface(0xCC0C101A, 0xFFB48CFF, 8));
+        panel.padding(Insets.of(8));
 
         panel.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE)).color(FLUIX));
         var topRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(6);
@@ -314,6 +314,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     @Override
     public void render(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        // 世界背景压暗（仿通量网络的沉浸感）
+        guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         var player = Minecraft.getInstance().player;
         if (player == null) {
