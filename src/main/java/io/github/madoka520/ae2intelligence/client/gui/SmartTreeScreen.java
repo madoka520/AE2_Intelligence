@@ -438,11 +438,13 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             var hit = this.graph.hitGlobal(mouseX, mouseY);
             if (hit != null) {
                 String itemId = BuiltInRegistries.ITEM.getKey(hit.stack().getItem()).toString();
+                AE2Intelligence.LOGGER.info("[TREE] click: button={}, shift={}, item={}",
+                        button, net.minecraft.client.gui.screens.Screen.hasShiftDown(), itemId);
                 if (button == 1) {
                     // 右键：截断
                     PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.pos, this.side, itemId));
-                } else if (net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
-                    // Shift+左键：拉黑
+                } else if (net.minecraft.client.gui.screens.Screen.hasShiftDown() || button == 2) {
+                    // Shift+左键 或 中键：拉黑
                     PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
                 }
                 return true;
