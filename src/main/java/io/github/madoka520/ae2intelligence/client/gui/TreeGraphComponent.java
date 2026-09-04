@@ -113,18 +113,30 @@ public class TreeGraphComponent extends BaseComponent {
             }
         }
 
-        // 平移后重新计算实际内容边界（根居中可能把节点推出原边界）
-        double maxRight = 0;
+        // 归一化：平移使内容左上角 = (0, 0)，保证 clamp 四个方向正确
         double minLeft = Double.MAX_VALUE;
+        double minTop = Double.MAX_VALUE;
+        double maxRight = 0;
+        double maxBottom = 0;
         for (Node node : this.flat) {
-            maxRight = Math.max(maxRight, node.x + NODE);
             minLeft = Math.min(minLeft, node.x);
+            minTop = Math.min(minTop, node.y);
+            maxRight = Math.max(maxRight, node.x + NODE);
+            maxBottom = Math.max(maxBottom, node.y + NODE);
         }
         if (minLeft == Double.MAX_VALUE) {
             minLeft = 0;
+            minTop = 0;
+            maxRight = viewWidth;
+            maxBottom = 0;
         }
-        this.graphWidth = (int) Math.max(maxRight - Math.min(0, minLeft) + 10, viewWidth);
-        this.graphHeight = (this.maxDepth + 1) * LEVEL_H + 6;
+        // 平移到原点
+        for (Node node : this.flat) {
+            node.x -= minLeft;
+            node.y -= minTop;
+        }
+        this.graphWidth = (int) Math.max(maxRight - minLeft + 10, viewWidth);
+        this.graphHeight = (int) Math.max(maxBottom - minTop + 6, 1);
 
         this.panX = clampPan(0, this.viewWidth, contentWidth());
         this.panY = clampPan(0, this.viewHeight, contentHeight());
