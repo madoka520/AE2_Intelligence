@@ -47,7 +47,9 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private static final Color FLUIX = Color.ofRgb(0xE2A3E3);
     private static final Color DIM = Color.ofRgb(0x9E9E9E);
     private static final Color SLOT_BG = Color.ofRgb(0x37373B);
-    private static final int CONTENT_W = 280;
+    private static final int GRID_W = 162; // 9 列格子的宽度
+    /** 面板内容宽（屏幕宽的 70%，下限 260），build 时计算 */
+    private int contentW = 280;
 
     private final BlockPos pos;
     private final Direction side;
@@ -132,6 +134,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     @Override
     protected void build(FlowLayout root) {
         int guiHeight = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        int guiWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        this.contentW = Math.max(260, (int) (guiWidth * 0.7));
 
         root.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
         root.verticalAlignment(io.wispforest.owo.ui.core.VerticalAlignment.CENTER);
@@ -141,7 +145,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.treeViewportH = treeH;
 
         FlowLayout panel = Containers.verticalFlow(
-                Sizing.fixed(CONTENT_W + 12), Sizing.fixed(Math.max(200, guiHeight - 10)));
+                Sizing.fixed(this.contentW + 12), Sizing.fixed(Math.max(200, guiHeight - 10)));
         panel.gap(2);
         panel.surface(Surface.DARK_PANEL);
         panel.padding(Insets.of(5));
@@ -155,19 +159,23 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         topRow.child(this.targetItem);
         panel.child(topRow);
 
-        panel.child(sectionLabel("网络物品（点击设为目标）"));
-        this.storageFlow = Containers.verticalFlow(Sizing.fixed(CONTENT_W), Sizing.content());
-        this.storageFlow.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
-        panel.child(Containers.verticalScroll(Sizing.fixed(CONTENT_W + 2), Sizing.fixed(54), this.storageFlow));
+        // 网络物品：标题与网格同容器，左缘对齐，整体居中
+        var storageSection = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
+        storageSection.child(sectionLabel("网络物品（点击设为目标）"));
+        this.storageFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
+        storageSection.child(Containers.verticalScroll(Sizing.fixed(GRID_W + 2), Sizing.fixed(54), this.storageFlow));
+        panel.child(centered(storageSection));
 
         panel.child(sectionLabel("合成树（多配方全部分支展开）"));
-        this.treeFlow = Containers.verticalFlow(Sizing.fixed(CONTENT_W + 2), Sizing.fixed(treeH));
+        this.treeFlow = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         panel.child(this.treeFlow);
 
-        panel.child(sectionLabel("物品栏（点击设为目标）"));
-        this.playerInvFlow = Containers.verticalFlow(Sizing.fixed(CONTENT_W), Sizing.content());
-        this.playerInvFlow.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
-        panel.child(this.playerInvFlow);
+        // 物品栏：标题与格子同容器，左缘对齐，整体居中
+        var invSection = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
+        invSection.child(sectionLabel("物品栏（点击设为目标）"));
+        this.playerInvFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
+        invSection.child(this.playerInvFlow);
+        panel.child(centered(invSection));
 
         root.child(panel);
 
@@ -177,6 +185,14 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         if (this.storageItems.isEmpty()) {
             PacketDistributor.sendToServer(new SmartTreeNetwork.RequestStorage(this.pos, this.side));
         }
+    }
+
+    /** 全宽容器内的子块整体水平居中 */
+    private FlowLayout centered(io.wispforest.owo.ui.core.Component inner) {
+        FlowLayout wrapper = Containers.verticalFlow(Sizing.fixed(this.contentW), Sizing.content());
+        wrapper.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
+        wrapper.child(inner);
+        return wrapper;
     }
 
     private static LabelComponent sectionLabel(String text) {
@@ -248,7 +264,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             entries.add(new TreeGraphComponent.Entry(row.depth(), row.stack(), row.branchRecipe(), row.recipeId(),
                     row.truncated(), row.cycle(), row.blacklisted(), row.bytes(), row.inputsSummary()));
         }
-        this.graph = new TreeGraphComponent(entries, CONTENT_W + 2, this.treeViewportH);
+        this.graph = new TreeGraphComponent(entries, this.contentW + 2, this.treeViewportH);
         this.treeFlow.child(this.graph);
 
         if (this.treeSummaryLabel != null) {
