@@ -310,7 +310,7 @@ public class TreeGraphComponent extends BaseComponent {
 
         var font = net.minecraft.client.Minecraft.getInstance().font;
 
-        // 右下角产物数量（方框内）
+        // 右下角产物数量（方框内，数量为 1 时不显示）
         if (node.entry.amount() > 1) {
             String text = String.valueOf(node.entry.amount());
             float scale = (float) (0.85 * this.zoom);
@@ -322,34 +322,6 @@ public class TreeGraphComponent extends BaseComponent {
             pose.scale(scale, scale, 1);
             context.drawString(font, text, 0, 0, 0xFFFFFF, true);
             pose.popPose();
-        }
-
-        // 材料数量（绿色，方框右侧）：只显示数量，如 "8 2"
-        if (!node.entry.inputsSummary().isEmpty()) {
-            var counts = new StringBuilder();
-            for (String pair : node.entry.inputsSummary().split(",")) {
-                if (pair.isBlank()) {
-                    continue;
-                }
-                String[] kv = pair.split(java.util.regex.Pattern.quote("*"));
-                if (kv.length < 2) {
-                    continue;
-                }
-                counts.append(kv[1]).append(' ');
-            }
-            if (!counts.isEmpty()) {
-                String text = counts.toString().trim();
-                float scale = (float) (0.85 * this.zoom);
-                int maxW = (int) (100 * this.zoom);
-                text = font.plainSubstrByWidth(text, (int) (maxW / scale));
-                int tx = sx + size + 3;
-                int ty = sy + half - (int) (4 * scale);
-                pose.pushPose();
-                pose.translate(tx, ty, 0);
-                pose.scale(scale, scale, 1);
-                context.drawString(font, text, 0, 0, 0x7FE0A0, true);
-                pose.popPose();
-            }
         }
 
         if (mouseX >= sx - 1 && mouseX < sx + size && mouseY >= sy - 1 && mouseY < sy + size) {
