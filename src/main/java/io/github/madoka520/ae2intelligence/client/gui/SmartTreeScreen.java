@@ -259,13 +259,14 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         // 全屏遮罩
         g.fill(0, 0, this.width, this.height, 0x90000000);
 
-        // 弹窗（MUI 圆角，紫色描边与主面板一致）
-        var exGr = new icyllis.modernui.mc.ExtendedGuiGraphics(g);
-        exGr.setColor(0xF00C0E14);
-        exGr.fillRoundRect(this.blPopupX, this.blPopupY, this.blPopupX + this.blPopupW, this.blPopupY + this.blPopupH, 8);
-        exGr.setColor(0xFFB48CFF);
-        exGr.setStrokeWidth(1.5f);
-        exGr.strokeRoundRect(this.blPopupX, this.blPopupY, this.blPopupX + this.blPopupW, this.blPopupY + this.blPopupH, 8);
+        // 弹窗背景（纯 fill，不用 MUI 避免渲染状态残留）
+        int px = this.blPopupX, py = this.blPopupY, pw = this.blPopupW, ph = this.blPopupH;
+        g.fill(px, py, px + pw, py + ph, 0xF00C0E14);
+        // 边框（紫色）
+        g.fill(px, py, px + pw, py + 1, 0xFFB48CFF);
+        g.fill(px, py + ph - 1, px + pw, py + ph, 0xFFB48CFF);
+        g.fill(px, py, px + 1, py + ph, 0xFFB48CFF);
+        g.fill(px + pw - 1, py, px + pw, py + ph, 0xFFB48CFF);
 
         // 标题栏 + 右上角 ✕
         g.drawString(font, "黑名单管理", this.blPopupX + padding, this.blPopupY + padding, 0xE2A3E3, false);
@@ -364,7 +365,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         }
         this.storageFlow.clearChildren();
         String filter = this.searchBox == null ? "" : this.searchBox.getValue().trim().toLowerCase();
-        var row = Containers.horizontalFlow(Sizing.content(), Sizing.content());
+        var row = Containers.horizontalFlow(Sizing.fixed(GRID_W), Sizing.content());
         int col = 0;
         for (ItemStack stack : this.storageItems) {
             if (!filter.isEmpty() && !stack.getHoverName().getString().toLowerCase().contains(filter)) {
@@ -372,7 +373,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             }
             if (col == 9) {
                 this.storageFlow.child(row);
-                row = Containers.horizontalFlow(Sizing.content(), Sizing.content());
+                row = Containers.horizontalFlow(Sizing.fixed(GRID_W), Sizing.content());
                 col = 0;
             }
             row.child(slotItem(stack, BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));

@@ -32,17 +32,15 @@ public class FluxSurface implements Surface {
 
     @Override
     public void draw(OwoUIDrawContext context, ParentComponent component) {
-        float x = component.x();
-        float y = component.y();
-        float w = component.width();
-        float h = component.height();
-        var g = new ExtendedGuiGraphics(context);
-        // 半透明深色圆角底
-        g.setColor(this.fillColor);
-        g.fillRoundRect(x, y, x + w, y + h, this.radius);
-        // 主题色细描边
-        g.setColor(this.strokeColor);
-        g.setStrokeWidth(this.strokeWidth);
-        g.strokeRoundRect(x, y, x + w, y + h, this.radius);
+        int x = component.x();
+        int y = component.y();
+        int w = component.width();
+        int h = component.height();
+        // 纯 fill 渲染（不用 MUI ExtendedGuiGraphics 避免渲染状态残留影响后续 renderItem）
+        context.fill(x, y, x + w, y + h, this.fillColor);
+        context.fill(x, y, x + w, y + 1, this.strokeColor);
+        context.fill(x, y + h - 1, x + w, y + h, this.strokeColor);
+        context.fill(x, y, x + 1, y + h, this.strokeColor);
+        context.fill(x + w - 1, y, x + w, y + h, this.strokeColor);
     }
 }
