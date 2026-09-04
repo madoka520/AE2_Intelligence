@@ -141,11 +141,48 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         }
         var recipes = level.getServer().getRecipeManager();
         var registryAccess = level.registryAccess();
-        RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(recipes, registryAccess, this.target, this.truncations, this.blacklist, this.bannedMods);
+
+        // 生效集合 = 部件自身状态 ∪ 全局配置（模组屏蔽 / 物品黑名单）
+        var effectiveMods = new HashSet<>(io.github.madoka520.ae2intelligence.SmartTreeConfig.bannedModSet());
+        effectiveMods.addAll(this.bannedMods);
+        var effectiveItems = new HashSet<>(this.blacklist);
+        for (String id : io.github.madoka520.ae2intelligence.SmartTreeConfig.bannedItemSet()) {
+            var rl = ResourceLocation.tryParse(id);
+            if (rl != null) {
+                effectiveItems.add(BuiltInRegistries.ITEM.get(rl));
+            }
+        }
+
+        var alts = new java.util.HashMap<String, java.util.List<RecipeTreeResolver.AltInfo>>();
+        RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(recipes, registryAccess, this.target,
+                this.truncations, effectiveItems, effectiveMods, this.recipeChoices, alts);
+
+        // 每个物品实际生效的配方（作为配方切换的"当前项"基准）
+        var actualRecipe = new java.util.HashMap<String, String>();
+        collectActualRecipes(root, actualRecipe);
+
         StringBuilder sb = new StringBuilder();
-        sb.append("#mods;").append(String.join(",", this.bannedMods)).append('\n');
+        for (var entry : alts.entrySet()) {
+            String current = actualRecipe.getOrDefault(entry.getKey(),
+                    this.recipeChoices.getOrDefault(entry.getKey(), ""));
+            sb.append("#alt;").append(entry.getKey()).append(';').append(current).append('\n');
+            for (RecipeTreeResolver.AltInfo alt : entry.getValue()) {
+                sb.append("#opt;").append(entry.getKey()).append(';').append(alt.recipeId()).append(';')
+                        .append(alt.outputCount()).append(';').append(alt.inputsSummary()).append('\n');
+            }
+        }
         append(sb, root, 0);
         return sb.toString();
+    }
+
+    private static void collectActualRecipes(RecipeTreeResolver.Node node, java.util.Map<String, String> out) {
+        if (node.recipeId != null) {
+            out.putIfAbsent(BuiltInRegistries.ITEM.getKey(node.output.getItem()).toString(),
+                    node.recipeId.toString());
+        }
+        for (RecipeTreeResolver.Node child : node.children) {
+            collectActualRecipes(child, out);
+        }
     }
 
     private static void append(StringBuilder sb, RecipeTreeResolver.Node node, int depth) {
