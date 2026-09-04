@@ -77,8 +77,13 @@ public class SlotComponent extends BaseComponent {
             return;
         }
 
-        // 物品图标
+        // 物品图标（z=-200，低于 JEI ghost ingredient 的渲染层级，
+        // 拖拽时 JEI 的悬浮物品不会被格子内容遮盖）
+        var pose = context.pose();
+        pose.pushPose();
+        pose.translate(0, 0, -200);
         context.renderItem(this.stack, x + 1, y + 1);
+        pose.popPose();
 
         // 数量（右下角，相对于方框绝对定位）
         var font = Minecraft.getInstance().font;
