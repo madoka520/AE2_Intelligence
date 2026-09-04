@@ -9,10 +9,9 @@ import net.minecraft.world.item.ItemStack;
 import javax.annotation.Nullable;
 
 /**
- * 通用物品格子：图标 + AE2 数量渲染 + 可选状态色描边。
+ * 通用物品格子：图标 + AE2 风格数量（右下角）+ 可选状态色描边。
  * <p>
- * 数量绘制直接调用 AE2 自带的 StackSizeRenderer（像素级一致，无缩放问题）。
- * 用于网络物品网格、玩家物品栏、目标格等场景。
+ * 数量锚定在方框右下角（与方框尺寸联动），数量 ≤1 不显示。
  */
 public class SlotComponent extends BaseComponent {
 
@@ -78,12 +77,12 @@ public class SlotComponent extends BaseComponent {
             return;
         }
 
-        // 物品图标（原生 16x16，居中在 18px 格子里）
+        // 物品图标
         context.renderItem(this.stack, x + 1, y + 1);
 
-        // AE2 原生数量渲染（右下角，无缩放问题）
+        // 数量（右下角，相对于方框绝对定位）
         var font = Minecraft.getInstance().font;
-        StackSizeRenderer.renderCount(context, font, x, y, this.stack.getCount());
+        StackSizeRenderer.render(context, font, x, y, this.stack.getCount());
 
         // 悬停 tooltip
         if (mouseX >= x && mouseX < x + SIZE && mouseY >= y && mouseY < y + SIZE) {

@@ -5,46 +5,58 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
- * AE2 StackSizeRenderer 的精确复刻：右下角数量标签。
+ * AE2 风格的数量标签：白字 + 深底阴影，右下角绝对定位。
  * <p>
- * 直接调用 AE2 自带的 {@code StackSizeRenderer.renderSizeLabel}（编译期可用、运行时存在），
- * 保证与 AE2 终端的格子数字像素级一致，包括大字体模式、K/M 缩写格式由调用方处理。
+ * 不直接调用 AE2 的 StackSizeRenderer（其内部假设 16px 格子且用 drawInBatch，
+ * 在 owo 渲染管线中可能不刷新）。改为用 drawString 自绘，锚点参数化以适配任意尺寸的方框。
  */
 public final class StackSizeRenderer {
+
+    private static final float SCALE = 0.666f;
+    private static final int SHADOW = 0x413F54;
+    private static final int WHITE = 0xFFFFFF;
 
     private StackSizeRenderer() {
     }
 
     /**
-     * AE2 同源公式：右下角锚点 + 0.666x 缩放 + 白字/深底阴影。
-     * 与 {@code appeng.client.gui.me.common.StackSizeRenderer#renderSizeLabel} 完全一致。
+     * 在方框右下角画数量标签。
+     *
+     * @param g       GuiGraphics
+     * @param font    字体
+     * @param frameX  方框左上角 x（屏幕坐标）
+     * @param frameY  方框左上角 y（屏幕坐标）
+     * @param frameW  方框宽度（像素，含描边）
+     * @param frameH  方框高度（像素，含描边）
+     * @param count   数量（≤1 不画）
      */
-    public static void render(GuiGraphics guiGraphics, Font font, int slotX, int slotY, String text) {
-        // 直接调用 AE2 的实现
-        appeng.client.gui.me.common.StackSizeRenderer.renderSizeLabel(
-                guiGraphics, font, slotX, slotY, text, false);
-    }
-
-    /** 大字体模式 */
-    public static void renderLarge(GuiGraphics guiGraphics, Font font, int slotX, int slotY, String text) {
-        appeng.client.gui.me.common.StackSizeRenderer.renderSizeLabel(
-                guiGraphics, font, slotX, slotY, text, true);
-    }
-
-    /** 便捷方法：count ≤ 1 不渲染 */
-    public static void renderCount(GuiGraphics guiGraphics, Font font, int slotX, int slotY, int count) {
-        if (count > 1) {
-            render(guiGraphics, font, slotX, slotY, String.valueOf(count));
-        }
-    }
-
-    /** 便捷方法：带额外缩放（用于树图节点） */
-    public static void renderCountScaled(GuiGraphics guiGraphics, Font font,
-                                          int slotX, int slotY, int count, double zoom) {
+    public static void renderAtFrame(GuiGraphics g, Font font,
+                                      int frameX, int frameY, int frameW, int frameH, int count) {
         if (count <= 1) {
             return;
         }
-        // 在缩放后的格子内直接调用 AE2 原生绘制（slotX/slotY 已经是缩放后的屏幕坐标）
-        render(guiGraphics, font, slotX, slotY, String.valueOf(count));
+        String text = String.valueOf(count);
+        int tw = font.width(text);
+
+        // 缩放后的文字尺寸
+        int textW = (int) Math.ceil(tw * SCALE);
+        int textH = (int) Math.ceil(9 * SCALE);
+
+        // 右下角锚点：文字右缘贴方框右沿内 1px，底缘贴方框底沿内 1px
+        int tx = frameX + frameW - 1 - textW;
+        int ty = frameY + frameH - 1 - textH;
+
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(tx, ty, 200);
+        pose.scale(SCALE, SCALE, 1);
+        g.drawString(font, text, 1, 1, SHADOW, false); // 阴影偏移 1px
+        g.drawString(font, text, 0, 0, WHITE, false);
+        pose.popPose();
+    }
+
+    /** 标准格子（18px）的便捷方法 */
+    public static void render(GuiGraphics g, Font font, int x, int y, int count) {
+        renderAtFrame(g, font, x, y, SlotComponent.SIZE, SlotComponent.SIZE, count);
     }
 }
