@@ -367,6 +367,40 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.playerInvFlow.child(row);
     }
 
+    // ---------- JEI 集成辅助 ----------
+
+    /** 界面面板的边界（JEI 用此避免物品面板重叠） */
+    public net.minecraft.client.renderer.Rect2i getGuiBounds() {
+        if (this.uiAdapter == null) {
+            return null;
+        }
+        var root = this.uiAdapter.rootComponent;
+        if (root == null) {
+            return null;
+        }
+        return new net.minecraft.client.renderer.Rect2i(
+                root.x(), root.y(), root.width(), root.height());
+    }
+
+    /** 目标格的屏幕边界（JEI ghost ingredient 的投放目标） */
+    public net.minecraft.client.renderer.Rect2i getTargetSlotBounds() {
+        if (this.targetItem == null) {
+            return null;
+        }
+        return new net.minecraft.client.renderer.Rect2i(
+                this.targetItem.x(), this.targetItem.y(),
+                this.targetItem.width(), this.targetItem.height());
+    }
+
+    /** JEI 拖拽物品设为目标 */
+    public void setTargetFromJei(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return;
+        }
+        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        PacketDistributor.sendToServer(new SmartTreeNetwork.SetTarget(this.pos, this.side, itemId));
+    }
+
     // ---------- 渲染帧背包变化检测 ----------
 
     @Override

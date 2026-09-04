@@ -97,6 +97,8 @@ dependencies {
     // JEI：配方查看，测试用（CurseMaven 按文件 ID 指定 NeoForge 版，
     // Modrinth maven 的 jei:19.52.0.422 会解析到 Fabric 版）
     localRuntime "curse.maven:jei-238222:${jei_file_id}"
+    // JEI API：ghost ingredient + 面板布局
+    compileOnly "curse.maven:jei-238222:${jei_file_id}"
 }
 
 // 把 src/main/templates 里的 neoforge.mods.toml 做 ${属性} 替换后

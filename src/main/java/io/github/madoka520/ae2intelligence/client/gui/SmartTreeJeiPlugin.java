@@ -1,0 +1,109 @@
+package io.github.madoka520.ae2intelligence.client.gui;
+
+import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import mezz.jei.api.IModPlugin;
+import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
+import mezz.jei.api.gui.handlers.IScreenHandler;
+import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.registration.IGuiHandlerRegistration;
+import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.List;
+
+/**
+ * JEI 集成：让 JEI 物品面板在界面右侧显示，支持从 JEI 拖拽/点击物品设为合成树目标。
+ */
+@JeiPlugin
+public class SmartTreeJeiPlugin implements IModPlugin {
+
+    @Override
+    public net.minecraft.resources.ResourceLocation getPluginUid() {
+        return AE2Intelligence.id("jei");
+    }
+
+    @Override
+    public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        // 让 JEI 知道我们的界面存在，并在右侧显示物品面板
+        registration.addGuiScreenHandler(SmartTreeScreen.class, screen -> new mezz.jei.api.gui.handlers.IGuiProperties() {
+            @Override
+            public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() {
+                return SmartTreeScreen.class;
+            }
+
+            @Override
+            public int guiLeft() {
+                var b = screen.getGuiBounds();
+                return b != null ? b.getX() : 0;
+            }
+
+            @Override
+            public int guiTop() {
+                var b = screen.getGuiBounds();
+                return b != null ? b.getY() : 0;
+            }
+
+            @Override
+            public int guiXSize() {
+                var b = screen.getGuiBounds();
+                return b != null ? b.getWidth() : 0;
+            }
+
+            @Override
+            public int guiYSize() {
+                var b = screen.getGuiBounds();
+                return b != null ? b.getHeight() : 0;
+            }
+
+            @Override
+            public int screenWidth() {
+                return screen.width;
+            }
+
+            @Override
+            public int screenHeight() {
+                return screen.height;
+            }
+        });
+
+        // 从 JEI 拖拽物品到目标格 → 设为合成树目标
+        registration.addGhostIngredientHandler(SmartTreeScreen.class, new GhostHandler());
+    }
+
+    /**
+     * Ghost ingredient 处理器：从 JEI 拖拽物品到界面的目标格。
+     */
+    private static class GhostHandler implements IGhostIngredientHandler<SmartTreeScreen> {
+        @Override
+        public <I> List<Target<I>> getTargetsTyped(SmartTreeScreen screen, ITypedIngredient<I> ingredient, boolean doStart) {
+            var targetSlot = screen.getTargetSlotBounds();
+            if (targetSlot == null) {
+                return List.of();
+            }
+            // 只接受 ItemStack 类型的 ingredient
+            var itemStack = ingredient.getIngredient(mezz.jei.api.constants.VanillaTypes.ITEM_STACK);
+            if (itemStack.isPresent()) {
+                return List.of(new Target<>() {
+                    @Override
+                    public Rect2i getArea() {
+                        return targetSlot;
+                    }
+
+                    @Override
+                    public void accept(I item) {
+                        if (item instanceof ItemStack stack) {
+                            screen.setTargetFromJei(stack);
+                        }
+                    }
+                });
+            }
+            return List.of();
+        }
+
+        @Override
+        public void onComplete() {
+        }
+    }
+}
