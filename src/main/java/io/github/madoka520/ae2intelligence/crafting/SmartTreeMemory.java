@@ -1,0 +1,164 @@
+package io.github.madoka520.ae2intelligence.crafting;
+
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 智能合成树的全局缓存记忆（世界级存档数据）：
+ * 玩家对某物品指定的配方、设置的截断，跨终端、跨会话共享——
+ * 在一台终端上做过的决定，其它终端（包括新放置的）解析时自动沿用。
+ * <p>
+ * 存字符串 id 而不持有 Item/ResourceLocation 对象，注册表变动时安全降级。
+ */
+public class SmartTreeMemory extends SavedData {
+
+    private static final String DATA_NAME = "ae2intelligence_smart_tree_memory";
+    private static final String TAG_SELECTIONS = "selections";
+    private static final String TAG_TRUNCATIONS = "truncations";
+    private static final String TAG_PATTERN_EXPANDS = "pattern_expands";
+    private static final String TAG_ITEM = "item";
+    private static final String TAG_RECIPE = "recipe";
+
+    /** itemId -> recipeId（均为完整字符串） */
+    private final Map<String, String> selections = new HashMap<>();
+    private final Set<String> truncations = new HashSet<>();
+    /** 网络已有样板的物品中，被用户手动展开的（其余折叠为绿色节点） */
+    private final Set<String> patternExpands = new HashSet<>();
+
+    public static SmartTreeMemory get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(
+                new SavedData.Factory<>(SmartTreeMemory::new, SmartTreeMemory::load), DATA_NAME);
+    }
+
+    // ---------- 配方选择 ----------
+
+    /** 只读视图（解析树时读取） */
+    public Map<String, String> selectionsView() {
+        return Map.copyOf(this.selections);
+    }
+
+    /** 设定/清除选择（recipeId 为空串 = 清除） */
+    public void setSelection(String itemId, String recipeId) {
+        if (recipeId == null || recipeId.isEmpty()) {
+            this.selections.remove(itemId);
+        } else if (ResourceLocation.tryParse(recipeId) != null) {
+            this.selections.put(itemId, recipeId);
+        }
+        this.setDirty();
+    }
+
+    /** 旧部件 NBT 迁移播种：全局没有该物品的记录时才写入 */
+    public void seedSelection(String itemId, String recipeId) {
+        if (itemId != null && recipeId != null && !this.selections.containsKey(itemId)) {
+            this.selections.put(itemId, recipeId);
+            this.setDirty();
+        }
+    }
+
+    // ---------- 截断 ----------
+
+    /** 只读视图（解析树时读取） */
+    public Set<String> truncationsView() {
+        return Set.copyOf(this.truncations);
+    }
+
+    public void toggleTruncation(String itemId) {
+        if (!this.truncations.remove(itemId)) {
+            this.truncations.add(itemId);
+        }
+        this.setDirty();
+    }
+
+    public void removeTruncation(String itemId) {
+        if (this.truncations.remove(itemId)) {
+            this.setDirty();
+        }
+    }
+
+    /** 旧部件 NBT 迁移播种 */
+    public void seedTruncation(String itemId) {
+        if (this.truncations.add(itemId)) {
+            this.setDirty();
+        }
+    }
+
+    // ---------- 样板展开覆盖（网络已有样板的物品默认折叠为绿色节点） ----------
+
+    public Set<String> patternExpandsView() {
+        return Set.copyOf(this.patternExpands);
+    }
+
+    /** 切换某物品的"手动展开样板节点"覆盖 */
+    public void togglePatternExpand(String itemId) {
+        if (!this.patternExpands.remove(itemId)) {
+            this.patternExpands.add(itemId);
+        }
+        this.setDirty();
+    }
+
+    // ---------- 序列化 ----------
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        ListTag sel = new ListTag();
+        for (var entry : this.selections.entrySet()) {
+            var c = new CompoundTag();
+            c.putString(TAG_ITEM, entry.getKey());
+            c.putString(TAG_RECIPE, entry.getValue());
+            sel.add(c);
+        }
+        tag.put(TAG_SELECTIONS, sel);
+
+        ListTag tr = new ListTag();
+        for (String id : this.truncations) {
+            tr.add(StringTag.valueOf(id));
+        }
+        tag.put(TAG_TRUNCATIONS, tr);
+
+        ListTag pe = new ListTag();
+        for (String id : this.patternExpands) {
+            pe.add(StringTag.valueOf(id));
+        }
+        tag.put(TAG_PATTERN_EXPANDS, pe);
+        return tag;
+    }
+
+    private static SmartTreeMemory load(CompoundTag tag, HolderLookup.Provider registries) {
+        var memory = new SmartTreeMemory();
+        ListTag sel = tag.getList(TAG_SELECTIONS, Tag.TAG_COMPOUND);
+        for (int i = 0; i < sel.size(); i++) {
+            var c = sel.getCompound(i);
+            String item = c.getString(TAG_ITEM);
+            String recipe = c.getString(TAG_RECIPE);
+            if (!item.isEmpty() && !recipe.isEmpty()) {
+                memory.selections.put(item, recipe);
+            }
+        }
+        ListTag tr = tag.getList(TAG_TRUNCATIONS, Tag.TAG_STRING);
+        for (int i = 0; i < tr.size(); i++) {
+            String id = tr.getString(i);
+            if (!id.isEmpty()) {
+                memory.truncations.add(id);
+            }
+        }
+        ListTag pe = tag.getList(TAG_PATTERN_EXPANDS, Tag.TAG_STRING);
+        for (int i = 0; i < pe.size(); i++) {
+            String id = pe.getString(i);
+            if (!id.isEmpty()) {
+                memory.patternExpands.add(id);
+            }
+        }
+        return memory;
+    }
+}

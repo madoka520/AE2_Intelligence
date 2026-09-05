@@ -92,13 +92,14 @@ dependencies {
 
     // ---- 联调测试用的第三方模组（只进开发运行时，不进发布产物）----
     // Modrinth maven 坐标格式：maven.modrinth:<项目slug>:<版本号>
-    // Mekanism：大型科技模组，测试 AE2 附属与它的兼容性
+    // Mekanism：大型科技模组，测试 JEI 收割对第三方机器配方的覆盖（只进开发运行时）
     localRuntime "maven.modrinth:mekanism:${mekanism_version}"
-    // JEI：配方查看，测试用（CurseMaven 按文件 ID 指定 NeoForge 版，
-    // Modrinth maven 的 jei:19.52.0.422 会解析到 Fabric 版）
-    localRuntime "curse.maven:jei-238222:${jei_file_id}"
-    // JEI API：ghost ingredient + 面板布局
-    compileOnly "curse.maven:jei-238222:${jei_file_id}"
+    // JEI：前置模组（外部配方收割 + 配方节点机器名/图标），编译 + 运行时都要；
+    // CurseMaven 按文件 ID 指定 NeoForge 版（Modrinth maven 的 jei:19.52.0.422 会解析到 Fabric 版）
+    implementation "curse.maven:jei-238222:${jei_file_id}"
+    // localRuntime "curse.maven:jei-238222:${jei_file_id}"
+    // // JEI API：ghost ingredient + 面板布局
+    // compileOnly "curse.maven:jei-238222:${jei_file_id}"
 }
 
 // 把 src/main/templates 里的 neoforge.mods.toml 做 ${属性} 替换后

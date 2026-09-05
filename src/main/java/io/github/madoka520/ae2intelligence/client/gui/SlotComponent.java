@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
-import io.wispforest.owo.ui.base.BaseComponent;
+import io.wispforest.owo.ui.component.ItemComponent;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import io.wispforest.owo.ui.core.Sizing;
 import net.minecraft.client.Minecraft;
@@ -9,23 +9,29 @@ import net.minecraft.world.item.ItemStack;
 import javax.annotation.Nullable;
 
 /**
- * 通用物品格子：图标 + AE2 风格数量 + 可选状态色描边。
+ * 通用物品格子：继承 owo 原生 {@link ItemComponent}（官方测试代码验证过的
+ * 渲染路径——自带独立 BufferSource + 光照管理，不走 vanilla GuiGraphics#renderItem），
+ * 叠加格子底色/状态色描边与 AE2 风格数量角标。
  * <p>
  * 拖拽期间（鼠标左键按住时）物品图标暂时不渲染，
  * 让 JEI ghost ingredient 的悬浮物品可见，不被格子内容遮盖。
+ * <p>
+ * 旧版（BaseComponent + vanilla renderItem）见 SlotComponent.java.bak，
+ * 因网格物品呈阶梯状错位而重写。
  */
-public class SlotComponent extends BaseComponent {
+public class SlotComponent extends ItemComponent {
 
     public static final int SIZE = 18;
 
-    @Nullable
-    private ItemStack stack;
     private int frameColor = 0xFF8B8B8B;
     @Nullable
     private Runnable onLeftClick;
 
-    public SlotComponent() {
+    public SlotComponent(@Nullable ItemStack stack, int frameColor) {
+        super(stack == null ? ItemStack.EMPTY : stack);
+        this.frameColor = frameColor;
         this.sizing(Sizing.fixed(SIZE), Sizing.fixed(SIZE));
+        this.setTooltipFromStack(true);
         this.mouseDown().subscribe((x, y, button) -> {
             if (button == 0 && this.onLeftClick != null) {
                 this.onLeftClick.run();
@@ -35,30 +41,14 @@ public class SlotComponent extends BaseComponent {
         });
     }
 
-    public SlotComponent(@Nullable ItemStack stack, int frameColor) {
-        this();
-        this.stack = stack;
+    public SlotComponent frameColor(int frameColor) {
         this.frameColor = frameColor;
-    }
-
-    public SlotComponent stack(ItemStack stack) {
-        this.stack = stack;
-        return this;
-    }
-
-    public SlotComponent frameColor(int color) {
-        this.frameColor = color;
         return this;
     }
 
     public SlotComponent onLeftClick(Runnable action) {
         this.onLeftClick = action;
         return this;
-    }
-
-    @Nullable
-    public ItemStack stack() {
-        return this.stack;
     }
 
     @Override
@@ -74,7 +64,7 @@ public class SlotComponent extends BaseComponent {
         context.fill(x, y, x + 1, y + SIZE, this.frameColor);
         context.fill(x + SIZE - 1, y, x + SIZE, y + SIZE, this.frameColor);
 
-        if (this.stack == null || this.stack.isEmpty()) {
+        if (this.stack.isEmpty()) {
             return;
         }
 
@@ -83,16 +73,23 @@ public class SlotComponent extends BaseComponent {
         boolean jeiDragging = Minecraft.getInstance().mouseHandler.isLeftPressed()
                 && !SmartTreeScreen.treePanning;
         if (!jeiDragging) {
-            context.renderItem(this.stack, x + 1, y + 1);
+            // AE2 槽位观感：16px 图标内缩 1px。ItemComponent.draw 会按
+            // width/height 等比缩放并把图标画满，这里临时借用字段实现内缩。
+            int oldW = this.width;
+            int oldH = this.height;
+            this.width = SIZE - 2;
+            this.height = SIZE - 2;
+            this.x += 1;
+            this.y += 1;
+            super.draw(context, mouseX, mouseY, partialTick, delta);
+            this.x -= 1;
+            this.y -= 1;
+            this.width = oldW;
+            this.height = oldH;
         }
 
         // 数量（右下角）
         var font = Minecraft.getInstance().font;
         StackSizeRenderer.render(context, font, x, y, this.stack.getCount());
-
-        // 悬停 tooltip
-        if (mouseX >= x && mouseX < x + SIZE && mouseY >= y && mouseY < y + SIZE) {
-            this.tooltip(java.util.List.of(this.stack.getHoverName()));
-        }
     }
 }

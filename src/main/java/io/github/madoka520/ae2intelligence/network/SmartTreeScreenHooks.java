@@ -18,10 +18,42 @@ public final class SmartTreeScreenHooks {
         io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen.ifOpen(screen -> screen.onStorageItems(payload));
     }
 
+    // ---------- 树数据分块组装（超长树单包会超 32767 字符上限炸连接） ----------
+
+    private static String[] treeParts = null;
+    private static int treePartsReceived = 0;
+
     public static void treeData(SmartTreeNetwork.TreeData payload) {
         if (!FMLEnvironment.dist.isClient()) {
             return;
         }
-        io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen.ifOpen(screen -> screen.onTreeData(payload));
+        String data;
+        if (payload.partCount() <= 1) {
+            // 单块：直接投递（并清掉可能残留的半个分块序列）
+            treeParts = null;
+            treePartsReceived = 0;
+            data = payload.data();
+        } else {
+            if (payload.partIndex() == 0 || treeParts == null || treeParts.length != payload.partCount()) {
+                treeParts = new String[payload.partCount()];
+                treePartsReceived = 0;
+            }
+            if (treeParts[payload.partIndex()] == null) {
+                treePartsReceived++;
+            }
+            treeParts[payload.partIndex()] = payload.data();
+            if (treePartsReceived < treeParts.length) {
+                return; // 等其余分块到齐（同一连接内顺序送达）
+            }
+            var assembled = new StringBuilder();
+            for (String part : treeParts) {
+                assembled.append(part);
+            }
+            data = assembled.toString();
+            treeParts = null;
+            treePartsReceived = 0;
+        }
+        String fullData = data;
+        io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen.ifOpen(screen -> screen.onTreeData(fullData));
     }
 }

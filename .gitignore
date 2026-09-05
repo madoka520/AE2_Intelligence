@@ -38,3 +38,9 @@ run/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+
+### 临时分析产物 ###
+*.bak
+.algo-bytecode.txt
+.fl-bytecode.txt
+aefull/

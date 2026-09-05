@@ -1,6 +1,5 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
-import icyllis.modernui.mc.ExtendedGuiGraphics;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import io.wispforest.owo.ui.core.ParentComponent;
 import io.wispforest.owo.ui.core.Surface;
