@@ -258,13 +258,6 @@ public final class RecipeTreeResolver {
         }
         // 手动指定的配方优先：收拢到所选配方所在的材料组（组内机器仍全部显示，
         // 由客户端按选择记忆高亮被选中的那台机器）
-        // ResourceLocation selected = selections.get(target);
-        // if (selected != null && eligible.size() > 1) {
-        //     Candidate picked = eligible.stream().filter(c -> selected.equals(c.recipeId())).findFirst().orElse(null);
-        //     if (picked != null) {
-        //         eligible = List.of(picked);
-        //     }
-        // }
         ResourceLocation selected = selections.get(target);
 
         // 同材料分组：输入/输出/数量完全一致的候选（如 打粉机/磨粉机/粉碎机 都能
@@ -298,15 +291,6 @@ public final class RecipeTreeResolver {
                     primary = group.stream().filter(c -> selected.equals(c.recipeId()))
                             .findFirst().orElse(primary);
                 }
-                // if (eligible.size() == 1) {
-                //     Candidate only = eligible.get(0);
-                //     Node node = new Node(stack, only.recipeId(), branchRecipe, amount, !only.crafting(),
-                //             false, false, false, 0, "",
-                //             this.patterns.isCovered(target), false);
-                //     node.children.add(this.methodNode(recipes, registryAccess, only, truncations, blacklist,
-                //             bannedMods, selections, multiRecipes, visiting, depth + 1));
-                //     return node;
-                // }
                 Node node = new Node(stack, primary.recipeId(), branchRecipe, amount, !primary.crafting(),
                         false, false, false, 0, "",
                         this.patterns.isCovered(target), false);
@@ -416,11 +400,8 @@ public final class RecipeTreeResolver {
                                                Set<String> bannedMods) {
         var result = new ArrayList<Candidate>();
         for (Candidate candidate : listCandidates(recipes, registryAccess, target)) {
-            // 环配方不再整体丢弃（赛特斯粉←压印赛特斯水晶，而水晶的 transform 又要粉）：
-            // 配方照常保留展示，环输入在 appendInputs 中直接跳过（不重复渲染祖先节点），递归同样终止
-            // if (isCircular(recipes, registryAccess, target, candidate, path)) {
-            //     continue;
-            // }
+            // 环配方照常保留（赛特斯粉←压印赛特斯水晶，而水晶的 transform 又要粉）：
+            // 环输入在 appendInputs 中标记为蓝色"环"叶子，递归同样终止
             boolean banned = false;
             for (ItemStack input : candidate.inputs()) {
                 if (blacklist.contains(input.getItem())
@@ -435,22 +416,6 @@ public final class RecipeTreeResolver {
         }
         result.sort(Comparator.comparingInt(Candidate::score).reversed());
         return result;
-    }
-
-    /**
-     * 祖先路径检查：输入物品是否已在当前展开路径上（防止无限递归）。
-     * 已停用：环配方改为照常展示，环输入节点在 doResolve 中由 visiting 检查标记为环叶子，
-     * 递归终止性不变（保留方法供回溯参考）。
-     */
-    @SuppressWarnings("unused")
-    private static boolean isCircular(RecipeManager recipes, RegistryAccess registryAccess,
-                                      Item target, Candidate candidate, LinkedHashSet<Item> path) {
-        for (ItemStack input : candidate.inputs()) {
-            if (path.contains(input.getItem())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private List<Candidate> listCandidates(RecipeManager recipes, RegistryAccess registryAccess, Item target) {
@@ -473,10 +438,7 @@ public final class RecipeTreeResolver {
         if (hasReal) {
             candidates.removeIf(c -> c.inputs().isEmpty());
         }
-        // （不再做全局去重：同材料的多机器候选交由 doResolve 分组为一个配方节点，
-        // 机器并列显示、玩家点选——全局去重会把除第一台外的机器直接丢掉）
-        // var seen = new LinkedHashSet<String>();
-        // candidates.removeIf(candidate -> !seen.add(dedupeKey(candidate)));
+        // 不做全局去重：同材料的多机器候选由 doResolve 分组为一个配方节点（机器并列、玩家点选）
         return candidates;
     }
 

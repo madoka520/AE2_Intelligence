@@ -76,7 +76,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private SlotComponent blankPatternSlot;
     private String lastInvSignature = "";
     private int treeViewportH = 100;
-    private LabelComponent planSummaryLabel;
     private final List<String> blacklistItems = new ArrayList<>();
     /** 黑名单弹窗（owo 官方 OverlayContainer：全屏遮罩 + 居中内容 + 点外部/ESC 关闭） */
     @Nullable
@@ -218,10 +217,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private io.wispforest.owo.ui.component.LabelComponent collapseLabel;
     @Nullable
     private io.wispforest.owo.ui.core.Component collapseBtnRef;
-
-    /** 旧版客户端收起态（已由服务端"依次截断"取代，保留字段防回退参考） */
-    @SuppressWarnings("unused")
-    private boolean treeCollapsed = false;
 
     /** 点击是否落在"依次截断"按钮上（屏幕层树输入路由让位给 owo 按钮） */
     private boolean insideCollapseButton(double mouseX, double mouseY) {
@@ -400,10 +395,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         panel.child(centered(legendRow));
 
         // 合成计划摘要（字节 + 材料需求，AE2 下单确认风格）
-        // 合成计划摘要（字节 + 材料需求）：用户要求去除该文本，字段与更新逻辑保留备查
-        // this.planSummaryLabel = Components.label(Component.empty());
-        // this.planSummaryLabel.margins(Insets.top(4));
-        // panel.child(this.planSummaryLabel);
 
         var invSection = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
         this.playerInvFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
@@ -520,64 +511,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         parent.child(pair);
     }
 
-    // （上一版：图例做成「图」按钮 + 弹窗——用户反馈应常驻界面且精简条目，已改为 build() 里的一排色块）
-    // private boolean legendOpen = false;
-    // @Nullable
-    // private OverlayContainer<FlowLayout> legendOverlay;
-    //
-    // private void legendRow(FlowLayout parent, int color, String text) {
-    //     var row = Containers.horizontalFlow(Sizing.content(), Sizing.fixed(12)).gap(4);
-    //     row.verticalAlignment(VerticalAlignment.CENTER);
-    //     var swatch = Containers.horizontalFlow(Sizing.fixed(10), Sizing.fixed(10));
-    //     swatch.surface(io.wispforest.owo.ui.core.Surface.flat(color));
-    //     row.child(swatch);
-    //     row.child(Components.label(Component.literal(text)).margins(Insets.right(4)));
-    //     parent.child(row);
-    // }
-    //
-    // private void openLegendPopup() {
-    //     if (this.legendOpen) {
-    //         return;
-    //     }
-    //     var content = Containers.verticalFlow(Sizing.fixed(230), Sizing.content());
-    //     content.surface(new FluxSurface(0xF00C0E14, 0xFFB48CFF, 8));
-    //     content.padding(Insets.of(6));
-    //     content.gap(2);
-    //     content.child(Components.label(
-    //             Component.literal("图例：方框颜色").withStyle(ChatFormatting.LIGHT_PURPLE)).color(FLUIX));
-    //     this.legendRow(content, 0xFF8B8B8B, "原料（无配方，叶子）");
-    //     this.legendRow(content, 0xFF45D6E0, "配方物品（配方已确定）");
-    //     this.legendRow(content, 0xFF9BB0C9, "配方节点（机器/方式，可点机器选用）");
-    //     this.legendRow(content, 0xFFFFD75E, "多配方物品（材料组未定，选后收拢）");
-    //     this.legendRow(content, 0xFFE5B54B, "截断（不展开、不生成样板）");
-    //     this.legendRow(content, 0xFF3FD97F, "网络已有样板（右键展开/收起）");
-    //     this.legendRow(content, 0xFFE2A3E3, "已锁定配方（左键恢复全展开）");
-    //     this.legendRow(content, 0xFF5555FF, "环（该材料在上层已出现）");
-    //     this.legendRow(content, 0xFFAA0000, "黑名单（已排除）");
-    //     var overlay = Containers.overlay(content);
-    //     overlay.zIndex(300);
-    //     overlay.closeOnClick(false);
-    //     overlay.mouseDown().subscribe((mx, my, btn) -> {
-    //         if (btn == 0 && !content.isInBoundingBox(mx, my)) {
-    //             this.closeLegendPopup();
-    //         }
-    //         return true;
-    //     });
-    //     this.uiAdapter.rootComponent.child(overlay);
-    //     this.legendOverlay = overlay;
-    //     this.legendOpen = true;
-    // }
-    //
-    // private void closeLegendPopup() {
-    //     this.legendOpen = false;
-    //     if (this.legendOverlay == null) {
-    //         return;
-    //     }
-    //     var root = this.uiAdapter.rootComponent;
-    //     if (this.legendOverlay.parent() == root) {
-    //         root.removeChild(this.legendOverlay);
-    //     }
-    //     this.legendOverlay = null;
     // }
 
     /** 重建弹窗条目（打开时、服务端黑名单变化后调用） */
@@ -815,55 +748,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         }
         this.treeFlow.child(this.graph);
 
-        // 合成计划摘要（AE2 下单确认风格）：字节 + 材料需求。
-        // 字节为 0 = 服务端检测到存在未指定配方的多分支物品，计划未定，只给提示
-        if (this.planSummaryLabel != null) {
-            long totalBytes = this.rows.isEmpty() ? 0 : this.rows.get(0).bytes();
-            if (totalBytes == 0 && !this.rows.isEmpty()) {
-                this.planSummaryLabel.text(Component.literal("存在多配方分支未指定，左键分支选用后计算字节")
-                        .withStyle(ChatFormatting.YELLOW));
-            } else {
-                var materials = new java.util.LinkedHashMap<String, Integer>();
-                for (Row row : this.rows) {
-                    // 只统计真正的原料叶子；label 非空 = 展示层节点（配方节点/水标记），
-                    // 之前把「水」的传输标记（水桶物品）当材料统计了
-                    if (row.label().isEmpty() && row.recipeId() == null && !row.truncated()
-                            && !row.blacklisted() && !row.cycle
-                            && row.amount() > 0) {
-                        String id = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).toString();
-                        materials.merge(id, row.amount(), Integer::sum);
-                    }
-                }
-                var text = Component.empty();
-                boolean hasContent = false;
-                if (totalBytes > 0) {
-                    text.append("字节: ");
-                    text.append(Component.literal(java.text.NumberFormat.getInstance().format(totalBytes))
-                            .withStyle(ChatFormatting.WHITE));
-                    hasContent = true;
-                }
-                if (!materials.isEmpty()) {
-                    if (hasContent) {
-                        text.append("  |  ");
-                    }
-                    text.append("材料: ");
-                    var parts = new ArrayList<Component>();
-                    for (var entry : materials.entrySet()) {
-                        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(entry.getKey()));
-                        parts.add(Component.literal(new ItemStack(item).getHoverName().getString()
-                                + "×" + entry.getValue()).withStyle(ChatFormatting.GREEN));
-                    }
-                    for (int i = 0; i < parts.size(); i++) {
-                        if (i > 0) {
-                            text.append(", ");
-                        }
-                        text.append(parts.get(i));
-                    }
-                    hasContent = true;
-                }
-                this.planSummaryLabel.text(hasContent ? text : Component.empty());
-            }
-        }
     }
 
     private void rebuildPlayerInv() {

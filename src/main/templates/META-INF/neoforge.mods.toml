@@ -47,14 +47,6 @@ config="ae2intelligence.mixins.json"
     ordering="AFTER"
     side="BOTH"
 
-# ModernUI：界面渲染（真·圆角/描边），仅客户端
-[[dependencies.${mod_id}]]
-    modId="modernui"
-    type="required"
-    versionRange="[3.13,)"
-    ordering="AFTER"
-    side="CLIENT"
-
 # JEI：配方查看/收割（外部配方来源 + 配方节点机器名/图标），客户端必需。
 # JEI 本体是客户端模组，side=CLIENT 让专用服务器不做此项检查
 [[dependencies.${mod_id}]]

@@ -82,15 +82,6 @@ public class TreeGraphComponent extends BaseComponent {
     /** 悬停中的机器槽（配方节点内具体某台机器；null = 未悬停在图标上） */
     @Nullable
     private MachineSlot hoveredMachine;
-    /**
-     * MUI 圆角渲染可用性：ModernUI 的 ExtendedGuiGraphics 画完可能污染后续 renderItem 的
-     * 渲染状态（FluxSurface 回滚的教训），所以全部圆角绘制集中在第一遍完成、图标文字放第二遍；
-     * 一旦 MUI 抛异常，本会话回退到纯 fill 的方角风格。
-     * <p>
-     * 【已回退 2026-09-06】实测 MUI 两遍渲染仍有问题，默认关闭，走旧版方角渲染；
-     * MUI 相关代码保留（drawChrome/drawNodeChrome/drawNodeContent），想再试时改回 true 即可
-     */
-    private boolean muiUsable = false;
     /** 收起态：只绘制/命中根节点（居中显示），子树全部隐藏 */
     private boolean collapsed = false;
     private int collapseDx = 0;
@@ -142,7 +133,6 @@ public class TreeGraphComponent extends BaseComponent {
             // 根节点水平居中（按中心而非左边沿，与 place() 的中心对齐一致）
             double rootCenter = 0;
             for (Node root : this.roots) {
-                // rootCenter += root.x;
                 rootCenter += root.x + nodeContentWidth(root) / 2.0;
             }
             rootCenter /= this.roots.size();
@@ -267,7 +257,6 @@ public class TreeGraphComponent extends BaseComponent {
 
     private int contentHeight() {
         // 与 screenYRaw 的屏幕级距保持一致（低倍率下比 graphHeight*zoom 更高）
-        // return (int) (this.graphHeight * this.zoom);
         return (int) Math.round(this.maxDepth * this.levelPitchScreen() + (4 + NODE + 6) * this.zoom);
     }
 
@@ -418,27 +407,8 @@ public class TreeGraphComponent extends BaseComponent {
         this.hoveredNode = null;
         this.hoveredMachine = null;
         this.computeCollapseShift();
-        // 第一遍：方框/描边/连线（MUI 真·抗锯齿圆角；失败则回退旧版整体渲染）
-        if (this.muiUsable) {
-            try {
-                this.drawChrome(new icyllis.modernui.mc.ExtendedGuiGraphics(context), mouseX, mouseY);
-                // MUI 自有 GL 管线可能残留状态，恢复默认以免影响第二遍的物品渲染
-                com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-                com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-                com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-            } catch (Throwable t) {
-                this.muiUsable = false;
-            }
-        }
-        // 第二遍：物品图标 / 流体 / 文字 / 数量（纯 vanilla 渲染，避开状态污染）
-        if (this.muiUsable) {
-            for (Node root : this.roots) {
-                this.drawNodeContent(context, root);
-            }
-        } else {
-            for (Node root : this.roots) {
-                this.drawNodeLegacy(context, root, mouseX, mouseY);
-            }
+        for (Node root : this.roots) {
+            this.drawNode(context, root, mouseX, mouseY);
         }
         if (this.hovered != null) {
             var lines = new ArrayList<Component>();
@@ -563,8 +533,7 @@ public class TreeGraphComponent extends BaseComponent {
         return screenYRaw(node) + (this.collapsed ? this.collapseDy : 0);
     }
 
-    /** 旧版整树渲染（方角纯 fill）：MUI 圆角遍渲染异常时的整会话回退路径 */
-    private void drawNodeLegacy(OwoUIDrawContext context, Node node, int mouseX, int mouseY) {
+    private void drawNode(OwoUIDrawContext context, Node node, int mouseX, int mouseY) {
         int size = frameSize();          // 方框外沿尺寸（高度）
         boolean labelNode = !node.entry.label().isEmpty();
         boolean textNode = labelNode && node.entry.stack().isEmpty();   // 图标缺失（模组未装）才回退文字
@@ -594,17 +563,14 @@ public class TreeGraphComponent extends BaseComponent {
                     int straightX = Math.min(parentBottomX, childTopX);
                     context.fill(straightX, parentBottomY, straightX + 2, childTopY + 1, LINE);
                 } else {
-                    // 2px 粗连线，且三段互相重叠 1px：低缩放下 1px 细线会碎成"断线"观感
-                    // context.fill(parentBottomX, parentBottomY, parentBottomX + 1, midY, LINE);
+                    // 肘形三段（2px 粗，互相重叠 1px 保证连续）
                     context.fill(parentBottomX, parentBottomY, parentBottomX + 2, midY + 2, LINE);
                     int left = Math.min(parentBottomX, childTopX);
                     int right = Math.max(parentBottomX, childTopX);
-                    // context.fill(left, midY, right + 1, midY + 1, LINE);
                     context.fill(left, midY, right + 1, midY + 2, LINE);
-                    // context.fill(childTopX, midY, childTopX + 1, midY + 1, childTopY + 1, LINE);
                     context.fill(childTopX, midY, childTopX + 2, childTopY + 1, LINE);
                 }
-                this.drawNodeLegacy(context, child, mouseX, mouseY);
+                this.drawNode(context, child, mouseX, mouseY);
             }
         }
 
@@ -720,187 +686,4 @@ public class TreeGraphComponent extends BaseComponent {
         }
     }
 
-    // ---------- MUI 圆角风格（第一遍：框/描边/连线/悬停，全部走 ExtendedGuiGraphics） ----------
-
-    private void drawChrome(icyllis.modernui.mc.ExtendedGuiGraphics g, int mouseX, int mouseY) {
-        for (Node root : this.roots) {
-            this.drawNodeChrome(g, root, mouseX, mouseY);
-        }
-    }
-
-    private void drawNodeChrome(icyllis.modernui.mc.ExtendedGuiGraphics g, Node node, int mouseX, int mouseY) {
-        int size = frameSize();
-        int bw = boxWidth(node);
-        int sx = screenX(node);
-        int sy = screenY(node);
-
-        // 连线：三段胶囊 + 转角圆头，肘形平滑无死角
-        if (!this.collapsed) {
-            for (Node child : node.children) {
-                int cbw = boxWidth(child);
-                int csx = screenX(child);
-                int csy = screenY(child);
-                float pbcx = sx + bw / 2f;
-                float ctcx = csx + cbw / 2f;
-                float pbY = sy + size;
-                float ctY = csy - 1;
-                float midY = (int) ((pbY + ctY) / 2);
-                g.setColor(LINE);
-                g.fillRoundRect(pbcx - 1f, pbY, 2f, (midY - pbY) + 2f, 1f);
-                float left = Math.min(pbcx, ctcx);
-                float right = Math.max(pbcx, ctcx);
-                g.fillRoundRect(left, midY - 1f, (right - left) + 2f, 2f, 1f);
-                g.fillRoundRect(ctcx - 1f, midY, 2f, (ctY - midY) + 2f, 1f);
-                g.fillCircle(pbcx, midY, 1f);
-                g.fillCircle(ctcx, midY, 1f);
-                this.drawNodeChrome(g, child, mouseX, mouseY);
-            }
-        }
-
-        int status = statusColor(node);
-        // 投影 → 圆角底 → 状态色细描边（Vue Flow 节点卡片的层次感）
-        g.setColor(0x50000000);
-        g.fillRoundRect(sx + 1.5f, sy + 1.5f, bw, size, 3.5f);
-        g.setColor((status & 0x00FFFFFF) | 0x30000000);
-        g.fillRoundRect(sx, sy, bw, size, 3.5f);
-        g.setColor(status);
-        g.setStrokeWidth(1.25f);
-        g.strokeRoundRect(sx + 0.5f, sy + 0.5f, bw - 1f, size - 1f, 3f);
-
-        // 机器槽：每台机器独立圆角子框；选中 = 主题紫描边；悬停 = 高亮描边
-        if (!node.entry.machines().isEmpty()) {
-            int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.zoom));
-            int iw = Math.max(1, (int) Math.round(NODE * this.zoom));
-            for (MachineSlot slot : node.entry.machines()) {
-                int i = node.entry.machines().indexOf(slot);
-                float x0 = sx + 1 + i * pitch;
-                float y0 = sy + 1;
-                if (slot.selected()) {
-                    g.setColor(0xFFE2A3E3);
-                    g.setStrokeWidth(1.25f);
-                    g.strokeRoundRect(x0 - 0.5f, y0 - 0.5f, iw + 1f, iw + 1f, 2.5f);
-                }
-                if (mouseX >= x0 - 1 && mouseX < x0 + iw && mouseY >= y0 - 1 && mouseY < y0 + iw) {
-                    g.setColor(0x805A479E);
-                    g.setStrokeWidth(2f);
-                    g.strokeRoundRect(x0 - 1f, y0 - 1f, iw + 2f, iw + 2f, 3f);
-                    this.hoveredMachine = slot;
-                }
-            }
-        }
-
-        // 节点悬停：外圈柔和高亮环（同时记录 hovered 供 tooltip）
-        if (mouseX >= sx - 1 && mouseX < sx + bw && mouseY >= sy - 1 && mouseY < sy + size) {
-            this.hovered = node.entry;
-            this.hoveredNode = node;
-            g.setColor(0x505A479E);
-            g.setStrokeWidth(2f);
-            g.strokeRoundRect(sx - 1f, sy - 1f, bw + 2f, size + 2f, 4f);
-        }
-    }
-
-    /** 节点状态色（MUI 遍用；与旧版渲染的取色链保持一致） */
-    private static int statusColor(Node node) {
-        boolean textNode = !node.entry.label().isEmpty();
-        if (node.entry.truncated()) {
-            return 0xFFE5B54B;
-        }
-        if (node.entry.blacklisted()) {
-            return 0xFFAA0000;
-        }
-        if (node.entry.patternCollapsed()) {
-            return 0xFF3FD97F;
-        }
-        if (node.entry.cycle()) {
-            return 0xFF5555FF;
-        }
-        if (textNode && node.entry.recipeId() != null) {
-            return 0xFF9BB0C9;
-        }
-        if (node.entry.selectionLocked()) {
-            return 0xFFE2A3E3;
-        }
-        if (node.entry.recipeId() == null && !node.children.isEmpty()) {
-            return 0xFFFFD75E;
-        }
-        if (node.entry.recipeId() != null) {
-            return 0xFF45D6E0;
-        }
-        return 0xFF8B8B8B;
-    }
-
-    // ---------- 第二遍：物品图标 / 流体 / 文字 / 数量（纯 vanilla 渲染） ----------
-
-    private void drawNodeContent(OwoUIDrawContext context, Node node) {
-        int size = frameSize();
-        int bw = boxWidth(node);
-        int sx = screenX(node);
-        int sy = screenY(node);
-        boolean labelNode = !node.entry.label().isEmpty();
-        boolean textNode = labelNode && node.entry.stack().isEmpty();
-        boolean fluidNode = labelNode
-                && node.entry.stack().is(net.minecraft.world.item.Items.WATER_BUCKET);
-        var font = net.minecraft.client.Minecraft.getInstance().font;
-
-        if (!node.entry.machines().isEmpty()) {
-            int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.zoom));
-            for (int i = 0; i < node.entry.machines().size(); i++) {
-                MachineSlot slot = node.entry.machines().get(i);
-                int x0 = (int) Math.round(sx + iconPad() + i * pitch);
-                int y0 = sy + 1;
-                if (!slot.icon().isEmpty()) {
-                    var pose = context.pose();
-                    pose.pushPose();
-                    pose.translate(x0, y0, 0);
-                    pose.scale((float) this.zoom, (float) this.zoom, 1);
-                    context.renderItem(slot.icon(), 0, 0);
-                    pose.popPose();
-                }
-            }
-        } else if (fluidNode) {
-            var fluidStack = new net.neoforged.neoforge.fluids.FluidStack(
-                    net.minecraft.world.level.material.Fluids.WATER, 1000);
-            var jeiRenderer = SmartTreeJeiPlugin.fluidRenderer();
-            if (jeiRenderer != null) {
-                var pose = context.pose();
-                pose.pushPose();
-                pose.translate(sx + iconPad(), sy + iconPad(), 0);
-                pose.scale((float) this.zoom, (float) this.zoom, 1);
-                jeiRenderer.render(context, fluidStack);
-                pose.popPose();
-            } else {
-                int icon = Math.max(1, size - 2);
-                var fluidExt = net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions.of(
-                        net.minecraft.world.level.material.Fluids.WATER);
-                var sprite = net.minecraft.client.Minecraft.getInstance()
-                        .getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)
-                        .apply(fluidExt.getStillTexture(fluidStack));
-                context.blit((int) Math.round(sx + iconPad()), (int) Math.round(sy + iconPad()), icon, icon, 0, sprite);
-            }
-        } else if (textNode) {
-            String label = node.entry.label();
-            float scale = (float) this.zoom;
-            float textW = font.width(label) * scale;
-            float textH = 8.0f * scale;
-            context.drawText(Component.literal(label),
-                    (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
-        } else {
-            var pose = context.pose();
-            pose.pushPose();
-            pose.translate(sx + iconPad(), sy + iconPad(), 0);
-            pose.scale((float) this.zoom, (float) this.zoom, 1);
-            context.renderItem(node.entry.stack(), 0, 0);
-            pose.popPose();
-        }
-
-        if (!labelNode) {
-            StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.entry.amount());
-        }
-
-        if (!this.collapsed) {
-            for (Node child : node.children) {
-                this.drawNodeContent(context, child);
-            }
-        }
-    }
 }

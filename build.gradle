@@ -86,9 +86,8 @@ dependencies {
     compileOnly "maven.modrinth:owo-lib:${owo_version}"
     localRuntime "maven.modrinth:owo-lib:${owo_version}"
 
-    // ModernUI (MUI)：真·圆角/描边渲染（强依赖，界面皮肤基于 ExtendedGuiGraphics）
-    compileOnly "maven.modrinth:modern-ui:${mui_version}"
-    localRuntime "maven.modrinth:modern-ui:${mui_version}"
+    // （ModernUI 已移除：MUI 渲染管线与 vanilla renderItem 混用有状态污染问题，
+    //  两次尝试均回退，界面全部改用纯 fill 渲染；历史版本见分支 backup/pre-mui-ui）
 
     // ---- 联调测试用的第三方模组（只进开发运行时，不进发布产物）----
     // Modrinth maven 坐标格式：maven.modrinth:<项目slug>:<版本号>

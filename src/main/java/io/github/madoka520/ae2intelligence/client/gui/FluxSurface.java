@@ -6,10 +6,7 @@ import io.wispforest.owo.ui.core.Surface;
 
 /**
  * 仿通量网络（Flux Networks）风格的面板表面：
- * 半透明深色圆角底 + 主题色圆角细描边。
- * <p>
- * 渲染基于 ModernUI 的 {@link ExtendedGuiGraphics}（真·抗锯齿圆角，
- * 与 Flux Networks 同源）。回滚到纯 fill() 版本：git 分支 backup/pre-mui-ui。
+ * 半透明深色底 + 主题色细描边（纯 fill 渲染，MUI 版本见 git 分支 backup/pre-mui-ui）。
  */
 public class FluxSurface implements Surface {
 
