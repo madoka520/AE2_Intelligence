@@ -441,125 +441,37 @@ public class TreeGraphComponent extends BaseComponent {
 
     private void drawNode(OwoUIDrawContext context, Node node, int mouseX, int mouseY) {
         int size = frameSize();          // 方框外沿尺寸（高度）
-        boolean labelNode = !node.entry.label().isEmpty();
-        boolean textNode = labelNode && node.entry.stack().isEmpty();   // 图标缺失（模组未装）才回退文字
-        // 水：按流体渲染而非水桶物品——AE2 处理样板里水是流体输入，显示成桶会误导成"需要一个桶"
-        boolean fluidNode = labelNode
-                && node.entry.stack().is(net.minecraft.world.item.Items.WATER_BUCKET);
-        int bw = boxWidth(node);         // 方框外沿宽度（文字回退节点随文字加宽）
-        int half = bw / 2;               // 方框中心（x 方向）
-        int sx = screenX(node);          // 方框左上（图标在 sx..sx+size-2）
+        int bw = boxWidth(node);         // 方框外沿宽度（机器行/文字回退节点随内容加宽）
+        int sx = screenX(node);          // 方框左上
         int sy = screenY(node);
 
-        // 肘形连线：严格锚定在方框外沿——父底边中点 → 子顶边中点（宽度按各自方框）
-        // 收起态不画子树（全部收起）
+        // 连线先画（收起态不画子树），转角被上层方框盖住更干净
         if (!this.collapsed) {
             for (Node child : node.children) {
-                int csx = screenX(child);
-                int csy = screenY(child);
-                int cbw = boxWidth(child);
-                int parentBottomX = sx + half;
-                int parentBottomY = sy + size;          // 父方框底边（外沿下一行）
-                int childTopX = csx + cbw / 2;
-                int childTopY = csy - 1;                // 子方框顶边（外沿行）
-                int midY = (parentBottomY + childTopY) / 2;
-                if (Math.abs(parentBottomX - childTopX) <= 1) {
-                    // 单支中心对齐：整段直线落到底（含整化产生的 ±1px），避免
-                    // "下垂-横移-再下落"的三段拼接在直链上呈现弯折感
-                    int straightX = Math.min(parentBottomX, childTopX);
-                    context.fill(straightX, parentBottomY, straightX + 2, childTopY + 1, LINE);
-                } else {
-                    // 肘形三段（2px 粗，互相重叠 1px 保证连续）
-                    context.fill(parentBottomX, parentBottomY, parentBottomX + 2, midY + 2, LINE);
-                    int left = Math.min(parentBottomX, childTopX);
-                    int right = Math.max(parentBottomX, childTopX);
-                    context.fill(left, midY, right + 1, midY + 2, LINE);
-                    context.fill(childTopX, midY, childTopX + 2, childTopY + 1, LINE);
-                }
+                this.drawConnector(context, sx, sy, bw, size, child);
                 this.drawNode(context, child, mouseX, mouseY);
             }
         }
 
-        var font = net.minecraft.client.Minecraft.getInstance().font;
-
-        if (!node.entry.machines().isEmpty()) {
-            // 机器行：同材料组合的全部可用机器并列（打粉机/磨粉机/粉碎机…），点图标选用
-            int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.zoom));
-            int iw = Math.max(1, (int) Math.round(NODE * this.zoom));
-            for (int i = 0; i < node.entry.machines().size(); i++) {
-                MachineSlot slot = node.entry.machines().get(i);
-                int x0 = (int) Math.round(sx + iconPad() + i * pitch);
-                int y0 = sy + 1;
-                if (!slot.icon().isEmpty()) {
-                    var pose = context.pose();
-                    pose.pushPose();
-                    pose.translate(x0, y0, 0);
-                    pose.scale((float) this.zoom, (float) this.zoom, 1);
-                    context.renderItem(slot.icon(), 0, 0);
-                    pose.popPose();
-                }
-                // 已选用的机器：主题紫描边标出；悬停的机器：高亮
-                if (slot.selected()) {
-                    context.fill(x0 - 1, y0 - 1, x0 + iw, y0, 0xFFE2A3E3);
-                    context.fill(x0 - 1, y0 + iw - 1, x0 + iw, y0 + iw, 0xFFE2A3E3);
-                    context.fill(x0 - 1, y0, x0, y0 + iw - 1, 0xFFE2A3E3);
-                    context.fill(x0 + iw - 1, y0, x0 + iw, y0 + iw - 1, 0xFFE2A3E3);
-                }
-                if (mouseX >= x0 - 1 && mouseX < x0 + iw && mouseY >= y0 - 1 && mouseY < sy + iw) {
-                    context.fill(x0 - 1, y0 - 1, x0 + iw, y0 + iw, 0x405A479E);
-                    this.hoveredMachine = slot;
-                }
-            }
-        } else if (fluidNode) {
-            // 水节点：用 JEI 的成分渲染器（标准流体观感；气体等其它成分类型同理可扩展）。
-            // JEI runtime 未就绪的极早期退回手绘贴图
-            var fluidStack = new net.neoforged.neoforge.fluids.FluidStack(
-                    net.minecraft.world.level.material.Fluids.WATER, 1000);
-            var jeiRenderer = SmartTreeJeiPlugin.fluidRenderer();
-            if (jeiRenderer != null) {
-                var pose = context.pose();
-                pose.pushPose();
-                pose.translate(sx + iconPad(), sy + iconPad(), 0);
-                pose.scale((float) this.zoom, (float) this.zoom, 1);
-                jeiRenderer.render(context, fluidStack);
-                pose.popPose();
-            } else {
-                int icon = Math.max(1, size - 2);
-                var fluidExt = net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions.of(
-                        net.minecraft.world.level.material.Fluids.WATER);
-                var sprite = net.minecraft.client.Minecraft.getInstance()
-                        .getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)
-                        .apply(fluidExt.getStillTexture(fluidStack));
-                context.blit((int) Math.round(sx + iconPad()), (int) Math.round(sy + iconPad()), icon, icon, 0, sprite);
-            }
-        } else if (textNode) {
-            // 配方/方式节点与「水」：按文字渲染（owo drawText 自带缩放），在方框内居中
-            String label = node.entry.label();
-            float scale = (float) this.zoom;
-            float textW = font.width(label) * scale;
-            float textH = 8.0f * scale;
-            context.drawText(Component.literal(label),
-                    (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
-        } else {
-            // 物品图标（缩放渲染，位于方框内 1px 内缩处）
-            var pose = context.pose();
-            pose.pushPose();
-            pose.translate(sx + iconPad(), sy + iconPad(), 0);
-            pose.scale((float) this.zoom, (float) this.zoom, 1);
-            context.renderItem(node.entry.stack(), 0, 0);
-            pose.popPose();
+        // 内容分发：机器行 / 水(流体) / 文字回退 / 物品图标
+        switch (contentOf(node)) {
+            case MACHINES -> this.drawMachineRow(context, node, sx, sy, mouseX, mouseY);
+            case FLUID -> this.drawFluid(context, sx, sy, size);
+            case TEXT -> this.drawText(context, node, sx, sy, bw, size);
+            case ITEM -> this.drawItem(context, node, sx, sy);
         }
 
-        int status = statusColor(node);
         // 状态色方框（半透明底 + 四边描边，外沿宽 = bw）
+        int status = statusColor(node);
         context.fill(sx, sy, sx + bw - 1, sy + size - 1, (status & 0x00FFFFFF) | 0x30000000);
         context.fill(sx - 1, sy - 1, sx + bw, sy, status);
         context.fill(sx - 1, sy + size - 1, sx + bw, sy + size, status);
         context.fill(sx - 1, sy, sx, sy + size - 1, status);
         context.fill(sx + bw - 1, sy, sx + bw, sy + size - 1, status);
 
-        // 右下角产物数量：锚定在方框右下角（配方/水节点不显示数量）
-        if (!labelNode) {
+        // 右下角产物数量（配方/水节点不显示数量）
+        if (node.entry.label().isEmpty()) {
+            var font = net.minecraft.client.Minecraft.getInstance().font;
             StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.entry.amount());
         }
 
@@ -568,6 +480,119 @@ public class TreeGraphComponent extends BaseComponent {
             this.hovered = node.entry;
             this.hoveredNode = node;
         }
+    }
+
+    /** 节点内容形态：机器行 / 水(流体) / 文字回退（图标缺失时）/ 物品图标 */
+    private enum Content {
+        MACHINES, FLUID, TEXT, ITEM
+    }
+
+    private static Content contentOf(Node node) {
+        if (!node.entry.machines().isEmpty()) {
+            return Content.MACHINES;
+        }
+        if (!node.entry.label().isEmpty() && node.entry.stack().is(net.minecraft.world.item.Items.WATER_BUCKET)) {
+            return Content.FLUID;
+        }
+        // 图标缺失（模组未装）才回退文字
+        return !node.entry.label().isEmpty() && node.entry.stack().isEmpty() ? Content.TEXT : Content.ITEM;
+    }
+
+    /** 肘形连线：父底边中点 → 子顶边中点；中心对齐（±1px 整化）时整段直线，避免弯折感 */
+    private void drawConnector(OwoUIDrawContext context, int sx, int sy, int bw, int size, Node child) {
+        int csx = screenX(child);
+        int csy = screenY(child);
+        int cbw = boxWidth(child);
+        int parentBottomX = sx + bw / 2;
+        int parentBottomY = sy + size;          // 父方框底边（外沿下一行）
+        int childTopX = csx + cbw / 2;
+        int childTopY = csy - 1;                // 子方框顶边（外沿行）
+        int midY = (parentBottomY + childTopY) / 2;
+        if (Math.abs(parentBottomX - childTopX) <= 1) {
+            int straightX = Math.min(parentBottomX, childTopX);
+            context.fill(straightX, parentBottomY, straightX + 2, childTopY + 1, LINE);
+            return;
+        }
+        // 肘形三段（2px 粗，互相重叠 1px 保证连续）
+        context.fill(parentBottomX, parentBottomY, parentBottomX + 2, midY + 2, LINE);
+        int left = Math.min(parentBottomX, childTopX);
+        int right = Math.max(parentBottomX, childTopX);
+        context.fill(left, midY, right + 1, midY + 2, LINE);
+        context.fill(childTopX, midY, childTopX + 2, childTopY + 1, LINE);
+    }
+
+    /** 机器行：同材料组合的全部可用机器并列（打粉机/磨粉机/粉碎机…），点图标选用 */
+    private void drawMachineRow(OwoUIDrawContext context, Node node, int sx, int sy, int mouseX, int mouseY) {
+        int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.zoom));
+        int iw = Math.max(1, (int) Math.round(NODE * this.zoom));
+        for (int i = 0; i < node.entry.machines().size(); i++) {
+            MachineSlot slot = node.entry.machines().get(i);
+            int x0 = (int) Math.round(sx + iconPad() + i * pitch);
+            int y0 = sy + 1;
+            if (!slot.icon().isEmpty()) {
+                var pose = context.pose();
+                pose.pushPose();
+                pose.translate(x0, y0, 0);
+                pose.scale((float) this.zoom, (float) this.zoom, 1);
+                context.renderItem(slot.icon(), 0, 0);
+                pose.popPose();
+            }
+            // 已选用的机器：主题紫描边标出；悬停的机器：高亮
+            if (slot.selected()) {
+                context.fill(x0 - 1, y0 - 1, x0 + iw, y0, 0xFFE2A3E3);
+                context.fill(x0 - 1, y0 + iw - 1, x0 + iw, y0 + iw, 0xFFE2A3E3);
+                context.fill(x0 - 1, y0, x0, y0 + iw - 1, 0xFFE2A3E3);
+                context.fill(x0 + iw - 1, y0, x0 + iw, y0 + iw - 1, 0xFFE2A3E3);
+            }
+            if (mouseX >= x0 - 1 && mouseX < x0 + iw && mouseY >= y0 - 1 && mouseY < sy + iw) {
+                context.fill(x0 - 1, y0 - 1, x0 + iw, y0 + iw, 0x405A479E);
+                this.hoveredMachine = slot;
+            }
+        }
+    }
+
+    /** 水节点：用 JEI 的成分渲染器（标准流体观感，样板里水是流体输入而非水桶物品）；runtime 未就绪退回手绘贴图 */
+    private void drawFluid(OwoUIDrawContext context, int sx, int sy, int size) {
+        var fluidStack = new net.neoforged.neoforge.fluids.FluidStack(
+                net.minecraft.world.level.material.Fluids.WATER, 1000);
+        var jeiRenderer = SmartTreeJeiPlugin.fluidRenderer();
+        if (jeiRenderer != null) {
+            var pose = context.pose();
+            pose.pushPose();
+            pose.translate(sx + iconPad(), sy + iconPad(), 0);
+            pose.scale((float) this.zoom, (float) this.zoom, 1);
+            jeiRenderer.render(context, fluidStack);
+            pose.popPose();
+            return;
+        }
+        int icon = Math.max(1, size - 2);
+        var fluidExt = net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions.of(
+                net.minecraft.world.level.material.Fluids.WATER);
+        var sprite = net.minecraft.client.Minecraft.getInstance()
+                .getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)
+                .apply(fluidExt.getStillTexture(fluidStack));
+        context.blit((int) Math.round(sx + iconPad()), (int) Math.round(sy + iconPad()), icon, icon, 0, sprite);
+    }
+
+    /** 文字回退节点：按文字渲染（owo drawText 自带缩放），在方框内居中 */
+    private void drawText(OwoUIDrawContext context, Node node, int sx, int sy, int bw, int size) {
+        var font = net.minecraft.client.Minecraft.getInstance().font;
+        String label = node.entry.label();
+        float scale = (float) this.zoom;
+        float textW = font.width(label) * scale;
+        float textH = 8.0f * scale;
+        context.drawText(Component.literal(label),
+                (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
+    }
+
+    /** 物品图标：缩放渲染，方框内沿绝对居中 */
+    private void drawItem(OwoUIDrawContext context, Node node, int sx, int sy) {
+        var pose = context.pose();
+        pose.pushPose();
+        pose.translate(sx + iconPad(), sy + iconPad(), 0);
+        pose.scale((float) this.zoom, (float) this.zoom, 1);
+        context.renderItem(node.entry.stack(), 0, 0);
+        pose.popPose();
     }
 
 }
