@@ -267,74 +267,135 @@ public class TreeGraphComponent extends BaseComponent {
             this.drawNode(context, root, mouseX, mouseY);
         }
         if (this.hovered != null) {
-            var lines = new ArrayList<Component>();
-            boolean labelNode = !this.hovered.label().isEmpty();
-            boolean machineNode = !this.hovered.machines().isEmpty();
-            if (machineNode && this.hoveredMachine != null) {
-                // 悬停在具体机器图标上：只显示这台机器（名字 + 选用状态/操作提示）
-                lines.add(Component.literal(this.hoveredMachine.name())
-                        .withStyle(this.hoveredMachine.selected()
-                                ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.WHITE));
-                // 唯一机器不提示（自动选用，无需操作）；多机器才给切换/选用提示
-                if (this.hovered.machines().size() > 1 && this.hovered.pickParentItemId() != null) {
-                    lines.add(this.hoveredMachine.selected()
-                            ? Component.literal("[已选用] 左键其它图标可更换机器").withStyle(ChatFormatting.LIGHT_PURPLE)
-                            : Component.literal("[左键] 用这台机器处理此配方").withStyle(ChatFormatting.YELLOW));
-                }
-            } else if (machineNode) {
-                // 机器节点（未悬停在图标上）：列出全部可用机器（✔ = 已选用，按配方选择记忆）
-                for (MachineSlot slot : this.hovered.machines()) {
-                    lines.add(Component.literal((slot.selected() ? "✔ " : "· ") + slot.name())
-                            .withStyle(slot.selected() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
-                }
-                if (this.hovered.machines().size() > 1 && this.hovered.pickParentItemId() != null) {
-                    lines.add(Component.literal("[左键] 点击机器图标选用").withStyle(ChatFormatting.YELLOW));
-                }
-            } else if (labelNode) {
-                // 机器/方式节点悬停只显示名称：材料就是它下方的子节点，配方 id 属于实现细节
-                lines.add(Component.literal(this.hovered.label()));
-                // if (this.hovered.recipeId() != null) {
-                //     lines.add(Component.literal("配方: " + shortId(this.hovered.recipeId()))
-                //             .withStyle(ChatFormatting.GRAY));
-                // }
-            } else {
-                lines.add(this.hovered.stack().getHoverName());
+            this.tooltip((java.util.Collection<Component>) this.buildTooltip());
+        } else {
+            this.tooltip(java.util.Collections.<Component>emptyList());
+        }
+    }
+
+    /** 节点种类：颜色/悬停状态行的单一权威判定（此前取色链与提示链各算一遍，顺序还略有出入） */
+    private enum NodeKind {
+        TRUNCATED, BLACKLISTED, PATTERN, CYCLE, MACHINE, LOCKED, HUB, RECIPE, RAW
+    }
+
+    private static NodeKind kindOf(Node node) {
+        var e = node.entry;
+        if (e.truncated()) {
+            return NodeKind.TRUNCATED;
+        }
+        if (e.blacklisted()) {
+            return NodeKind.BLACKLISTED;
+        }
+        if (e.patternCovered()) {
+            return NodeKind.PATTERN;
+        }
+        if (e.cycle()) {
+            return NodeKind.CYCLE;
+        }
+        if (!e.label().isEmpty() && e.recipeId() != null) {
+            return NodeKind.MACHINE;
+        }
+        if (e.selectionLocked()) {
+            return NodeKind.LOCKED;
+        }
+        if (e.recipeId() == null && !node.children.isEmpty()) {
+            return NodeKind.HUB;
+        }
+        return e.recipeId() != null ? NodeKind.RECIPE : NodeKind.RAW;
+    }
+
+    /** 状态色：switch on 节点种类（与 kindOf 的判定顺序解耦，一目了然） */
+    private static int statusColor(Node node) {
+        return switch (kindOf(node)) {
+            case TRUNCATED -> 0xFFE5B54B;   // 截断：金
+            case BLACKLISTED -> 0xFFAA0000; // 黑名单：深红
+            case PATTERN -> 0xFF3FD97F;     // 网络已有样板：绿
+            case CYCLE -> 0xFF5555FF;       // 环：蓝
+            case MACHINE -> 0xFF9BB0C9;     // 配方/方式节点：蓝灰
+            case LOCKED -> 0xFFE2A3E3;      // 已锁定配方：紫（主题色）
+            case HUB -> 0xFFFFD75E;         // 多配方 hub：黄
+            case RECIPE -> 0xFF45D6E0;      // 普通配方节点：青
+            case RAW -> 0xFF8B8B8B;         // 原料：灰
+        };
+    }
+
+    /** 悬停提示：标题（机器图标/机器列表/文字标签/物品名）→ 状态行（switch 种类）→ 操作提示 */
+    private List<Component> buildTooltip() {
+        var lines = new ArrayList<Component>();
+        this.appendTitle(lines);
+        this.appendStatus(lines);
+        // 配方材料摘要：机器节点不显示（材料就是其子节点），仅物品配方节点兜底展示
+        if (this.hovered.label().isEmpty() && this.hovered.recipeId() != null
+                && !this.hovered.inputsSummary().isEmpty()) {
+            lines.add(Component.literal("材料: " + this.hovered.inputsSummary()).withStyle(ChatFormatting.GRAY));
+        }
+        if (this.hovered.pickParentItemId() != null && this.hovered.machines().isEmpty()) {
+            lines.add(Component.literal("[分支] 左键选用此配方").withStyle(ChatFormatting.YELLOW));
+        }
+        if (this.hovered.selectionLocked()) {
+            lines.add(Component.literal("[已锁定] 左键恢复全部配方").withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
+        if (this.hovered.recipeId() != null && this.hovered.processingRecipe()) {
+            lines.add(Component.literal("[双击] 编辑处理样板").withStyle(ChatFormatting.GRAY));
+        }
+        return lines;
+    }
+
+    private void appendTitle(List<Component> lines) {
+        boolean labelNode = !this.hovered.label().isEmpty();
+        boolean machineNode = !this.hovered.machines().isEmpty();
+        if (machineNode && this.hoveredMachine != null) {
+            // 悬停在具体机器图标上：只显示这台机器（名字 + 选用状态/操作提示）
+            lines.add(Component.literal(this.hoveredMachine.name())
+                    .withStyle(this.hoveredMachine.selected()
+                            ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.WHITE));
+            // 唯一机器不提示（自动选用，无需操作）；多机器才给切换/选用提示
+            if (this.hovered.machines().size() > 1 && this.hovered.pickParentItemId() != null) {
+                lines.add(this.hoveredMachine.selected()
+                        ? Component.literal("[已选用] 左键其它图标可更换机器").withStyle(ChatFormatting.LIGHT_PURPLE)
+                        : Component.literal("[左键] 用这台机器处理此配方").withStyle(ChatFormatting.YELLOW));
             }
-            if (this.hovered.truncated()) {
-                lines.add(Component.literal("[截断] 子树不生成样板").withStyle(ChatFormatting.GOLD));
-            } else if (this.hovered.blacklisted()) {
-                lines.add(Component.literal("[黑名单] 已排除").withStyle(ChatFormatting.DARK_RED));
-            } else if (this.hovered.patternCovered()) {
+        } else if (machineNode) {
+            // 机器节点（未悬停在图标上）：列出全部可用机器（✔ = 已选用，按配方选择记忆）
+            for (MachineSlot slot : this.hovered.machines()) {
+                lines.add(Component.literal((slot.selected() ? "✔ " : "· ") + slot.name())
+                        .withStyle(slot.selected() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
+            }
+            if (this.hovered.machines().size() > 1 && this.hovered.pickParentItemId() != null) {
+                lines.add(Component.literal("[左键] 点击机器图标选用").withStyle(ChatFormatting.YELLOW));
+            }
+        } else if (labelNode) {
+            // 「水」等伪材料：只显示文字标签
+            lines.add(Component.literal(this.hovered.label()));
+        } else {
+            lines.add(this.hovered.stack().getHoverName());
+        }
+    }
+
+    private void appendStatus(List<Component> lines) {
+        boolean labelNode = !this.hovered.label().isEmpty();
+        switch (kindOf(this.hoveredNode)) {
+            case TRUNCATED -> lines.add(Component.literal("[截断] 子树不生成样板").withStyle(ChatFormatting.GOLD));
+            case BLACKLISTED -> lines.add(Component.literal("[黑名单] 已排除").withStyle(ChatFormatting.DARK_RED));
+            case PATTERN -> {
                 lines.add(Component.literal("[样板] 网络已有配方样板").withStyle(ChatFormatting.GREEN));
                 lines.add(this.hovered.patternCollapsed()
                         ? Component.literal("[右键] 展开此子树").withStyle(ChatFormatting.GREEN)
                         : Component.literal("[右键] 收起此子树").withStyle(ChatFormatting.GREEN));
-            } else if (this.hovered.cycle()) {
-                lines.add(Component.literal("[环] 该材料在树上层已出现，此处不重复展开").withStyle(ChatFormatting.BLUE));
-            } else if (this.hovered.recipeId() == null && this.hoveredNode != null
-                    && !this.hoveredNode.children.isEmpty()) {
-                // 多配方 hub：recipeId 为空但有子配方组——不是原料，别再误报"无配方"
+            }
+            case CYCLE -> lines.add(Component.literal("[环] 该材料在树上层已出现，此处不重复展开")
+                    .withStyle(ChatFormatting.BLUE));
+            case HUB -> {
                 lines.add(Component.literal("[多配方] 已展开全部材料组").withStyle(ChatFormatting.YELLOW));
                 lines.add(Component.literal("点击配方节点/机器图标选用后收拢").withStyle(ChatFormatting.GRAY));
-            } else if (this.hovered.recipeId() == null && !labelNode) {
-                lines.add(Component.literal("(原料) 无配方").withStyle(ChatFormatting.GRAY));
             }
-            // 配方材料摘要：机器节点不显示（材料就是其子节点），仅物品配方节点兜底展示
-            if (!labelNode && this.hovered.recipeId() != null && !this.hovered.inputsSummary().isEmpty()) {
-                lines.add(Component.literal("材料: " + this.hovered.inputsSummary()).withStyle(ChatFormatting.GRAY));
+            case RAW -> {
+                if (!labelNode) {
+                    lines.add(Component.literal("(原料) 无配方").withStyle(ChatFormatting.GRAY));
+                }
             }
-            if (this.hovered.pickParentItemId() != null && !machineNode) {
-                lines.add(Component.literal("[分支] 左键选用此配方").withStyle(ChatFormatting.YELLOW));
+            default -> {   // MACHINE / LOCKED / RECIPE：无状态行
             }
-            if (this.hovered.selectionLocked()) {
-                lines.add(Component.literal("[已锁定] 左键恢复全部配方").withStyle(ChatFormatting.LIGHT_PURPLE));
-            }
-            if (this.hovered.recipeId() != null && this.hovered.processingRecipe()) {
-                lines.add(Component.literal("[双击] 编辑处理样板").withStyle(ChatFormatting.GRAY));
-            }
-            this.tooltip((java.util.Collection<Component>) lines);
-        } else {
-            this.tooltip(java.util.Collections.<Component>emptyList());
         }
     }
 
@@ -489,29 +550,7 @@ public class TreeGraphComponent extends BaseComponent {
             pose.popPose();
         }
 
-        // 状态色：灰=原料 青=配方 金=截断 红=黑名单 蓝=环 绿=网络已有样板（右键展开）
-        //          紫=已锁定配方（左键恢复全展开） 黄=多配方 hub（左键分支选用）
-        //          蓝灰=配方/方式节点（工作台/水晶装配器…）
-        int status;
-        if (node.entry.truncated()) {
-            status = 0xFFE5B54B;   // 截断：金
-        } else if (node.entry.blacklisted()) {
-            status = 0xFFAA0000;   // 黑名单：深红
-        } else if (node.entry.patternCollapsed()) {
-            status = 0xFF3FD97F;   // 网络已有样板（折叠）：绿
-        } else if (node.entry.cycle()) {
-            status = 0xFF5555FF;   // 环：蓝
-        } else if (labelNode && node.entry.recipeId() != null) {
-            status = 0xFF9BB0C9;   // 配方/方式节点：蓝灰
-        } else if (node.entry.selectionLocked()) {
-            status = 0xFFE2A3E3;   // 已锁定配方：紫（主题色）
-        } else if (node.entry.recipeId() == null && !node.children.isEmpty()) {
-            status = 0xFFFFD75E;   // 多配方 hub：黄
-        } else if (node.entry.recipeId() != null) {
-            status = 0xFF45D6E0;   // 普通配方节点：青
-        } else {
-            status = 0xFF8B8B8B;   // 原料：灰
-        }
+        int status = statusColor(node);
         // 状态色方框（半透明底 + 四边描边，外沿宽 = bw）
         context.fill(sx, sy, sx + bw - 1, sy + size - 1, (status & 0x00FFFFFF) | 0x30000000);
         context.fill(sx - 1, sy - 1, sx + bw, sy, status);
