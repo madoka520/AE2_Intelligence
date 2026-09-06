@@ -50,7 +50,7 @@ final class BlacklistPanel {
             return;
         }
         var content = Containers.verticalFlow(Sizing.fixed(220), Sizing.content());
-        content.surface(new FluxSurface(0xF00C0E14, 0xFFB48CFF, 8));
+        content.surface(Surface.flat(0xF00C0E14).and(Surface.outline(0xFFB48CFF)));
         content.padding(Insets.of(6));
         content.gap(2);
 

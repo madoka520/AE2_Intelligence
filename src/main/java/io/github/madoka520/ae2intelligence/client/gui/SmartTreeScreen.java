@@ -161,12 +161,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     /** 点击是否落在"依次截断"按钮上（屏幕层树输入路由让位给 owo 按钮） */
     private boolean insideCollapseButton(double mouseX, double mouseY) {
-        if (this.collapseBtnRef == null) {
-            return false;
-        }
-        var btn = this.collapseBtnRef;
-        return mouseX >= btn.x() && mouseX < btn.x() + btn.width()
-                && mouseY >= btn.y() && mouseY < btn.y() + btn.height();
+        return this.collapseBtnRef != null && this.collapseBtnRef.isInBoundingBox(mouseX, mouseY);
     }
 
     // ---------- owo UI ----------
@@ -205,7 +200,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         FlowLayout panel = Containers.verticalFlow(
                 Sizing.fixed(this.contentW + 12), Sizing.fixed(Math.max(200, guiHeight - 4)));
         panel.gap(2);
-        panel.surface(new FluxSurface(0xCC0C101A, 0xFFB48CFF, 8));
+        panel.surface(io.wispforest.owo.ui.core.Surface.flat(0xCC0C101A)
+                .and(io.wispforest.owo.ui.core.Surface.outline(0xFFB48CFF)));
         panel.padding(Insets.of(8));
 
         panel.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE)).color(FLUIX));
