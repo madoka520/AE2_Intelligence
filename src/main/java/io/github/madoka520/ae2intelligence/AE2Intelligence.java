@@ -22,6 +22,7 @@ public class AE2Intelligence {
     public static final String MOD_ID = "ae2intelligence";
     public static final Logger LOGGER = LogUtils.getLogger();
 
+    /** 模组命名空间的 id 工厂（网络载荷类型、JEI 插件 uid 等统一走这里） */
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
@@ -52,6 +53,7 @@ public class AE2Intelligence {
                     })
                     .build());
 
+    /** 模组入口：注册公共配置、物品与创造物品栏（NeoForge 构造注入 mod 事件总线） */
     public AE2Intelligence(IEventBus modEventBus, net.neoforged.fml.ModContainer modContainer) {
         modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, SmartTreeConfig.SPEC);
         ITEMS.register(modEventBus);

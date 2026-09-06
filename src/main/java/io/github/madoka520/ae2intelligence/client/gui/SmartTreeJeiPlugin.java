@@ -26,11 +26,13 @@ public class SmartTreeJeiPlugin implements IModPlugin {
     @Nullable
     private static IJeiRuntime runtime;
 
+    /** 本插件的唯一 id（JEI 区分各模组插件用） */
     @Override
     public net.minecraft.resources.ResourceLocation getPluginUid() {
         return AE2Intelligence.id("jei");
     }
 
+    /** JEI runtime 就绪回调：持有引用供收割器/查询器使用（JEI 卸载重载时也会刷新） */
     @Override
     public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime jeiRuntime) {
         runtime = jeiRuntime;
@@ -51,6 +53,7 @@ public class SmartTreeJeiPlugin implements IModPlugin {
     @Nullable
     private static mezz.jei.api.ingredients.IIngredientRenderer<net.neoforged.neoforge.fluids.FluidStack> fluidRenderer;
 
+    /** 取流体成分渲染器（懒加载；runtime 未就绪时返回 null，调用方可稍后重试） */
     @Nullable
     public static mezz.jei.api.ingredients.IIngredientRenderer<net.neoforged.neoforge.fluids.FluidStack> fluidRenderer() {
         if (fluidRenderer == null) {
@@ -68,6 +71,7 @@ public class SmartTreeJeiPlugin implements IModPlugin {
         return fluidRenderer;
     }
 
+    /** 注册界面处理器：面板边界（JEI 物品书定位/避让）+ 目标格的 ghost ingredient 投放 */
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
         // 让 JEI 知道我们的界面存在，并在右侧显示物品面板
@@ -122,6 +126,7 @@ public class SmartTreeJeiPlugin implements IModPlugin {
      * Ghost ingredient 处理器：从 JEI 拖拽物品到界面的目标格。
      */
     private static class GhostHandler implements IGhostIngredientHandler<SmartTreeScreen> {
+        /** JEI 拖拽目标：只注册目标格一个投放区（且仅接受物品类型成分） */
         @Override
         public <I> List<Target<I>> getTargetsTyped(SmartTreeScreen screen, ITypedIngredient<I> ingredient, boolean doStart) {
             var targetSlot = screen.getTargetSlotBounds();
@@ -132,11 +137,13 @@ public class SmartTreeJeiPlugin implements IModPlugin {
             var itemStack = ingredient.getIngredient(mezz.jei.api.constants.VanillaTypes.ITEM_STACK);
             if (itemStack.isPresent()) {
                 return List.of(new Target<>() {
+                    /** 投放区 = 界面上的目标格矩形 */
                     @Override
                     public Rect2i getArea() {
                         return targetSlot;
                     }
 
+                    /** 松手：把拖入的物品设为合成树目标 */
                     @Override
                     public void accept(I item) {
                         if (item instanceof ItemStack stack) {
@@ -148,6 +155,7 @@ public class SmartTreeJeiPlugin implements IModPlugin {
             return List.of();
         }
 
+        /** JEI 拖拽结束回调（目标已在 accept 里处理，无需额外动作） */
         @Override
         public void onComplete() {
         }

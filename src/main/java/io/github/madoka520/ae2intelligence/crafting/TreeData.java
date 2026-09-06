@@ -8,6 +8,7 @@ import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -16,21 +17,22 @@ import java.util.Map;
  * 客户端（{@code SmartTreeScreen.onTreeData}）解码共用这一份格式定义，
  * 避免列布局知识散落两端（加列时只改这里）。
  * <p>
- * 行格式（15 列，分号分隔）：
- * {@code depth;item;branchRecipe;recipeId;truncated;cycle;bytes;inputsSummary;blacklisted;amount;processing;patternCovered;patternCollapsed;label;machines}
+ * 行格式（14 列，分号分隔）：
+ * {@code depth;item;branchRecipe;recipeId;truncated;cycle;inputsSummary;blacklisted;amount;processing;patternCovered;patternCollapsed;label;machines}
  * 其中 recipeId 为 "-" 表示空；label 非空 = 配方/方式节点或伪材料（「水」）；
  * machines 为 "配方id@类型uid@兜底图标id" 引用的逗号列表。
  * 头部行：{@code #bl;itemId}（黑名单）、{@code #sel;itemId;recipeId}（生效的配方选择）。
  */
 public final class TreeData {
 
+    /** 工具类只放静态成员，禁止实例化 */
     private TreeData() {
     }
 
     /** 一行 = 一个节点（客户端展示用的全部字段） */
     public record Row(int depth, ItemStack stack, @Nullable ResourceLocation branchRecipe,
                       @Nullable ResourceLocation recipeId, boolean truncated, boolean cycle,
-                      int bytes, String inputsSummary, boolean blacklisted, int amount,
+                      String inputsSummary, boolean blacklisted, int amount,
                       boolean processing, boolean patternCovered, boolean patternCollapsed,
                       String label, List<String> machines) {
     }
@@ -40,7 +42,7 @@ public final class TreeData {
     }
 
     /** 服务端编码：黑名单/选择头行 + 根子树的全部行 */
-    public static String encode(RecipeTreeResolver.Node root, int treeBytes,
+    public static String encode(RecipeTreeResolver.Node root,
                                 Iterable<Item> blacklist, Map<Item, ResourceLocation> selections) {
         StringBuilder sb = new StringBuilder();
         for (Item item : blacklist) {
@@ -50,13 +52,15 @@ public final class TreeData {
             sb.append("#sel;").append(BuiltInRegistries.ITEM.getKey(entry.getKey()))
                     .append(';').append(entry.getValue()).append('\n');
         }
-        appendRow(sb, root, 0, treeBytes);
+        appendRow(sb, root, 0);
         return sb.toString();
     }
 
-    /** 单行编码；只在根节点（depth=0）序列化总字节，子节点填 0 */
-    private static void appendRow(StringBuilder sb, RecipeTreeResolver.Node node, int depth, int treeBytes) {
-        int bytes = depth == 0 ? treeBytes : 0;
+    /**
+     * 深度优先递归编码一个节点及其全部子孙（根的 depth = 0，每层 +1）。
+     * 各列的空值统一写 "-"（recipeId 为空、无材料摘要、无机器等），解码端据此还原。
+     */
+    private static void appendRow(StringBuilder sb, RecipeTreeResolver.Node node, int depth) {
         sb.append(depth)
                 .append(';')
                 .append(BuiltInRegistries.ITEM.getKey(node.output.getItem()))
@@ -68,8 +72,6 @@ public final class TreeData {
                 .append(node.truncated ? 1 : 0)
                 .append(';')
                 .append(node.cycle ? 1 : 0)
-                .append(';')
-                .append(bytes)
                 .append(';')
                 .append(node.inputsSummary.isEmpty() ? "-" : node.inputsSummary)
                 .append(';')
@@ -88,7 +90,7 @@ public final class TreeData {
                 .append(node.machines.isEmpty() ? "-" : String.join(",", node.machines))
                 .append('\n');
         for (RecipeTreeResolver.Node child : node.children) {
-            appendRow(sb, child, depth + 1, treeBytes);
+            appendRow(sb, child, depth + 1);
         }
     }
 
@@ -96,7 +98,7 @@ public final class TreeData {
     public static Parsed parse(String data) {
         var rows = new ArrayList<Row>();
         var blacklist = new ArrayList<String>();
-        var selections = new java.util.LinkedHashMap<String, String>();
+        var selections = new LinkedHashMap<String, String>();
         for (String line : data.split("\n")) {
             if (line.startsWith("#bl;")) {
                 blacklist.add(line.substring(4));
@@ -112,36 +114,40 @@ public final class TreeData {
             if (line.isBlank()) {
                 continue;
             }
+            String[] parts = line.split(";");
+            if (parts.length < 8) {
+                continue;
+            }
             try {
-                String[] parts = line.split(";");
-                if (parts.length < 9) {
-                    continue;
-                }
-                var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(parts[1]));
-                ResourceLocation branch = parts[2].equals("-") ? null : ResourceLocation.parse(parts[2]);
-                ResourceLocation own = parts[3].equals("-") ? null : ResourceLocation.parse(parts[3]);
-                int bytes = Integer.parseInt(parts[6]);
-                String inputs = parts[7].equals("-") ? "" : parts[7];
-                int amount = parts.length >= 10 ? Integer.parseInt(parts[9]) : 1;
-                boolean processing = parts.length >= 11 && parts[10].equals("1");
-                boolean patternCovered = parts.length >= 12 && parts[11].equals("1");
-                boolean patternCollapsed = parts.length >= 13 && parts[12].equals("1");
-                String label = parts.length >= 14 && !parts[13].equals("-") ? parts[13] : "";
-                var machines = new ArrayList<String>();
-                if (parts.length >= 15 && !parts[14].equals("-")) {
-                    for (String ref : parts[14].split(",")) {
-                        if (!ref.isBlank()) {
-                            machines.add(ref.trim());
-                        }
-                    }
-                }
-                rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), branch, own,
-                        parts[4].equals("1"), parts[5].equals("1"), bytes, inputs, parts[8].equals("1"), amount,
-                        processing, patternCovered, patternCollapsed, label, machines));
+                rows.add(parseRow(parts));
             } catch (Exception e) {
                 AE2Intelligence.LOGGER.warn("树数据行解析失败: {}", line, e);
             }
         }
         return new Parsed(rows, blacklist, selections);
+    }
+
+    /** 单个节点行 → Row（列数不足时按旧格式容错取默认值） */
+    private static Row parseRow(String[] parts) {
+        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(parts[1]));
+        ResourceLocation branch = parts[2].equals("-") ? null : ResourceLocation.parse(parts[2]);
+        ResourceLocation own = parts[3].equals("-") ? null : ResourceLocation.parse(parts[3]);
+        String inputs = parts[6].equals("-") ? "" : parts[6];
+        int amount = parts.length >= 9 ? Integer.parseInt(parts[8]) : 1;
+        boolean processing = parts.length >= 10 && parts[9].equals("1");
+        boolean patternCovered = parts.length >= 11 && parts[10].equals("1");
+        boolean patternCollapsed = parts.length >= 12 && parts[11].equals("1");
+        String label = parts.length >= 13 && !parts[12].equals("-") ? parts[12] : "";
+        var machines = new ArrayList<String>();
+        if (parts.length >= 14 && !parts[13].equals("-")) {
+            for (String ref : parts[13].split(",")) {
+                if (!ref.isBlank()) {
+                    machines.add(ref.trim());
+                }
+            }
+        }
+        return new Row(Integer.parseInt(parts[0]), new ItemStack(item), branch, own,
+                parts[4].equals("1"), parts[5].equals("1"), inputs, parts[7].equals("1"), amount,
+                processing, patternCovered, patternCollapsed, label, machines);
     }
 }

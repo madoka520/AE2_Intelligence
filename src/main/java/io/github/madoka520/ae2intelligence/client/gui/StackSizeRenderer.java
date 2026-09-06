@@ -13,6 +13,7 @@ public final class StackSizeRenderer {
     private static final float BASE_SCALE = 0.666f;
     private static final int BASE_FRAME = 18;
 
+    /** 工具类只放静态成员，禁止实例化 */
     private StackSizeRenderer() {
     }
 

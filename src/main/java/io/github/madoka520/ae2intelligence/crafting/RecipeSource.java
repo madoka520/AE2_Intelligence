@@ -8,10 +8,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -22,13 +26,18 @@ import java.util.Map;
  */
 public final class RecipeSource {
 
-    private final java.util.Map<Item, List<RecipeHolder<?>>> recipeIndex;
+    /** 索引条目：配方 + 索引期已算好的产物（查询转候选时不再重复 getResultItem） */
+    private record IndexedRecipe(RecipeHolder<?> holder, ItemStack result) {
+    }
+
+    private final Map<Item, List<IndexedRecipe>> recipeIndex;
     private final Map<Item, List<ExternalRecipe>> external;
     private final RegistryAccess registryAccess;
 
+    /** 构建时一次性索引全部原版配方（按产物分组），并暂存 JEI 外部配方与注册表访问器 */
     RecipeSource(RecipeManager recipes, RegistryAccess registryAccess,
                  Map<Item, List<ExternalRecipe>> externalRecipes) {
-        this.recipeIndex = buildIndex(recipes, registryAccess);
+        this.recipeIndex = buildIndex(recipes);
         this.external = externalRecipes;
         this.registryAccess = registryAccess;
     }
@@ -36,8 +45,8 @@ public final class RecipeSource {
     /** 某产物的全部候选（原版 + 外部），含标签代表选择与空输入过滤 */
     List<Candidate> candidates(Item target) {
         List<Candidate> candidates = new ArrayList<>();
-        for (RecipeHolder<?> holder : this.recipeIndex.getOrDefault(target, List.of())) {
-            candidates.add(toCandidate(holder));
+        for (IndexedRecipe recipe : this.recipeIndex.getOrDefault(target, List.of())) {
+            candidates.add(toCandidate(recipe));
         }
         for (ExternalRecipe ext : this.external.getOrDefault(target, List.of())) {
             Item output = BuiltInRegistries.ITEM.get(ResourceLocation.parse(ext.outputItemId()));
@@ -57,10 +66,12 @@ public final class RecipeSource {
         return candidates;
     }
 
-    /** 一次性索引所有配方（按产物分组）。个别配方getResultItem异常时跳过，不影响整树解析 */
-    private java.util.Map<Item, List<RecipeHolder<?>>> buildIndex(RecipeManager recipes,
-                                                                         RegistryAccess registryAccess) {
-        var index = new java.util.LinkedHashMap<Item, List<RecipeHolder<?>>>();
+    /**
+     * 一次性索引所有配方（按产物分组）。个别配方 getResultItem 异常时跳过，
+     * 不影响整树解析
+     */
+    private Map<Item, List<IndexedRecipe>> buildIndex(RecipeManager recipes) {
+        var index = new LinkedHashMap<Item, List<IndexedRecipe>>();
         for (RecipeHolder<?> holder : recipes.getRecipes()) {
             ItemStack result;
             try {
@@ -71,15 +82,19 @@ public final class RecipeSource {
             if (result == null || result.isEmpty()) {
                 continue;
             }
-            index.computeIfAbsent(result.getItem(), k -> new ArrayList<>()).add(holder);
+            index.computeIfAbsent(result.getItem(), k -> new ArrayList<>()).add(new IndexedRecipe(holder, result));
         }
         return index;
     }
 
-
-    private Candidate toCandidate(RecipeHolder<?> holder) {
+    /**
+     * 原版索引条目 → 候选：逐成分提取材料（空成分跳过；标签成分选"源头"变体作代表），
+     * 再生成方式显示名/图标（工作台/压印器/机器…）与模组亲和评分。
+     * 提不出材料的配方保留为空输入候选，交给外部配方取代。
+     */
+    private Candidate toCandidate(IndexedRecipe recipe) {
         List<ItemStack> inputs = new ArrayList<>();
-        for (Ingredient ingredient : holder.value().getIngredients()) {
+        for (Ingredient ingredient : recipe.holder().value().getIngredients()) {
             if (ingredient.isEmpty()) {
                 continue;
             }
@@ -92,20 +107,14 @@ public final class RecipeSource {
             }
         }
         // 提不出材料的配方（模组未实现 vanilla getIngredients）保留为空输入候选，
-        // 由 JEI 收割的外部配方在 listCandidates 中取代
-        ItemStack output;
-        try {
-            output = holder.value().getResultItem(this.registryAccess);
-        } catch (Exception e) {
-            output = ItemStack.EMPTY;
-        }
-        Candidate.Method method = Candidate.methodInfo(holder.value());
-        var typeId = net.minecraft.core.registries.BuiltInRegistries.RECIPE_TYPE.getKey(holder.value().getType());
-        return new Candidate(holder.id(), output, inputs, holder.value() instanceof CraftingRecipe,
-                modAffinityScore(output, inputs), method.label(), method.icon(),
-                Candidate.needsFluid(holder.value()), typeId == null ? "" : typeId.toString());
+        // 由 JEI 收割的外部配方在 candidates 中取代
+        Recipe<?> value = recipe.holder().value();
+        Candidate.Method method = Candidate.methodInfo(value);
+        var typeId = BuiltInRegistries.RECIPE_TYPE.getKey(value.getType());
+        return new Candidate(recipe.holder().id(), recipe.result(), inputs, value instanceof CraftingRecipe,
+                modAffinityScore(recipe.result(), inputs), method.label(), method.icon(),
+                Candidate.needsFluid(value), typeId == null ? "" : typeId.toString());
     }
-
 
     /**
      * 标签成分（可替代材料组）的代表作选择：按标签顺序取第一个"源头"变体——
@@ -118,16 +127,16 @@ public final class RecipeSource {
         if (stacks.length <= 1) {
             return stacks[0].getItem();
         }
-        var members = new java.util.HashSet<Item>();
+        var members = new HashSet<Item>();
         for (ItemStack stack : stacks) {
             members.add(stack.getItem());
         }
         for (ItemStack stack : stacks) {
             Item member = stack.getItem();
-            for (RecipeHolder<?> holder : this.recipeIndex.getOrDefault(member, List.of())) {
+            for (IndexedRecipe recipe : this.recipeIndex.getOrDefault(member, List.of())) {
                 boolean anyInput = false;
                 boolean pureConversion = true;
-                for (Ingredient ingredient : holder.value().getIngredients()) {
+                for (Ingredient ingredient : recipe.holder().value().getIngredients()) {
                     if (ingredient.isEmpty()) {
                         continue;
                     }
@@ -153,7 +162,6 @@ public final class RecipeSource {
         return stacks[0].getItem();
     }
 
-
     /** 模组亲和评分：模组物品的配方中，同命名空间输入材料的数量 */
     private static int modAffinityScore(ItemStack output, List<ItemStack> inputs) {
         String namespace = output.getItem().builtInRegistryHolder().key().location().getNamespace();
@@ -169,7 +177,6 @@ public final class RecipeSource {
         return score;
     }
 
-
     /** 外部配方的确定性 id（内容哈希，跨会话稳定，供配方选择/编辑引用） */
     public static ResourceLocation externalIdOf(ExternalRecipe ext) {
         var sb = new StringBuilder(ext.outputItemId()).append('x').append(ext.outputCount());
@@ -180,59 +187,61 @@ public final class RecipeSource {
                 "jei/" + Integer.toHexString(sb.toString().hashCode()));
     }
 
-
     /** 配方等效键：材料（含数量、排序）+ 产物与数量 */
     static String dedupeKey(Candidate candidate) {
         var ids = new ArrayList<String>();
         for (ItemStack input : candidate.inputs()) {
             ids.add(input.getItem().builtInRegistryHolder().key().location().toString());
         }
-        java.util.Collections.sort(ids);
+        Collections.sort(ids);
         return String.join("+", ids) + ">"
                 + candidate.output().getItem().builtInRegistryHolder().key().location()
                 + "x" + candidate.output().getCount();
     }
-
 }
 
+/**
+ * 一条候选配方（树解析与分组的最小单元）：
+ * 产物 + 材料 + 方式显示（名/图标）+ 模组亲和评分 + 配方类型 uid。
+ * 同材料的多个候选在解析器里合为一个配方节点（机器并列）。
+ */
 record Candidate(ResourceLocation recipeId, ItemStack output, List<ItemStack> inputs,
-                             boolean crafting, int score, String method, String methodIcon, boolean fluid,
-                             String typeUid) {
+                 boolean crafting, int score, String method, String methodIcon, boolean fluid,
+                 String typeUid) {
 
-        /** 配方方式：显示名（tooltip）+ 代表物品图标（配方节点用） */
-        record Method(String label, String icon) {
-        }
-
-        /**
-         * 配方类型 → 显示名 + 图标物品（"配方节点"用）。
-         * <p>
-         * 只为母模组 AE2 提供词条——AE2 自己没有 JEI 插件（配方查看走内置 Guide），
-         * JEI 分类查不到它的机器配方类型，附属必须自己给出显示名和图标；
-         * 附属针对母模组写集成是标准做法（部件、压印器等内部类同样在用）。
-         * 其余一切类型（原版/第三方模组）由客户端从 JEI 分类动态获取本地化标题
-         * 和催化剂图标，这里只留"类型路径"作通用兜底，不逐模组维护。
-         */
-        static Method methodInfo(net.minecraft.world.item.crafting.Recipe<?> recipe) {
-            // 注意用"配方类型"注册表而非序列器：工作台的序列器是 crafting_shaped/shapeless，
-            // 类型才是 minecraft:crafting；按序列器查会全部落进兜底分支
-            var typeId = net.minecraft.core.registries.BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
-            String key = typeId == null ? "" : typeId.toString();
-            return switch (key) {
-                case "ae2:inscriber" -> new Method("压印器", "ae2:inscriber");
-                case "ae2:charger" -> new Method("充电器", "ae2:charger");
-                // 转化 = 材料丢进水里长晶体，图标用水桶示意
-                case "ae2:transform" -> new Method("水晶转化", "minecraft:water_bucket");
-                default -> {
-                    String path = key.contains(":") ? key.substring(key.indexOf(':') + 1) : key;
-                    yield new Method(path.isEmpty() ? "机器" : path, "");
-                }
-            };
-        }
-
-        /** 转化配方的流体环境（水）也算材料：作为配方节点下的叶子展示 */
-        static boolean needsFluid(net.minecraft.world.item.crafting.Recipe<?> recipe) {
-            return recipe instanceof appeng.recipes.transform.TransformRecipe transform
-                    && transform.getCircumstance().isFluid();
-        }
+    /** 配方方式：显示名（tooltip）+ 代表物品图标（配方节点用） */
+    record Method(String label, String icon) {
     }
 
+    /**
+     * 配方类型 → 显示名 + 图标物品（"配方节点"用）。
+     * <p>
+     * 只为母模组 AE2 提供词条——AE2 自己没有 JEI 插件（配方查看走内置 Guide），
+     * JEI 分类查不到它的机器配方类型，附属必须自己给出显示名和图标；
+     * 附属针对母模组写集成是标准做法（部件、压印器等内部类同样在用）。
+     * 其余一切类型（原版/第三方模组）由客户端从 JEI 分类动态获取本地化标题
+     * 和催化剂图标，这里只留"类型路径"作通用兜底，不逐模组维护。
+     */
+    static Method methodInfo(Recipe<?> recipe) {
+        // 注意用"配方类型"注册表而非序列化器：工作台的序列器是 crafting_shaped/shapeless，
+        // 类型才是 minecraft:crafting；按序列器查会全部落进兜底分支
+        var typeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
+        String key = typeId == null ? "" : typeId.toString();
+        return switch (key) {
+            case "ae2:inscriber" -> new Method("压印器", "ae2:inscriber");
+            case "ae2:charger" -> new Method("充电器", "ae2:charger");
+            // 转化 = 材料丢进水里长晶体，图标用水桶示意
+            case "ae2:transform" -> new Method("水晶转化", "minecraft:water_bucket");
+            default -> {
+                String path = key.contains(":") ? key.substring(key.indexOf(':') + 1) : key;
+                yield new Method(path.isEmpty() ? "机器" : path, "");
+            }
+        };
+    }
+
+    /** 转化配方的流体环境（水）也算材料：作为配方节点下的叶子展示 */
+    static boolean needsFluid(Recipe<?> recipe) {
+        return recipe instanceof appeng.recipes.transform.TransformRecipe transform
+                && transform.getCircumstance().isFluid();
+    }
+}

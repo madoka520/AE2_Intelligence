@@ -36,6 +36,7 @@ public class SmartTreeMemory extends SavedData {
     /** 网络已有样板的物品中，被用户手动展开的（其余折叠为绿色节点） */
     private final Set<String> patternExpands = new HashSet<>();
 
+    /** 取本世界的全局缓存记忆（不存在则创建；随世界存档自动保存） */
     public static SmartTreeMemory get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
                 new SavedData.Factory<>(SmartTreeMemory::new, SmartTreeMemory::load), DATA_NAME);
@@ -73,6 +74,7 @@ public class SmartTreeMemory extends SavedData {
         return Set.copyOf(this.truncations);
     }
 
+    /** 切换截断（存在则移除，不存在则加入）并标记存档脏 */
     public void toggleTruncation(String itemId) {
         if (!this.truncations.remove(itemId)) {
             this.truncations.add(itemId);
@@ -80,6 +82,7 @@ public class SmartTreeMemory extends SavedData {
         this.setDirty();
     }
 
+    /** 移除截断（不存在时无操作） */
     public void removeTruncation(String itemId) {
         if (this.truncations.remove(itemId)) {
             this.setDirty();
@@ -134,6 +137,7 @@ public class SmartTreeMemory extends SavedData {
         return tag;
     }
 
+    /** 从存档 NBT 恢复（空串/坏条目跳过，保证读到的是可用数据） */
     private static SmartTreeMemory load(CompoundTag tag, HolderLookup.Provider registries) {
         var memory = new SmartTreeMemory();
         ListTag sel = tag.getList(TAG_SELECTIONS, Tag.TAG_COMPOUND);

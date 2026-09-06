@@ -26,6 +26,7 @@ public final class JeiMethodLookup {
     /** 配方类型 uid → 分类信息（空结果也缓存，避免反复遍历） */
     private static final Map<ResourceLocation, Optional<MethodInfo>> CACHE = new ConcurrentHashMap<>();
 
+    /** 工具类只放静态成员，禁止实例化 */
     private JeiMethodLookup() {
     }
 
@@ -56,11 +57,13 @@ public final class JeiMethodLookup {
         return id == null ? null : byRecipeTypeId(id);
     }
 
+    /** 按配方类型 uid 直接查（带缓存；空结果同样缓存，避免反复遍历 JEI 分类） */
     @Nullable
     public static MethodInfo byRecipeTypeId(ResourceLocation recipeTypeId) {
         return CACHE.computeIfAbsent(recipeTypeId, id -> Optional.ofNullable(lookup(id))).orElse(null);
     }
 
+    /** 实际查询 JEI：分类标题（本地化机器名）+ 首个物品催化剂图标；异常时放弃增强走静态兜底 */
     @Nullable
     private static MethodInfo lookup(ResourceLocation recipeTypeId) {
         var runtime = SmartTreeJeiPlugin.runtime();

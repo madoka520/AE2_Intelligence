@@ -7,6 +7,7 @@ package io.github.madoka520.ae2intelligence.client.gui;
  */
 public final class UiStyle {
 
+    /** 工具类只放静态成员，禁止实例化 */
     private UiStyle() {
     }
 

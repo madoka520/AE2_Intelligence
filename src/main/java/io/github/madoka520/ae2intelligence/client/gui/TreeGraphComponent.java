@@ -3,15 +3,13 @@ package io.github.madoka520.ae2intelligence.client.gui;
 import io.wispforest.owo.ui.base.BaseComponent;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import io.wispforest.owo.ui.core.Sizing;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
 
-import static io.github.madoka520.ae2intelligence.client.gui.TreeLayout.BRANCH_GAP;
-import static io.github.madoka520.ae2intelligence.client.gui.TreeLayout.LEAF_W;
+import static io.github.madoka520.ae2intelligence.client.gui.TreeLayout.LEVEL_H;
 import static io.github.madoka520.ae2intelligence.client.gui.TreeLayout.NODE;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,14 +43,11 @@ public class TreeGraphComponent extends BaseComponent {
      */
     public record Entry(int depth, ItemStack stack,
                         @Nullable ResourceLocation branchRecipe, @Nullable ResourceLocation recipeId,
-                        boolean truncated, boolean cycle, boolean blacklisted, int bytes, String inputsSummary,
+                        boolean truncated, boolean cycle, boolean blacklisted, String inputsSummary,
                         int amount, @Nullable String pickParentItemId, boolean selectionLocked,
                         boolean processingRecipe, boolean patternCovered, boolean patternCollapsed,
                         String label, List<MachineSlot> machines) {
     }
-
-    private static final int LEVEL_H = 26;
-
 
     private final List<Node> roots = new ArrayList<>();
     private final List<Node> flat = new ArrayList<>();
@@ -60,10 +55,10 @@ public class TreeGraphComponent extends BaseComponent {
     private final int viewHeight;
 
     private int graphWidth = 60;
-    private int graphHeight = 20;
     private int panX = 0;
     private int panY = 0;
     private double zoom = 1.0;
+    private int maxDepth = 0;
     @Nullable
     private Entry hovered;
     /** 悬停中的节点本体（tooltip 需要判断"有子节点的无配方节点 = 多配方 hub"） */
@@ -72,11 +67,8 @@ public class TreeGraphComponent extends BaseComponent {
     /** 悬停中的机器槽（配方节点内具体某台机器；null = 未悬停在图标上） */
     @Nullable
     private MachineSlot hoveredMachine;
-    /** 收起态：只绘制/命中根节点（居中显示），子树全部隐藏 */
-    private boolean collapsed = false;
-    private int collapseDx = 0;
-    private int collapseDy = 0;
 
+    /** 由展示条目构建布局树，初始视口 = 内容居中、100% 缩放 */
     public TreeGraphComponent(List<Entry> entries, int viewWidth, int viewHeight) {
         this.viewWidth = viewWidth;
         this.viewHeight = viewHeight;
@@ -86,7 +78,6 @@ public class TreeGraphComponent extends BaseComponent {
         this.flat.addAll(layout.flat);
         this.maxDepth = layout.maxDepth;
         this.graphWidth = layout.graphWidth;
-        this.graphHeight = layout.graphHeight;
         // 默认居中：内容中心对齐视口中心
         this.panX = (this.viewWidth - contentWidth()) / 2;
         this.panY = (this.viewHeight - contentHeight()) / 2;
@@ -94,32 +85,15 @@ public class TreeGraphComponent extends BaseComponent {
         this.sizing(Sizing.fixed(viewWidth), Sizing.fixed(viewHeight));
     }
 
-    private int maxDepth = 0;
-
-
-    // ---------- 布局：两遍法（先算子树保留宽，再按保留带摆放） ----------
-    // 旧单遍布局只让叶子推进游标、内部节点宽度从不占位——变宽节点（机器行）出现后，
-    // "父框比子节点跨度宽"（如 4 台机器 72px 宽、底下仅 2 个材料 48px）时父框越界
-    // 压到相邻子树，机器图标/方框互相重叠。保留带保证任何节点不出自己的子树带宽。
-
-
-
-
-
+    /** 树内容缩放后的像素宽（graphWidth × zoom） */
     private int contentWidth() {
         return (int) (this.graphWidth * this.zoom);
     }
 
+    /** 树内容缩放后的像素高：按屏幕级距公式计算，与 screenY 保持一致 */
     private int contentHeight() {
-        // 与 screenYRaw 的屏幕级距保持一致（低倍率下比 graphHeight*zoom 更高）
+        // 与 screenY 的屏幕级距保持一致（低倍率下比 graphHeight*zoom 更高）
         return (int) Math.round(this.maxDepth * this.levelPitchScreen() + (4 + NODE + 6) * this.zoom);
-    }
-
-    private static int clampPan(int value, int view, int content) {
-        if (content <= view) {
-            return (view - content) / 2;
-        }
-        return Math.min(0, Math.max(view - content, value));
     }
 
     // ---------- 公共输入 API（屏幕以全屏坐标调用） ----------
@@ -139,25 +113,37 @@ public class TreeGraphComponent extends BaseComponent {
         return this.hit(globalX, globalY);
     }
 
+    /** 机器行里一台机器的图标矩形（绘制与命中共用同一几何：pitch = 图标 16px + 2px 间距） */
+    private record IconRect(int x, int y, int size) {
+
+        /** 点是否落在图标矩形内（命中范围含 1px 描边余量，与方框命中一致） */
+        boolean contains(double gx, double gy) {
+            // 命中范围含 1px 描边余量，与方框命中一致
+            return gx >= this.x - 1 && gx < this.x + this.size && gy >= this.y - 1 && gy < this.y + this.size;
+        }
+    }
+
+    /** 机器行里第 index 台机器的图标屏幕矩形（绘制与命中共用同一几何） */
+    private IconRect machineIconRect(Node node, int index) {
+        int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.zoom));
+        int iw = Math.max(1, (int) Math.round(NODE * this.zoom));
+        int sx = screenX(node);
+        int sy = screenY(node);
+        return new IconRect((int) Math.round(sx + iconPad() + index * pitch), sy + 1, iw);
+    }
+
     /** 全屏坐标命中配方节点里的机器槽（点在机器图标上返回该机器；没点中返回 null） */
     @Nullable
     public MachineSlot hitMachineSlot(double globalX, double globalY) {
         if (!this.isInsideView(globalX, globalY)) {
             return null;
         }
-        this.computeCollapseShift();
-        var candidates = this.collapsed ? this.roots : this.flat;
-        for (Node node : candidates) {
+        for (Node node : this.flat) {
             if (node.entry.machines().isEmpty()) {
                 continue;
             }
-            int sx = screenX(node);
-            int sy = screenY(node);
-            int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.zoom));
-            int iw = Math.max(1, (int) Math.round(NODE * this.zoom));
             for (int i = 0; i < node.entry.machines().size(); i++) {
-                int x0 = (int) Math.round(sx + iconPad() + i * pitch);
-                if (globalX >= x0 - 1 && globalX < x0 + iw && globalY >= sy - 1 && globalY < sy + iw) {
+                if (machineIconRect(node, i).contains(globalX, globalY)) {
                     return node.entry.machines().get(i);
                 }
             }
@@ -185,64 +171,50 @@ public class TreeGraphComponent extends BaseComponent {
         this.panY = (int) (this.viewHeight / 2.0 - centerContentY * this.zoom);
     }
 
+    /** 方框命中判断（含 1px 描边余量；点击命中与悬停高亮共用同一几何） */
+    private static boolean inFrame(double gx, double gy, int sx, int sy, int bw, int size) {
+        return gx >= sx - 1 && gx < sx + bw && gy >= sy - 1 && gy < sy + size;
+    }
+
+    /** 视口内坐标命中测试：遍历全部节点方框（几何与绘制完全一致，含 1px 描边余量） */
     @Nullable
     private Entry hit(double gx, double gy) {
-        this.computeCollapseShift();
         int size = frameSize();
-        // 收起态只命中根节点（子树已隐藏）
-        var candidates = this.collapsed ? this.roots : this.flat;
-        for (Node node : candidates) {
+        for (Node node : this.flat) {
             int sx = screenX(node);
             int sy = screenY(node);
             int bw = boxWidth(node);
             // 命中区域 = 方框外沿（与绘制完全一致；文字节点随文字加宽）
-            if (gx >= sx - 1 && gx < sx + bw - 1 && gy >= sy - 1 && gy < sy + size - 1) {
+            if (inFrame(gx, gy, sx, sy, bw, size)) {
                 return node.entry;
             }
         }
         return null;
     }
 
-    /** 全部收起/展开（树视口的收起按钮） */
-    public void setCollapsed(boolean collapsed) {
-        this.collapsed = collapsed;
-    }
-
     /** 当前视图状态（缩放/平移）：服务端重发树、组件重建时携带，保持视口不跳 */
     public record ViewState(double zoom, int panX, int panY) {
     }
 
+    /** 导出当前视口（缩放/平移） */
     public ViewState viewState() {
         return new ViewState(this.zoom, this.panX, this.panY);
     }
 
+    /** 恢复视口（组件重建时携带旧视口，避免跳回居中） */
     public void applyViewState(ViewState state) {
         this.zoom = Math.max(0.5, Math.min(2.5, state.zoom()));
         this.panX = state.panX();
         this.panY = state.panY();
     }
 
-    public boolean isCollapsed() {
-        return this.collapsed;
-    }
-
-    /** 收起态下根节点平移到视口中心的偏移（绘制与命中共用，保证一致） */
-    private void computeCollapseShift() {
-        this.collapseDx = 0;
-        this.collapseDy = 0;
-        if (this.collapsed && !this.roots.isEmpty()) {
-            Node root = this.roots.get(0);
-            int size = frameSize();
-            this.collapseDx = this.x + this.viewWidth / 2 - (screenXRaw(root) + size / 2);
-            this.collapseDy = this.y + this.viewHeight / 2 - (screenYRaw(root) + size / 2);
-        }
-    }
-
-    private int screenXRaw(Node node) {
+    /** 节点方框左上角的屏幕 X：布局坐标 × 缩放 + 平移 + 组件原点 */
+    private int screenX(Node node) {
         return this.x + (int) Math.round(node.x * this.zoom) + this.panX;
     }
 
-    private int screenYRaw(Node node) {
+    /** 节点方框左上角的屏幕 Y：层级 × 屏幕级距（不直接缩放布局 Y，见方法体内说明） */
+    private int screenY(Node node) {
         // 低倍率下 26*zoom 会把层间空隙压到 2~3px，竖向连线细得像断裂；
         // 改为屏幕级距展开：保证父框底与子框顶之间至少留出画连线的空隙
         // return this.y + (int) Math.round(node.y * this.zoom) + this.panY;
@@ -256,150 +228,18 @@ public class TreeGraphComponent extends BaseComponent {
 
     // ---------- 绘制 ----------
 
+    /** 每帧绘制入口：清悬停 → 递归画树（顺带收集悬停目标）→ tooltip 交给 owo 渲染 */
     @Override
     public void draw(OwoUIDrawContext context, int mouseX, int mouseY, float partialTick, float delta) {
         this.hovered = null;
         this.hoveredNode = null;
         this.hoveredMachine = null;
-        this.computeCollapseShift();
         for (Node root : this.roots) {
             this.drawNode(context, root, mouseX, mouseY);
         }
-        if (this.hovered != null) {
-            this.tooltip((java.util.Collection<Component>) this.buildTooltip());
-        } else {
-            this.tooltip(java.util.Collections.<Component>emptyList());
-        }
-    }
-
-    /** 节点种类：颜色/悬停状态行的单一权威判定（此前取色链与提示链各算一遍，顺序还略有出入） */
-    private enum NodeKind {
-        TRUNCATED, BLACKLISTED, PATTERN, CYCLE, MACHINE, LOCKED, HUB, RECIPE, RAW
-    }
-
-    private static NodeKind kindOf(Node node) {
-        var e = node.entry;
-        if (e.truncated()) {
-            return NodeKind.TRUNCATED;
-        }
-        if (e.blacklisted()) {
-            return NodeKind.BLACKLISTED;
-        }
-        if (e.patternCovered()) {
-            return NodeKind.PATTERN;
-        }
-        if (e.cycle()) {
-            return NodeKind.CYCLE;
-        }
-        if (!e.label().isEmpty() && e.recipeId() != null) {
-            return NodeKind.MACHINE;
-        }
-        if (e.selectionLocked()) {
-            return NodeKind.LOCKED;
-        }
-        if (e.recipeId() == null && !node.children.isEmpty()) {
-            return NodeKind.HUB;
-        }
-        return e.recipeId() != null ? NodeKind.RECIPE : NodeKind.RAW;
-    }
-
-    /** 状态色：switch on 节点种类（与 kindOf 的判定顺序解耦，一目了然） */
-    private static int statusColor(Node node) {
-        return switch (kindOf(node)) {
-            case TRUNCATED -> UiStyle.TRUNCATED;   // 截断：金
-            case BLACKLISTED -> UiStyle.BLACKLISTED; // 黑名单：深红
-            case PATTERN -> UiStyle.PATTERN;     // 网络已有样板：绿
-            case CYCLE -> UiStyle.CYCLE;       // 环：蓝
-            case MACHINE -> UiStyle.MACHINE;     // 配方/方式节点：蓝灰
-            case LOCKED -> UiStyle.FLUIX;      // 已锁定配方：紫（主题色）
-            case HUB -> UiStyle.HUB;         // 多配方 hub：黄
-            case RECIPE -> UiStyle.RECIPE;      // 普通配方节点：青
-            case RAW -> UiStyle.RAW;         // 原料：灰
-        };
-    }
-
-    /** 悬停提示：标题（机器图标/机器列表/文字标签/物品名）→ 状态行（switch 种类）→ 操作提示 */
-    private List<Component> buildTooltip() {
-        var lines = new ArrayList<Component>();
-        this.appendTitle(lines);
-        this.appendStatus(lines);
-        // 配方材料摘要：机器节点不显示（材料就是其子节点），仅物品配方节点兜底展示
-        if (this.hovered.label().isEmpty() && this.hovered.recipeId() != null
-                && !this.hovered.inputsSummary().isEmpty()) {
-            lines.add(Component.literal("材料: " + this.hovered.inputsSummary()).withStyle(ChatFormatting.GRAY));
-        }
-        if (this.hovered.pickParentItemId() != null && this.hovered.machines().isEmpty()) {
-            lines.add(Component.literal("[分支] 左键选用此配方").withStyle(ChatFormatting.YELLOW));
-        }
-        if (this.hovered.selectionLocked()) {
-            lines.add(Component.literal("[已锁定] 左键恢复全部配方").withStyle(ChatFormatting.LIGHT_PURPLE));
-        }
-        if (this.hovered.recipeId() != null && this.hovered.processingRecipe()) {
-            lines.add(Component.literal("[双击] 编辑处理样板").withStyle(ChatFormatting.GRAY));
-        }
-        return lines;
-    }
-
-    private void appendTitle(List<Component> lines) {
-        boolean labelNode = !this.hovered.label().isEmpty();
-        boolean machineNode = !this.hovered.machines().isEmpty();
-        if (machineNode && this.hoveredMachine != null) {
-            // 悬停在具体机器图标上：只显示这台机器（名字 + 选用状态/操作提示）
-            lines.add(Component.literal(this.hoveredMachine.name())
-                    .withStyle(this.hoveredMachine.selected()
-                            ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.WHITE));
-            // 唯一机器不提示（自动选用，无需操作）；多机器才给切换/选用提示
-            if (this.hovered.machines().size() > 1 && this.hovered.pickParentItemId() != null) {
-                lines.add(this.hoveredMachine.selected()
-                        ? Component.literal("[已选用] 左键其它图标可更换机器").withStyle(ChatFormatting.LIGHT_PURPLE)
-                        : Component.literal("[左键] 用这台机器处理此配方").withStyle(ChatFormatting.YELLOW));
-            }
-        } else if (machineNode) {
-            // 机器节点（未悬停在图标上）：列出全部可用机器（✔ = 已选用，按配方选择记忆）
-            for (MachineSlot slot : this.hovered.machines()) {
-                lines.add(Component.literal((slot.selected() ? "✔ " : "· ") + slot.name())
-                        .withStyle(slot.selected() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
-            }
-            if (this.hovered.machines().size() > 1 && this.hovered.pickParentItemId() != null) {
-                lines.add(Component.literal("[左键] 点击机器图标选用").withStyle(ChatFormatting.YELLOW));
-            }
-        } else if (labelNode) {
-            // 「水」等伪材料：只显示文字标签
-            lines.add(Component.literal(this.hovered.label()));
-        } else {
-            lines.add(this.hovered.stack().getHoverName());
-        }
-    }
-
-    private void appendStatus(List<Component> lines) {
-        boolean labelNode = !this.hovered.label().isEmpty();
-        switch (kindOf(this.hoveredNode)) {
-            case TRUNCATED -> lines.add(Component.literal("[截断] 子树不生成样板").withStyle(ChatFormatting.GOLD));
-            case BLACKLISTED -> lines.add(Component.literal("[黑名单] 已排除").withStyle(ChatFormatting.DARK_RED));
-            case PATTERN -> {
-                lines.add(Component.literal("[样板] 网络已有配方样板").withStyle(ChatFormatting.GREEN));
-                lines.add(this.hovered.patternCollapsed()
-                        ? Component.literal("[右键] 展开此子树").withStyle(ChatFormatting.GREEN)
-                        : Component.literal("[右键] 收起此子树").withStyle(ChatFormatting.GREEN));
-            }
-            case CYCLE -> lines.add(Component.literal("[环] 该材料在树上层已出现，此处不重复展开")
-                    .withStyle(ChatFormatting.BLUE));
-            case HUB -> {
-                lines.add(Component.literal("[多配方] 已展开全部材料组").withStyle(ChatFormatting.YELLOW));
-                lines.add(Component.literal("点击配方节点/机器图标选用后收拢").withStyle(ChatFormatting.GRAY));
-            }
-            case RAW -> {
-                if (!labelNode) {
-                    lines.add(Component.literal("(原料) 无配方").withStyle(ChatFormatting.GRAY));
-                }
-            }
-            default -> {   // MACHINE / LOCKED / RECIPE：无状态行
-            }
-        }
-    }
-
-    private static String shortId(ResourceLocation id) {
-        return id.getPath().length() > 24 ? id.getPath().substring(0, 24) + "…" : id.getPath();
+        this.tooltip(this.hovered != null
+                ? NodeTooltip.build(this.hovered, this.hoveredMachine, NodeKind.of(this.hoveredNode))
+                : List.<Component>of());
     }
 
     /** 节点方框外沿的屏幕尺寸（方框比图标四周各大 1px） */
@@ -415,7 +255,6 @@ public class TreeGraphComponent extends BaseComponent {
         return (float) ((frameSize() - 1 - NODE * this.zoom) / 2.0);
     }
 
-
     /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器行/文字回退节点 = 内容缩放宽（不小于方形尺寸） */
     private int boxWidth(Node node) {
         if (node.entry.machines().isEmpty() && node.entry.label().isEmpty()) {
@@ -430,26 +269,21 @@ public class TreeGraphComponent extends BaseComponent {
         return Math.max(frameSize(), (int) Math.round(TreeLayout.nodeContentWidth(node) * this.zoom));
     }
 
-    private int screenX(Node node) {
-        return screenXRaw(node) + (this.collapsed ? this.collapseDx : 0);
-    }
-
-    private int screenY(Node node) {
-        return screenYRaw(node) + (this.collapsed ? this.collapseDy : 0);
-    }
-
+    /**
+     * 画一个节点（绘制顺序有意为之，后画的盖住先画的）：
+     * 子树连线（转角被上层方框盖住更干净）→ 内容（机器行/水/文字/物品）→
+     * 状态色方框（半透明底 + 描边）→ 右下角数量角标 → 悬停高亮并记录悬停目标。
+     */
     private void drawNode(OwoUIDrawContext context, Node node, int mouseX, int mouseY) {
         int size = frameSize();          // 方框外沿尺寸（高度）
         int bw = boxWidth(node);         // 方框外沿宽度（机器行/文字回退节点随内容加宽）
         int sx = screenX(node);          // 方框左上
         int sy = screenY(node);
 
-        // 连线先画（收起态不画子树），转角被上层方框盖住更干净
-        if (!this.collapsed) {
-            for (Node child : node.children) {
-                this.drawConnector(context, sx, sy, bw, size, child);
-                this.drawNode(context, child, mouseX, mouseY);
-            }
+        // 连线先画，转角被上层方框盖住更干净
+        for (Node child : node.children) {
+            this.drawConnector(context, sx, sy, bw, size, child);
+            this.drawNode(context, child, mouseX, mouseY);
         }
 
         // 内容分发：机器行 / 水(流体) / 文字回退 / 物品图标
@@ -461,7 +295,7 @@ public class TreeGraphComponent extends BaseComponent {
         }
 
         // 状态色方框（半透明底 + 四边描边，外沿宽 = bw）
-        int status = statusColor(node);
+        int status = NodeKind.of(node).color;
         context.fill(sx, sy, sx + bw - 1, sy + size - 1, (status & 0x00FFFFFF) | UiStyle.STATUS_ALPHA);
         context.fill(sx - 1, sy - 1, sx + bw, sy, status);
         context.fill(sx - 1, sy + size - 1, sx + bw, sy + size, status);
@@ -474,7 +308,7 @@ public class TreeGraphComponent extends BaseComponent {
             StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.entry.amount());
         }
 
-        if (mouseX >= sx - 1 && mouseX < sx + bw && mouseY >= sy - 1 && mouseY < sy + size) {
+        if (inFrame(mouseX, mouseY, sx, sy, bw, size)) {
             context.fill(sx - 2, sy - 2, sx + bw + 1, sy + size + 1, UiStyle.HOVER_TINT);
             this.hovered = node.entry;
             this.hoveredNode = node;
@@ -486,6 +320,7 @@ public class TreeGraphComponent extends BaseComponent {
         MACHINES, FLUID, TEXT, ITEM
     }
 
+    /** 判定节点的内容形态（机器行优先，其次水，图标缺失的文字标签，默认物品图标） */
     private static Content contentOf(Node node) {
         if (!node.entry.machines().isEmpty()) {
             return Content.MACHINES;
@@ -522,12 +357,12 @@ public class TreeGraphComponent extends BaseComponent {
 
     /** 机器行：同材料组合的全部可用机器并列（打粉机/磨粉机/粉碎机…），点图标选用 */
     private void drawMachineRow(OwoUIDrawContext context, Node node, int sx, int sy, int mouseX, int mouseY) {
-        int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.zoom));
-        int iw = Math.max(1, (int) Math.round(NODE * this.zoom));
         for (int i = 0; i < node.entry.machines().size(); i++) {
             MachineSlot slot = node.entry.machines().get(i);
-            int x0 = (int) Math.round(sx + iconPad() + i * pitch);
-            int y0 = sy + 1;
+            IconRect icon = machineIconRect(node, i);
+            int x0 = icon.x();
+            int y0 = icon.y();
+            int iw = icon.size();
             if (!slot.icon().isEmpty()) {
                 var pose = context.pose();
                 pose.pushPose();
@@ -543,7 +378,7 @@ public class TreeGraphComponent extends BaseComponent {
                 context.fill(x0 - 1, y0, x0, y0 + iw - 1, UiStyle.FLUIX);
                 context.fill(x0 + iw - 1, y0, x0 + iw, y0 + iw - 1, UiStyle.FLUIX);
             }
-            if (mouseX >= x0 - 1 && mouseX < x0 + iw && mouseY >= y0 - 1 && mouseY < sy + iw) {
+            if (icon.contains(mouseX, mouseY)) {
                 context.fill(x0 - 1, y0 - 1, x0 + iw, y0 + iw, UiStyle.HOVER_TINT);
                 this.hoveredMachine = slot;
             }

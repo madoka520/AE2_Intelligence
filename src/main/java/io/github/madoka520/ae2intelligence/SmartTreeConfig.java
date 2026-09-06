@@ -2,7 +2,10 @@ package io.github.madoka520.ae2intelligence;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 模组配置（config/ae2intelligence-common.toml）。
@@ -68,40 +71,42 @@ public final class SmartTreeConfig {
 
     public static final ModConfigSpec SPEC = BUILDER.build();
 
+    /** 工具类只放静态成员，禁止实例化 */
     private SmartTreeConfig() {
+    }
+
+    /** 运行时切换列表项（存在则移除，不存在则追加）并保存配置 */
+    private static void toggleEntry(ModConfigSpec.ConfigValue<List<? extends String>> list, String entry) {
+        var current = new ArrayList<String>(list.get());
+        if (!current.remove(entry)) {
+            current.add(entry);
+        }
+        list.set(current);
+        SPEC.save();
     }
 
     /** 运行时切换模组屏蔽并保存配置 */
     public static void toggleBannedMod(String modId) {
-        java.util.List<String> current = new java.util.ArrayList<>(BANNED_MODS.get());
-        if (current.contains(modId)) {
-            current.remove(modId);
-        } else {
-            current.add(modId);
-        }
-        BANNED_MODS.set(current);
-        SPEC.save();
+        toggleEntry(BANNED_MODS, modId);
     }
 
     /** 运行时切换物品屏蔽并保存配置 */
     public static void toggleBannedItem(String itemId) {
-        java.util.List<String> current = new java.util.ArrayList<>(BANNED_ITEMS.get());
-        if (current.contains(itemId)) {
-            current.remove(itemId);
-        } else {
-            current.add(itemId);
-        }
-        BANNED_ITEMS.set(current);
-        SPEC.save();
+        toggleEntry(BANNED_ITEMS, itemId);
+    }
+
+    /** 列表配置转集合（屏蔽判定的成员查询用） */
+    private static Set<String> toSet(ModConfigSpec.ConfigValue<List<? extends String>> list) {
+        return new HashSet<>(list.get());
     }
 
     /** 全局屏蔽物品集合（配置） */
-    public static java.util.Set<String> bannedItemSet() {
-        return new java.util.HashSet<>(BANNED_ITEMS.get());
+    public static Set<String> bannedItemSet() {
+        return toSet(BANNED_ITEMS);
     }
 
     /** 全局屏蔽模组集合（配置） */
-    public static java.util.Set<String> bannedModSet() {
-        return new java.util.HashSet<>(BANNED_MODS.get());
+    public static Set<String> bannedModSet() {
+        return toSet(BANNED_MODS);
     }
 }

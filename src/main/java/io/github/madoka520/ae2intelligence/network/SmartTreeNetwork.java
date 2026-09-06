@@ -1,8 +1,10 @@
 package io.github.madoka520.ae2intelligence.network;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-import net.minecraft.core.Direction;
+import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
+import io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -13,6 +15,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 import java.util.List;
@@ -26,40 +29,18 @@ import java.util.List;
 @EventBusSubscriber(modid = AE2Intelligence.MOD_ID)
 public final class SmartTreeNetwork {
 
+    /** 工具类只放静态成员，禁止实例化 */
     private SmartTreeNetwork() {
-    }
-
-    // ---------- 通用：部件定位编解码 ----------
-
-    private static void writePos(RegistryFriendlyByteBuf buf, BlockPos pos, Direction side) {
-        buf.writeBlockPos(pos);
-        buf.writeByte(side.get3DDataValue());
-    }
-
-    private static BlockPos readPos(RegistryFriendlyByteBuf buf) {
-        return buf.readBlockPos();
-    }
-
-    private static Direction readSide(RegistryFriendlyByteBuf buf) {
-        return Direction.from3DDataValue(buf.readByte());
     }
 
     // ---------- S2C：打开界面 ----------
 
     public record OpenScreen(BlockPos pos, Direction side) implements CustomPacketPayload {
         public static final Type<OpenScreen> TYPE = new Type<>(AE2Intelligence.id("smart_tree_open"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, OpenScreen> CODEC = new StreamCodec<>() {
-            @Override
-            public OpenScreen decode(RegistryFriendlyByteBuf buf) {
-                var pos = readPos(buf);
-                return new OpenScreen(pos, readSide(buf));
-            }
-
-            @Override
-            public void encode(RegistryFriendlyByteBuf buf, OpenScreen payload) {
-                writePos(buf, payload.pos, payload.side);
-            }
-        };
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenScreen> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, OpenScreen::pos,
+                Direction.STREAM_CODEC, OpenScreen::side,
+                OpenScreen::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -275,47 +256,38 @@ public final class SmartTreeNetwork {
 
     // ---------- 注册 ----------
 
+    /** C2S 处理器入口统一解包玩家（playToServer 的 player 必为服务端玩家） */
+    private static ServerPlayer serverPlayer(IPayloadContext ctx) {
+        return ctx.player() instanceof ServerPlayer sp ? sp : null;
+    }
+
+    /** 注册全部载荷与处理器（协议版本 "3"；C2S 侧统一经 serverPlayer 解包出服务端玩家） */
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("3");
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen.open(payload)));
+                ctx.enqueueWork(() -> SmartTreeScreen.open(payload)));
         registrar.playToClient(StorageItems.TYPE, StorageItems.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeScreenHooks.storageItems(payload)));
         registrar.playToClient(TreeData.TYPE, TreeData.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeScreenHooks.treeData(payload)));
         registrar.playToServer(RequestStorage.TYPE, RequestStorage.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleRequestStorage(
-                        ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestStorage(serverPlayer(ctx), payload)));
         registrar.playToServer(SetTarget.TYPE, SetTarget.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> handleTarget(ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleSetTarget(serverPlayer(ctx), payload)));
         registrar.playToServer(ToggleTruncation.TYPE, ToggleTruncation.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> handleToggle(ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleTruncation(serverPlayer(ctx), payload)));
         registrar.playToServer(ToggleBlacklist.TYPE, ToggleBlacklist.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleToggleBlacklist(
-                        ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleBlacklist(serverPlayer(ctx), payload)));
         registrar.playToServer(SelectRecipe.TYPE, SelectRecipe.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleSelectRecipe(
-                        ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleSelectRecipe(serverPlayer(ctx), payload)));
         registrar.playToServer(ToggleCollapse.TYPE, ToggleCollapse.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleToggleCollapse(
-                        ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleCollapse(serverPlayer(ctx), payload)));
         registrar.playToServer(TogglePatternExpand.TYPE, TogglePatternExpand.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleTogglePatternExpand(
-                        ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleTogglePatternExpand(serverPlayer(ctx), payload)));
         registrar.playToServer(OpenPatternEditor.TYPE, OpenPatternEditor.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleOpenPatternEditor(
-                        ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleOpenPatternEditor(serverPlayer(ctx), payload)));
         registrar.playToServer(ExternalRecipes.TYPE, ExternalRecipes.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleExternalRecipes(
-                        ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
-    }
-
-    private static void handleTarget(ServerPlayer player, SetTarget payload) {
-        io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleSetTarget(player, payload);
-    }
-
-    private static void handleToggle(ServerPlayer player, ToggleTruncation payload) {
-        io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleToggle(player, payload);
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleExternalRecipes(serverPlayer(ctx), payload)));
     }
 }

@@ -10,14 +10,11 @@ import javax.annotation.Nullable;
 
 /**
  * 通用物品格子：继承 owo 原生 {@link ItemComponent}（官方测试代码验证过的
- * 渲染路径——自带独立 BufferSource + 光照管理，不走 vanilla GuiGraphics#renderItem），
- * 叠加格子底色/状态色描边与 AE2 风格数量角标。
+ * 渲染路径——自带独立 BufferSource + 光照管理，不走 vanilla GuiGraphics#renderItem，
+ * 网格物品曾因走 vanilla 路径呈阶梯状错位），叠加格子底色/状态色描边与 AE2 风格数量角标。
  * <p>
  * 拖拽期间（鼠标左键按住时）物品图标暂时不渲染，
  * 让 JEI ghost ingredient 的悬浮物品可见，不被格子内容遮盖。
- * <p>
- * 旧版（BaseComponent + vanilla renderItem）见 SlotComponent.java.bak，
- * 因网格物品呈阶梯状错位而重写。
  */
 public class SlotComponent extends ItemComponent {
 
@@ -27,6 +24,7 @@ public class SlotComponent extends ItemComponent {
     @Nullable
     private Runnable onLeftClick;
 
+    /** 建格子：固定 18px、悬停显示物品 tooltip、左键触发回调 */
     public SlotComponent(@Nullable ItemStack stack, int frameColor) {
         super(stack == null ? ItemStack.EMPTY : stack);
         this.frameColor = frameColor;
@@ -41,16 +39,19 @@ public class SlotComponent extends ItemComponent {
         });
     }
 
+    /** 设置状态色描边（流式设值） */
     public SlotComponent frameColor(int frameColor) {
         this.frameColor = frameColor;
         return this;
     }
 
+    /** 设置左键回调（流式设值） */
     public SlotComponent onLeftClick(Runnable action) {
         this.onLeftClick = action;
         return this;
     }
 
+    /** 画格子：底色 + 状态色描边 →（非 JEI 拖拽期间）居中物品图标 → 右下角数量角标 */
     @Override
     public void draw(OwoUIDrawContext context, int mouseX, int mouseY, float partialTick, float delta) {
         int x = this.x;
@@ -71,7 +72,7 @@ public class SlotComponent extends ItemComponent {
         // JEI 拖拽期间（左键按住且不是树区平移）不渲染物品图标，让 JEI ghost 可见；
         // 树区平移时物品正常显示，不受影响
         boolean jeiDragging = Minecraft.getInstance().mouseHandler.isLeftPressed()
-                && !SmartTreeScreen.treePanning;
+                && !NodeClicks.treePanning;
         if (!jeiDragging) {
             // AE2 槽位观感：16px 图标内缩 1px。ItemComponent.draw 会按
             // width/height 等比缩放并把图标画满，这里临时借用字段实现内缩。

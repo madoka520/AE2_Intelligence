@@ -1,5 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.crafting.TreeData;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotView;
@@ -8,12 +9,15 @@ import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -25,9 +29,11 @@ import java.util.Set;
  */
 public final class JeiRecipeHarvester {
 
+    /** 工具类只放静态成员，禁止实例化 */
     private JeiRecipeHarvester() {
     }
 
+    /** JEI runtime 是否就绪（收割前必须判断，游戏加载极早期可能未就绪） */
     public static boolean available() {
         return SmartTreeJeiPlugin.available();
     }
@@ -54,6 +60,7 @@ public final class JeiRecipeHarvester {
         return result;
     }
 
+    /** 收割单个 JEI 分类：跳过 minecraft 命名空间（服务端原版层已精确覆盖），逐配方建布局提取槽位 */
     private static <R> void harvestCategory(IRecipeManager recipeManager, IRecipeCategory<R> category,
                                             IFocusGroup focus, Set<Item> targets,
                                             List<SmartTreeNetwork.ExternalDef> out) {
@@ -66,6 +73,11 @@ public final class JeiRecipeHarvester {
                         .ifPresent(layout -> harvestRecipe(layout, type.getUid().toString(), targets, out)));
     }
 
+    /**
+     * 从一个 JEI 配方布局提取输入/输出（按槽位角色）：
+     * 输入槽取首个代表物品并按所需数量展开成多份单件（与树的"格数"语义对齐）；
+     * 输出取数量最多的槽。产物不在目标集合内则整条丢弃。
+     */
     private static void harvestRecipe(IRecipeLayoutDrawable<?> layout, String categoryUid, Set<Item> targets,
                                       List<SmartTreeNetwork.ExternalDef> out) {
         List<IRecipeSlotView> slots = layout.getRecipeSlotsView().getSlotViews();
@@ -101,8 +113,7 @@ public final class JeiRecipeHarvester {
 
     // ---------- 收割编排（从 SmartTreeScreen 抽出；静态状态：单屏幕场景足够） ----------
 
-    /** 收割轮数（防未收敛循环）与当前目标（变化时重置轮数） */
-    /** 收割轮数上限（防未收敛循环：树展开可能暴露新的未解析物品） */
+    /** 收割轮数上限（防未收敛循环：树展开可能暴露新的未解析物品）与当前根目标（变化时重置轮数） */
     private static final int MAX_ROUNDS = 3;
     private static int harvestRounds = 0;
     private static String lastHarvestRoot = "";
@@ -111,10 +122,9 @@ public final class JeiRecipeHarvester {
      * 树更新后按需收割：树上出现"无配方/无材料"节点时，从 JEI 收割任意模组机器配方
      * 发给服务端重解析，最多 3 轮直到收敛（树展开可能暴露新的未解析物品）。
      */
-    public static void harvestAndSend(net.minecraft.core.BlockPos pos, net.minecraft.core.Direction side,
-                                       java.util.List<io.github.madoka520.ae2intelligence.crafting.TreeData.Row> rows) {
+    public static void harvestAndSend(BlockPos pos, Direction side, List<TreeData.Row> rows) {
         String rootId = rows.isEmpty() ? ""
-                : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(rows.get(0).stack().getItem()).toString();
+                : BuiltInRegistries.ITEM.getKey(rows.get(0).stack().getItem()).toString();
         if (!rootId.equals(lastHarvestRoot)) {
             lastHarvestRoot = rootId;
             harvestRounds = 0;
@@ -123,7 +133,7 @@ public final class JeiRecipeHarvester {
             return;
         }
         // 收集未解析物品：无配方原料 + 有配方但提不出材料的节点
-        var unresolved = new java.util.LinkedHashSet<net.minecraft.world.item.Item>();
+        var unresolved = new java.util.LinkedHashSet<Item>();
         for (var row : rows) {
             if (!row.label().isEmpty()) {
                 continue;   // 配方节点/「水」是展示层，不参与收割
@@ -142,7 +152,6 @@ public final class JeiRecipeHarvester {
             return;
         }
         harvestRounds++;
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-                new io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ExternalRecipes(pos, side, defs));
+        PacketDistributor.sendToServer(new SmartTreeNetwork.ExternalRecipes(pos, side, defs));
     }
 }

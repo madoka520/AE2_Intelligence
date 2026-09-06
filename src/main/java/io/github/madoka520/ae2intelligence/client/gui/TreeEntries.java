@@ -16,9 +16,11 @@ import java.util.Map;
  */
 final class TreeEntries {
 
+    /** 工具类只放静态成员，禁止实例化 */
     private TreeEntries() {
     }
 
+    /** 树行 → 展示条目：找父行（点选标记）、配方节点做 JEI 标题/图标增强、组装机器槽 */
     static List<TreeGraphComponent.Entry> build(List<TreeData.Row> rows,
                                                 Map<String, String> recipeSelections) {
         var entries = new ArrayList<TreeGraphComponent.Entry>();
@@ -54,7 +56,7 @@ final class TreeEntries {
                 }
             }
             entries.add(new TreeGraphComponent.Entry(row.depth(), entryStack, row.branchRecipe(), row.recipeId(),
-                    row.truncated(), row.cycle(), row.blacklisted(), row.bytes(), row.inputsSummary(), row.amount(),
+                    row.truncated(), row.cycle(), row.blacklisted(), row.inputsSummary(), row.amount(),
                     pickParent, recipeSelections.containsKey(itemId), row.processing(),
                     row.patternCovered(), row.patternCollapsed(), entryLabel,
                     machineSlots(row, pickParent, recipeSelections)));
@@ -77,26 +79,22 @@ final class TreeEntries {
         // 唯一机器 = 默认选用（树本就按它展开），不需要玩家手动选择
         boolean onlyMachine = row.machines().size() == 1;
         for (String ref : row.machines()) {
-            String[] parts3 = ref.split("@", 3);
-            var machineId = ResourceLocation.tryParse(parts3[0]);
+            // 机器引用格式 "配方id@类型uid@兜底图标id"（见 RecipeTreeResolver.methodNode）
+            String[] seg = ref.split("@", 3);
+            var machineId = ResourceLocation.tryParse(seg[0]);
             if (machineId == null) {
                 continue;
             }
-            String typeUid = parts3.length > 1 ? parts3[1] : "";
-            String iconId = parts3.length > 2 ? parts3[2] : "";
+            String typeUid = seg.length > 1 ? seg[1] : "";
+            String iconId = seg.length > 2 ? seg[2] : "";
             var display = JeiMethodLookup.byRecipe(machineId, typeUid);
             ItemStack icon = display != null && display.icon() != null && !display.icon().isEmpty()
                     ? display.icon() : ItemStack.EMPTY;
             String name = display != null ? display.title() : null;
-            if (icon.isEmpty() && !iconId.isEmpty()) {
-                var iconRl = ResourceLocation.tryParse(iconId);
-                net.minecraft.world.item.Item iconItem = iconRl != null
-                        ? BuiltInRegistries.ITEM.get(iconRl) : net.minecraft.world.item.Items.AIR;
-                if (iconItem != net.minecraft.world.item.Items.AIR) {
-                    icon = new ItemStack(iconItem);
-                    if (name == null) {
-                        name = icon.getHoverName().getString();
-                    }
+            if (icon.isEmpty()) {
+                icon = fallbackIcon(iconId);
+                if (name == null && !icon.isEmpty()) {
+                    name = icon.getHoverName().getString();
                 }
             }
             if (name == null) {
@@ -106,5 +104,15 @@ final class TreeEntries {
                     onlyMachine || machineId.toString().equals(selectedRecipe)));
         }
         return slots;
+    }
+
+    /** 服务端兜底图标物品（JEI 查不到该机器的分类时用）；未注册/缺失返回 EMPTY */
+    private static ItemStack fallbackIcon(String iconId) {
+        var rl = ResourceLocation.tryParse(iconId);
+        if (rl == null) {
+            return ItemStack.EMPTY;
+        }
+        var item = BuiltInRegistries.ITEM.get(rl);
+        return item == net.minecraft.world.item.Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
     }
 }

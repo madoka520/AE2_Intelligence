@@ -20,6 +20,7 @@ import java.util.function.BiFunction;
  */
 final class InventorySections {
 
+    /** 工具类只放静态成员，禁止实例化 */
     private InventorySections() {
     }
 

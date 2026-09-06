@@ -34,14 +34,17 @@ final class BlacklistPanel {
     private FlowLayout rows;
     private boolean open;
 
+    /** @param screen 宿主屏幕（读黑名单数据、借 uiRoot 挂载 overlay） */
     BlacklistPanel(SmartTreeScreen screen) {
         this.screen = screen;
     }
 
+    /** 弹窗是否处于打开状态（屏幕层输入让位的守卫依据） */
     boolean isOpen() {
         return this.open;
     }
 
+    /** 构建并挂载弹窗 overlay（标题行 + 可滚动条目列表 + 底部提示；重复调用无效果） */
     void open() {
         if (this.open) {
             return;
@@ -103,6 +106,7 @@ final class BlacklistPanel {
         this.open = true;
     }
 
+    /** 关闭并卸载 overlay（同步复位 open 标记） */
     void close() {
         this.open = false;
         if (this.overlay == null) {

@@ -8,9 +8,11 @@ import net.neoforged.fml.loading.FMLEnvironment;
  */
 public final class SmartTreeScreenHooks {
 
+    /** 工具类只放静态成员，禁止实例化 */
     private SmartTreeScreenHooks() {
     }
 
+    /** S2C 网络存储清单投递到打开中的智能树屏幕 */
     public static void storageItems(SmartTreeNetwork.StorageItems payload) {
         if (!FMLEnvironment.dist.isClient()) {
             return;
@@ -23,6 +25,7 @@ public final class SmartTreeScreenHooks {
     private static String[] treeParts = null;
     private static int treePartsReceived = 0;
 
+    /** S2C 树数据（分块序列在此组装为整棵）投递到打开中的智能树屏幕 */
     public static void treeData(SmartTreeNetwork.TreeData payload) {
         if (!FMLEnvironment.dist.isClient()) {
             return;

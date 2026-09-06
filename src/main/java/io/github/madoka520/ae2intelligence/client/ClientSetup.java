@@ -10,6 +10,7 @@ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 @EventBusSubscriber(modid = AE2Intelligence.MOD_ID, value = Dist.CLIENT)
 public final class ClientSetup {
 
+    /** 工具类只放静态成员，禁止实例化 */
     private ClientSetup() {
     }
 
