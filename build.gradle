@@ -93,6 +93,14 @@ dependencies {
     // Modrinth maven 坐标格式：maven.modrinth:<项目slug>:<版本号>
     // Mekanism：大型科技模组，测试 JEI 收割对第三方机器配方的覆盖（只进开发运行时）
     localRuntime "maven.modrinth:mekanism:${mekanism_version}"
+    // ExtendedAE：验证神经处理器的 ae2:inscriber 配方在扩展压印器里可用
+    // （版本号自带 -neoforge 后缀，Modrinth maven 不会解析到其它加载器的构建）
+    localRuntime "maven.modrinth:extended-ae:${extendedae_version}"
+    // Glodium：ExtendedAE 的必需前置（作者 GlodBlock 的工具库）
+    localRuntime "maven.modrinth:glodium:${glodium_version}"
+    // EMI：配方查看器。AE2 1.21 只内置 EMI/REI 集成，装了它 AE2 的压印/转化等
+    // 配方分类才会出现（经 JEI↔EMI 互操作桥在 JEI 界面也可见，整合包的常规组合）
+    localRuntime "maven.modrinth:emi:${emi_version}"
     // JEI：前置模组（外部配方收割 + 配方节点机器名/图标），编译 + 运行时都要；
     // CurseMaven 按文件 ID 指定 NeoForge 版（Modrinth maven 的 jei:19.52.0.422 会解析到 Fabric 版）
     implementation "curse.maven:jei-238222:${jei_file_id}"

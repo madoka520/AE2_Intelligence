@@ -280,9 +280,10 @@ public class TreeGraphComponent extends BaseComponent {
         int sx = screenX(node);          // 方框左上
         int sy = screenY(node);
 
-        // 连线先画，转角被上层方框盖住更干净
+        // 连线先画，转角被上层方框盖住更干净；单子节点走整段直线（见 drawConnector）
+        boolean onlyChild = node.children.size() == 1;
         for (Node child : node.children) {
-            this.drawConnector(context, sx, sy, bw, size, child);
+            this.drawConnector(context, sx, sy, bw, size, child, onlyChild);
             this.drawNode(context, child, mouseX, mouseY);
         }
 
@@ -332,8 +333,15 @@ public class TreeGraphComponent extends BaseComponent {
         return !node.entry.label().isEmpty() && node.entry.stack().isEmpty() ? Content.TEXT : Content.ITEM;
     }
 
-    /** 肘形连线：父底边中点 → 子顶边中点；中心对齐（±1px 整化）时整段直线，避免弯折感 */
-    private void drawConnector(OwoUIDrawContext context, int sx, int sy, int bw, int size, Node child) {
+    /**
+     * 连线：父底边中点 → 子顶边中点。
+     * <p>
+     * 单子节点（或中心对齐 ±1px）画整段竖直直线——布局上单链本来就是中心对齐，
+     * 实际偏差只来自缩放取整（1~2px），画肘形会留一个几乎不可见却破坏笔直感的小折角；
+     * 多子节点且中心错开时画肘形三段（2px 粗，互相重叠 1px 保证连续）。
+     */
+    private void drawConnector(OwoUIDrawContext context, int sx, int sy, int bw, int size,
+                               Node child, boolean onlyChild) {
         int csx = screenX(child);
         int csy = screenY(child);
         int cbw = boxWidth(child);
@@ -341,12 +349,12 @@ public class TreeGraphComponent extends BaseComponent {
         int parentBottomY = sy + size;          // 父方框底边（外沿下一行）
         int childTopX = csx + cbw / 2;
         int childTopY = csy - 1;                // 子方框顶边（外沿行）
-        int midY = (parentBottomY + childTopY) / 2;
-        if (Math.abs(parentBottomX - childTopX) <= 1) {
+        if (onlyChild || Math.abs(parentBottomX - childTopX) <= 1) {
             int straightX = Math.min(parentBottomX, childTopX);
             context.fill(straightX, parentBottomY, straightX + 2, childTopY + 1, UiStyle.LINE);
             return;
         }
+        int midY = (parentBottomY + childTopY) / 2;
         // 肘形三段（2px 粗，互相重叠 1px 保证连续）
         context.fill(parentBottomX, parentBottomY, parentBottomX + 2, midY + 2, UiStyle.LINE);
         int left = Math.min(parentBottomX, childTopX);

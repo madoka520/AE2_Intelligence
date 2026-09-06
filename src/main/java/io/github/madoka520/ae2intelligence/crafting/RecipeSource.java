@@ -34,10 +34,25 @@ public final class RecipeSource {
     private final Map<Item, List<ExternalRecipe>> external;
     private final RegistryAccess registryAccess;
 
-    /** 构建时一次性索引全部原版配方（按产物分组），并暂存 JEI 外部配方与注册表访问器 */
+    /**
+     * 原版配方索引的全局缓存（按 RecipeManager/RegistryAccess 引用为键）。
+     * 每次节点交互（截断/选配方/换目标/样板展开）都会重解析整棵树并重建
+     * {@code RecipeSource}——不缓存的话等于每次点击都全量重扫配方管理器、
+     * 逐条调 getResultItem，大整合包（数万配方）下是服务器线程的明显开销。
+     * 两个引用只在数据包重载时被整体替换（引用变化），据此自动失效重建，
+     * 无需订阅重载事件。外部配方（JEI 收割）按部件暂存、随时更新，不进缓存。
+     */
+    private static volatile VanillaIndexCache indexCache;
+
+    /** 缓存条目：构建索引时的两个身份 + 索引本体（任一身份变化即失效） */
+    private record VanillaIndexCache(RecipeManager recipes, RegistryAccess registryAccess,
+                                     Map<Item, List<IndexedRecipe>> index) {
+    }
+
+    /** 构建时取（或复用）全量原版配方索引，暂存 JEI 外部配方与注册表访问器 */
     RecipeSource(RecipeManager recipes, RegistryAccess registryAccess,
                  Map<Item, List<ExternalRecipe>> externalRecipes) {
-        this.recipeIndex = buildIndex(recipes);
+        this.recipeIndex = vanillaIndex(recipes, registryAccess);
         this.external = externalRecipes;
         this.registryAccess = registryAccess;
     }
@@ -66,16 +81,27 @@ public final class RecipeSource {
         return candidates;
     }
 
+    /** 取原版配方索引：缓存命中直接复用，RecipeManager/RegistryAccess 引用变化（数据包重载）时重建 */
+    private static Map<Item, List<IndexedRecipe>> vanillaIndex(RecipeManager recipes,
+                                                               RegistryAccess registryAccess) {
+        var cached = indexCache;
+        if (cached == null || cached.recipes() != recipes || cached.registryAccess() != registryAccess) {
+            cached = new VanillaIndexCache(recipes, registryAccess, buildIndex(recipes, registryAccess));
+            indexCache = cached;
+        }
+        return cached.index();
+    }
+
     /**
      * 一次性索引所有配方（按产物分组）。个别配方 getResultItem 异常时跳过，
      * 不影响整树解析
      */
-    private Map<Item, List<IndexedRecipe>> buildIndex(RecipeManager recipes) {
+    private static Map<Item, List<IndexedRecipe>> buildIndex(RecipeManager recipes, RegistryAccess registryAccess) {
         var index = new LinkedHashMap<Item, List<IndexedRecipe>>();
         for (RecipeHolder<?> holder : recipes.getRecipes()) {
             ItemStack result;
             try {
-                result = holder.value().getResultItem(this.registryAccess);
+                result = holder.value().getResultItem(registryAccess);
             } catch (Exception e) {
                 continue;
             }

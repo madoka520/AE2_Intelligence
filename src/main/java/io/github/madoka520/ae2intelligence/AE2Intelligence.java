@@ -31,7 +31,8 @@ public class AE2Intelligence {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MOD_ID);
 
-    // 占位物品：用来验证"注册物品"整条链路（代码 -> 语言文件 -> 模型 -> 材质）
+    // 神经处理器：智能样板编码终端的升级材料（压印器：逻辑处理器 + 计算处理器），
+    // 配方见 data/ae2intelligence/recipe/neural_processor.json
     public static final DeferredItem<Item> NEURAL_PROCESSOR =
             ITEMS.registerSimpleItem("neural_processor", new Item.Properties());
 

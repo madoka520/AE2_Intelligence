@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "ae2:pattern_encoding_terminal"
+    },
+    {
+      "item": "ae2intelligence:neural_processor"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "ae2intelligence:smart_pattern_encoding_terminal"
+  }
+}
