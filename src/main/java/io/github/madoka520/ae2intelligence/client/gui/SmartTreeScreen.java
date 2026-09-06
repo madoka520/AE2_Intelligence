@@ -42,8 +42,6 @@ import java.util.List;
  */
 public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
-    private static final Color FLUIX = Color.ofRgb(0xE2A3E3);
-    private static final Color DIM = Color.ofRgb(0x9E9E9E);
     private static final Color SLOT_BG = Color.ofRgb(0x37373B);
     private static final int GRID_W = 162; // 9 列格子的宽度
     /** 面板内容宽（屏幕宽的 70%，下限 260），build 时计算 */
@@ -200,11 +198,11 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         FlowLayout panel = Containers.verticalFlow(
                 Sizing.fixed(this.contentW + 12), Sizing.fixed(Math.max(200, guiHeight - 4)));
         panel.gap(2);
-        panel.surface(io.wispforest.owo.ui.core.Surface.flat(0xCC0C101A)
-                .and(io.wispforest.owo.ui.core.Surface.outline(0xFFB48CFF)));
+        panel.surface(io.wispforest.owo.ui.core.Surface.flat(UiStyle.PANEL_BG)
+                .and(io.wispforest.owo.ui.core.Surface.outline(UiStyle.PANEL_BORDER)));
         panel.padding(Insets.of(8));
 
-        panel.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE)).color(FLUIX));
+        panel.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX)));
 
         // 搜索行：搜索框 + 目标格 + 样板格 + 黑名单按钮（收窄搜索框给按钮腾位）
         var searchRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(3);
@@ -221,7 +219,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.targetItem = slotItem(ItemStack.EMPTY, null);
         searchRow.child(this.targetItem);
         this.blankPatternSlot = slotItem(ItemStack.EMPTY, null);
-        this.blankPatternSlot.frameColor(0xFFE2A3E3);
+        this.blankPatternSlot.frameColor(UiStyle.FLUIX);
         searchRow.child(this.blankPatternSlot);
         // 黑名单按钮：纯 owo 热区（18×18 与格子同尺寸），不用 vanilla Button
         var blButton = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
@@ -260,10 +258,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.treeFlow = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         treeArea.child(this.treeFlow);
         this.collapseLabel = Components.label(Component.literal("截"))
-                .color(Color.ofRgb(0xFFB48CFF));
+                .color(Color.ofRgb(UiStyle.PANEL_BORDER));
         var collapseBtn = Containers.horizontalFlow(Sizing.fixed(16), Sizing.fixed(16));
-        collapseBtn.surface(io.wispforest.owo.ui.core.Surface.flat(0xCC0C101A)
-                .and(io.wispforest.owo.ui.core.Surface.outline(0xFFB48CFF)));
+        collapseBtn.surface(io.wispforest.owo.ui.core.Surface.flat(UiStyle.PANEL_BG)
+                .and(io.wispforest.owo.ui.core.Surface.outline(UiStyle.PANEL_BORDER)));
         collapseBtn.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
         collapseBtn.verticalAlignment(VerticalAlignment.CENTER);
         collapseBtn.child(this.collapseLabel);
@@ -285,12 +283,12 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         // 青(普通配方)/蓝灰(配方节点)一眼可辨，深红(黑名单)在树上根本不会出现，均不列
         var legendRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(7);
         legendRow.verticalAlignment(VerticalAlignment.CENTER);
-        this.legendPair(legendRow, 0xFFFFD75E, "多配方");
-        this.legendPair(legendRow, 0xFFE5B54B, "截断");
-        this.legendPair(legendRow, 0xFF3FD97F, "已有样板");
-        this.legendPair(legendRow, 0xFFE2A3E3, "已锁定");
-        this.legendPair(legendRow, 0xFF5555FF, "环");
-        this.legendPair(legendRow, 0xFF8B8B8B, "原料");
+        this.legendPair(legendRow, UiStyle.HUB, "多配方");
+        this.legendPair(legendRow, UiStyle.TRUNCATED, "截断");
+        this.legendPair(legendRow, UiStyle.PATTERN, "已有样板");
+        this.legendPair(legendRow, UiStyle.FLUIX, "已锁定");
+        this.legendPair(legendRow, UiStyle.CYCLE, "环");
+        this.legendPair(legendRow, UiStyle.RAW, "原料");
         panel.child(centered(legendRow));
 
         // 合成计划摘要（字节 + 材料需求，AE2 下单确认风格）
@@ -342,13 +340,13 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     private static LabelComponent sectionLabel(String text) {
         var label = Components.label(Component.literal(text).withStyle(ChatFormatting.GRAY));
-        label.color(DIM);
+        label.color(Color.ofRgb(UiStyle.DIM_TEXT));
         label.margins(Insets.top(4));
         return label;
     }
 
     private SlotComponent slotItem(ItemStack stack, @Nullable String itemId) {
-        var comp = new SlotComponent(stack, 0xFF8B8B8B);
+        var comp = new SlotComponent(stack, UiStyle.RAW);
         if (itemId != null) {
             comp.onLeftClick(() ->
                     PacketDistributor.sendToServer(new SmartTreeNetwork.SetTarget(this.pos, this.side, itemId)));
@@ -487,7 +485,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 boolean editorCapable = !labelNode
                         && ((hit.recipeId() != null && hit.processingRecipe()) || hit.truncated());
                 if (editorCapable && itemId.equals(this.lastNodeClickId)
-                        && now - this.lastNodeClickTime < 400) {
+                        && now - this.lastNodeClickTime < UiStyle.DOUBLE_CLICK_MS) {
                     this.pendingNodeClick = null;
                     this.lastNodeClickId = null;
                     PacketDistributor.sendToServer(new SmartTreeNetwork.OpenPatternEditor(
@@ -520,18 +518,18 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                             String machineRecipe = slot.recipeId().toString();
                             this.pendingNodeClick = () -> PacketDistributor.sendToServer(
                                     new SmartTreeNetwork.SelectRecipe(this.pos, this.side, parentId, machineRecipe));
-                            this.pendingNodeClickDeadline = now + 400;
+                            this.pendingNodeClickDeadline = now + UiStyle.DOUBLE_CLICK_MS;
                         }
                     } else if (hit.pickParentItemId() != null && hit.branchRecipe() != null) {
                         String parentId = hit.pickParentItemId();
                         String recipeId = hit.branchRecipe().toString();
                         this.pendingNodeClick = () -> PacketDistributor.sendToServer(
                                 new SmartTreeNetwork.SelectRecipe(this.pos, this.side, parentId, recipeId));
-                        this.pendingNodeClickDeadline = now + 400;
+                        this.pendingNodeClickDeadline = now + UiStyle.DOUBLE_CLICK_MS;
                     } else if (hit.selectionLocked()) {
                         this.pendingNodeClick = () -> PacketDistributor.sendToServer(
                                 new SmartTreeNetwork.SelectRecipe(this.pos, this.side, itemId, ""));
-                        this.pendingNodeClickDeadline = now + 400;
+                        this.pendingNodeClickDeadline = now + UiStyle.DOUBLE_CLICK_MS;
                     }
                 }
                 return true;

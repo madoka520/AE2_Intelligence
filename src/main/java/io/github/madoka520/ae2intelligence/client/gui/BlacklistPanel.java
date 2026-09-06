@@ -27,9 +27,6 @@ import javax.annotation.Nullable;
  */
 final class BlacklistPanel {
 
-    private static final Color FLUIX = Color.ofRgb(0xE2A3E3);
-    private static final Color DIM = Color.ofRgb(0x9E9E9E);
-
     private final SmartTreeScreen screen;
     @Nullable
     private OverlayContainer<FlowLayout> overlay;
@@ -50,14 +47,14 @@ final class BlacklistPanel {
             return;
         }
         var content = Containers.verticalFlow(Sizing.fixed(220), Sizing.content());
-        content.surface(Surface.flat(0xF00C0E14).and(Surface.outline(0xFFB48CFF)));
+        content.surface(Surface.flat(UiStyle.POPUP_BG).and(Surface.outline(UiStyle.PANEL_BORDER)));
         content.padding(Insets.of(6));
         content.gap(2);
 
         // 标题行：标题居左，右上角 X（绝对定位，不占流式空间）
         var titleRow = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(18));
         titleRow.child(Components.label(
-                Component.literal("黑名单管理").withStyle(ChatFormatting.LIGHT_PURPLE)).color(FLUIX));
+                Component.literal("黑名单管理").withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX)));
         // 纯 owo 的关闭热区（14×14 容器 + 居中红字 X），不用 vanilla Button——
         // vanilla 按钮经 wrapper 同步位置，曾出现视觉与命中区错位
         var closeArea = Containers.horizontalFlow(Sizing.fixed(14), Sizing.fixed(14));
@@ -85,12 +82,12 @@ final class BlacklistPanel {
 
         content.child(Components.label(
                 Component.literal("点击条目移除 · 点击外部关闭").withStyle(ChatFormatting.GRAY))
-                .color(DIM).margins(Insets.top(4)));
+                .color(Color.ofRgb(UiStyle.DIM_TEXT)).margins(Insets.top(4)));
 
         // 全屏 overlay：遮罩 + 内容自动居中。zIndex=301 盖住物品图标（z=100/200）；
         // 弹窗内物品 tooltip 渲染在 300+400=700，仍在弹窗之上
         var overlay = Containers.overlay(content);
-        overlay.surface(Surface.flat(0x90000000));
+        overlay.surface(Surface.flat(UiStyle.OVERLAY_DIM));
         overlay.zIndex(300);
         overlay.closeOnClick(false);
         overlay.mouseDown().subscribe((mx, my, btn) -> {
@@ -127,7 +124,7 @@ final class BlacklistPanel {
         this.rows.clearChildren();
         if (this.screen.blacklistItems.isEmpty()) {
             this.rows.child(Components.label(
-                    Component.literal("（黑名单为空）").withStyle(ChatFormatting.GRAY)).color(DIM));
+                    Component.literal("（黑名单为空）").withStyle(ChatFormatting.GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
             return;
         }
         for (String itemId : this.screen.blacklistItems) {
@@ -140,7 +137,7 @@ final class BlacklistPanel {
             }
             var row = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(20));
             row.verticalAlignment(VerticalAlignment.CENTER);
-            row.child(new SlotComponent(stack, 0xFF8B8B8B));
+            row.child(new SlotComponent(stack, UiStyle.RAW));
             var label = Components.label(Component.literal(name));
             label.margins(Insets.left(4));
             row.child(label);

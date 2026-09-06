@@ -52,7 +52,6 @@ public class TreeGraphComponent extends BaseComponent {
     }
 
     private static final int LEVEL_H = 26;
-    private static final int LINE = 0xFF6B6A77;
 
 
     private final List<Node> roots = new ArrayList<>();
@@ -307,15 +306,15 @@ public class TreeGraphComponent extends BaseComponent {
     /** 状态色：switch on 节点种类（与 kindOf 的判定顺序解耦，一目了然） */
     private static int statusColor(Node node) {
         return switch (kindOf(node)) {
-            case TRUNCATED -> 0xFFE5B54B;   // 截断：金
-            case BLACKLISTED -> 0xFFAA0000; // 黑名单：深红
-            case PATTERN -> 0xFF3FD97F;     // 网络已有样板：绿
-            case CYCLE -> 0xFF5555FF;       // 环：蓝
-            case MACHINE -> 0xFF9BB0C9;     // 配方/方式节点：蓝灰
-            case LOCKED -> 0xFFE2A3E3;      // 已锁定配方：紫（主题色）
-            case HUB -> 0xFFFFD75E;         // 多配方 hub：黄
-            case RECIPE -> 0xFF45D6E0;      // 普通配方节点：青
-            case RAW -> 0xFF8B8B8B;         // 原料：灰
+            case TRUNCATED -> UiStyle.TRUNCATED;   // 截断：金
+            case BLACKLISTED -> UiStyle.BLACKLISTED; // 黑名单：深红
+            case PATTERN -> UiStyle.PATTERN;     // 网络已有样板：绿
+            case CYCLE -> UiStyle.CYCLE;       // 环：蓝
+            case MACHINE -> UiStyle.MACHINE;     // 配方/方式节点：蓝灰
+            case LOCKED -> UiStyle.FLUIX;      // 已锁定配方：紫（主题色）
+            case HUB -> UiStyle.HUB;         // 多配方 hub：黄
+            case RECIPE -> UiStyle.RECIPE;      // 普通配方节点：青
+            case RAW -> UiStyle.RAW;         // 原料：灰
         };
     }
 
@@ -463,7 +462,7 @@ public class TreeGraphComponent extends BaseComponent {
 
         // 状态色方框（半透明底 + 四边描边，外沿宽 = bw）
         int status = statusColor(node);
-        context.fill(sx, sy, sx + bw - 1, sy + size - 1, (status & 0x00FFFFFF) | 0x30000000);
+        context.fill(sx, sy, sx + bw - 1, sy + size - 1, (status & 0x00FFFFFF) | UiStyle.STATUS_ALPHA);
         context.fill(sx - 1, sy - 1, sx + bw, sy, status);
         context.fill(sx - 1, sy + size - 1, sx + bw, sy + size, status);
         context.fill(sx - 1, sy, sx, sy + size - 1, status);
@@ -476,7 +475,7 @@ public class TreeGraphComponent extends BaseComponent {
         }
 
         if (mouseX >= sx - 1 && mouseX < sx + bw && mouseY >= sy - 1 && mouseY < sy + size) {
-            context.fill(sx - 2, sy - 2, sx + bw + 1, sy + size + 1, 0x405A479E);
+            context.fill(sx - 2, sy - 2, sx + bw + 1, sy + size + 1, UiStyle.HOVER_TINT);
             this.hovered = node.entry;
             this.hoveredNode = node;
         }
@@ -510,15 +509,15 @@ public class TreeGraphComponent extends BaseComponent {
         int midY = (parentBottomY + childTopY) / 2;
         if (Math.abs(parentBottomX - childTopX) <= 1) {
             int straightX = Math.min(parentBottomX, childTopX);
-            context.fill(straightX, parentBottomY, straightX + 2, childTopY + 1, LINE);
+            context.fill(straightX, parentBottomY, straightX + 2, childTopY + 1, UiStyle.LINE);
             return;
         }
         // 肘形三段（2px 粗，互相重叠 1px 保证连续）
-        context.fill(parentBottomX, parentBottomY, parentBottomX + 2, midY + 2, LINE);
+        context.fill(parentBottomX, parentBottomY, parentBottomX + 2, midY + 2, UiStyle.LINE);
         int left = Math.min(parentBottomX, childTopX);
         int right = Math.max(parentBottomX, childTopX);
-        context.fill(left, midY, right + 1, midY + 2, LINE);
-        context.fill(childTopX, midY, childTopX + 2, childTopY + 1, LINE);
+        context.fill(left, midY, right + 1, midY + 2, UiStyle.LINE);
+        context.fill(childTopX, midY, childTopX + 2, childTopY + 1, UiStyle.LINE);
     }
 
     /** 机器行：同材料组合的全部可用机器并列（打粉机/磨粉机/粉碎机…），点图标选用 */
@@ -539,13 +538,13 @@ public class TreeGraphComponent extends BaseComponent {
             }
             // 已选用的机器：主题紫描边标出；悬停的机器：高亮
             if (slot.selected()) {
-                context.fill(x0 - 1, y0 - 1, x0 + iw, y0, 0xFFE2A3E3);
-                context.fill(x0 - 1, y0 + iw - 1, x0 + iw, y0 + iw, 0xFFE2A3E3);
-                context.fill(x0 - 1, y0, x0, y0 + iw - 1, 0xFFE2A3E3);
-                context.fill(x0 + iw - 1, y0, x0 + iw, y0 + iw - 1, 0xFFE2A3E3);
+                context.fill(x0 - 1, y0 - 1, x0 + iw, y0, UiStyle.FLUIX);
+                context.fill(x0 - 1, y0 + iw - 1, x0 + iw, y0 + iw, UiStyle.FLUIX);
+                context.fill(x0 - 1, y0, x0, y0 + iw - 1, UiStyle.FLUIX);
+                context.fill(x0 + iw - 1, y0, x0 + iw, y0 + iw - 1, UiStyle.FLUIX);
             }
             if (mouseX >= x0 - 1 && mouseX < x0 + iw && mouseY >= y0 - 1 && mouseY < sy + iw) {
-                context.fill(x0 - 1, y0 - 1, x0 + iw, y0 + iw, 0x405A479E);
+                context.fill(x0 - 1, y0 - 1, x0 + iw, y0 + iw, UiStyle.HOVER_TINT);
                 this.hoveredMachine = slot;
             }
         }
@@ -554,7 +553,7 @@ public class TreeGraphComponent extends BaseComponent {
     /** 水节点：用 JEI 的成分渲染器（标准流体观感，样板里水是流体输入而非水桶物品）；runtime 未就绪退回手绘贴图 */
     private void drawFluid(OwoUIDrawContext context, int sx, int sy, int size) {
         var fluidStack = new net.neoforged.neoforge.fluids.FluidStack(
-                net.minecraft.world.level.material.Fluids.WATER, 1000);
+                net.minecraft.world.level.material.Fluids.WATER, UiStyle.WATER_MB);
         var jeiRenderer = SmartTreeJeiPlugin.fluidRenderer();
         if (jeiRenderer != null) {
             var pose = context.pose();

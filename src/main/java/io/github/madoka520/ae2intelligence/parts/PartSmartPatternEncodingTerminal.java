@@ -312,7 +312,10 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     // ---------- 实例侧：存储收集与样板编辑 ----------
 
-    /** 收集网络存储的全部物品（含实际数量，按名称排序，上限 2048 种） */
+    /** 网络存储同步的物品种类上限（与网络载荷的列表上限对齐） */
+    private static final int STORAGE_ITEM_CAP = 2048;
+
+    /** 收集网络存储的全部物品（含实际数量，按名称排序，上限 STORAGE_ITEM_CAP 种） */
     public List<ItemStack> collectStorage() {
         List<ItemStack> results = new ArrayList<>();
         IGridNode node = this.getMainNode().getNode();
@@ -329,7 +332,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
                 ItemStack stack = itemKey.toStack(displayCount);
                 if (!stack.isEmpty()) {
                     results.add(stack);
-                    if (results.size() >= 2048) {
+                    if (results.size() >= STORAGE_ITEM_CAP) {
                         break;
                     }
                 }

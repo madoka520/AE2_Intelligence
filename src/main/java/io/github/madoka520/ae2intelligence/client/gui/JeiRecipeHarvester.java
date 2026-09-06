@@ -102,6 +102,8 @@ public final class JeiRecipeHarvester {
     // ---------- 收割编排（从 SmartTreeScreen 抽出；静态状态：单屏幕场景足够） ----------
 
     /** 收割轮数（防未收敛循环）与当前目标（变化时重置轮数） */
+    /** 收割轮数上限（防未收敛循环：树展开可能暴露新的未解析物品） */
+    private static final int MAX_ROUNDS = 3;
     private static int harvestRounds = 0;
     private static String lastHarvestRoot = "";
 
@@ -117,7 +119,7 @@ public final class JeiRecipeHarvester {
             lastHarvestRoot = rootId;
             harvestRounds = 0;
         }
-        if (harvestRounds >= 3 || !available()) {
+        if (harvestRounds >= MAX_ROUNDS || !available()) {
             return;
         }
         // 收集未解析物品：无配方原料 + 有配方但提不出材料的节点

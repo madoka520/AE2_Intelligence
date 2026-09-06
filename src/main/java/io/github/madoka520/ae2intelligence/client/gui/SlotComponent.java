@@ -23,7 +23,7 @@ public class SlotComponent extends ItemComponent {
 
     public static final int SIZE = 18;
 
-    private int frameColor = 0xFF8B8B8B;
+    private int frameColor = UiStyle.RAW;
     @Nullable
     private Runnable onLeftClick;
 
@@ -57,7 +57,7 @@ public class SlotComponent extends ItemComponent {
         int y = this.y;
 
         // 格子底色 + 描边
-        int bgColor = (this.frameColor & 0x00FFFFFF) | 0x30000000;
+        int bgColor = (this.frameColor & 0x00FFFFFF) | UiStyle.STATUS_ALPHA;
         context.fill(x, y, x + SIZE, y + SIZE, bgColor);
         context.fill(x, y, x + SIZE, y + 1, this.frameColor);
         context.fill(x, y + SIZE - 1, x + SIZE, y + SIZE, this.frameColor);
