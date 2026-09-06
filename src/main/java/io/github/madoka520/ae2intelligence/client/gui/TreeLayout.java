@@ -3,6 +3,8 @@ package io.github.madoka520.ae2intelligence.client.gui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 
+import javax.annotation.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,10 +28,15 @@ final class TreeLayout {
     int maxDepth = 0;
     int graphWidth = 60;
     private final int viewWidth;
+    @Nullable
+    private final TreeGraphComponent.Entry expanded;
 
-    /** 由展示条目构建父子树（深度栈还原）并完成两遍法布局 */
-    TreeLayout(List<TreeGraphComponent.Entry> entries, int viewWidth) {
+    /** 由展示条目构建父子树（深度栈还原）并完成两遍法布局。
+     *  expanded = 当前展开机器行的条目（参与布局宽度：展开行按全部机器占宽，把邻居推开） */
+    TreeLayout(List<TreeGraphComponent.Entry> entries, int viewWidth,
+               @Nullable TreeGraphComponent.Entry expanded) {
         this.viewWidth = viewWidth;
+        this.expanded = expanded;
         // 深度栈还原父子：DFS 序行最近一条 depth-1 即父行
         List<Node> stack = new ArrayList<>();
         for (var e : entries) {
@@ -69,7 +76,7 @@ final class TreeLayout {
             // 根节点水平居中（按中心而非左边沿，与 place() 的中心对齐一致）
             double rootCenter = 0;
             for (Node root : this.roots) {
-                rootCenter += root.x + nodeContentWidth(root) / 2.0;
+                rootCenter += root.x + widthOf(root) / 2.0;
             }
             rootCenter /= this.roots.size();
             double graphW = Math.max(cursor + 10, viewWidth);
@@ -87,7 +94,7 @@ final class TreeLayout {
         for (Node node : this.flat) {
             minLeft = Math.min(minLeft, node.x);
             minTop = Math.min(minTop, node.y);
-            maxRight = Math.max(maxRight, node.x + nodeContentWidth(node));
+            maxRight = Math.max(maxRight, node.x + widthOf(node));
             maxBottom = Math.max(maxBottom, node.y + NODE);
         }
         if (minLeft == Double.MAX_VALUE) {
@@ -102,6 +109,10 @@ final class TreeLayout {
             node.y -= minTop;
         }
         this.graphWidth = (int) (maxRight - minLeft + 10);
+        // 布局终值即动画目标（组件侧会用旧位置覆盖 x 作动画起点）
+        for (Node node : this.flat) {
+            node.targetX = node.x;
+        }
     }
 
     /** 子节点跨度：各子树宽 + 兄弟间隙 + 分支交界额外间隙（与 place 的摆放逻辑一致） */
@@ -137,9 +148,9 @@ final class TreeLayout {
     /** 子树保留宽 = max(自身宽, 子节点跨度)：自身较宽（宽机器行少材料）时也预留整带 */
     private double subtreeWidth(Node node) {
         if (node.children.isEmpty()) {
-            return nodeContentWidth(node);
+            return widthOf(node);
         }
-        return Math.max(nodeContentWidth(node), this.childrenSpan(node));
+        return Math.max(widthOf(node), this.childrenSpan(node));
     }
 
     /**
@@ -149,7 +160,7 @@ final class TreeLayout {
     private double place(Node node, double x, int depth) {
         node.y = depth * LEVEL_H + 4;
         this.maxDepth = Math.max(this.maxDepth, depth);
-        double own = nodeContentWidth(node);
+        double own = widthOf(node);
         if (node.children.isEmpty()) {
             node.x = x;
             return x + own;
@@ -170,10 +181,14 @@ final class TreeLayout {
         return x + total;
     }
 
-    /** 节点内容宽（逻辑像素）：机器行 = 机器数×18；物品 = 16；无图标文字回退节点 = 文字宽 + 内边距 */
-    static int nodeContentWidth(Node node) {
+    /**
+     * 节点内容宽（逻辑像素）：机器行默认一台宽（只显示选中/首台机器），
+     * 展开中的机器行按全部机器占宽（把相邻节点推开，不用浮层遮挡）；
+     * 物品 = 16；无图标文字回退节点 = 文字宽 + 内边距
+     */
+    static int nodeContentWidth(Node node, @Nullable TreeGraphComponent.Entry expanded) {
         if (!node.entry.machines().isEmpty()) {
-            return node.entry.machines().size() * (NODE + 2);
+            return (node.entry == expanded ? node.entry.machines().size() : 1) * (NODE + 2);
         }
         String label = node.entry.label();
         if (label.isEmpty() || !node.entry.stack().isEmpty()) {
@@ -181,13 +196,19 @@ final class TreeLayout {
         }
         return Minecraft.getInstance().font.width(label) + 8;
     }
+
+    private int widthOf(Node node) {
+        return nodeContentWidth(node, this.expanded);
+    }
 }
 
-/** 布局节点：包裹展示条目，携带布局坐标（x = 内容左缘，y = 顶层基线） */
+/** 布局节点：包裹展示条目，携带布局坐标（x = 当前显示位置，targetX = 布局目标位置，
+ * 两者分离供展开/收起的推让动画插值；y = 顶层基线） */
 final class Node {
     final TreeGraphComponent.Entry entry;
     final List<Node> children = new ArrayList<>();
     double x;
+    double targetX;
     int y;
 
     Node(TreeGraphComponent.Entry entry) {

@@ -65,12 +65,12 @@ final class ScreenWidgets {
     }
 
     /**
-     * "依次截断"悬浮按钮（绝对定位在树视口左上角，不占流式空间；输入路由的让位守卫见
-     * NodeClicks.insideCollapseButton）。左键 = 再截一层（金色截断），右键 = 展开一层；
-     * 手动截断的物品不受展开影响，状态由服务端权威维护。
+     * "收起"悬浮按钮（绝对定位在树视口左上角，不占流式空间；输入路由的让位守卫见
+     * NodeClicks.insideCollapseButton）。左键 = 收起一层配方层（机器行连同材料收进父物品），
+     * 右键 = 展开一层；纯客户端视图折叠（foldTree），不影响数据与截断标记。
      */
     static io.wispforest.owo.ui.core.Component collapseButton(SmartTreeScreen screen) {
-        screen.collapseLabel = Components.label(Component.literal("截"))
+        screen.collapseLabel = Components.label(Component.literal("收"))
                 .color(Color.ofRgb(UiStyle.PANEL_BORDER));
         var collapseBtn = Containers.horizontalFlow(Sizing.fixed(16), Sizing.fixed(16));
         collapseBtn.surface(Surface.flat(UiStyle.PANEL_BG)
@@ -79,11 +79,10 @@ final class ScreenWidgets {
         collapseBtn.verticalAlignment(VerticalAlignment.CENTER);
         collapseBtn.child(screen.collapseLabel);
         collapseBtn.positioning(Positioning.absolute(2, 2));
-        collapseBtn.tooltip(Component.literal("左键：依次截断一层 / 右键：依次展开一层（手动截断不受影响）"));
+        collapseBtn.tooltip(Component.literal("左键：收起一层（机器行连同材料） / 右键：展开一层（仅视图折叠，不影响右键节点的截断标记）"));
         collapseBtn.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0 || btn == 1) {
-                PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleCollapse(
-                        screen.pos, screen.side, (byte) (btn == 0 ? -1 : 1)));
+                screen.foldTree(btn == 0 ? -1 : 1);   // 纯本地视图折叠：即时生效，不发包
                 return true;
             }
             return false;

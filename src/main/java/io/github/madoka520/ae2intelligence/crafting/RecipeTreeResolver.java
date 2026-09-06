@@ -148,8 +148,6 @@ public final class RecipeTreeResolver {
     private int nodeCount = 0;
     /** 候选配方溯源（原版索引 + EMI 外部配方 + 机器/标签代表选择） */
     private RecipeSource source;
-    /** 依次截断的可见深度上限（depth ≥ 此值的节点按金色截断处理；= MAX_DEPTH 即满展开） */
-    private int viewDepth = MAX_DEPTH;
     /** 网络样板状态：covered = 网络已有样板产出的物品；expanded = 用户手动展开的覆盖 */
     private PatternState patterns = PatternState.EMPTY;
 
@@ -178,7 +176,7 @@ public final class RecipeTreeResolver {
                                Map<Item, List<RecipeOption>> multiRecipes,
                                Map<Item, List<ExternalRecipe>> externalRecipes) {
         return resolve(recipes, registryAccess, target, truncations, blacklist, bannedMods,
-                selections, multiRecipes, externalRecipes, MAX_DEPTH, PatternState.EMPTY);
+                selections, multiRecipes, externalRecipes, PatternState.EMPTY);
     }
 
     /**
@@ -190,7 +188,6 @@ public final class RecipeTreeResolver {
      * @param selections      物品 → 手动指定的配方（多配方物品收拢到该配方所在材料组）
      * @param multiRecipes    传出：解析途中遇到的多配方物品及其全部候选（给客户端选择器）
      * @param externalRecipes 客户端经 EMI 收割的外部机器配方（按产出物品分组）
-     * @param viewDepth       依次截断的可见深度上限（= MAX_DEPTH 即满展开）
      * @param patterns        网络样板状态（covered 折叠为绿色节点 / expanded 手动展开）
      */
     public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
@@ -198,10 +195,9 @@ public final class RecipeTreeResolver {
                                Map<Item, ResourceLocation> selections,
                                Map<Item, List<RecipeOption>> multiRecipes,
                                Map<Item, List<ExternalRecipe>> externalRecipes,
-                               int viewDepth, PatternState patterns) {
+                               PatternState patterns) {
         var resolver = new RecipeTreeResolver();
         resolver.source = new RecipeSource(recipes, registryAccess, externalRecipes);
-        resolver.viewDepth = viewDepth;
         resolver.patterns = patterns;
         var params = new Params(truncations, blacklist, bannedMods, selections, multiRecipes);
         return resolver.doResolve(params, target, null, 1, 0);
@@ -210,7 +206,7 @@ public final class RecipeTreeResolver {
     /**
      * 递归核心：把一个物品解析为节点。
      * <p>
-     * 终止判定按优先级依次为：手动截断 → 样板折叠（绿色）→ 环 → 依次截断深度 →
+     * 终止判定按优先级依次为：手动截断 → 样板折叠（绿色）→ 环 →
      * 硬上限/节点预算 → 无合格候选（区分"曾有配方但被拉黑"与"真无配方"）。
      * 通过后取全部合格候选，按"材料组合"（dedupeKey）分组：
      * 单组 = 物品节点直接挂一个配方节点；多组 = hub 节点下每组各挂一个配方节点（分支并列），
@@ -231,10 +227,6 @@ public final class RecipeTreeResolver {
         }
         if (p.visiting.contains(target)) {
             return leaf(stack, branchRecipe, amount, false, true, false);
-        }
-        // 依次截断：达到可见深度上限的节点按截断（金色）叶子处理，不再展开
-        if (depth >= this.viewDepth) {
-            return leaf(stack, branchRecipe, amount, true, false, false);
         }
         if (depth >= MAX_DEPTH || this.nodeCount >= NODE_BUDGET) {
             return leaf(stack, branchRecipe, amount, false, false, false);

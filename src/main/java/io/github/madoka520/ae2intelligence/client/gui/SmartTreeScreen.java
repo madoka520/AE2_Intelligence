@@ -94,6 +94,16 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private final NodeClicks nodeClicks = new NodeClicks(this);
     private String lastInvSignature = "";
     private int treeViewportH = 100;
+    /**
+     * "收"按钮的显示深度上限（纯视图状态：行深 ≥ 此值的行不渲染；MAX_VALUE = 不限）。
+     * 上限恒落在奇数层（机器行层）：收起 = 机器行连同其下全部材料一起收进父物品，
+     * 不产生"只留机器行"的中间态
+     */
+    private int displayDepth = Integer.MAX_VALUE;
+    /** 上一次树数据的根物品 id（换目标检测：视口随目标切换重置） */
+    private String lastRootId = "";
+    /** 截断/展开按钮触发的树更新：重建时重置视口（回中），让层数变化一目了然 */
+    boolean pendingViewportReset = false;
 
     /** @param payload 服务端的打开指令（携带部件位置，后续 C2S 都定位回这个部件） */
     public SmartTreeScreen(SmartTreeNetwork.OpenScreen payload) {
@@ -152,11 +162,22 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.blacklistItems.clear();
         this.recipeSelections.clear();
         this.machineChoices.clear();
+        // 视图折叠随新树数据复位："截"只该是临时看全貌的镜头，
+        // 跨更新保留会让材料行（深层）一直被过滤，看起来像数据丢了
+        this.displayDepth = Integer.MAX_VALUE;
         var parsed = TreeData.parse(data);
         this.rows.addAll(parsed.rows());
         this.blacklistItems.addAll(parsed.blacklist());
         this.recipeSelections.putAll(parsed.selections());
         this.machineChoices.putAll(parsed.machines());
+        // 换目标（根物品变化）重置视口：旧树的缩放/平移对新树毫无意义，
+        // 携带过去只会把新树摇出视野（"切物品后树消失，右键收起才回来"的根因）
+        String rootId = this.rows.isEmpty() ? ""
+                : BuiltInRegistries.ITEM.getKey(this.rows.get(0).stack().getItem()).toString();
+        if (!rootId.equals(this.lastRootId)) {
+            this.lastRootId = rootId;
+            this.pendingViewportReset = true;
+        }
         this.rebuildTree();
         // 黑名单变化时同步刷新弹窗条目
         this.blacklistPanel.rebuildRows();
@@ -312,12 +333,23 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             return;
         }
 
-        // 行 → 展示条目（EMI 机器名/图标增强 + 机器槽组装），见 TreeEntries
-        var entries = TreeEntries.build(this.rows, this.recipeSelections, this.machineChoices);
-        TreeGraphComponent.ViewState prevView = this.graph != null ? this.graph.viewState() : null;
+        // 行 → 展示条目（EMI 机器名/图标增强 + 机器槽组装），见 TreeEntries；
+        // "收"按钮的视图折叠在此过滤行——纯显示层控制，数据与截断标记不受影响
+        var visibleRows = this.displayDepth == Integer.MAX_VALUE
+                ? this.rows
+                : this.rows.stream().filter(r -> r.depth() < this.displayDepth).toList();
+        var entries = TreeEntries.build(visibleRows, this.recipeSelections, this.machineChoices);
+        // 常规更新携带旧视口（缩放/平移不跳）；截断/展开按钮改为整树纵向适配视口——
+        // 深树的收起发生在视野外，只有缩放到全貌每次点击的变化才可见
+        boolean collapseReset = this.pendingViewportReset;
+        this.pendingViewportReset = false;
+        TreeGraphComponent.ViewState prevView = collapseReset || this.graph == null
+                ? null : this.graph.viewState();
         this.graph = new TreeGraphComponent(entries, this.contentW + 2, this.treeViewportH);
         if (prevView != null) {
             this.graph.applyViewState(prevView);
+        } else if (collapseReset) {
+            this.graph.fitVertically();
         }
         this.treeFlow.child(this.graph);
     }
@@ -429,6 +461,28 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    // ---------- 视图折叠（"收"按钮：纯视图控制，不发包、不持久化、不影响截断标记） ----------
+
+    /**
+     * 收起/展开一层"配方层"。树的层深有奇偶规律：物品恒在偶数层、机器行恒在奇数层，
+     * 收起就是把显示上限收到某个奇数层——机器行连同其下全部材料一起收进父物品
+     * （下限 1 = 只剩根），展开反向 +2，不再隐藏任何行时恢复不限。
+     */
+    void foldTree(int delta) {
+        int maxDepth = this.rows.stream().mapToInt(TreeData.Row::depth).max().orElse(0);
+        if (delta < 0) {
+            int limit = this.displayDepth == Integer.MAX_VALUE
+                    ? (maxDepth % 2 == 1 ? maxDepth : maxDepth - 1)
+                    : this.displayDepth - 2;
+            this.displayDepth = Math.max(1, limit);
+        } else {
+            int next = this.displayDepth == Integer.MAX_VALUE ? Integer.MAX_VALUE : this.displayDepth + 2;
+            this.displayDepth = next > maxDepth ? Integer.MAX_VALUE : next;
+        }
+        this.pendingViewportReset = true;
+        this.rebuildTree();
     }
 
     // ---------- 按键 ----------

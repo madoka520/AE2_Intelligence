@@ -197,22 +197,6 @@ public final class SmartTreeNetwork {
         }
     }
 
-    // ---------- C2S：依次截断/展开（树的收起按钮；delta<0 = 再截一层，delta>0 = 展开一层） ----------
-
-    public record ToggleCollapse(BlockPos pos, Direction side, byte delta) implements CustomPacketPayload {
-        public static final Type<ToggleCollapse> TYPE = new Type<>(AE2Intelligence.id("smart_tree_collapse"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, ToggleCollapse> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, ToggleCollapse::pos,
-                Direction.STREAM_CODEC, ToggleCollapse::side,
-                ByteBufCodecs.BYTE, ToggleCollapse::delta,
-                ToggleCollapse::new);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
     // ---------- C2S：绿色样板节点的手动展开/收起（网络已有样板的物品默认折叠） ----------
 
     public record TogglePatternExpand(BlockPos pos, Direction side, String itemId) implements CustomPacketPayload {
@@ -282,8 +266,6 @@ public final class SmartTreeNetwork {
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleBlacklist(serverPlayer(ctx), payload)));
         registrar.playToServer(SelectRecipe.TYPE, SelectRecipe.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleSelectRecipe(serverPlayer(ctx), payload)));
-        registrar.playToServer(ToggleCollapse.TYPE, ToggleCollapse.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleCollapse(serverPlayer(ctx), payload)));
         registrar.playToServer(TogglePatternExpand.TYPE, TogglePatternExpand.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleTogglePatternExpand(serverPlayer(ctx), payload)));
         registrar.playToServer(OpenPatternEditor.TYPE, OpenPatternEditor.CODEC, (payload, ctx) ->

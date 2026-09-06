@@ -133,7 +133,14 @@ public final class EmiRecipeHarvester {
         for (int i = 0; i < rows.size(); i++) {
             var row = rows.get(i);
             if (!row.label().isEmpty()) {
-                continue;   // 配方节点/「水」是展示层，不参与收割
+                // 方法行材料摘要为空 → 其父物品（DFS 序的上一行）需要收割补材料。
+                // 典型场景：Mekanism 机器配方在原版索引里提不出材料（getIngredients 空），
+                // 解析出"有机器无材料"的方法行——hub 与单组两种形态都要覆盖，
+                // EMI 里的同款配方带真实材料，收割回来即被采用（hasReal 淘汰空材料候选）
+                if (row.recipeId() != null && row.inputsSummary().isEmpty() && i > 0) {
+                    unresolved.add(rows.get(i - 1).stack().getItem());
+                }
+                continue;
             }
             var next = i + 1 < rows.size() ? rows.get(i + 1) : null;
             boolean hasMethodChild = next != null && next.depth() == row.depth() + 1 && !next.label().isEmpty();

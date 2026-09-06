@@ -77,14 +77,6 @@ public class SmartTreeMemory extends SavedData {
         this.setDirty();
     }
 
-    /** 旧部件 NBT 迁移播种：全局没有该物品的记录时才写入 */
-    public void seedSelection(String itemId, String recipeId) {
-        if (itemId != null && recipeId != null && !this.selections.containsKey(itemId)) {
-            this.selections.put(itemId, recipeId);
-            this.setDirty();
-        }
-    }
-
     // ---------- 截断 ----------
 
     /** 只读视图（解析树时读取） */
@@ -92,24 +84,22 @@ public class SmartTreeMemory extends SavedData {
         return Set.copyOf(this.truncations);
     }
 
-    /** 切换截断（存在则移除，不存在则加入）并标记存档脏 */
-    public void toggleTruncation(String itemId) {
+    /** 切换截断（存在则移除，不存在则加入）并标记存档脏；返回切换后的状态（true = 已截断） */
+    public boolean toggleTruncation(String itemId) {
+        boolean truncated;
         if (!this.truncations.remove(itemId)) {
             this.truncations.add(itemId);
+            truncated = true;
+        } else {
+            truncated = false;
         }
         this.setDirty();
+        return truncated;
     }
 
     /** 移除截断（不存在时无操作） */
     public void removeTruncation(String itemId) {
         if (this.truncations.remove(itemId)) {
-            this.setDirty();
-        }
-    }
-
-    /** 旧部件 NBT 迁移播种 */
-    public void seedTruncation(String itemId) {
-        if (this.truncations.add(itemId)) {
             this.setDirty();
         }
     }

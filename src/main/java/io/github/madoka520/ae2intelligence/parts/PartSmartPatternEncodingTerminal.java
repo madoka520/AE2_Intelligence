@@ -46,7 +46,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     private static final String TAG_BLACKLIST = "smart_blacklist";
     private static final String TAG_RECIPE_SELECTIONS = "smart_recipe_selections";
     private static final String TAG_BANNED_MODS = "smart_banned_mods"; // 兼容旧存档，读入后并入配置
-    private static final String TAG_VIEW_DEPTH = "smart_view_depth";
 
     Item target = null;
     final Set<Item> truncations = new HashSet<>();
@@ -59,12 +58,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      * 会话级暂存不落盘：客户端每次打开/换目标时重新收割，JEI 缺席则自动退回原版数据。
      */
     final Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes = new LinkedHashMap<>();
-    /**
-     * 依次截断的可见深度上限（树的"收起"按钮调整）。
-     * 与按物品的手动截断相互独立：展开（调回满值）永远不会取消手动截断。
-     */
-    int viewDepth = RecipeTreeResolver.MAX_DEPTH;
-
     /** AE2 部件框架要求的构造（PartItem 经反射/工厂创建部件实例时调用） */
     public PartSmartPatternEncodingTerminal(appeng.api.parts.IPartItem<?> partItem) {
         super(partItem);
@@ -101,16 +94,8 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
                     BuiltInRegistries.ITEM.get(ResourceLocation.parse(entry.getString("item"))),
                     ResourceLocation.parse(entry.getString("recipe")));
         }
-        // 旧部件 NBT 的选择/截断迁移并入全局缓存记忆（跨终端共享；全局已有记录的不覆盖）
-        var migrateLevel = this.getLevel();
-        if (migrateLevel != null && !migrateLevel.isClientSide() && migrateLevel.getServer() != null) {
-            this.seedMemory(SmartTreeMemory.get(migrateLevel.getServer()));
-        }
         // 旧 NBT 中的模组屏蔽并入全局配置（单一数据源）
         mergeLegacyBannedMods(data);
-        if (data.contains(TAG_VIEW_DEPTH)) {
-            this.viewDepth = Math.max(0, data.getInt(TAG_VIEW_DEPTH));
-        }
     }
 
     /** 读"物品 id 字符串列表"NBT 到集合（清空后填充；注册表缺项解析为 AIR，历史容忍） */
@@ -155,7 +140,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             sList.add(tag);
         }
         data.put(TAG_RECIPE_SELECTIONS, sList);
-        data.putInt(TAG_VIEW_DEPTH, this.viewDepth);
     }
 
     /** 把集合写成"物品 id 字符串列表"NBT */
@@ -177,15 +161,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         // 机器选择（同配方下"用哪台机器"）直接读全局记忆，编码进 #sel 第 4 列
         var machines = SmartTreeMemory.get(level.getServer()).machinesView();
         return TreeData.encode(resolved.root(), this.blacklist, resolved.selections(), machines);
-    }
-
-    /** 当前树（按 viewDepth 可见范围）的最大深度；空树返回 0 */
-    int currentTreeMaxDepth() {
-        var level = this.getLevel();
-        if (this.target == null || level == null || level.isClientSide() || level.getServer() == null) {
-            return 0;
-        }
-        return maxDepthOf(this.resolveTree(level, new LinkedHashMap<>()).root());
     }
 
     /** 一次解析的结果：树 + 参与解析的生效配方选择（序列化 #sel 头行要用） */
@@ -215,19 +190,18 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(
                 level.getServer().getRecipeManager(), level.registryAccess(), this.target,
                 effectiveTruncations, effectiveItems, effectiveMods, effectiveSelections, multiRecipes,
-                this.externalRecipes, this.viewDepth, this.buildPatternState(level));
+                this.externalRecipes, this.buildPatternState(level));
         return new ResolvedTree(root, effectiveSelections);
     }
 
     /**
-     * 全局缓存记忆的播种与读取（配方选择/截断），结果填入两个传出集合。
-     * 旧部件 NBT 在此播种并入记忆（readFromNBT 时 level 可能未就绪，此处兜底）；
-     * 只在全局没有该物品记录时写入，不会覆盖其它终端的决定。
+     * 读取全局缓存记忆（配方选择/截断）到两个传出集合——记忆是唯一权威，
+     * 部件字段只是处理器同步写入的镜像，不再参与解析（此前的"播种"会把部件
+     * 旧数据反复写回记忆，清掉的状态会被复活）。
      */
     private void applyMemory(Level level, LinkedHashMap<Item, ResourceLocation> outSelections,
                              HashSet<Item> outTruncations) {
         var memory = SmartTreeMemory.get(level.getServer());
-        this.seedMemory(memory);
         for (var entry : memory.selectionsView().entrySet()) {
             var itemId = ResourceLocation.tryParse(entry.getKey());
             var recipeId = ResourceLocation.tryParse(entry.getValue());
@@ -243,16 +217,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         }
     }
 
-    /** 部件自身的选择/截断播种进全局记忆（只在全局没有该物品记录时写入） */
-    private void seedMemory(SmartTreeMemory memory) {
-        for (var entry : this.recipeSelections.entrySet()) {
-            memory.seedSelection(BuiltInRegistries.ITEM.getKey(entry.getKey()).toString(),
-                    entry.getValue().toString());
-        }
-        for (Item item : this.truncations) {
-            memory.seedTruncation(BuiltInRegistries.ITEM.getKey(item).toString());
-        }
-    }
 
     /**
      * 网络样板状态。covered = ME 网络合成服务里已有样板产出的物品（含合成/处理样板）；
@@ -277,15 +241,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             }
         }
         return new RecipeTreeResolver.PatternState(covered, expanded);
-    }
-
-    /** 树的最大层数（空子树计 0）；"依次截断"按钮按它决定下一次截到几层 */
-    static int maxDepthOf(RecipeTreeResolver.Node node) {
-        int depth = 0;
-        for (RecipeTreeResolver.Node child : node.children) {
-            depth = Math.max(depth, 1 + maxDepthOf(child));
-        }
-        return depth;
     }
 
     // ---------- 实例侧：存储收集与样板编辑 ----------

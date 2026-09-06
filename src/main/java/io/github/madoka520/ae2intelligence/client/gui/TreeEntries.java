@@ -110,10 +110,12 @@ final class TreeEntries {
             if (name == null) {
                 name = machineId.getPath();
             }
-            // 选中规则：唯一机器；或机器选择命中本槽；或未选机器时配方选择命中配方槽（分支选择的反馈）
-            boolean selected = onlyMachine
-                    || machineId.toString().equals(chosenMachine)
-                    || (chosenMachine == null && machineId.toString().equals(selectedRecipe));
+            // 选中规则（优先级从高到低）：玩家显式选择的机器 > 唯一机器默认选中 /
+            // 配方选择命中配方槽（分支选择的反馈）。显式选择必须最优先——否则单配方
+            // 行里"唯一机器"常亮会盖掉玩家点选的其它工作台位机器
+            boolean selected = machineId.toString().equals(chosenMachine)
+                    || (chosenMachine == null
+                        && (onlyMachine || machineId.toString().equals(selectedRecipe)));
             slots.add(new TreeGraphComponent.MachineSlot(machineId, machineId.toString(), icon, name, selected));
         }
         appendWorkstations(slots, row, categoryIds, chosenMachine);

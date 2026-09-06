@@ -65,11 +65,18 @@ public final class SmartTreeHandlers {
     public static void handleToggleTruncation(ServerPlayer player, SmartTreeNetwork.ToggleTruncation payload) {
         withPart(player, payload.pos(), payload.side(), part -> {
             Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
-            // 截断写入全局缓存记忆（跨终端共享），部件字段同步保留作旧数据兜底
+            // 截断的权威状态在全局缓存记忆（跨终端共享），部件字段只是旧数据兜底镜像，
+            // 必须按记忆的切换结果整体设置两侧。此前两侧各自独立 toggle：在"记忆有、
+            // 部件没有"的分叉态（如其它终端设置过的截断）取消时，部件会先被置为已截断、
+            // 下次解析又被播种回记忆——表现为"取消要按两次"
             if (player.getServer() != null) {
-                SmartTreeMemory.get(player.getServer()).toggleTruncation(payload.itemId());
-            }
-            if (!part.truncations.remove(item)) {
+                boolean truncated = SmartTreeMemory.get(player.getServer()).toggleTruncation(payload.itemId());
+                if (truncated) {
+                    part.truncations.add(item);
+                } else {
+                    part.truncations.remove(item);
+                }
+            } else if (!part.truncations.remove(item)) {
                 part.truncations.add(item);
             }
             resendTree(player, part);
@@ -106,23 +113,6 @@ public final class SmartTreeHandlers {
                 part.recipeSelections.remove(item);
             } else {
                 part.recipeSelections.put(item, ResourceLocation.parse(payload.recipeId()));
-            }
-            resendTree(player, part);
-        });
-    }
-
-    /**
-     * 依次截断/展开（树的收起按钮）。
-     * 截断 = 把可见深度收到 当前最大深度-1（每次点击多截一层，收到 0 即只剩根节点）；
-     * 展开 = 可见深度 +1（封顶满展开）。按物品的手动截断与此相互独立，展开永不取消手动截断。
-     */
-    public static void handleToggleCollapse(ServerPlayer player, SmartTreeNetwork.ToggleCollapse payload) {
-        withPart(player, payload.pos(), payload.side(), part -> {
-            if (payload.delta() < 0) {
-                int current = part.currentTreeMaxDepth();
-                part.viewDepth = Math.max(0, current - 1);
-            } else {
-                part.viewDepth = Math.min(RecipeTreeResolver.MAX_DEPTH, part.viewDepth + 1);
             }
             resendTree(player, part);
         });

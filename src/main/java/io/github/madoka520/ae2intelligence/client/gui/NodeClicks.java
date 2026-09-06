@@ -57,6 +57,17 @@ final class NodeClicks {
         if (!this.treeAreaOwnsClick(mouseX, mouseY)) {
             return false;
         }
+        // 展开的机器行优先命中：浮层展开区在节点收起框之外，
+        // 走普通节点命中会被当成空白处（拖拽）
+        if (button == 0) {
+            var machine = this.screen.graph.hitMachine(mouseX, mouseY);
+            if (machine != null && machine.node().pickParentItemId() != null) {
+                PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
+                        this.screen.pos, this.screen.side, machine.node().pickParentItemId(),
+                        machine.slot().recipeId().toString(), machine.slot().key()));
+                return true;
+            }
+        }
         var hit = this.screen.graph.hitGlobal(mouseX, mouseY);
         if (hit != null) {
             this.onNodeClicked(hit, button, mouseX, mouseY);
@@ -180,11 +191,11 @@ final class NodeClicks {
     private Runnable leftClickAction(TreeGraphComponent.Entry hit, String itemId, boolean labelNode,
                                      double mouseX, double mouseY) {
         if (labelNode && !hit.machines().isEmpty() && hit.pickParentItemId() != null) {
-            var slot = this.screen.graph.hitMachineSlot(mouseX, mouseY);
-            if (slot != null) {
+            var machine = this.screen.graph.hitMachine(mouseX, mouseY);
+            if (machine != null) {
                 return () -> PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
-                        this.screen.pos, this.screen.side, hit.pickParentItemId(),
-                        slot.recipeId().toString(), slot.key()));
+                        this.screen.pos, this.screen.side, machine.node().pickParentItemId(),
+                        machine.slot().recipeId().toString(), machine.slot().key()));
             }
             return null;   // 点在机器节点上但没点中具体图标：无动作
         }
