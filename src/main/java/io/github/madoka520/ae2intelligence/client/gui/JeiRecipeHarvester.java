@@ -29,7 +29,7 @@ public final class JeiRecipeHarvester {
     }
 
     public static boolean available() {
-        return SmartTreeJeiPlugin.runtime() != null;
+        return SmartTreeJeiPlugin.available();
     }
 
     /**

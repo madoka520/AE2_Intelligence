@@ -35,7 +35,7 @@ public final class JeiMethodLookup {
      */
     @Nullable
     public static MethodInfo byRecipe(net.minecraft.resources.ResourceLocation recipeId, String typeUid) {
-        if (!JeiRecipeHarvester.available()) {
+        if (!SmartTreeJeiPlugin.available()) {
             return null;
         }
         if (typeUid != null && !typeUid.isEmpty()) {

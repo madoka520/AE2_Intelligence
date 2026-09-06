@@ -42,6 +42,11 @@ public class SmartTreeJeiPlugin implements IModPlugin {
         return runtime;
     }
 
+    /** JEI runtime 是否就绪（收割/查询等所有 JEI 协作的统一入口检查） */
+    public static boolean available() {
+        return runtime != null;
+    }
+
     /** JEI 流体成分渲染器（树里「水」等流体节点用）；runtime 未就绪时返回 null（就绪前不缓存，可重试） */
     @Nullable
     private static mezz.jei.api.ingredients.IIngredientRenderer<net.neoforged.neoforge.fluids.FluidStack> fluidRenderer;
