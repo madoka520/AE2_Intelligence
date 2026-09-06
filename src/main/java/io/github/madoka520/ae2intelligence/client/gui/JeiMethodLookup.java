@@ -29,6 +29,33 @@ public final class JeiMethodLookup {
     private JeiMethodLookup() {
     }
 
+    /**
+     * 按配方查显示信息：优先用配方类型 uid（JEI 分类 uid，外部收割配方也带）直接查分类，
+     * 否则经客户端配方管理器由配方 id 反查类型 uid。runtime 未就绪/查不到返回 null。
+     */
+    @Nullable
+    public static MethodInfo byRecipe(net.minecraft.resources.ResourceLocation recipeId, String typeUid) {
+        if (!JeiRecipeHarvester.available()) {
+            return null;
+        }
+        if (typeUid != null && !typeUid.isEmpty()) {
+            var uid = net.minecraft.resources.ResourceLocation.tryParse(typeUid);
+            if (uid != null) {
+                return byRecipeTypeId(uid);
+            }
+        }
+        var conn = net.minecraft.client.Minecraft.getInstance().getConnection();
+        if (conn == null) {
+            return null;
+        }
+        var holder = conn.getRecipeManager().byKey(recipeId);
+        if (holder.isEmpty()) {
+            return null;
+        }
+        var id = net.minecraft.core.registries.BuiltInRegistries.RECIPE_TYPE.getKey(holder.get().value().getType());
+        return id == null ? null : byRecipeTypeId(id);
+    }
+
     @Nullable
     public static MethodInfo byRecipeTypeId(ResourceLocation recipeTypeId) {
         return CACHE.computeIfAbsent(recipeTypeId, id -> Optional.ofNullable(lookup(id))).orElse(null);

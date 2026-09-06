@@ -98,4 +98,49 @@ public final class JeiRecipeHarvester {
                 output.getItem().builtInRegistryHolder().key().location().toString(),
                 output.getCount(), inputs, categoryUid));
     }
+
+    // ---------- 收割编排（从 SmartTreeScreen 抽出；静态状态：单屏幕场景足够） ----------
+
+    /** 收割轮数（防未收敛循环）与当前目标（变化时重置轮数） */
+    private static int harvestRounds = 0;
+    private static String lastHarvestRoot = "";
+
+    /**
+     * 树更新后按需收割：树上出现"无配方/无材料"节点时，从 JEI 收割任意模组机器配方
+     * 发给服务端重解析，最多 3 轮直到收敛（树展开可能暴露新的未解析物品）。
+     */
+    public static void harvestAndSend(net.minecraft.core.BlockPos pos, net.minecraft.core.Direction side,
+                                       java.util.List<io.github.madoka520.ae2intelligence.crafting.TreeData.Row> rows) {
+        String rootId = rows.isEmpty() ? ""
+                : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(rows.get(0).stack().getItem()).toString();
+        if (!rootId.equals(lastHarvestRoot)) {
+            lastHarvestRoot = rootId;
+            harvestRounds = 0;
+        }
+        if (harvestRounds >= 3 || !available()) {
+            return;
+        }
+        // 收集未解析物品：无配方原料 + 有配方但提不出材料的节点
+        var unresolved = new java.util.LinkedHashSet<net.minecraft.world.item.Item>();
+        for (var row : rows) {
+            if (!row.label().isEmpty()) {
+                continue;   // 配方节点/「水」是展示层，不参与收割
+            }
+            boolean noRecipe = row.recipeId() == null && !row.truncated() && !row.cycle() && !row.blacklisted();
+            boolean noInputs = row.recipeId() != null && (row.inputsSummary().isEmpty() || row.inputsSummary().equals("-"));
+            if (noRecipe || noInputs) {
+                unresolved.add(row.stack().getItem());
+            }
+        }
+        if (unresolved.isEmpty()) {
+            return;
+        }
+        var defs = harvest(unresolved);
+        if (defs.isEmpty()) {
+            return;
+        }
+        harvestRounds++;
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ExternalRecipes(pos, side, defs));
+    }
 }

@@ -9,6 +9,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
+
+import static io.github.madoka520.ae2intelligence.client.gui.TreeLayout.BRANCH_GAP;
+import static io.github.madoka520.ae2intelligence.client.gui.TreeLayout.LEAF_W;
+import static io.github.madoka520.ae2intelligence.client.gui.TreeLayout.NODE;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,22 +51,9 @@ public class TreeGraphComponent extends BaseComponent {
                         String label, List<MachineSlot> machines) {
     }
 
-    private static final int NODE = 16;
     private static final int LEVEL_H = 26;
-    private static final int LEAF_W = 24;
-    private static final int BRANCH_GAP = 14;
     private static final int LINE = 0xFF6B6A77;
 
-    private static final class Node {
-        final Entry entry;
-        final List<Node> children = new ArrayList<>();
-        double x;
-        int y;
-
-        Node(Entry entry) {
-            this.entry = entry;
-        }
-    }
 
     private final List<Node> roots = new ArrayList<>();
     private final List<Node> flat = new ArrayList<>();
@@ -91,165 +82,30 @@ public class TreeGraphComponent extends BaseComponent {
         this.viewWidth = viewWidth;
         this.viewHeight = viewHeight;
 
-        List<Node> stack = new ArrayList<>();
-        for (Entry e : entries) {
-            Node node = new Node(e);
-            int d = e.depth();
-            while (stack.size() > d) {
-                stack.remove(stack.size() - 1);
-            }
-            Node parent = d > 0 && !stack.isEmpty() ? stack.get(d - 1) : null;
-            if (parent == null) {
-                this.roots.add(node);
-            } else {
-                parent.children.add(node);
-            }
-            for (int i = stack.size(); i < d; i++) {
-                stack.add(null);
-            }
-            if (stack.size() == d) {
-                stack.add(node);
-            } else {
-                stack.set(d, node);
-            }
-            this.flat.add(node);
-        }
+        var layout = new TreeLayout(entries, viewWidth);
+        this.roots.addAll(layout.roots);
+        this.flat.addAll(layout.flat);
+        this.maxDepth = layout.maxDepth;
+        this.graphWidth = layout.graphWidth;
+        this.graphHeight = layout.graphHeight;
+        // 默认居中：内容中心对齐视口中心
+        this.panX = (this.viewWidth - contentWidth()) / 2;
+        this.panY = (this.viewHeight - contentHeight()) / 2;
 
-        this.layout();
         this.sizing(Sizing.fixed(viewWidth), Sizing.fixed(viewHeight));
     }
 
-    private double cursor = 8;
     private int maxDepth = 0;
 
-    private void layout() {
-        this.cursor = 8;
-        this.maxDepth = 0;
-        for (Node root : this.roots) {
-            this.cursor = this.place(root, this.cursor, 0) + SIBLING_GAP;
-        }
-
-        if (!this.roots.isEmpty()) {
-            // 根节点水平居中（按中心而非左边沿，与 place() 的中心对齐一致）
-            double rootCenter = 0;
-            for (Node root : this.roots) {
-                rootCenter += root.x + nodeContentWidth(root) / 2.0;
-            }
-            rootCenter /= this.roots.size();
-            double graphW = Math.max(this.cursor + 10, viewWidth);
-            double shift = graphW / 2.0 - rootCenter;
-            for (Node node : this.flat) {
-                node.x += shift;
-            }
-        }
-
-        // 归一化：平移使内容左上角 = (0, 0)，保证 clamp 四个方向正确
-        double minLeft = Double.MAX_VALUE;
-        double minTop = Double.MAX_VALUE;
-        double maxRight = 0;
-        double maxBottom = 0;
-        for (Node node : this.flat) {
-            minLeft = Math.min(minLeft, node.x);
-            minTop = Math.min(minTop, node.y);
-            maxRight = Math.max(maxRight, node.x + nodeContentWidth(node));
-            maxBottom = Math.max(maxBottom, node.y + NODE);
-        }
-        if (minLeft == Double.MAX_VALUE) {
-            minLeft = 0;
-            minTop = 0;
-            maxRight = viewWidth;
-            maxBottom = 0;
-        }
-        // 平移到原点
-        for (Node node : this.flat) {
-            node.x -= minLeft;
-            node.y -= minTop;
-        }
-        this.graphWidth = (int) (maxRight - minLeft + 10);
-        this.graphHeight = (int) (maxBottom - minTop + 6);
-
-        // 默认居中：根已在内容中心，再把内容中心对齐视口中心
-        this.panX = (this.viewWidth - contentWidth()) / 2;
-        this.panY = (this.viewHeight - contentHeight()) / 2;
-    }
 
     // ---------- 布局：两遍法（先算子树保留宽，再按保留带摆放） ----------
     // 旧单遍布局只让叶子推进游标、内部节点宽度从不占位——变宽节点（机器行）出现后，
     // "父框比子节点跨度宽"（如 4 台机器 72px 宽、底下仅 2 个材料 48px）时父框越界
     // 压到相邻子树，机器图标/方框互相重叠。保留带保证任何节点不出自己的子树带宽。
 
-    /** 兄弟子树间的统一间隙 */
-    private static final double SIBLING_GAP = LEAF_W - NODE;
 
-    /** 子节点跨度：各子树宽 + 兄弟间隙 + 分支交界额外间隙（与 place 的摆放逻辑一致） */
-    private double childrenSpan(Node node) {
-        double w = 0;
-        ResourceLocation lastBranch = null;
-        int placed = 0;
-        for (Node child : node.children) {
-            if (placed > 0) {
-                w += SIBLING_GAP;
-                ResourceLocation childBranch = child.entry.branchRecipe();
-                if (childBranch != null && lastBranch != null && !equalsBranch(childBranch, lastBranch)) {
-                    w += BRANCH_GAP;
-                }
-            }
-            if (child.entry.branchRecipe() != null) {
-                lastBranch = child.entry.branchRecipe();
-            }
-            w += this.subtreeWidth(child);
-            placed++;
-        }
-        return w;
-    }
 
-    /** 子树保留宽 = max(自身宽, 子节点跨度)：自身较宽（宽机器行少材料）时也预留整带 */
-    private double subtreeWidth(Node node) {
-        if (node.children.isEmpty()) {
-            return nodeContentWidth(node);
-        }
-        return Math.max(nodeContentWidth(node), this.childrenSpan(node));
-    }
 
-    /**
-     * 把 node 的子树摆进保留带 [x, x+subtreeWidth)，返回带右缘。
-     * 子节点居中起摆，父盒也在带内居中——父永远压不到邻居，且中心与子节点自然对齐。
-     */
-    private double place(Node node, double x, int depth) {
-        node.y = depth * LEVEL_H + 4;
-        this.maxDepth = Math.max(this.maxDepth, depth);
-        double own = nodeContentWidth(node);
-        if (node.children.isEmpty()) {
-            node.x = x;
-            return x + own;
-        }
-        double total = this.subtreeWidth(node);
-        double span = this.childrenSpan(node);
-        double cx = x + (total - span) / 2.0;
-        ResourceLocation lastBranch = null;
-        int placed = 0;
-        for (Node child : node.children) {
-            if (placed > 0) {
-                cx += SIBLING_GAP;
-                ResourceLocation childBranch = child.entry.branchRecipe();
-                if (childBranch != null && lastBranch != null && !equalsBranch(childBranch, lastBranch)) {
-                    cx += BRANCH_GAP;
-                }
-            }
-            if (child.entry.branchRecipe() != null) {
-                lastBranch = child.entry.branchRecipe();
-            }
-            cx = this.place(child, cx, depth + 1);
-            placed++;
-        }
-        // 父盒在保留带内居中（子节点也居中于带 → 父子中心自动对齐，垂直连线笔直）
-        node.x = x + (total - own) / 2.0;
-        return x + total;
-    }
-
-    private static boolean equalsBranch(ResourceLocation a, ResourceLocation b) {
-        return a == b || (a != null && a.equals(b));
-    }
 
     private int contentWidth() {
         return (int) (this.graphWidth * this.zoom);
@@ -499,17 +355,6 @@ public class TreeGraphComponent extends BaseComponent {
         return (float) ((frameSize() - 1 - NODE * this.zoom) / 2.0);
     }
 
-    /** 节点内容宽（逻辑像素）：机器行 = 机器数×18；物品 = 16；无图标文字回退节点 = 文字宽 + 内边距 */
-    private static int nodeContentWidth(Node node) {
-        if (!node.entry.machines().isEmpty()) {
-            return node.entry.machines().size() * (NODE + 2);
-        }
-        String label = node.entry.label();
-        if (label.isEmpty() || !node.entry.stack().isEmpty()) {
-            return NODE;
-        }
-        return net.minecraft.client.Minecraft.getInstance().font.width(label) + 8;
-    }
 
     /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器行/文字回退节点 = 内容缩放宽（不小于方形尺寸） */
     private int boxWidth(Node node) {
@@ -517,12 +362,12 @@ public class TreeGraphComponent extends BaseComponent {
             return frameSize();
         }
         if (!node.entry.machines().isEmpty()) {
-            return Math.max(frameSize(), (int) Math.round(nodeContentWidth(node) * this.zoom));
+            return Math.max(frameSize(), (int) Math.round(TreeLayout.nodeContentWidth(node) * this.zoom));
         }
         if (!node.entry.stack().isEmpty()) {
             return frameSize();
         }
-        return Math.max(frameSize(), (int) Math.round(nodeContentWidth(node) * this.zoom));
+        return Math.max(frameSize(), (int) Math.round(TreeLayout.nodeContentWidth(node) * this.zoom));
     }
 
     private int screenX(Node node) {

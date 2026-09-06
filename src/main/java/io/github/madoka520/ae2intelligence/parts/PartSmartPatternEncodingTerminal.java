@@ -47,22 +47,22 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     private static final String TAG_BANNED_MODS = "smart_banned_mods"; // 兼容旧存档，读入后并入配置
     private static final String TAG_VIEW_DEPTH = "smart_view_depth";
 
-    private Item target = null;
-    private final Set<Item> truncations = new HashSet<>();
-    private final Set<Item> blacklist = new HashSet<>();
+    Item target = null;
+    final Set<Item> truncations = new HashSet<>();
+    final Set<Item> blacklist = new HashSet<>();
     private final Set<String> bannedMods = new HashSet<>();
     /** 多配方物品的手动配方选择（物品 → 配方 id），序列化为 #sel 行 */
-    private final java.util.LinkedHashMap<Item, ResourceLocation> recipeSelections = new java.util.LinkedHashMap<>();
+    final java.util.LinkedHashMap<Item, ResourceLocation> recipeSelections = new java.util.LinkedHashMap<>();
     /**
      * 外部配方（客户端经 JEI 收割的任意模组机器配方），按产出物品分组。
      * 会话级暂存不落盘：客户端每次打开/换目标时重新收割，JEI 缺席则自动退回原版数据。
      */
-    private final java.util.Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes = new java.util.LinkedHashMap<>();
+    final java.util.Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes = new java.util.LinkedHashMap<>();
     /**
      * 依次截断的可见深度上限（树的"收起"按钮调整）。
      * 与按物品的手动截断相互独立：展开（调回满值）永远不会取消手动截断。
      */
-    private int viewDepth = RecipeTreeResolver.MAX_DEPTH;
+    int viewDepth = RecipeTreeResolver.MAX_DEPTH;
 
     public PartSmartPatternEncodingTerminal(IPartItem<?> partItem) {
         super(partItem);
@@ -201,18 +201,9 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         // 存在未指定配方的多分支物品时合成计划不确定，字节/材料不予计算
         int treeBytes = hasUndeterminedBranch(root) ? 0 : RecipeTreeResolver.computeTreeBytes(root);
 
-        StringBuilder sb = new StringBuilder();
-        // 黑名单清单（管理用：客户端展示已拉黑的物品，可逐个移除）
-        for (Item item : this.blacklist) {
-            sb.append("#bl;").append(BuiltInRegistries.ITEM.getKey(item)).append('\n');
-        }
-        // 当前生效的配方选择（客户端标记"已锁定"节点，左键点击可恢复全展开）
-        for (var entry : effectiveSelections.entrySet()) {
-            sb.append("#sel;").append(BuiltInRegistries.ITEM.getKey(entry.getKey()))
-                    .append(';').append(entry.getValue()).append('\n');
-        }
-        append(sb, root, 0, treeBytes);
-        return sb.toString();
+        // 行格式/头行编解码统一在 TreeData（客户端解析共用同一份定义）
+        return io.github.madoka520.ae2intelligence.crafting.TreeData.encode(
+                root, treeBytes, this.blacklist, effectiveSelections);
     }
 
     /**
@@ -247,7 +238,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     }
 
     /** 当前树（按 viewDepth 可见范围）的最大深度；空树返回 0 */
-    private int currentTreeMaxDepth() {
+    int currentTreeMaxDepth() {
         var level = getLevel();
         if (this.target == null || level == null || level.isClientSide() || level.getServer() == null) {
             return 0;
@@ -275,7 +266,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      * 网络样板状态。covered = ME 网络合成服务里已有样板产出的物品（含合成/处理样板）；
      * expanded = 用户手动展开过覆盖（全局缓存记忆，右键切换）。
      */
-    private RecipeTreeResolver.PatternState buildPatternState(net.minecraft.world.level.Level level) {
+    RecipeTreeResolver.PatternState buildPatternState(net.minecraft.world.level.Level level) {
         var memory = io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory.get(level.getServer());
         var covered = new HashSet<Item>();
         var grid = this.getMainNode().getGrid();
@@ -296,7 +287,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         return new RecipeTreeResolver.PatternState(covered, expanded);
     }
 
-    private static int maxDepthOf(RecipeTreeResolver.Node node) {
+    static int maxDepthOf(RecipeTreeResolver.Node node) {
         int depth = 0;
         for (RecipeTreeResolver.Node child : node.children) {
             depth = Math.max(depth, 1 + maxDepthOf(child));
@@ -317,47 +308,9 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         return false;
     }
 
-    private static void append(StringBuilder sb, RecipeTreeResolver.Node node, int depth, int treeBytes) {
-        // 只在根节点（depth=0）序列化总字节，子节点填 0
-        int bytes = depth == 0 ? treeBytes : 0;
-        sb.append(depth)
-                .append(';')
-                .append(BuiltInRegistries.ITEM.getKey(node.output.getItem()))
-                .append(';')
-                .append(node.branchRecipe == null ? "-" : node.branchRecipe)
-                .append(';')
-                .append(node.recipeId == null ? "-" : node.recipeId)
-                .append(';')
-                .append(node.truncated ? 1 : 0)
-                .append(';')
-                .append(node.cycle ? 1 : 0)
-                .append(';')
-                .append(bytes)
-                .append(';')
-                .append(node.inputsSummary.isEmpty() ? "-" : node.inputsSummary)
-                .append(';')
-                .append(node.blacklisted ? 1 : 0)
-                .append(';')
-                .append(node.amount)
-                .append(';')
-                .append(node.processing ? 1 : 0)
-                .append(';')
-                .append(node.patternCovered ? 1 : 0)
-                .append(';')
-                .append(node.patternCollapsed ? 1 : 0)
-                .append(';')
-                // 第 14 列：非空 = 配方/方式节点（「工作台」「水晶装配器」…）或伪材料（「水」）
-                .append(node.label.isEmpty() ? "-" : node.label.replace(';', ',').replace('\n', ' '))
-                .append(';')
-                // 第 15 列：此材料组合的全部可用机器（"配方id@类型uid" 引用逗号分隔，客户端并列渲染、点选）
-                .append(node.machines.isEmpty() ? "-" : String.join(",", node.machines))
-                .append('\n');
-        for (RecipeTreeResolver.Node child : node.children) {
-            append(sb, child, depth + 1, treeBytes);
-        }
-    }
 
-    // ---------- C2S 处理 ----------
+
+    // ---------- 实例侧：存储收集与样板编辑 ----------
 
     /** 收集网络存储的全部物品（含实际数量，按名称排序，上限 2048 种） */
     public List<ItemStack> collectStorage() {
@@ -385,153 +338,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         results.sort((a, b) -> a.getHoverName().getString().compareToIgnoreCase(b.getHoverName().getString()));
         return results;
     }
-
-    public static void handleRequestStorage(ServerPlayer player, SmartTreeNetwork.RequestStorage payload) {
-        var part = locate(player, payload.pos(), payload.side());
-        if (part == null) {
-            return;
-        }
-        PacketDistributor.sendToPlayer(player, new SmartTreeNetwork.StorageItems(part.collectStorage()));
-    }
-
-    public static void handleSetTarget(ServerPlayer player, SmartTreeNetwork.SetTarget payload) {
-        var part = locate(player, payload.pos(), payload.side());
-        if (part == null) {
-            return;
-        }
-        part.target = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
-        // 换目标不再清空截断：截断/选择是全局缓存记忆，跨目标、跨终端保留
-        // part.truncations.clear();
-        part.getHost().markForSave();
-        SmartTreeNetwork.sendTreeData(player, part.serializeTree());
-    }
-
-    public static void handleToggle(ServerPlayer player, SmartTreeNetwork.ToggleTruncation payload) {
-        var part = locate(player, payload.pos(), payload.side());
-        if (part == null) {
-            return;
-        }
-        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
-        // 截断写入全局缓存记忆（跨终端共享），部件字段同步保留作旧数据兜底
-        if (player.getServer() != null) {
-            io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory.get(player.getServer())
-                    .toggleTruncation(payload.itemId());
-        }
-        if (part.truncations.contains(item)) {
-            part.truncations.remove(item);
-        } else {
-            part.truncations.add(item);
-        }
-        part.getHost().markForSave();
-        SmartTreeNetwork.sendTreeData(player, part.serializeTree());
-    }
-
-    public static void handleToggleBlacklist(ServerPlayer player, SmartTreeNetwork.ToggleBlacklist payload) {
-        var part = locate(player, payload.pos(), payload.side());
-        if (part == null) {
-            return;
-        }
-        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
-        if (part.blacklist.contains(item)) {
-            part.blacklist.remove(item);
-        } else {
-            part.blacklist.add(item);
-            part.truncations.remove(item); // 黑名单优先于截断
-            if (player.getServer() != null) {
-                io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory.get(player.getServer())
-                        .removeTruncation(payload.itemId());
-            }
-        }
-        part.getHost().markForSave();
-        SmartTreeNetwork.sendTreeData(player, part.serializeTree());
-    }
-
-
-    public static void handleSelectRecipe(ServerPlayer player, SmartTreeNetwork.SelectRecipe payload) {
-        var part = locate(player, payload.pos(), payload.side());
-        if (part == null) {
-            return;
-        }
-        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
-        // 配方选择写入全局缓存记忆（跨终端共享），部件字段同步保留作旧数据兜底
-        if (player.getServer() != null) {
-            io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory.get(player.getServer())
-                    .setSelection(payload.itemId(), payload.recipeId());
-        }
-        if (payload.recipeId().isEmpty()) {
-            part.recipeSelections.remove(item);
-        } else {
-            part.recipeSelections.put(item, ResourceLocation.parse(payload.recipeId()));
-        }
-        part.getHost().markForSave();
-        SmartTreeNetwork.sendTreeData(player, part.serializeTree());
-    }
-
-    /**
-     * 依次截断/展开（树的收起按钮）。
-     * 截断 = 把可见深度收到 当前最大深度-1（每次点击多截一层，收到 0 即只剩根节点）；
-     * 展开 = 可见深度 +1（封顶满展开）。按物品的手动截断与此相互独立，展开永不取消手动截断。
-     */
-    public static void handleToggleCollapse(ServerPlayer player, SmartTreeNetwork.ToggleCollapse payload) {
-        var part = locate(player, payload.pos(), payload.side());
-        if (part == null) {
-            return;
-        }
-        if (payload.delta() < 0) {
-            int current = part.currentTreeMaxDepth();
-            part.viewDepth = Math.max(0, current - 1);
-        } else {
-            part.viewDepth = Math.min(RecipeTreeResolver.MAX_DEPTH, part.viewDepth + 1);
-        }
-        part.getHost().markForSave();
-        SmartTreeNetwork.sendTreeData(player, part.serializeTree());
-    }
-
-    /** 绿色样板节点的手动展开/收起：切换全局记忆中的覆盖标记后重解析推回 */
-    public static void handleTogglePatternExpand(ServerPlayer player, SmartTreeNetwork.TogglePatternExpand payload) {
-        var part = locate(player, payload.pos(), payload.side());
-        if (part == null) {
-            return;
-        }
-        if (player.getServer() != null) {
-            io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory.get(player.getServer())
-                    .togglePatternExpand(payload.itemId());
-        }
-        SmartTreeNetwork.sendTreeData(player, part.serializeTree());
-    }
-
-    public static void handleExternalRecipes(ServerPlayer player, SmartTreeNetwork.ExternalRecipes payload) {
-        var part = locate(player, payload.pos(), payload.side());
-        if (part == null) {
-            return;
-        }
-        // 按产出物品合并暂存（多轮收割累积），然后重解析推回新树。
-        // 内容完全一致（含 JEI 分类）的收割结果跳过——收割最多跑 3 轮，
-        // 同一台机器的同一配方会被反复收割，不去重就会在机器列表里重复出现
-        for (var def : payload.defs()) {
-            var id = ResourceLocation.tryParse(def.outputItemId());
-            if (id == null) {
-                continue;
-            }
-            Item output = BuiltInRegistries.ITEM.get(id);
-            var ext = new RecipeTreeResolver.ExternalRecipe(def.outputItemId(), def.outputCount(), def.inputs(),
-                    def.category());
-            var list = part.externalRecipes.computeIfAbsent(output, k -> new ArrayList<>());
-            if (list.stream().noneMatch(e -> e.equals(ext))) {
-                list.add(ext);
-            }
-        }
-        SmartTreeNetwork.sendTreeData(player, part.serializeTree());
-    }
-
-    public static void handleOpenPatternEditor(ServerPlayer player, SmartTreeNetwork.OpenPatternEditor payload) {
-        var part = locate(player, payload.pos(), payload.side());
-        if (part == null) {
-            return;
-        }
-        part.openPatternEditor(player, payload.itemId(), payload.recipeId());
-    }
-
     /**
      * 双击节点 → 打开处理样板编辑：处理模式，输入槽按配方材料预填、输出槽放产物，
      * 用户在此基础上调整。合成样板由智能树批量生成，不手工编辑。
@@ -603,9 +409,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         this.getHost().markForSave();
         appeng.menu.MenuOpener.open(this.getMenuType(player), player, appeng.menu.locator.MenuLocators.forPart(this));
     }
-
-    /** 按产物找第一条非合成配方（截断节点双击编辑样板时，服务端自行确定处理配方） */
-    @javax.annotation.Nullable
     private RecipeHolder<?> findProcessingRecipeFor(Item item) {
         var level = this.getLevel();
         if (level == null || level.getServer() == null) {
@@ -624,26 +427,13 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         }
         return null;
     }
-
-    /** 按确定性 id 查找暂存的外部配方（双击编辑预填用） */
-    @Nullable
     private RecipeTreeResolver.ExternalRecipe findExternalRecipe(String recipeId) {
         for (var defs : this.externalRecipes.values()) {
             for (var def : defs) {
-                if (io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver.externalIdOf(def)
+                if (io.github.madoka520.ae2intelligence.crafting.RecipeSource.externalIdOf(def)
                         .toString().equals(recipeId)) {
                     return def;
                 }
-            }
-        }
-        return null;
-    }
-
-
-    private static PartSmartPatternEncodingTerminal locate(ServerPlayer player, BlockPos pos, Direction side) {
-        if (player.level().getBlockEntity(pos) instanceof CableBusBlockEntity bus) {
-            if (bus.getPart(side) instanceof PartSmartPatternEncodingTerminal part) {
-                return part;
             }
         }
         return null;

@@ -42,13 +42,6 @@ import java.util.List;
  */
 public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
-    private record Row(int depth, ItemStack stack, @Nullable ResourceLocation branchRecipe,
-                      @Nullable ResourceLocation recipeId, boolean truncated, boolean cycle,
-                      int bytes, String inputsSummary, boolean blacklisted, int amount,
-                      boolean processing, boolean patternCovered, boolean patternCollapsed,
-                      String label, java.util.List<String> machines) {
-    }
-
     private static final Color FLUIX = Color.ofRgb(0xE2A3E3);
     private static final Color DIM = Color.ofRgb(0x9E9E9E);
     private static final Color SLOT_BG = Color.ofRgb(0x37373B);
@@ -56,10 +49,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     /** 面板内容宽（屏幕宽的 70%，下限 260），build 时计算 */
     private int contentW = 280;
 
-    private final BlockPos pos;
-    private final Direction side;
+    final BlockPos pos;
+    final Direction side;
 
-    private final List<Row> rows = new ArrayList<>();
+    private final List<io.github.madoka520.ae2intelligence.crafting.TreeData.Row> rows = new ArrayList<>();
     private final List<ItemStack> storageItems = new ArrayList<>();
 
     @Nullable
@@ -76,14 +69,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     private SlotComponent blankPatternSlot;
     private String lastInvSignature = "";
     private int treeViewportH = 100;
-    private final List<String> blacklistItems = new ArrayList<>();
+    final List<String> blacklistItems = new ArrayList<>();
     /** 黑名单弹窗（owo 官方 OverlayContainer：全屏遮罩 + 居中内容 + 点外部/ESC 关闭） */
-    @Nullable
-    private OverlayContainer<FlowLayout> blacklistOverlay;
-    @Nullable
-    private FlowLayout blacklistRows;
-    /** 弹窗开关的显式状态（不依赖 owo 内部的 parent/mount 时序，输入守卫用它判断） */
-    private boolean blacklistOpen = false;
+    /** 黑名单弹窗控制器（UI 构建/开关/条目重建，见 BlacklistPanel） */
+    private final BlacklistPanel blacklistPanel = new BlacklistPanel(this);
     /** 当前生效的配方选择（服务端 #sel 行：物品 id → 配方 id），锁定节点可左键恢复全展开 */
     private final java.util.Map<String, String> recipeSelections = new java.util.LinkedHashMap<>();
     @Nullable
@@ -152,65 +141,17 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.rows.clear();
         this.blacklistItems.clear();
         this.recipeSelections.clear();
-        for (String line : data.split("\n")) {
-            if (line.startsWith("#bl;")) {
-                this.blacklistItems.add(line.substring(4));
-                continue;
-            }
-            if (line.startsWith("#sel;")) {
-                String[] seg = line.substring(5).split(";");
-                if (seg.length >= 2) {
-                    this.recipeSelections.put(seg[0], seg[1]);
-                }
-                continue;
-            }
-            if (line.isBlank()) {
-                continue;
-            }
-            try {
-                String[] parts = line.split(";");
-                if (parts.length < 9) {
-                    continue;
-                }
-                var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(parts[1]));
-                ResourceLocation branch = parts[2].equals("-") ? null : ResourceLocation.parse(parts[2]);
-                ResourceLocation own = parts[3].equals("-") ? null : ResourceLocation.parse(parts[3]);
-                int bytes = Integer.parseInt(parts[6]);
-                String inputs = parts[7].equals("-") ? "" : parts[7];
-                int amount = parts.length >= 10 ? Integer.parseInt(parts[9]) : 1;
-                boolean processing = parts.length >= 11 && parts[10].equals("1");
-                boolean patternCovered = parts.length >= 12 && parts[11].equals("1");
-                boolean patternCollapsed = parts.length >= 13 && parts[12].equals("1");
-                // 第 14 列：配方/方式节点（「工作台」…）或伪材料（「水」）的文字标签
-                String label = parts.length >= 14 && !parts[13].equals("-") ? parts[13] : "";
-                // 第 15 列：此材料组合的全部可用机器（"配方id@类型uid" 引用，逗号分隔）
-                var machines = new ArrayList<String>();
-                if (parts.length >= 15 && !parts[14].equals("-")) {
-                    for (String ref : parts[14].split(",")) {
-                        if (!ref.isBlank()) {
-                            machines.add(ref.trim());
-                        }
-                    }
-                }
-                this.rows.add(new Row(Integer.parseInt(parts[0]), new ItemStack(item), branch, own,
-                        parts[4].equals("1"), parts[5].equals("1"), bytes, inputs, parts[8].equals("1"), amount,
-                        processing, patternCovered, patternCollapsed, label, machines));
-            } catch (Exception e) {
-                AE2Intelligence.LOGGER.warn("树数据行解析失败: {}", line, e);
-            }
-        }
+        var parsed = io.github.madoka520.ae2intelligence.crafting.TreeData.parse(data);
+        this.rows.addAll(parsed.rows());
+        this.blacklistItems.addAll(parsed.blacklist());
+        this.recipeSelections.putAll(parsed.selections());
         this.rebuildTree();
         // 黑名单变化时同步刷新弹窗条目
-        this.rebuildBlacklistPopupRows();
+        this.blacklistPanel.rebuildRows();
         // JEI 外部配方收割：树上出现"无配方/无材料"节点时，从 JEI（任意模组的机器配方）
         // 收割补充发给服务端重解析，最多 3 轮直到收敛（树展开可能暴露新的未解析物品）
-        this.harvestExternalRecipes();
+        JeiRecipeHarvester.harvestAndSend(this.pos, this.side, this.rows);
     }
-
-    /** JEI 收割轮数（防未收敛循环） */
-    private int harvestRounds = 0;
-    @Nullable
-    private String lastHarvestRoot;
 
     /** 依次截断按钮的标签与热区（左键截断/右键展开，服务端为权威） */
     @Nullable
@@ -226,44 +167,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         var btn = this.collapseBtnRef;
         return mouseX >= btn.x() && mouseX < btn.x() + btn.width()
                 && mouseY >= btn.y() && mouseY < btn.y() + btn.height();
-    }
-
-    private void harvestExternalRecipes() {
-        // 目标变化时重置收割轮数
-        String rootId = this.rows.isEmpty() ? ""
-                : BuiltInRegistries.ITEM.getKey(this.rows.get(0).stack.getItem()).toString();
-        if (!rootId.equals(this.lastHarvestRoot)) {
-            this.lastHarvestRoot = rootId;
-            this.harvestRounds = 0;
-        }
-        if (this.harvestRounds >= 3) {
-            return;
-        }
-        // JEI 已是前置模组：只挡 runtime 未就绪（加载极早期）
-        if (!JeiRecipeHarvester.available()) {
-            return;
-        }
-        // 收集未解析物品：无配方原料 + 有配方但提不出材料的节点
-        var unresolved = new java.util.LinkedHashSet<net.minecraft.world.item.Item>();
-        for (Row row : this.rows) {
-            if (!row.label().isEmpty()) {
-                continue;   // 配方节点/「水」是展示层，不参与 JEI 收割
-            }
-            boolean noRecipe = row.recipeId() == null && !row.truncated() && !row.cycle() && !row.blacklisted();
-            boolean noInputs = row.recipeId() != null && (row.inputsSummary().isEmpty() || row.inputsSummary().equals("-"));
-            if (noRecipe || noInputs) {
-                unresolved.add(row.stack.getItem());
-            }
-        }
-        if (unresolved.isEmpty()) {
-            return;
-        }
-        var defs = io.github.madoka520.ae2intelligence.client.gui.JeiRecipeHarvester.harvest(unresolved);
-        if (defs.isEmpty()) {
-            return;
-        }
-        this.harvestRounds++;
-        PacketDistributor.sendToServer(new SmartTreeNetwork.ExternalRecipes(this.pos, this.side, defs));
     }
 
     // ---------- owo UI ----------
@@ -332,10 +235,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         blButton.tooltip(Component.literal("黑名单管理"));
         blButton.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0) {
-                if (this.isBlacklistOpen()) {
-                    this.closeBlacklistPopup();
+                if (this.blacklistPanel.isOpen()) {
+                    this.blacklistPanel.close();
                 } else {
-                    this.openBlacklistPopup();
+                    this.blacklistPanel.open();
                 }
                 return true;
             }
@@ -413,91 +316,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     // ---------- 黑名单弹窗（owo 原生 OverlayContainer） ----------
 
-    /** 弹窗是否打开（显式标记，open/close 时维护） */
-    private boolean isBlacklistOpen() {
-        return this.blacklistOpen;
-    }
-
-    private void openBlacklistPopup() {
-        if (this.isBlacklistOpen()) {
-            return;
-        }
-        var content = Containers.verticalFlow(Sizing.fixed(220), Sizing.content());
-        content.surface(new FluxSurface(0xF00C0E14, 0xFFB48CFF, 8));
-        content.padding(Insets.of(6));
-        content.gap(2);
-
-        // 标题行：标题居左，右上角 X（绝对定位，不占流式空间）
-        var titleRow = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(18));
-        titleRow.child(Components.label(
-                Component.literal("黑名单管理").withStyle(ChatFormatting.LIGHT_PURPLE)).color(FLUIX));
-        // 纯 owo 的关闭热区（14×14 容器 + 居中红字 X），不用 vanilla Button——
-        // vanilla 按钮经 wrapper 同步位置，曾出现视觉与命中区错位
-        var closeArea = Containers.horizontalFlow(Sizing.fixed(14), Sizing.fixed(14));
-        closeArea.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
-        closeArea.verticalAlignment(VerticalAlignment.CENTER);
-        closeArea.child(Components.label(
-                Component.literal("X").withStyle(ChatFormatting.RED)).color(Color.ofRgb(0xFF6A6A)));
-        closeArea.positioning(Positioning.absolute(208 - 14, 2));
-        closeArea.mouseDown().subscribe((mx, my, btn) -> {
-            if (btn == 0) {
-                this.closeBlacklistPopup();
-                return true;
-            }
-            return false;
-        });
-        titleRow.child(closeArea);
-        content.child(titleRow);
-
-        // 条目列表：最多 8 行可见，超出滚动
-        this.blacklistRows = Containers.verticalFlow(Sizing.content(), Sizing.content());
-        this.blacklistRows.gap(2);
-        int listH = Math.min(8, Math.max(1, this.blacklistItems.size())) * 20;
-        content.child(Containers.verticalScroll(Sizing.fixed(208), Sizing.fixed(listH), this.blacklistRows));
-        this.rebuildBlacklistPopupRows();
-
-        // 底部提示
-        content.child(Components.label(
-                Component.literal("点击条目移除 · 点击外部关闭").withStyle(ChatFormatting.GRAY))
-                .color(DIM).margins(Insets.top(4)));
-
-        // 全屏 overlay：遮罩 + 内容自动居中（owo 官方容器）
-        var overlay = Containers.overlay(content);
-        overlay.surface(Surface.flat(0x90000000));
-        // z 层级：物品图标渲染在 z=100、数量角标 z=200（深度测试开启），
-        // 默认 zIndex=0 的遮罩会被底下界面的物品穿透 → 抬到 301 盖住一切；
-        // 弹窗内物品的 tooltip 会渲染在 300+400=700，仍在弹窗之上
-        overlay.zIndex(300);
-        // 关闭逻辑全部自己接管（closeOnClick=false + ESC 在屏幕层拦截），
-        // 保证 blacklistOpen 标记与实际状态严格同步——输入守卫依赖它
-        overlay.closeOnClick(false);
-        overlay.mouseDown().subscribe((mx, my, btn) -> {
-            // overlay 位于 (0,0)，相对坐标即屏幕坐标。
-            // 子组件已处理的点击（条目行、X）不会走到这里（|| 短路）；
-            // 走到这里的一律消费：内容外 → 关闭，内容内空白 → 挡住，绝不穿透到底下 UI
-            if (btn == 0 && !content.isInBoundingBox(mx, my)) {
-                this.closeBlacklistPopup();
-            }
-            return true;
-        });
-        this.uiAdapter.rootComponent.child(overlay);
-        this.blacklistOverlay = overlay;
-        this.blacklistOpen = true;
-    }
-
-    private void closeBlacklistPopup() {
-        this.blacklistOpen = false;
-        if (this.blacklistOverlay == null) {
-            return;
-        }
-        var root = this.uiAdapter.rootComponent;
-        if (this.blacklistOverlay.parent() == root) {
-            root.removeChild(this.blacklistOverlay);
-        }
-        this.blacklistOverlay = null;
-        this.blacklistRows = null;
-    }
-
     // ---------- 图例（常驻一排，见 build()） ----------
 
     /** 图例单元：6×6 色块 + 说明文字 */
@@ -513,44 +331,12 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     // }
 
-    /** 重建弹窗条目（打开时、服务端黑名单变化后调用） */
-    private void rebuildBlacklistPopupRows() {
-        if (this.blacklistRows == null) {
-            return;
-        }
-        this.blacklistRows.clearChildren();
-        if (this.blacklistItems.isEmpty()) {
-            this.blacklistRows.child(Components.label(
-                    Component.literal("（黑名单为空）").withStyle(ChatFormatting.GRAY)).color(DIM));
-            return;
-        }
-        for (String itemId : this.blacklistItems) {
-            ItemStack stack = ItemStack.EMPTY;
-            String name = itemId;
-            try {
-                stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId)));
-                name = stack.getHoverName().getString();
-            } catch (Exception ignored) {
-            }
-            var row = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(20));
-            row.verticalAlignment(VerticalAlignment.CENTER);
-            row.child(new SlotComponent(stack, 0xFF8B8B8B));
-            var label = Components.label(Component.literal(name));
-            label.margins(Insets.left(4));
-            row.child(label);
-            row.mouseDown().subscribe((mx, my, button) -> {
-                if (button == 0) {
-                    PacketDistributor.sendToServer(
-                            new SmartTreeNetwork.ToggleBlacklist(this.pos, this.side, itemId));
-                    return true;
-                }
-                return false;
-            });
-            this.blacklistRows.child(row);
-        }
+    /** 全宽容器内的子块整体水平居中 */
+    /** UI 根容器（供 BlacklistPanel 等同包协作者挂/卸 overlay） */
+    FlowLayout uiRoot() {
+        return this.uiAdapter.rootComponent;
     }
 
-    /** 全宽容器内的子块整体水平居中 */
     private FlowLayout centered(io.wispforest.owo.ui.core.Component inner) {
         FlowLayout wrapper = Containers.verticalFlow(Sizing.fixed(this.contentW), Sizing.content());
         wrapper.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
@@ -581,71 +367,12 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     // ---------- 重建各区块 ----------
 
     private void rebuildGrid() {
-        if (this.storageFlow == null) {
-            return;
-        }
-        this.storageFlow.clearChildren();
-        String filter = this.searchBox == null ? "" : this.searchBox.getValue().trim().toLowerCase();
-        // GridLayout（owo 官方网格容器）：子组件按 (row, column) 严格矩形排布，
-        // 取代手工 horizontalFlow 分行（旧方案网格呈阶梯状错位，见 .bak 备份）
-        var slots = new ArrayList<SlotComponent>();
-        for (ItemStack stack : this.storageItems) {
-            if (!filter.isEmpty() && !stack.getHoverName().getString().toLowerCase().contains(filter)) {
-                continue;
-            }
-            slots.add(slotItem(stack, BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
-        }
-        int cols = 9;
-        int rows = Math.max(1, (slots.size() + cols - 1) / cols);
-        // 注意参数顺序：Containers.grid(…, rows, columns) —— 行在前！
-        var grid = Containers.grid(Sizing.content(), Sizing.content(), rows, cols);
-        // 补齐最后一行的空白格子：种类数不足 9 的倍数时也渲染成完整矩形
-        for (int r = 0; r < rows; r++) {
-            for (int c = 0; c < cols; c++) {
-                int i = r * cols + c;
-                grid.child(i < slots.size() ? slots.get(i) : slotItem(ItemStack.EMPTY, null), r, c);
-            }
-        }
-        this.storageFlow.child(grid);
+        InventorySections.rebuildStorageGrid(this.storageFlow, this.storageItems,
+                this.searchBox == null ? "" : this.searchBox.getValue(), this::slotItem);
     }
 
-    /** 配方节点的 JEI 显示覆盖（分类标题 + 催化剂图标） */
-    private record MethodDisplay(String label, ItemStack icon) {
-    }
-
-    /** 行配方 id → JEI 分类信息；runtime 未就绪或查询失败（分类未注册/无催化剂）返回 null */
-    @Nullable
-    private MethodDisplay lookupMethodDisplay(ResourceLocation recipeId) {
-        return this.lookupMethodDisplay(recipeId, "");
-    }
-
-    /** 同上，但优先按配方类型 uid（JEI 分类 uid）直接查询——外部收割配方也能解析机器名/图标 */
-    @Nullable
-    private MethodDisplay lookupMethodDisplay(ResourceLocation recipeId, String typeUid) {
-        if (!JeiRecipeHarvester.available()) {
-            return null;
-        }
-        if (typeUid != null && !typeUid.isEmpty()) {
-            var uid = ResourceLocation.tryParse(typeUid);
-            if (uid != null) {
-                var info = JeiMethodLookup.byRecipeTypeId(uid);
-                return info == null ? null : new MethodDisplay(info.title(), info.icon());
-            }
-        }
-        var conn = Minecraft.getInstance().getConnection();
-        if (conn == null) {
-            return null;
-        }
-        var holder = conn.getRecipeManager().byKey(recipeId);
-        if (holder.isEmpty()) {
-            return null;
-        }
-        var id = BuiltInRegistries.RECIPE_TYPE.getKey(holder.get().value().getType());
-        if (id == null) {
-            return null;
-        }
-        var info = JeiMethodLookup.byRecipeTypeId(id);
-        return info == null ? null : new MethodDisplay(info.title(), info.icon());
+    private void rebuildPlayerInv() {
+        InventorySections.rebuildPlayerInventory(this.playerInvFlow, this::slotItem);
     }
 
     private void rebuildTree() {
@@ -654,7 +381,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         }
         this.treeFlow.clearChildren();
         if (!this.rows.isEmpty() && this.targetItem != null) {
-            this.targetItem.stack(this.rows.get(0).stack);
+            this.targetItem.stack(this.rows.get(0).stack());
         }
         if (this.rows.isEmpty()) {
             this.treeFlow.child(Components.label(
@@ -663,82 +390,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             return;
         }
 
-        var entries = new ArrayList<TreeGraphComponent.Entry>();
-        // 深度栈找父行：行按 DFS 序排列，最近一条 depth-1 的行即父行
-        var lastAtDepth = new ArrayList<Row>();
-        for (Row row : this.rows) {
-            while (lastAtDepth.size() > row.depth()) {
-                lastAtDepth.remove(lastAtDepth.size() - 1);
-            }
-            Row parent = row.depth() > 0 && lastAtDepth.size() == row.depth()
-                    ? lastAtDepth.get(row.depth() - 1) : null;
-            String itemId = BuiltInRegistries.ITEM.getKey(row.stack.getItem()).toString();
-            // 父为多配方 hub（recipeId 空）时，本节点就是一条可点选的配方分支；
-            // 配方节点（label 非空且带机器列表）的父物品始终可点选——点机器图标为父物品选用该机器。
-            // 注意「水」这类伪材料虽然 label 非空但没有机器列表，不得给点选标记
-            String pickParent = null;
-            if (row.branchRecipe() != null && parent != null
-                    && !parent.truncated() && !parent.cycle() && !parent.blacklisted()
-                    && (parent.recipeId() == null || !row.machines().isEmpty())) {
-                pickParent = BuiltInRegistries.ITEM.getKey(parent.stack.getItem()).toString();
-            }
-            // 配方节点：优先用 JEI 分类的标题（本地化机器名）+ 催化剂图标，
-            // 整合包任意模组通用；查询失败（如分类无催化剂）时沿用服务端随树带来的静态标签
-            ItemStack entryStack = row.stack();
-            String entryLabel = row.label();
-            if (!entryLabel.isEmpty() && row.recipeId() != null) {
-                MethodDisplay display = this.lookupMethodDisplay(row.recipeId());
-                if (display != null) {
-                    entryLabel = display.label;
-                    if (display.icon != null && !display.icon.isEmpty()) {
-                        entryStack = display.icon;
-                    }
-                }
-            }
-            // 机器槽：同材料组合的全部可用机器。图标/名称优先 JEI 分类（催化剂），
-            // 查不到时用服务端兜底图标 + 图标物品的本地化名（AE2 无 JEI 插件全靠兜底）；
-            // 选中态按配方选择记忆判断
-            var machineSlots = new ArrayList<TreeGraphComponent.MachineSlot>();
-            if (!row.label().isEmpty() && !row.machines().isEmpty()) {
-                String selectedRecipe = pickParent != null ? this.recipeSelections.get(pickParent) : null;
-                // 唯一机器 = 默认选用（树本就按它展开），不需要玩家手动选择
-                boolean onlyMachine = row.machines().size() == 1;
-                for (String ref : row.machines()) {
-                    String[] parts3 = ref.split("@", 3);
-                    var machineId = ResourceLocation.tryParse(parts3[0]);
-                    if (machineId == null) {
-                        continue;
-                    }
-                    String typeUid = parts3.length > 1 ? parts3[1] : "";
-                    String iconId = parts3.length > 2 ? parts3[2] : "";
-                    MethodDisplay display = this.lookupMethodDisplay(machineId, typeUid);
-                    ItemStack icon = display != null && display.icon() != null && !display.icon().isEmpty()
-                            ? display.icon : ItemStack.EMPTY;
-                    String name = display != null ? display.label : null;
-                    if (icon.isEmpty() && !iconId.isEmpty()) {
-                        var iconRl = ResourceLocation.tryParse(iconId);
-                        net.minecraft.world.item.Item iconItem = iconRl != null
-                                ? BuiltInRegistries.ITEM.get(iconRl) : net.minecraft.world.item.Items.AIR;
-                        if (iconItem != net.minecraft.world.item.Items.AIR) {
-                            icon = new ItemStack(iconItem);
-                            if (name == null) {
-                                name = icon.getHoverName().getString();
-                            }
-                        }
-                    }
-                    if (name == null) {
-                        name = machineId.getPath();
-                    }
-                    machineSlots.add(new TreeGraphComponent.MachineSlot(machineId, icon, name,
-                            onlyMachine || machineId.toString().equals(selectedRecipe)));
-                }
-            }
-            entries.add(new TreeGraphComponent.Entry(row.depth(), entryStack, row.branchRecipe(), row.recipeId(),
-                    row.truncated(), row.cycle(), row.blacklisted(), row.bytes(), row.inputsSummary(), row.amount(),
-                    pickParent, this.recipeSelections.containsKey(itemId), row.processing(),
-                    row.patternCovered(), row.patternCollapsed(), entryLabel, machineSlots));
-            lastAtDepth.add(row);
-        }
+        // 行 → 展示条目（JEI 机器名/图标增强 + 机器槽组装），见 TreeEntries
+        var entries = TreeEntries.build(this.rows, this.recipeSelections);
         // 截断/选配方/样板展开等操作都会让服务端重发整棵树并重建组件——
         // 携带旧视口（缩放/平移），否则每次操作视口跳回居中 100%，严重影响连续操作
         TreeGraphComponent.ViewState prevView = this.graph != null ? this.graph.viewState() : null;
@@ -748,25 +401,6 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         }
         this.treeFlow.child(this.graph);
 
-    }
-
-    private void rebuildPlayerInv() {
-        var player = Minecraft.getInstance().player;
-        if (player == null || this.playerInvFlow == null) {
-            return;
-        }
-        this.playerInvFlow.clearChildren();
-        var inv = player.getInventory();
-        // 与存储网格一致：GridLayout 9 列 × 4 行（注意 grid() 参数是 行在前、列在后）
-        int cols = 9;
-        var grid = Containers.grid(Sizing.content(), Sizing.content(), 4, cols);
-        for (int i = 0; i < 36; i++) {
-            ItemStack stack = inv.getItem(i);
-            grid.child(slotItem(stack, stack.isEmpty() ? null
-                            : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()),
-                    i / cols, i % cols);
-        }
-        this.playerInvFlow.child(grid);
     }
 
     // ---------- JEI 集成辅助 ----------
@@ -843,7 +477,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         // 黑名单弹窗打开时，屏幕层不得拦截输入——弹窗盖在树区上方，
         // 这里的树区处理必须让位给 owo 的 overlay（否则弹窗内点击全被树吃掉）；
         // "收起/展开"按钮悬浮在树视口内，同样让位给 owo 按钮自身
-        if (!this.blacklistOpen && !this.insideCollapseButton(mouseX, mouseY)
+        if (!this.blacklistPanel.isOpen() && !this.insideCollapseButton(mouseX, mouseY)
                 && this.graph != null && this.graph.isInsideView(mouseX, mouseY)) {
             var hit = this.graph.hitGlobal(mouseX, mouseY);
             if (hit != null) {
@@ -936,7 +570,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (!this.blacklistOpen && this.graph != null && this.graph.isInsideView(mouseX, mouseY)) {
+        if (!this.blacklistPanel.isOpen() && this.graph != null && this.graph.isInsideView(mouseX, mouseY)) {
             this.graph.zoomBy(scrollY);
             return true;
         }
@@ -948,8 +582,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         // 弹窗打开时 ESC 只关弹窗（在屏幕层消费，避免 overlay 自移除导致状态失真）
-        if (keyCode == 256 && this.blacklistOpen) {
-            this.closeBlacklistPopup();
+        if (keyCode == 256 && this.blacklistPanel.isOpen()) {
+            this.blacklistPanel.close();
             return true;
         }
         if (keyCode == 69 && !(this.getFocused() instanceof EditBox)) {

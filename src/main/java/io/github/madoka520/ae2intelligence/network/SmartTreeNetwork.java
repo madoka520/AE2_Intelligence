@@ -285,37 +285,37 @@ public final class SmartTreeNetwork {
         registrar.playToClient(TreeData.TYPE, TreeData.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeScreenHooks.treeData(payload)));
         registrar.playToServer(RequestStorage.TYPE, RequestStorage.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleRequestStorage(
+                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleRequestStorage(
                         ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(SetTarget.TYPE, SetTarget.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> handleTarget(ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(ToggleTruncation.TYPE, ToggleTruncation.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> handleToggle(ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(ToggleBlacklist.TYPE, ToggleBlacklist.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleToggleBlacklist(
+                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleToggleBlacklist(
                         ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(SelectRecipe.TYPE, SelectRecipe.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleSelectRecipe(
+                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleSelectRecipe(
                         ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(ToggleCollapse.TYPE, ToggleCollapse.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleToggleCollapse(
+                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleToggleCollapse(
                         ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(TogglePatternExpand.TYPE, TogglePatternExpand.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleTogglePatternExpand(
+                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleTogglePatternExpand(
                         ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(OpenPatternEditor.TYPE, OpenPatternEditor.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleOpenPatternEditor(
+                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleOpenPatternEditor(
                         ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
         registrar.playToServer(ExternalRecipes.TYPE, ExternalRecipes.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleExternalRecipes(
+                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleExternalRecipes(
                         ctx.player() instanceof ServerPlayer sp ? sp : null, payload)));
     }
 
     private static void handleTarget(ServerPlayer player, SetTarget payload) {
-        io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleSetTarget(player, payload);
+        io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleSetTarget(player, payload);
     }
 
     private static void handleToggle(ServerPlayer player, ToggleTruncation payload) {
-        io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.handleToggle(player, payload);
+        io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers.handleToggle(player, payload);
     }
 }

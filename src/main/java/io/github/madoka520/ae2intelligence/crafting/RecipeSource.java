@@ -1,0 +1,238 @@
+package io.github.madoka520.ae2intelligence.crafting;
+
+import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver.ExternalRecipe;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 候选配方溯源：从原版配方索引 + JEI 收割的外部配方中取出某产物的全部候选，
+ * 并决定标签成分的代表变体与机器/方式显示名。从 RecipeTreeResolver 抽出，
+ * 解析器只负责树的展开与剪枝。
+ */
+public final class RecipeSource {
+
+    private final java.util.Map<Item, List<RecipeHolder<?>>> recipeIndex;
+    private final Map<Item, List<ExternalRecipe>> external;
+    private final RegistryAccess registryAccess;
+
+    RecipeSource(RecipeManager recipes, RegistryAccess registryAccess,
+                 Map<Item, List<ExternalRecipe>> externalRecipes) {
+        this.recipeIndex = buildIndex(recipes, registryAccess);
+        this.external = externalRecipes;
+        this.registryAccess = registryAccess;
+    }
+
+    /** 某产物的全部候选（原版 + 外部），含标签代表选择与空输入过滤 */
+    List<Candidate> candidates(Item target) {
+        List<Candidate> candidates = new ArrayList<>();
+        for (RecipeHolder<?> holder : this.recipeIndex.getOrDefault(target, List.of())) {
+            candidates.add(toCandidate(holder));
+        }
+        for (ExternalRecipe ext : this.external.getOrDefault(target, List.of())) {
+            Item output = BuiltInRegistries.ITEM.get(ResourceLocation.parse(ext.outputItemId()));
+            ItemStack outputStack = new ItemStack(output, Math.max(1, ext.outputCount()));
+            // JEI 收割的外部机器配方：分类 uid 记入候选，客户端据此查 JEI 拿机器名/催化剂图标
+            candidates.add(new Candidate(externalIdOf(ext), outputStack, ext.inputs(),
+                    false, modAffinityScore(outputStack, ext.inputs()), "机器", "minecraft:dispenser", false,
+                    ext.category() == null ? "" : ext.category()));
+        }
+        // 只要存在提得出材料的候选，就丢弃提不出材料的原版条目
+        // （不规范实现的模组配方 getIngredients 为空，留着只会成为树上的死分支）
+        boolean hasReal = candidates.stream().anyMatch(c -> !c.inputs().isEmpty());
+        if (hasReal) {
+            candidates.removeIf(c -> c.inputs().isEmpty());
+        }
+        // 不做全局去重：同材料的多机器候选由 doResolve 分组为一个配方节点（机器并列、玩家点选）
+        return candidates;
+    }
+
+    /** 一次性索引所有配方（按产物分组）。个别配方getResultItem异常时跳过，不影响整树解析 */
+    private java.util.Map<Item, List<RecipeHolder<?>>> buildIndex(RecipeManager recipes,
+                                                                         RegistryAccess registryAccess) {
+        var index = new java.util.LinkedHashMap<Item, List<RecipeHolder<?>>>();
+        for (RecipeHolder<?> holder : recipes.getRecipes()) {
+            ItemStack result;
+            try {
+                result = holder.value().getResultItem(this.registryAccess);
+            } catch (Exception e) {
+                continue;
+            }
+            if (result == null || result.isEmpty()) {
+                continue;
+            }
+            index.computeIfAbsent(result.getItem(), k -> new ArrayList<>()).add(holder);
+        }
+        return index;
+    }
+
+
+    private Candidate toCandidate(RecipeHolder<?> holder) {
+        List<ItemStack> inputs = new ArrayList<>();
+        for (Ingredient ingredient : holder.value().getIngredients()) {
+            if (ingredient.isEmpty()) {
+                continue;
+            }
+            ItemStack[] stacks = ingredient.getItems();
+            if (stacks.length > 0) {
+                // 标签成分（可替代材料）：选"源头"变体作代表，而不是机械取第一个成员。
+                // 例：照明面板标签 [亮色,半暗,暗色]——半暗直接由基础材料合成，
+                // 亮/暗只是组内互相转换；取亮色会让树多垫一层无谓的转换
+                inputs.add(new ItemStack(this.bestTagRepresentative(stacks)));
+            }
+        }
+        // 提不出材料的配方（模组未实现 vanilla getIngredients）保留为空输入候选，
+        // 由 JEI 收割的外部配方在 listCandidates 中取代
+        ItemStack output;
+        try {
+            output = holder.value().getResultItem(this.registryAccess);
+        } catch (Exception e) {
+            output = ItemStack.EMPTY;
+        }
+        Candidate.Method method = Candidate.methodInfo(holder.value());
+        var typeId = net.minecraft.core.registries.BuiltInRegistries.RECIPE_TYPE.getKey(holder.value().getType());
+        return new Candidate(holder.id(), output, inputs, holder.value() instanceof CraftingRecipe,
+                modAffinityScore(output, inputs), method.label(), method.icon(),
+                Candidate.needsFluid(holder.value()), typeId == null ? "" : typeId.toString());
+    }
+
+
+    /**
+     * 标签成分（可替代材料组）的代表作选择：按标签顺序取第一个"源头"变体——
+     * 即存在一条配方，其输入不全是同标签成员（不是组内纯转换）。
+     * 例：照明面板标签 [亮色, 半暗, 暗色]——半暗由荧石粉/石英玻璃/铁/红石直接合成（源头），
+     * 亮色 ← 半暗、暗色 ← 亮色都是组内转换；选半暗可避免树里多一层无谓转换。
+     * 找不到源头（全为纯转换/无配方）时回退第一个成员（标签通常原版在前，安全）。
+     */
+    private Item bestTagRepresentative(ItemStack[] stacks) {
+        if (stacks.length <= 1) {
+            return stacks[0].getItem();
+        }
+        var members = new java.util.HashSet<Item>();
+        for (ItemStack stack : stacks) {
+            members.add(stack.getItem());
+        }
+        for (ItemStack stack : stacks) {
+            Item member = stack.getItem();
+            for (RecipeHolder<?> holder : this.recipeIndex.getOrDefault(member, List.of())) {
+                boolean anyInput = false;
+                boolean pureConversion = true;
+                for (Ingredient ingredient : holder.value().getIngredients()) {
+                    if (ingredient.isEmpty()) {
+                        continue;
+                    }
+                    anyInput = true;
+                    ItemStack[] options = ingredient.getItems();
+                    boolean allMember = options.length > 0;
+                    for (ItemStack option : options) {
+                        if (!members.contains(option.getItem())) {
+                            allMember = false;
+                            break;
+                        }
+                    }
+                    if (!allMember) {
+                        pureConversion = false;   // 有标签外的材料 → 不是组内转换
+                        break;
+                    }
+                }
+                if (anyInput && !pureConversion) {
+                    return member;   // 该变体可直接由外部材料合成：选它
+                }
+            }
+        }
+        return stacks[0].getItem();
+    }
+
+
+    /** 模组亲和评分：模组物品的配方中，同命名空间输入材料的数量 */
+    private static int modAffinityScore(ItemStack output, List<ItemStack> inputs) {
+        String namespace = output.getItem().builtInRegistryHolder().key().location().getNamespace();
+        if ("minecraft".equals(namespace)) {
+            return 0;
+        }
+        int score = 0;
+        for (ItemStack input : inputs) {
+            if (namespace.equals(input.getItem().builtInRegistryHolder().key().location().getNamespace())) {
+                score++;
+            }
+        }
+        return score;
+    }
+
+
+    /** 外部配方的确定性 id（内容哈希，跨会话稳定，供配方选择/编辑引用） */
+    public static ResourceLocation externalIdOf(ExternalRecipe ext) {
+        var sb = new StringBuilder(ext.outputItemId()).append('x').append(ext.outputCount());
+        for (ItemStack input : ext.inputs()) {
+            sb.append('+').append(input.getItem().builtInRegistryHolder().key().location());
+        }
+        return ResourceLocation.fromNamespaceAndPath("ae2intelligence",
+                "jei/" + Integer.toHexString(sb.toString().hashCode()));
+    }
+
+
+    /** 配方等效键：材料（含数量、排序）+ 产物与数量 */
+    static String dedupeKey(Candidate candidate) {
+        var ids = new ArrayList<String>();
+        for (ItemStack input : candidate.inputs()) {
+            ids.add(input.getItem().builtInRegistryHolder().key().location().toString());
+        }
+        java.util.Collections.sort(ids);
+        return String.join("+", ids) + ">"
+                + candidate.output().getItem().builtInRegistryHolder().key().location()
+                + "x" + candidate.output().getCount();
+    }
+
+}
+
+record Candidate(ResourceLocation recipeId, ItemStack output, List<ItemStack> inputs,
+                             boolean crafting, int score, String method, String methodIcon, boolean fluid,
+                             String typeUid) {
+
+        /** 配方方式：显示名（tooltip）+ 代表物品图标（配方节点用） */
+        record Method(String label, String icon) {
+        }
+
+        /**
+         * 配方类型 → 显示名 + 图标物品（"配方节点"用）。
+         * <p>
+         * 只为母模组 AE2 提供词条——AE2 自己没有 JEI 插件（配方查看走内置 Guide），
+         * JEI 分类查不到它的机器配方类型，附属必须自己给出显示名和图标；
+         * 附属针对母模组写集成是标准做法（部件、压印器等内部类同样在用）。
+         * 其余一切类型（原版/第三方模组）由客户端从 JEI 分类动态获取本地化标题
+         * 和催化剂图标，这里只留"类型路径"作通用兜底，不逐模组维护。
+         */
+        static Method methodInfo(net.minecraft.world.item.crafting.Recipe<?> recipe) {
+            // 注意用"配方类型"注册表而非序列器：工作台的序列器是 crafting_shaped/shapeless，
+            // 类型才是 minecraft:crafting；按序列器查会全部落进兜底分支
+            var typeId = net.minecraft.core.registries.BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
+            String key = typeId == null ? "" : typeId.toString();
+            return switch (key) {
+                case "ae2:inscriber" -> new Method("压印器", "ae2:inscriber");
+                case "ae2:charger" -> new Method("充电器", "ae2:charger");
+                // 转化 = 材料丢进水里长晶体，图标用水桶示意
+                case "ae2:transform" -> new Method("水晶转化", "minecraft:water_bucket");
+                default -> {
+                    String path = key.contains(":") ? key.substring(key.indexOf(':') + 1) : key;
+                    yield new Method(path.isEmpty() ? "机器" : path, "");
+                }
+            };
+        }
+
+        /** 转化配方的流体环境（水）也算材料：作为配方节点下的叶子展示 */
+        static boolean needsFluid(net.minecraft.world.item.crafting.Recipe<?> recipe) {
+            return recipe instanceof appeng.recipes.transform.TransformRecipe transform
+                    && transform.getCircumstance().isFluid();
+        }
+    }
+
