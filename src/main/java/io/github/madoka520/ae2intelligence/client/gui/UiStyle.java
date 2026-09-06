@@ -35,22 +35,22 @@ public final class UiStyle {
     /** 状态色半透明底的 alpha 前缀 */
     public static final int STATUS_ALPHA = 0x30000000;
 
-    // ---------- 树：节点状态色（取色表与图例共用） ----------
+    // ---------- 树：节点状态色（取色表与图例共用；EMI 风格低饱和，弱化描边存在感） ----------
 
     /** 原料（无配方）：灰 */
-    public static final int RAW = 0xFF8B8B8B;
+    public static final int RAW = 0xFF9A9A9A;
     /** 普通配方物品：青 */
-    public static final int RECIPE = 0xFF45D6E0;
+    public static final int RECIPE = 0xFF5FBFC9;
     /** 配方/方式节点（机器行）：蓝灰 */
     public static final int MACHINE = 0xFF9BB0C9;
     /** 多配方 hub：黄 */
-    public static final int HUB = 0xFFFFD75E;
+    public static final int HUB = 0xFFE3C46A;
     /** 截断：金 */
-    public static final int TRUNCATED = 0xFFE5B54B;
+    public static final int TRUNCATED = 0xFFD9B26E;
     /** 网络已有样板：绿 */
-    public static final int PATTERN = 0xFF3FD97F;
+    public static final int PATTERN = 0xFF66C489;
     /** 环（上层已出现）：蓝 */
-    public static final int CYCLE = 0xFF5555FF;
+    public static final int CYCLE = 0xFF8282D9;
     /** 黑名单：深红（树上不会出现，仅语义完整） */
     public static final int BLACKLISTED = 0xFFAA0000;
 

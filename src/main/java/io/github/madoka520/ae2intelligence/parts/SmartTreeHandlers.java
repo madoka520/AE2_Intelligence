@@ -95,9 +95,12 @@ public final class SmartTreeHandlers {
     public static void handleSelectRecipe(ServerPlayer player, SmartTreeNetwork.SelectRecipe payload) {
         withPart(player, payload.pos(), payload.side(), part -> {
             Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
-            // 配方选择写入全局缓存记忆（跨终端共享），部件字段同步保留作旧数据兜底
+            // 配方 + 机器选择写入全局缓存记忆（跨终端共享），部件字段同步保留作旧数据兜底；
+            // 换配方/清除配方时同步清除机器选择（机器选择依附于当前配方）
             if (player.getServer() != null) {
-                SmartTreeMemory.get(player.getServer()).setSelection(payload.itemId(), payload.recipeId());
+                var memory = SmartTreeMemory.get(player.getServer());
+                memory.setSelection(payload.itemId(), payload.recipeId());
+                memory.setMachine(payload.itemId(), payload.recipeId().isEmpty() ? "" : payload.machineId());
             }
             if (payload.recipeId().isEmpty()) {
                 part.recipeSelections.remove(item);
@@ -135,21 +138,27 @@ public final class SmartTreeHandlers {
         });
     }
 
-    /** C2S 接收客户端 JEI 收割的外部机器配方：合并暂存后重解析推回整棵树 */
+    /**
+     * C2S 接收客户端 EMI 收割的外部机器配方：合并暂存，只有合并到新条目才重发树。
+     * 空合并不重发——收割在每次树更新后都会重发同一批配方，若无条件重发会形成
+     * "收割→重发→收割"的级联重建，严重影响点选机器等连续操作。
+     */
     public static void handleExternalRecipes(ServerPlayer player, SmartTreeNetwork.ExternalRecipes payload) {
         withPart(player, payload.pos(), payload.side(), part -> {
-            mergeExternalRecipes(part, payload);
-            SmartTreeNetwork.sendTreeData(player, part.serializeTree());
+            if (mergeExternalRecipes(part, payload) > 0) {
+                SmartTreeNetwork.sendTreeData(player, part.serializeTree());
+            }
         });
     }
 
     /**
-     * 按产出物品合并暂存收割结果（多轮收割累积）。内容完全一致（含 JEI 分类）的
-     * 收割结果跳过——收割最多跑 3 轮，同一台机器的同一配方会被反复收割，
-     * 不去重就会在机器列表里重复出现
+     * 按产出物品合并暂存收割结果（多轮收割累积），返回新增条数。
+     * 内容完全一致（含 EMI 分类）的收割结果跳过——收割最多跑 3 轮，
+     * 同一台机器的同一配方会被反复收割，不去重就会在机器列表里重复出现
      */
-    private static void mergeExternalRecipes(PartSmartPatternEncodingTerminal part,
-                                             SmartTreeNetwork.ExternalRecipes payload) {
+    private static int mergeExternalRecipes(PartSmartPatternEncodingTerminal part,
+                                            SmartTreeNetwork.ExternalRecipes payload) {
+        int added = 0;
         for (var def : payload.defs()) {
             var id = ResourceLocation.tryParse(def.outputItemId());
             if (id == null) {
@@ -161,8 +170,10 @@ public final class SmartTreeHandlers {
             var list = part.externalRecipes.computeIfAbsent(output, k -> new ArrayList<>());
             if (list.stream().noneMatch(e -> e.equals(ext))) {
                 list.add(ext);
+                added++;
             }
         }
+        return added;
     }
 
     /** C2S 双击节点 → 打开处理样板编辑（定位/预填逻辑在部件实例侧 openPatternEditor） */

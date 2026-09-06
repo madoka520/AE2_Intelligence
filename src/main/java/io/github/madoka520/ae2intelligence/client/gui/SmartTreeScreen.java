@@ -85,6 +85,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     final BlacklistPanel blacklistPanel = new BlacklistPanel(this);
     /** 当前生效的配方选择（服务端 #sel 行：物品 id → 配方 id），锁定节点可左键恢复全展开 */
     final Map<String, String> recipeSelections = new LinkedHashMap<>();
+    /** 当前生效的机器选择（#sel 第 4 列：物品 id → 机器键），同配方下"用哪台机器" */
+    final Map<String, String> machineChoices = new LinkedHashMap<>();
     /** 树画布（行数据到达后由 rebuildTree 重建） */
     @Nullable
     TreeGraphComponent graph;
@@ -144,21 +146,23 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         }
     }
 
-    /** S2C 树数据（分块已组装成整棵）到达：解析行/黑名单/选择，重建树组件并按需触发 JEI 收割 */
+    /** S2C 树数据（分块已组装成整棵）到达：解析行/黑名单/选择，重建树组件并按需触发 EMI 收割 */
     public void onTreeData(String data) {
         this.rows.clear();
         this.blacklistItems.clear();
         this.recipeSelections.clear();
+        this.machineChoices.clear();
         var parsed = TreeData.parse(data);
         this.rows.addAll(parsed.rows());
         this.blacklistItems.addAll(parsed.blacklist());
         this.recipeSelections.putAll(parsed.selections());
+        this.machineChoices.putAll(parsed.machines());
         this.rebuildTree();
         // 黑名单变化时同步刷新弹窗条目
         this.blacklistPanel.rebuildRows();
-        // JEI 外部配方收割：树上出现"无配方/无材料"节点时，从 JEI（任意模组的机器配方）
+        // EMI 外部配方收割：树上出现"无配方/无材料"节点时，从 EMI（任意模组的机器配方）
         // 收割补充发给服务端重解析，最多 3 轮直到收敛（树展开可能暴露新的未解析物品）
-        JeiRecipeHarvester.harvestAndSend(this.pos, this.side, this.rows);
+        EmiRecipeHarvester.harvestAndSend(this.pos, this.side, this.rows);
     }
 
     // ---------- owo UI ----------
@@ -289,7 +293,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     }
 
     /**
-     * 重建树画布：行 → 展示条目（JEI 增强）→ 新树组件。
+     * 重建树画布：行 → 展示条目（EMI 增强）→ 新树组件。
      * 关键点：携带旧组件的视口（缩放/平移）到新组件——截断/选配方等操作都会让
      * 服务端重发整棵树并走这里，不带视口的话每次操作画面都会跳回居中 100%。
      */
@@ -308,8 +312,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
             return;
         }
 
-        // 行 → 展示条目（JEI 机器名/图标增强 + 机器槽组装），见 TreeEntries
-        var entries = TreeEntries.build(this.rows, this.recipeSelections);
+        // 行 → 展示条目（EMI 机器名/图标增强 + 机器槽组装），见 TreeEntries
+        var entries = TreeEntries.build(this.rows, this.recipeSelections, this.machineChoices);
         TreeGraphComponent.ViewState prevView = this.graph != null ? this.graph.viewState() : null;
         this.graph = new TreeGraphComponent(entries, this.contentW + 2, this.treeViewportH);
         if (prevView != null) {
@@ -318,9 +322,9 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.treeFlow.child(this.graph);
     }
 
-    // ---------- JEI 集成辅助 ----------
+    // ---------- EMI 集成辅助 ----------
 
-    /** 界面面板的边界（JEI 用此定位物品面板） */
+    /** 界面面板的边界（EMI 用此定位物品面板） */
     public net.minecraft.client.renderer.Rect2i getGuiBounds() {
         // 用实际 panel 组件（不是 owo 全屏根容器）
         if (this.uiAdapter == null) {
@@ -336,7 +340,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 panel.x(), panel.y(), panel.width(), panel.height());
     }
 
-    /** 目标格的屏幕边界（JEI ghost ingredient 的投放目标） */
+    /** 目标格的屏幕边界（EMI 拖放的投放目标） */
     public net.minecraft.client.renderer.Rect2i getTargetSlotBounds() {
         if (this.targetItem == null) {
             return null;
@@ -346,8 +350,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 this.targetItem.width(), this.targetItem.height());
     }
 
-    /** JEI 拖拽物品设为目标 */
-    public void setTargetFromJei(ItemStack stack) {
+    /** EMI 拖拽物品设为目标 */
+    public void setTargetFromEmi(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return;
         }

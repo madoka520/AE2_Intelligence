@@ -41,7 +41,7 @@ public final class RecipeTreeResolver {
     public record RecipeOption(ResourceLocation recipeId, String summary) {
     }
 
-    /** 外部配方（客户端经 JEI 收割的任意模组机器配方）；category = JEI 分类 uid（客户端查机器名/图标用） */
+    /** 外部配方（客户端经 EMI 收割的任意模组机器配方）；category = EMI 分类 uid（客户端查机器名/图标用） */
     public record ExternalRecipe(String outputItemId, int outputCount, List<ItemStack> inputs, String category) {
     }
 
@@ -146,7 +146,7 @@ public final class RecipeTreeResolver {
     }
 
     private int nodeCount = 0;
-    /** 候选配方溯源（原版索引 + JEI 外部配方 + 机器/标签代表选择） */
+    /** 候选配方溯源（原版索引 + EMI 外部配方 + 机器/标签代表选择） */
     private RecipeSource source;
     /** 依次截断的可见深度上限（depth ≥ 此值的节点按金色截断处理；= MAX_DEPTH 即满展开） */
     private int viewDepth = MAX_DEPTH;
@@ -189,7 +189,7 @@ public final class RecipeTreeResolver {
      * @param bannedMods      模组屏蔽集合（输入或产物属屏蔽模组的候选直接剔除）
      * @param selections      物品 → 手动指定的配方（多配方物品收拢到该配方所在材料组）
      * @param multiRecipes    传出：解析途中遇到的多配方物品及其全部候选（给客户端选择器）
-     * @param externalRecipes 客户端经 JEI 收割的外部机器配方（按产出物品分组）
+     * @param externalRecipes 客户端经 EMI 收割的外部机器配方（按产出物品分组）
      * @param viewDepth       依次截断的可见深度上限（= MAX_DEPTH 即满展开）
      * @param patterns        网络样板状态（covered 折叠为绿色节点 / expanded 手动展开）
      */

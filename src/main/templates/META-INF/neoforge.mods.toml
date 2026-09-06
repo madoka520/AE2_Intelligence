@@ -47,11 +47,12 @@ config="ae2intelligence.mixins.json"
     ordering="AFTER"
     side="BOTH"
 
-# JEI：配方查看/收割（外部配方来源 + 配方节点机器名/图标），客户端必需。
-# JEI 本体是客户端模组，side=CLIENT 让专用服务器不做此项检查
+# EMI：配方查看/收割（外部配方来源 + 配方节点机器名/图标），客户端必需。
+# EMI 是 AE2 官方支持的查看器（AE2 只内置 EMI/REI 集成）；side=CLIENT 让专用服务器不做此项检查。
+# （原 JEI 方案的历史实现见分支 backup/pre-emi-jei）
 [[dependencies.${mod_id}]]
-    modId="jei"
+    modId="emi"
     type="required"
-    versionRange="[19,)"
+    versionRange="[1.1.0,)"
     ordering="AFTER"
     side="CLIENT"

@@ -162,15 +162,16 @@ public final class SmartTreeNetwork {
         }
     }
 
-    // ---------- C2S：选择配方（多配方物品手动指定；recipeId 为空串 = 清除选择） ----------
+    // ---------- C2S：选择配方（多配方物品手动指定；recipeId 空 = 清除；machineId = 机器级选择，空 = 清除） ----------
 
-    public record SelectRecipe(BlockPos pos, Direction side, String itemId, String recipeId) implements CustomPacketPayload {
+    public record SelectRecipe(BlockPos pos, Direction side, String itemId, String recipeId, String machineId) implements CustomPacketPayload {
         public static final Type<SelectRecipe> TYPE = new Type<>(AE2Intelligence.id("smart_tree_select_recipe"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SelectRecipe> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, SelectRecipe::pos,
                 Direction.STREAM_CODEC, SelectRecipe::side,
                 ByteBufCodecs.STRING_UTF8, SelectRecipe::itemId,
                 ByteBufCodecs.STRING_UTF8, SelectRecipe::recipeId,
+                ByteBufCodecs.STRING_UTF8, SelectRecipe::machineId,
                 SelectRecipe::new);
 
         @Override
@@ -264,7 +265,7 @@ public final class SmartTreeNetwork {
     /** 注册全部载荷与处理器（协议版本 "3"；C2S 侧统一经 serverPlayer 解包出服务端玩家） */
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("3");
+        PayloadRegistrar registrar = event.registrar("4");
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeScreen.open(payload)));
         registrar.playToClient(StorageItems.TYPE, StorageItems.CODEC, (payload, ctx) ->

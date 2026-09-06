@@ -14,10 +14,11 @@
  * {@link io.github.madoka520.ae2intelligence.client.gui.ScreenWidgets}、黑名单弹窗
  * {@link io.github.madoka520.ae2intelligence.client.gui.BlacklistPanel}。
  * <p>
- * JEI 协作：{@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeJeiPlugin}
- * 持有 runtime；{@link io.github.madoka520.ae2intelligence.client.gui.JeiRecipeHarvester}
- * 借各模组自己的 JEI 插件收割机器配方喂给服务端；
- * {@link io.github.madoka520.ae2intelligence.client.gui.JeiMethodLookup} 查分类标题/催化剂图标。
+ * EMI 协作：{@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeEmiPlugin}
+ * 注册界面集成（面板避让/拖放）并提供就绪检查；
+ * {@link io.github.madoka520.ae2intelligence.client.gui.EmiRecipeHarvester}
+ * 从 EMI 的 byOutput 烘焙索引收割机器配方喂给服务端（JEI 版需逐条构建布局，已迁移）；
+ * {@link io.github.madoka520.ae2intelligence.client.gui.EmiMethodLookup} 查分类标题/工作台位图标。
  * {@link io.github.madoka520.ae2intelligence.client.gui.UiStyle} 是全部视觉常量的单一权威。
  */
 package io.github.madoka520.ae2intelligence.client.gui;

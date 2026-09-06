@@ -77,6 +77,19 @@ public final class RecipeSource {
         if (hasReal) {
             candidates.removeIf(c -> c.inputs().isEmpty());
         }
+        // 外部配方只补缺口：与原版候选"材料+产物"完全一致的收割条目剔除——
+        // 否则同一条配方会在机器行出现两个入口（真配方 id + 收割合成 id，
+        // 如 AE2 压印器配方被 EMI 收割后与原版索引条目并列）
+        var realKeys = new HashSet<String>();
+        for (Candidate c : candidates) {
+            if (!c.inputs().isEmpty() && !EXTERNAL_NAMESPACE.equals(c.recipeId().getNamespace())) {
+                realKeys.add(dedupeKey(c));
+            }
+        }
+        if (!realKeys.isEmpty()) {
+            candidates.removeIf(c -> EXTERNAL_NAMESPACE.equals(c.recipeId().getNamespace())
+                    && realKeys.contains(dedupeKey(c)));
+        }
         // 不做全局去重：同材料的多机器候选由 doResolve 分组为一个配方节点（机器并列、玩家点选）
         return candidates;
     }
@@ -203,13 +216,16 @@ public final class RecipeSource {
         return score;
     }
 
+    /** 外部（收割）配方合成 id 的命名空间前缀，服务端据此区分原版候选与收割候选 */
+    private static final String EXTERNAL_NAMESPACE = "ae2intelligence";
+
     /** 外部配方的确定性 id（内容哈希，跨会话稳定，供配方选择/编辑引用） */
     public static ResourceLocation externalIdOf(ExternalRecipe ext) {
         var sb = new StringBuilder(ext.outputItemId()).append('x').append(ext.outputCount());
         for (ItemStack input : ext.inputs()) {
             sb.append('+').append(input.getItem().builtInRegistryHolder().key().location());
         }
-        return ResourceLocation.fromNamespaceAndPath("ae2intelligence",
+        return ResourceLocation.fromNamespaceAndPath(EXTERNAL_NAMESPACE,
                 "jei/" + Integer.toHexString(sb.toString().hashCode()));
     }
 
@@ -240,29 +256,17 @@ record Candidate(ResourceLocation recipeId, ItemStack output, List<ItemStack> in
     }
 
     /**
-     * 配方类型 → 显示名 + 图标物品（"配方节点"用）。
-     * <p>
-     * 只为母模组 AE2 提供词条——AE2 自己没有 JEI 插件（配方查看走内置 Guide），
-     * JEI 分类查不到它的机器配方类型，附属必须自己给出显示名和图标；
-     * 附属针对母模组写集成是标准做法（部件、压印器等内部类同样在用）。
-     * 其余一切类型（原版/第三方模组）由客户端从 JEI 分类动态获取本地化标题
-     * 和催化剂图标，这里只留"类型路径"作通用兜底，不逐模组维护。
+     * 配方类型 → 通用兜底标签（"配方节点"用）：取类型 id 的路径部分（如 inscriber、smelting），无图标。
+     * 显示名/图标的正式来源是客户端 EMI 分类查询（EmiMethodLookup）——EMI 原生覆盖 AE2
+     * 全部分类，此前为 AE2 逐类写死的词条（压印器/充电器/水晶转化）已随之删除，零逐模组维护。
      */
     static Method methodInfo(Recipe<?> recipe) {
         // 注意用"配方类型"注册表而非序列化器：工作台的序列器是 crafting_shaped/shapeless，
         // 类型才是 minecraft:crafting；按序列器查会全部落进兜底分支
         var typeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
         String key = typeId == null ? "" : typeId.toString();
-        return switch (key) {
-            case "ae2:inscriber" -> new Method("压印器", "ae2:inscriber");
-            case "ae2:charger" -> new Method("充电器", "ae2:charger");
-            // 转化 = 材料丢进水里长晶体，图标用水桶示意
-            case "ae2:transform" -> new Method("水晶转化", "minecraft:water_bucket");
-            default -> {
-                String path = key.contains(":") ? key.substring(key.indexOf(':') + 1) : key;
-                yield new Method(path.isEmpty() ? "机器" : path, "");
-            }
-        };
+        String path = key.contains(":") ? key.substring(key.indexOf(':') + 1) : key;
+        return new Method(path.isEmpty() ? "机器" : path, "");
     }
 
     /** 转化配方的流体环境（水）也算材料：作为配方节点下的叶子展示 */

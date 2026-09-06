@@ -21,7 +21,8 @@ import java.util.Map;
  * {@code depth;item;branchRecipe;recipeId;truncated;cycle;inputsSummary;blacklisted;amount;processing;patternCovered;patternCollapsed;label;machines}
  * 其中 recipeId 为 "-" 表示空；label 非空 = 配方/方式节点或伪材料（「水」）；
  * machines 为 "配方id@类型uid@兜底图标id" 引用的逗号列表。
- * 头部行：{@code #bl;itemId}（黑名单）、{@code #sel;itemId;recipeId}（生效的配方选择）。
+ * 头部行：{@code #bl;itemId}（黑名单）、
+ * {@code #sel;itemId;recipeId;machine}（生效的配方选择 + 机器选择，machine "-" = 未选）。
  */
 public final class TreeData {
 
@@ -37,20 +38,24 @@ public final class TreeData {
                       String label, List<String> machines) {
     }
 
-    /** 整棵树的解析结果：节点行 + 黑名单清单 + 生效配方选择 */
-    public record Parsed(List<Row> rows, List<String> blacklist, Map<String, String> selections) {
+    /** 整棵树的解析结果：节点行 + 黑名单清单 + 生效配方选择 + 机器选择 */
+    public record Parsed(List<Row> rows, List<String> blacklist, Map<String, String> selections,
+                         Map<String, String> machines) {
     }
 
     /** 服务端编码：黑名单/选择头行 + 根子树的全部行 */
     public static String encode(RecipeTreeResolver.Node root,
-                                Iterable<Item> blacklist, Map<Item, ResourceLocation> selections) {
+                                Iterable<Item> blacklist, Map<Item, ResourceLocation> selections,
+                                Map<String, String> machines) {
         StringBuilder sb = new StringBuilder();
         for (Item item : blacklist) {
             sb.append("#bl;").append(BuiltInRegistries.ITEM.getKey(item)).append('\n');
         }
         for (var entry : selections.entrySet()) {
-            sb.append("#sel;").append(BuiltInRegistries.ITEM.getKey(entry.getKey()))
-                    .append(';').append(entry.getValue()).append('\n');
+            String itemId = BuiltInRegistries.ITEM.getKey(entry.getKey()).toString();
+            sb.append("#sel;").append(itemId)
+                    .append(';').append(entry.getValue())
+                    .append(';').append(machines.getOrDefault(itemId, "-")).append('\n');
         }
         appendRow(sb, root, 0);
         return sb.toString();
@@ -99,6 +104,7 @@ public final class TreeData {
         var rows = new ArrayList<Row>();
         var blacklist = new ArrayList<String>();
         var selections = new LinkedHashMap<String, String>();
+        var machines = new LinkedHashMap<String, String>();
         for (String line : data.split("\n")) {
             if (line.startsWith("#bl;")) {
                 blacklist.add(line.substring(4));
@@ -108,6 +114,9 @@ public final class TreeData {
                 String[] seg = line.substring(5).split(";");
                 if (seg.length >= 2) {
                     selections.put(seg[0], seg[1]);
+                    if (seg.length >= 3 && !seg[2].equals("-")) {
+                        machines.put(seg[0], seg[2]);
+                    }
                 }
                 continue;
             }
@@ -124,7 +133,7 @@ public final class TreeData {
                 AE2Intelligence.LOGGER.warn("树数据行解析失败: {}", line, e);
             }
         }
-        return new Parsed(rows, blacklist, selections);
+        return new Parsed(rows, blacklist, selections, machines);
     }
 
     /** 单个节点行 → Row（列数不足时按旧格式容错取默认值） */

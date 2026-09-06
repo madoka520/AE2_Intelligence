@@ -174,7 +174,9 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             return "";
         }
         var resolved = this.resolveTree(level, new LinkedHashMap<>());
-        return TreeData.encode(resolved.root(), this.blacklist, resolved.selections());
+        // 机器选择（同配方下"用哪台机器"）直接读全局记忆，编码进 #sel 第 4 列
+        var machines = SmartTreeMemory.get(level.getServer()).machinesView();
+        return TreeData.encode(resolved.root(), this.blacklist, resolved.selections(), machines);
     }
 
     /** 当前树（按 viewDepth 可见范围）的最大深度；空树返回 0 */

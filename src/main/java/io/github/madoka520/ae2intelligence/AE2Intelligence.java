@@ -22,7 +22,7 @@ public class AE2Intelligence {
     public static final String MOD_ID = "ae2intelligence";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    /** 模组命名空间的 id 工厂（网络载荷类型、JEI 插件 uid 等统一走这里） */
+    /** 模组命名空间的 id 工厂（网络载荷类型等统一走这里） */
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }

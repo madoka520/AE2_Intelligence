@@ -25,9 +25,10 @@ public class TreeGraphComponent extends BaseComponent {
 
     /**
      * 配方节点里的一台可用机器（同材料组合的多台机器并列显示，点选决定用哪台）。
-     * 图标/名称来自 JEI 催化剂；selected = 玩家已选用（按配方选择记忆）。
+     * 图标/名称来自 EMI 工作台位；selected = 玩家已选用（按机器选择记忆）；
+     * key = 机器选择键（配方槽 = 配方 id，工作台位槽 = 机器物品 id）。
      */
-    public record MachineSlot(ResourceLocation recipeId, ItemStack icon, String name, boolean selected) {
+    public record MachineSlot(ResourceLocation recipeId, String key, ItemStack icon, String name, boolean selected) {
     }
 
     /**
@@ -393,17 +394,18 @@ public class TreeGraphComponent extends BaseComponent {
         }
     }
 
-    /** 水节点：用 JEI 的成分渲染器（标准流体观感，样板里水是流体输入而非水桶物品）；runtime 未就绪退回手绘贴图 */
+    /** 水节点：用 EMI 的堆渲染器（标准流体观感，样板里水是流体输入而非水桶物品）；EMI 未就绪退回手绘贴图 */
     private void drawFluid(OwoUIDrawContext context, int sx, int sy, int size) {
         var fluidStack = new net.neoforged.neoforge.fluids.FluidStack(
                 net.minecraft.world.level.material.Fluids.WATER, UiStyle.WATER_MB);
-        var jeiRenderer = SmartTreeJeiPlugin.fluidRenderer();
-        if (jeiRenderer != null) {
+        if (SmartTreeEmiPlugin.available()) {
             var pose = context.pose();
             pose.pushPose();
             pose.translate(sx + iconPad(), sy + iconPad(), 0);
             pose.scale((float) this.zoom, (float) this.zoom, 1);
-            jeiRenderer.render(context, fluidStack);
+            // EmiStack 16px 基准渲染（EmiIngredient extends EmiRenderable），amount 单位 mB
+            dev.emi.emi.api.stack.EmiStack.of(
+                    net.minecraft.world.level.material.Fluids.WATER, UiStyle.WATER_MB).render(context, 0, 0, 0);
             pose.popPose();
             return;
         }

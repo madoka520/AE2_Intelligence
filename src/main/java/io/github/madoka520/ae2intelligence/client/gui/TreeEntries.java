@@ -12,7 +12,7 @@ import java.util.Map;
 
 /**
  * 行 → 展示条目 的组装（从 SmartTreeScreen 抽出）：
- * 深度栈找父行、点选标记、配方节点的 JEI 标题/图标增强、机器槽构建（含服务端兜底图标）。
+ * 深度栈找父行、点选标记、配方节点的 EMI 标题/图标增强、机器槽构建（含服务端兜底图标）。
  */
 final class TreeEntries {
 
@@ -20,9 +20,10 @@ final class TreeEntries {
     private TreeEntries() {
     }
 
-    /** 树行 → 展示条目：找父行（点选标记）、配方节点做 JEI 标题/图标增强、组装机器槽 */
+    /** 树行 → 展示条目：找父行（点选标记）、配方节点做 EMI 标题/图标增强、组装机器槽 */
     static List<TreeGraphComponent.Entry> build(List<TreeData.Row> rows,
-                                                Map<String, String> recipeSelections) {
+                                                Map<String, String> recipeSelections,
+                                                Map<String, String> machineChoices) {
         var entries = new ArrayList<TreeGraphComponent.Entry>();
         // 深度栈找父行：行按 DFS 序排列，最近一条 depth-1 的行即父行
         var lastAtDepth = new ArrayList<TreeData.Row>();
@@ -42,12 +43,12 @@ final class TreeEntries {
                     && (parent.recipeId() == null || !row.machines().isEmpty())) {
                 pickParent = BuiltInRegistries.ITEM.getKey(parent.stack().getItem()).toString();
             }
-            // 配方节点：优先用 JEI 分类的标题（本地化机器名）+ 催化剂图标；
+            // 配方节点：优先用 EMI 分类的标题（本地化机器名）+ 工作台位图标；
             // 查询失败时沿用服务端随树带来的静态标签
             ItemStack entryStack = row.stack();
             String entryLabel = row.label();
             if (!entryLabel.isEmpty() && row.recipeId() != null) {
-                var display = JeiMethodLookup.byRecipe(row.recipeId(), "");
+                var display = EmiMethodLookup.byRecipe(row.recipeId(), "");
                 if (display != null) {
                     entryLabel = display.title();
                     if (display.icon() != null && !display.icon().isEmpty()) {
@@ -59,25 +60,30 @@ final class TreeEntries {
                     row.truncated(), row.cycle(), row.blacklisted(), row.inputsSummary(), row.amount(),
                     pickParent, recipeSelections.containsKey(itemId), row.processing(),
                     row.patternCovered(), row.patternCollapsed(), entryLabel,
-                    machineSlots(row, pickParent, recipeSelections)));
+                    machineSlots(row, pickParent, recipeSelections, machineChoices)));
             lastAtDepth.add(row);
         }
         return entries;
     }
 
-    /**
-     * 机器槽：同材料组合的全部可用机器。图标/名称优先 JEI 分类（催化剂），
-     * 查不到时用服务端兜底图标 + 图标物品的本地化名（AE2 无 JEI 插件全靠兜底）；选中态按选择记忆
-     */
+    /** 机器槽：同材料组合的全部可用机器。图标/名称优先 EMI 分类（工作台位），
+     * 查不到时用服务端兜底图标 + 图标物品的本地化名；选中态按选择记忆。
+     * 末尾并入该 EMI 分类的其它工作台位（同类别还有哪些机器能跑，见方法尾部） */
     private static List<TreeGraphComponent.MachineSlot> machineSlots(TreeData.Row row, @Nullable String pickParent,
-                                                                     Map<String, String> recipeSelections) {
+                                                                     Map<String, String> recipeSelections,
+                                                                     Map<String, String> machineChoices) {
         var slots = new ArrayList<TreeGraphComponent.MachineSlot>();
         if (row.label().isEmpty() || row.machines().isEmpty()) {
             return slots;
         }
         String selectedRecipe = pickParent != null ? recipeSelections.get(pickParent) : null;
+        // 机器级选择（同配方下"用哪台机器"）；null = 玩家未指定机器，退回配方级高亮
+        String chosenMachine = pickParent != null ? machineChoices.get(pickParent) : null;
         // 唯一机器 = 默认选用（树本就按它展开），不需要玩家手动选择
         boolean onlyMachine = row.machines().size() == 1;
+        // 本行涉及的全部 EMI 类别（同组可能跨类别：熔炼+高炉同材料成组），
+        // 工作台位要按全部类别并查，不能只看首选配方那一个
+        var categoryIds = new java.util.LinkedHashSet<ResourceLocation>();
         for (String ref : row.machines()) {
             // 机器引用格式 "配方id@类型uid@兜底图标id"（见 RecipeTreeResolver.methodNode）
             String[] seg = ref.split("@", 3);
@@ -87,7 +93,11 @@ final class TreeEntries {
             }
             String typeUid = seg.length > 1 ? seg[1] : "";
             String iconId = seg.length > 2 ? seg[2] : "";
-            var display = JeiMethodLookup.byRecipe(machineId, typeUid);
+            var categoryId = EmiMethodLookup.categoryIdOf(machineId, typeUid);
+            if (categoryId != null) {
+                categoryIds.add(categoryId);
+            }
+            var display = EmiMethodLookup.byRecipe(machineId, typeUid);
             ItemStack icon = display != null && display.icon() != null && !display.icon().isEmpty()
                     ? display.icon() : ItemStack.EMPTY;
             String name = display != null ? display.title() : null;
@@ -100,13 +110,50 @@ final class TreeEntries {
             if (name == null) {
                 name = machineId.getPath();
             }
-            slots.add(new TreeGraphComponent.MachineSlot(machineId, icon, name,
-                    onlyMachine || machineId.toString().equals(selectedRecipe)));
+            // 选中规则：唯一机器；或机器选择命中本槽；或未选机器时配方选择命中配方槽（分支选择的反馈）
+            boolean selected = onlyMachine
+                    || machineId.toString().equals(chosenMachine)
+                    || (chosenMachine == null && machineId.toString().equals(selectedRecipe));
+            slots.add(new TreeGraphComponent.MachineSlot(machineId, machineId.toString(), icon, name, selected));
         }
+        appendWorkstations(slots, row, categoryIds, chosenMachine);
         return slots;
     }
 
-    /** 服务端兜底图标物品（JEI 查不到该机器的分类时用）；未注册/缺失返回 EMPTY */
+    /**
+     * 并入本行"全部"类别的工作台位：有些机器不是独立配方条目（如通用机械的通电熔炉
+     * 对原版熔炼配方是运行时包装），配方分组模型看不见它们，但 EMI 把它们登记为
+     * 分类别的工作台位。必须遍历全部类别——同组可跨类别（粗铁→铁锭的熔炼+高炉同材料
+     * 成组，而模组熔炉只登记在熔炼类别下，只查首选配方的类别会在选中高炉配方后
+     * 丢掉全部模组机器）。图标物品已出现的跳过。
+     */
+    private static void appendWorkstations(List<TreeGraphComponent.MachineSlot> slots,
+                                           TreeData.Row row, java.util.Set<ResourceLocation> categoryIds,
+                                           @Nullable String chosenMachine) {
+        if (slots.isEmpty() || row.recipeId() == null || categoryIds.isEmpty()) {
+            return;
+        }
+        var shownItems = new java.util.HashSet<net.minecraft.world.item.Item>();
+        for (var slot : slots) {
+            if (!slot.icon().isEmpty()) {
+                shownItems.add(slot.icon().getItem());
+            }
+        }
+        for (var categoryId : categoryIds) {
+            for (ItemStack workstation : EmiMethodLookup.workstationIcons(categoryId)) {
+                if (workstation.isEmpty() || shownItems.contains(workstation.getItem())) {
+                    continue;
+                }
+                shownItems.add(workstation.getItem());
+                String key = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                        .getKey(workstation.getItem()).toString();
+                slots.add(new TreeGraphComponent.MachineSlot(row.recipeId(), key, workstation,
+                        workstation.getHoverName().getString(), key.equals(chosenMachine)));
+            }
+        }
+    }
+
+    /** 服务端兜底图标物品（EMI 查不到该机器的分类时用）；未注册/缺失返回 EMPTY */
     private static ItemStack fallbackIcon(String iconId) {
         var rl = ResourceLocation.tryParse(iconId);
         if (rl == null) {

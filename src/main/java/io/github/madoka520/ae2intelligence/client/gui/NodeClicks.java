@@ -17,7 +17,7 @@ import javax.annotation.Nullable;
  */
 final class NodeClicks {
 
-    /** 树区拖拽平移进行中（SlotComponent 据此区分树平移与 JEI 拖拽：平移时物品图标照常显示） */
+    /** 树区拖拽平移进行中（SlotComponent 据此区分树平移与 EMI 拖拽：平移时物品图标照常显示） */
     static boolean treePanning = false;
 
     private final SmartTreeScreen screen;
@@ -108,8 +108,11 @@ final class NodeClicks {
         String itemId = BuiltInRegistries.ITEM.getKey(hit.stack().getItem()).toString();
         // 配方节点/水是展示层：不参与截断、拉黑、样板编辑（左键"选用配方"仍可用）
         boolean labelNode = !hit.label().isEmpty();
+        // 双击进样板编辑只对"非标签的处理/截断节点"开放；机器图标、分支节点永远不构成双击
+        boolean editorCapable = !labelNode
+                && ((hit.recipeId() != null && hit.processingRecipe()) || hit.truncated());
         long now = System.currentTimeMillis();
-        if (this.tryOpenPatternEditor(hit, itemId, labelNode, now)) {
+        if (this.tryOpenPatternEditor(hit, itemId, editorCapable, now)) {
             return;
         }
         this.lastNodeClickId = itemId;
@@ -120,7 +123,7 @@ final class NodeClicks {
             // Shift+左键 或 中键：拉黑
             PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.screen.pos, this.screen.side, itemId));
         } else if (button == 0) {
-            this.onNodeLeftClick(hit, itemId, labelNode, now, mouseX, mouseY);
+            this.onNodeLeftClick(hit, itemId, labelNode, editorCapable, now, mouseX, mouseY);
         }
     }
 
@@ -129,9 +132,7 @@ final class NodeClicks {
      * 配方已确定的非合成节点（熔炼/切石等）+ 截断节点（配方 id 未定，由服务端
      * 按产物自行查找处理配方）可进；合成样板由智能树批量生成，不手工编辑。
      */
-    private boolean tryOpenPatternEditor(TreeGraphComponent.Entry hit, String itemId, boolean labelNode, long now) {
-        boolean editorCapable = !labelNode
-                && ((hit.recipeId() != null && hit.processingRecipe()) || hit.truncated());
+    private boolean tryOpenPatternEditor(TreeGraphComponent.Entry hit, String itemId, boolean editorCapable, long now) {
         if (!editorCapable || !itemId.equals(this.lastNodeClickId)
                 || now - this.lastNodeClickTime >= UiStyle.DOUBLE_CLICK_MS) {
             return false;
@@ -156,24 +157,48 @@ final class NodeClicks {
         }
     }
 
-    /** 左键：机器图标点选 / 分支选用 / 解锁，均延迟到双击窗口结束执行 */
+    /**
+     * 左键：机器图标点选 / 分支选用 / 解锁。
+     * 只有"可双击进样板编辑"的节点才需要等双击窗口结束再执行；
+     * 机器图标/分支节点是展示层、永不构成双击，立即执行——否则每次切换机器都白等 400ms。
+     */
     private void onNodeLeftClick(TreeGraphComponent.Entry hit, String itemId, boolean labelNode,
-                                 long now, double mouseX, double mouseY) {
+                                 boolean editorCapable, long now, double mouseX, double mouseY) {
+        Runnable action = this.leftClickAction(hit, itemId, labelNode, mouseX, mouseY);
+        if (action == null) {
+            return;
+        }
+        if (editorCapable) {
+            this.deferNodeClick(now, action);
+        } else {
+            action.run();
+        }
+    }
+
+    /** 解析左键动作：机器图标点选 → 分支选用 → 解锁；无可用动作返回 null */
+    @Nullable
+    private Runnable leftClickAction(TreeGraphComponent.Entry hit, String itemId, boolean labelNode,
+                                     double mouseX, double mouseY) {
         if (labelNode && !hit.machines().isEmpty() && hit.pickParentItemId() != null) {
             var slot = this.screen.graph.hitMachineSlot(mouseX, mouseY);
             if (slot != null) {
-                this.deferNodeClick(now, () -> PacketDistributor.sendToServer(
-                        new SmartTreeNetwork.SelectRecipe(this.screen.pos, this.screen.side,
-                                hit.pickParentItemId(), slot.recipeId().toString())));
+                return () -> PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
+                        this.screen.pos, this.screen.side, hit.pickParentItemId(),
+                        slot.recipeId().toString(), slot.key()));
             }
-        } else if (hit.pickParentItemId() != null && hit.branchRecipe() != null) {
-            this.deferNodeClick(now, () -> PacketDistributor.sendToServer(
-                    new SmartTreeNetwork.SelectRecipe(this.screen.pos, this.screen.side,
-                            hit.pickParentItemId(), hit.branchRecipe().toString())));
-        } else if (hit.selectionLocked()) {
-            this.deferNodeClick(now, () -> PacketDistributor.sendToServer(
-                    new SmartTreeNetwork.SelectRecipe(this.screen.pos, this.screen.side, itemId, "")));
+            return null;   // 点在机器节点上但没点中具体图标：无动作
         }
+        if (hit.pickParentItemId() != null && hit.branchRecipe() != null) {
+            // 分支选用会切换配方 → 机器选择随之清除（服务端按空 machineId 处理）
+            return () -> PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
+                    this.screen.pos, this.screen.side, hit.pickParentItemId(),
+                    hit.branchRecipe().toString(), ""));
+        }
+        if (hit.selectionLocked()) {
+            return () -> PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
+                    this.screen.pos, this.screen.side, itemId, "", ""));
+        }
+        return null;
     }
 
     /** 把单击动作推迟到双击窗口结束后执行（双击发生时会被取消） */

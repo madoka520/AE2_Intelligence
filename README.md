@@ -11,7 +11,7 @@ Applied Energistics 2（应用能源2）的附属模组。目前处于**阶段 1
 ```mermaid
 flowchart LR
     subgraph 服务端
-        RS[RecipeSource<br/>候选溯源<br/>原版索引+JEI外部配方]
+        RS[RecipeSource<br/>候选溯源<br/>原版索引+EMI外部配方]
         R[RecipeTreeResolver<br/>递归展开多配方树]
         TD[TreeData<br/>14列行编码]
         M[(SmartTreeMemory<br/>全局记忆·世界存档)]
@@ -26,8 +26,8 @@ flowchart LR
     subgraph 客户端
         H[SmartTreeScreenHooks<br/>分块组装]
         S[SmartTreeScreen<br/>界面壳·数据回调]
-        JEI[JeiRecipeHarvester<br/>收割未解析配方]
-        TE[TreeEntries<br/>行→条目+JEI增强]
+        EMI[EmiRecipeHarvester<br/>收割未解析配方]
+        TE[TreeEntries<br/>行→条目+EMI增强]
         TL[TreeLayout<br/>两遍法布局]
         TG[TreeGraphComponent<br/>绘制/命中]
         H --> S --> TE --> TL --> TG
@@ -41,7 +41,7 @@ flowchart LR
 一次典型交互的闭环：玩家右键节点 → `NodeClicks` 发 C2S 载荷 →
 `SmartTreeHandlers` 定位部件、应用变更（部件 NBT + 全局记忆）→ 重解析整棵树 →
 `TreeData` 编码分块下发 → 客户端 `onTreeData` 解码重建（携带旧视口，画面不跳）→
-树上出现未解析物品时再触发一轮 JEI 收割（最多 3 轮收敛）。
+树上出现未解析物品时再触发一轮 EMI 收割（最多 3 轮收敛）。
 
 ## 版本规划
 

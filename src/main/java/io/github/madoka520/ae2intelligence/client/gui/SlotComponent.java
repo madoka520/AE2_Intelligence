@@ -14,7 +14,7 @@ import javax.annotation.Nullable;
  * 网格物品曾因走 vanilla 路径呈阶梯状错位），叠加格子底色/状态色描边与 AE2 风格数量角标。
  * <p>
  * 拖拽期间（鼠标左键按住时）物品图标暂时不渲染，
- * 让 JEI ghost ingredient 的悬浮物品可见，不被格子内容遮盖。
+ * 让 EMI 拖放的悬浮物品可见，不被格子内容遮盖。
  */
 public class SlotComponent extends ItemComponent {
 
@@ -51,7 +51,7 @@ public class SlotComponent extends ItemComponent {
         return this;
     }
 
-    /** 画格子：底色 + 状态色描边 →（非 JEI 拖拽期间）居中物品图标 → 右下角数量角标 */
+    /** 画格子：底色 + 状态色描边 →（非 EMI 拖拽期间）居中物品图标 → 右下角数量角标 */
     @Override
     public void draw(OwoUIDrawContext context, int mouseX, int mouseY, float partialTick, float delta) {
         int x = this.x;
@@ -69,11 +69,11 @@ public class SlotComponent extends ItemComponent {
             return;
         }
 
-        // JEI 拖拽期间（左键按住且不是树区平移）不渲染物品图标，让 JEI ghost 可见；
+        // EMI 拖拽期间（左键按住且不是树区平移）不渲染物品图标，让 EMI 悬浮物可见；
         // 树区平移时物品正常显示，不受影响
-        boolean jeiDragging = Minecraft.getInstance().mouseHandler.isLeftPressed()
+        boolean viewerDragging = Minecraft.getInstance().mouseHandler.isLeftPressed()
                 && !NodeClicks.treePanning;
-        if (!jeiDragging) {
+        if (!viewerDragging) {
             // AE2 槽位观感：16px 图标内缩 1px。ItemComponent.draw 会按
             // width/height 等比缩放并把图标画满，这里临时借用字段实现内缩。
             int oldW = this.width;

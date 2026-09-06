@@ -25,6 +25,7 @@ public class SmartTreeMemory extends SavedData {
 
     private static final String DATA_NAME = "ae2intelligence_smart_tree_memory";
     private static final String TAG_SELECTIONS = "selections";
+    private static final String TAG_MACHINES = "machines";
     private static final String TAG_TRUNCATIONS = "truncations";
     private static final String TAG_PATTERN_EXPANDS = "pattern_expands";
     private static final String TAG_ITEM = "item";
@@ -32,6 +33,8 @@ public class SmartTreeMemory extends SavedData {
 
     /** itemId -> recipeId（均为完整字符串） */
     private final Map<String, String> selections = new HashMap<>();
+    /** itemId -> 机器选择 key（配方 id 或机器物品 id；同配方下"用哪台机器"的记忆） */
+    private final Map<String, String> machines = new HashMap<>();
     private final Set<String> truncations = new HashSet<>();
     /** 网络已有样板的物品中，被用户手动展开的（其余折叠为绿色节点） */
     private final Set<String> patternExpands = new HashSet<>();
@@ -55,6 +58,21 @@ public class SmartTreeMemory extends SavedData {
             this.selections.remove(itemId);
         } else if (ResourceLocation.tryParse(recipeId) != null) {
             this.selections.put(itemId, recipeId);
+        }
+        this.setDirty();
+    }
+
+    /** 机器选择的只读视图（编码 #sel 第 4 列用） */
+    public Map<String, String> machinesView() {
+        return Map.copyOf(this.machines);
+    }
+
+    /** 设定/清除机器选择（machineId 为空串 = 清除；换配方时由调用方清除旧机器） */
+    public void setMachine(String itemId, String machineId) {
+        if (machineId == null || machineId.isEmpty()) {
+            this.machines.remove(itemId);
+        } else if (ResourceLocation.tryParse(machineId) != null) {
+            this.machines.put(itemId, machineId);
         }
         this.setDirty();
     }
@@ -134,6 +152,15 @@ public class SmartTreeMemory extends SavedData {
             pe.add(StringTag.valueOf(id));
         }
         tag.put(TAG_PATTERN_EXPANDS, pe);
+
+        ListTag mach = new ListTag();
+        for (var entry : this.machines.entrySet()) {
+            var c = new CompoundTag();
+            c.putString(TAG_ITEM, entry.getKey());
+            c.putString("machine", entry.getValue());
+            mach.add(c);
+        }
+        tag.put(TAG_MACHINES, mach);
         return tag;
     }
 
@@ -161,6 +188,15 @@ public class SmartTreeMemory extends SavedData {
             String id = pe.getString(i);
             if (!id.isEmpty()) {
                 memory.patternExpands.add(id);
+            }
+        }
+        ListTag mach = tag.getList(TAG_MACHINES, Tag.TAG_COMPOUND);
+        for (int i = 0; i < mach.size(); i++) {
+            var c = mach.getCompound(i);
+            String item = c.getString(TAG_ITEM);
+            String machine = c.getString("machine");
+            if (!item.isEmpty() && !machine.isEmpty()) {
+                memory.machines.put(item, machine);
             }
         }
         return memory;
