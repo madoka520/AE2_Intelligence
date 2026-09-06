@@ -3,6 +3,46 @@
 Applied Energistics 2（应用能源2）的附属模组。目前处于**阶段 1：工程骨架**——
 模组可以在装了 AE2 的 1.21.1 NeoForge 环境里加载，并注册了一个占位物品「神经处理器」。
 
+## 架构与数据流
+
+智能合成树是纯客户端屏幕（无容器菜单），与服务端部件的全部交互走网络载荷。
+一个包一段职责，详细说明见各包的 `package-info.java`：
+
+```mermaid
+flowchart LR
+    subgraph 服务端
+        RS[RecipeSource<br/>候选溯源<br/>原版索引+JEI外部配方]
+        R[RecipeTreeResolver<br/>递归展开多配方树]
+        TD[TreeData<br/>14列行编码]
+        M[(SmartTreeMemory<br/>全局记忆·世界存档)]
+        C[(SmartTreeConfig<br/>黑名单/模组屏蔽)]
+        SH[SmartTreeHandlers<br/>C2S处理+重发]
+        RS --> R
+        M --> R
+        C --> R
+        R --> TD
+        SH --> R
+    end
+    subgraph 客户端
+        H[SmartTreeScreenHooks<br/>分块组装]
+        S[SmartTreeScreen<br/>界面壳·数据回调]
+        JEI[JeiRecipeHarvester<br/>收割未解析配方]
+        TE[TreeEntries<br/>行→条目+JEI增强]
+        TL[TreeLayout<br/>两遍法布局]
+        TG[TreeGraphComponent<br/>绘制/命中]
+        H --> S --> TE --> TL --> TG
+        S -.-> JEI
+    end
+    TD -- "S2C 树数据(~30K分块)" --> H
+    S -- "C2S 截断/选配方/黑名单..." --> SH
+    JEI -- "C2S ExternalRecipes" --> SH
+```
+
+一次典型交互的闭环：玩家右键节点 → `NodeClicks` 发 C2S 载荷 →
+`SmartTreeHandlers` 定位部件、应用变更（部件 NBT + 全局记忆）→ 重解析整棵树 →
+`TreeData` 编码分块下发 → 客户端 `onTreeData` 解码重建（携带旧视口，画面不跳）→
+树上出现未解析物品时再触发一轮 JEI 收割（最多 3 轮收敛）。
+
 ## 版本规划
 
 | 目标 | MC 版本 | 加载器 | 状态 |
