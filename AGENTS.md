@@ -14,19 +14,20 @@
 ```
 服务端: RecipeSource(候选溯源:原版索引缓存+查看器外部配方) → RecipeTreeResolver(递归展开)
         → TreeData(16列分号行格式 + #bl/#sel头行) --S2C 分块30K--> 客户端
-客户端: SmartTreeScreenHooks(组装) → SmartTreeScreen(壳) → TreeEntries(行→SmartNodeData
-        +身份键key+NodeKind+查看器增强) → widget/CanvasComponent(画布:视口/拖拽/缩放/点击仲裁)
-        + widget/TreeGraph<T>(通用树:布局/绘制/命中/悬停/行内选项展开动画/双击窗口)
-        —— 呈现经 SmartTreePresenter(Presenter<SmartNodeData>)、事件经 NodeClicks(Listener)注入
-交互:   树组件回调 → NodeClicks(点击语义, 全部用 SmartNodeData.key) --C2S(部件pos定位)-->
-        SmartTreeHandlers(自描述键路由) → 重解析重发
+客户端: gui/SmartTreeScreenHooks(组装) → gui/SmartTreeScreen(壳) → gui/tree/TreeEntries
+        (行→SmartNodeData+身份键key+NodeKind+查看器增强) → widget/CanvasComponent(画布:
+        视口/拖拽/缩放/点击仲裁) + widget/TreeGraph<T>(通用树:布局/绘制/命中/悬停/
+        行内选项展开动画/双击窗口)——呈现经 gui/tree/SmartTreePresenter(Presenter)、
+        事件经 gui/tree/NodeClicks(Listener)注入
+交互:   树组件回调 → gui/tree/NodeClicks(点击语义, 全部用 SmartNodeData.key)
+        --C2S(部件pos定位)--> network/SmartTreeHandlers(自描述键路由) → 重解析重发
 收割:   树到达 → TreeHarvest(未解析判定,查看器无关) → RecipeBrowsers(EMI byOutput索引
         / JEI 全类目扫描+全量缓存) → ExternalRecipes(含 fluidInputs/chemicalInputs) → 服务端合并
 查看器: client/gui/browser/ = RecipeBrowser接口 + RecipeBrowsers分派(EMI>JEI>Noop,
-        holder内部类隔离类加载) + EmiBrowser/JeiBrowser/TreeHarvest；流体/化学品图标
-        渲染也走接口(renderFluid/renderChemical,查看器自家观感,手绘兜底)；
-        屏幕集成不走接口——SmartTreeEmiPlugin/SmartTreeJeiPlugin 各自注册，回调汇到
-        SmartTreeScreen 共用三方法(getGuiBounds/getTargetSlotBounds/setTargetFromBrowser)
+        holder内部类隔离类加载) + EmiBrowser/JeiBrowser/TreeHarvest/MaterialKinds(键空间
+        描述符)；流体/化学品图标渲染走接口(renderFluid/renderChemical,查看器自家观感,
+        手绘兜底)；屏幕集成在 gui/integration/(SmartTreeEmiPlugin/SmartTreeJeiPlugin/
+        Ae2JeiBridgePlugin)，回调汇到 SmartTreeScreen 共用三方法
 联动:   compat/AmCompatibility = Applied Mekanistics optional 桥(holder 隔离,
         化学品id+数量 → MekanismKey 的 GenericStack 直接进样板输入格)
 ```
@@ -41,12 +42,12 @@
 6. 服务器配方索引全局缓存（按 RecipeManager/RegistryAccess 引用失效，数据包重载自动重建）。
 7. **查看器二选一分派（client/gui/browser）**：EMI > JEI > Noop；`RecipeBrowsers` 的 holder 内部类隔离类加载（缺谁不加载谁的类，防 NoClassDefFoundError）。收割编排 `TreeHarvest` 与查看器无关、两实现**共享一份判定**（备份分支旧版有"物品行无摘要误判"缺陷，勿复活）。JEI 侧无 byOutput 索引 → 首次收割全类目扫描建"产出→配方"全量缓存，由 `RecipesUpdatedEvent` 失效（进世界//reload 重建；JEI reload 不换 runtime 实例，按实例失效不够）。外部配方 id 前缀 `jei/` 是历史命名，EMI 实现也在用，**勿改协议**。
 8. **转化配方的流体环境 = AE2 一等流体材料（禁止水桶化）**：AEKey 空间里物品与流体平级，处理样板原生支持流体输入（GenericStack(AEFluidKey.of(fluid), 1000mB)，AE2 样板终端能直接显示/编码）。树协议第 15 列 `fluid` 标记该叶子（stack=空、label=流体id 仅作展示层门控），客户端按真实流体贴图+tint 渲染、tooltip 显示流体名；双击配方节点编码样板时 `PartPatternEditor` 追加流体输入槽。**水就是水流体，与水桶无关——任何"转桶形态/展开桶获取链"的方案都被用户明确否决过，勿再做**。收割的机器配方同样收流体输入（ExternalDef.fluidInputs "流体id 毫桶数"）→ 流体叶子 + 样板输入（如 Mek PRC 的 10mB 水）。
-9. **机器配方的材料三分 + MaterialSpec 统一**：非物品材料一律用材料键 `MaterialSpec("键空间:id 数量")` 贯穿全链路（树协议第15列 material/渲染/tooltip/截断/样板编码/收割），键空间目前 fluid/chem。**新增材料类型的契约（三步，事件/协议/handler/记忆零改动）**：1) `MaterialSpec.KINDS` 登记键空间 + `toGenericStack()` 加编码分支（怎么进样板）；2) 客户端 `MaterialKinds` 注册一个描述符（标题/图标绘制/tooltip 附加行/harvestUpstream）；3) 若有生产配方源：收割侧实现 `RecipeBrowser.harvestChemicals` 对应逻辑发 `ChemicalRecipes`（载荷带 kind 列）。流体 → AEFluidKey；化学品需装 **Applied Mekanistics**（modid **`appmek`**，不是包名 mekae2）——它是 AE2 第三键空间（`MekanismKey extends AEKey`），`compat/AmCompatibility`（holder 隔离降级）构造 GenericStack。ATM10 气体进样板靠 AM，与查看器无关。
+9. **机器配方的材料三分 + MaterialSpec 统一**：非物品材料一律用材料键 `MaterialSpec("键空间:id 数量")` 贯穿全链路（树协议第15列 material/渲染/tooltip/截断/样板编码/收割），键空间目前 fluid/chem。**新增材料类型的契约（三步，事件/协议/handler/记忆零改动）**：1) `MaterialSpec.KINDS` 登记键空间 + `toGenericStack()` 加编码分支（怎么进样板）；2) 客户端 `gui/browser/MaterialKinds` 注册一个描述符（标题/图标绘制/tooltip 附加行/harvestUpstream）；3) 若有生产配方源：收割侧实现 `RecipeBrowser.harvestChemicals` 对应逻辑发 `ChemicalRecipes`（载荷带 kind 列）。流体 → AEFluidKey；化学品需装 **Applied Mekanistics**（modid **`appmek`**，不是包名 mekae2）——它是 AE2 第三键空间（`MekanismKey extends AEKey`），`compat/AmCompatibility`（holder 隔离降级）构造 GenericStack。ATM10 气体进样板靠 AM，与查看器无关。
 12. **画布/树 = 通用组件（client/gui/widget），与业务无关**：`CanvasComponent`（视口状态+拖拽输入机+滚轮缩放+点击仲裁，平移零钳制）+ `TreeGraph<T>`（深度序列→父子树→保留带布局→绘制/命中/悬停/行内选项展开动画/双击窗口）。业务注入两接口：`Presenter<T>`（图标/文字/颜色/角标/选项/tooltip/paint 自绘/nodeId/doubleClickCapable）+ `Listener<T>`（左/右/中/双击四手势回调，机器图标点选并入左键 option 参数）。widget 包**零 ae2intelligence 业务 import**（只有 MC/owo），业务适配在 `SmartNodeData`（视图模型+身份键 key+NodeKind）/`SmartTreePresenter`/`NodeClicks`。改组件时不得反向 import 业务；改业务呈现只动 Presenter/Listener。
 13. **身份键 + 手势资格 + 合成 id 三个单一权威（防散改漂移）**：`SmartNodeData.key`（TreeEntries 组装时一次算好：物品=物品 id、材料=`spec.truncationKey()`）——截断/选择/解锁/拉黑/双击身份全部消费它，**禁止再在事件代码里重推**；`NodeGestures`（blacklistable/doubleClickCapable/branchSelectable）——点击行为与 tooltip 提示必须共用（历史上 tooltip 双击提示条件与实际资格漂移过）；`ChemRecipeIds`（`ae2intelligence:chem/<hash>` 方案，解析器构建/编辑器反查/客户端嗅探三处共用）。**双击身份 nodeId 对化学品配方机器行 = key+"#"+recipeId**（机器行图标物品相同，不拼配方 id 会误判同节点）。
 14. **材料键 = 自描述前缀形态（协议 v7）**：`MaterialSpec.truncationKey()` 返回 `"键空间:id"`（如 `chem:mekanism:hydrogen`，≥2 冒号）；物品 id 恒单冒号——服务端凭形态路由物品/材料通道（`MaterialSpec.isMaterialKey`，`ToggleTruncation` 已去 boolean、`handleSelectRecipe`/`applyMemory` 不再注册表嗅探），材料 id 撞物品 id 不会误路由。旧存档未加前缀的化学品截断/选择键按"既非材料键也非注册物品"**一次性作废**（有意为之）。材料配方暂存 = `part.materialRecipes`（键空间→材料键两级分组），`materialNode` 按 `spec.kind()` 查表上溯。
-10. **SmartTreeScreen 必须是容器屏**（`BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu>` + 空菜单）：EMI 1.1.24 NeoForge 的侧边栏初始化/渲染/输入全部硬编码只认 `AbstractContainerScreen`（ScreenMixin/ContainerScreenEvent/MouseMixin 都有 instanceof 检查，bounds provider 注册了也白搭——非容器屏 addWidgets 根本不会被调）。副作用注意：基类内部类 `SlotComponent` 会遮蔽同包的 ours，屏幕类内引用必须全限定。
-11. **化学品链上溯 + 材料选择同构**（用户验收"Mek 配方完美兼容"）：材料叶子不是终端——`TreeHarvest` 发现未展开的材料叶子（`MaterialKinds.of(kind).harvestUpstream()` 门控）→ `RecipeBrowser.harvestChemicals`（EMI 经索引反查 EmiStack + getRecipesByOutput；**JEI 暂为空实现**）→ C2S `ChemicalRecipes`（载荷带 kind 列）→ `part.materialRecipes`（键空间→材料键两级分组）暂存 → 解析器 `materialNode` 按 `spec.kind()` 查表展开为 材料节点+机器行+材料（物品走 doResolve 正常递归、材料递归带 visitingMaterials 环守卫）。铀链实例：铀晶体→结晶器→纯净浆液→洗矿机(水+脏浆液)→溶解室→铀矿石。材料节点/机器行与物品**同构**：右键截断（同一记忆集合）、左键选择收拢（`materialSelections`，#sel 同格式下发）、selectionLocked 点击解锁、单配方/已选节点带 recipeId 可双击编辑（输出=化学品 GenericStack 经 `toGenericStack`，需 AM；配方行 id `ae2intelligence:chem/<hash>`）。
+10. **SmartTreeScreen 必须是容器屏**（`BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu>` + 空菜单）：EMI 1.1.24 NeoForge 的侧边栏初始化/渲染/输入全部硬编码只认 `AbstractContainerScreen`（ScreenMixin/ContainerScreenEvent/MouseMixin 都有 instanceof 检查，bounds provider 注册了也白搭——非容器屏 addWidgets 根本不会被调）。（历史坑：基类内部类 `SlotComponent` 曾遮蔽同包的 ours 逼出全限定引用——已改名为 `ItemSlot` 根治。）
+11. **化学品链上溯 + 材料选择同构**（用户验收"Mek 配方完美兼容"）：材料叶子不是终端——`TreeHarvest` 发现未展开的材料叶子（`MaterialKinds.of(kind).harvestUpstream()` 门控）→ `RecipeBrowser.harvestChemicals`（EMI 经索引反查 EmiStack + getRecipesByOutput；**JEI 暂为空实现**）→ C2S `ChemicalRecipes`（载荷带 kind 列，定义记录 = crafting/`MaterialRecipeDef`）→ `part.materialRecipes`（键空间→材料键两级分组）暂存 → 解析器 `materialNode` 按 `spec.kind()` 查表展开为 材料节点+机器行+材料（物品走 doResolve 正常递归、材料递归带 visitingMaterials 环守卫）。铀链实例：铀晶体→结晶器→纯净浆液→洗矿机(水+脏浆液)→溶解室→铀矿石。材料节点/机器行与物品**同构**：右键截断（同一记忆集合）、左键选择收拢（`materialSelections`，#sel 同格式下发）、selectionLocked 点击解锁、单配方/已选节点带 recipeId 可双击编辑（输出=化学品 GenericStack 经 `toGenericStack`，需 AM；配方行 id `ae2intelligence:chem/<hash>`）。
 
 ## 已知坑（查过/踩过）
 

@@ -1,5 +1,6 @@
-package io.github.madoka520.ae2intelligence.client.gui;
+package io.github.madoka520.ae2intelligence.client.gui.tree;
 
+import io.github.madoka520.ae2intelligence.client.gui.UiStyle;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
 
 /**

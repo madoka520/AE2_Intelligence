@@ -1,10 +1,11 @@
-package io.github.madoka520.ae2intelligence.client.gui;
+package io.github.madoka520.ae2intelligence.client.gui.integration;
 
 import dev.emi.emi.api.EmiEntrypoint;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.widget.Bounds;
+import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
 import io.github.madoka520.ae2intelligence.client.gui.browser.EmiBrowser;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;

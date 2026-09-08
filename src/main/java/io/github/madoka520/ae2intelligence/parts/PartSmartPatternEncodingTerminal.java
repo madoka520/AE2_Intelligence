@@ -4,6 +4,7 @@ import appeng.api.networking.IGridNode;
 import appeng.api.stacks.AEItemKey;
 import appeng.parts.encoding.PatternEncodingTerminalPart;
 import io.github.madoka520.ae2intelligence.SmartTreeConfig;
+import io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
@@ -47,22 +48,22 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     private static final String TAG_RECIPE_SELECTIONS = "smart_recipe_selections";
     private static final String TAG_BANNED_MODS = "smart_banned_mods"; // 兼容旧存档，读入后并入配置
 
-    Item target = null;
-    final Set<Item> truncations = new HashSet<>();
-    final Set<Item> blacklist = new HashSet<>();
+    public Item target = null;
+    public final Set<Item> truncations = new HashSet<>();
+    public final Set<Item> blacklist = new HashSet<>();
     private final Set<String> bannedMods = new HashSet<>();
     /** 多配方物品的手动配方选择（物品 → 配方 id），序列化为 #sel 行 */
-    final LinkedHashMap<Item, ResourceLocation> recipeSelections = new LinkedHashMap<>();
+    public final LinkedHashMap<Item, ResourceLocation> recipeSelections = new LinkedHashMap<>();
     /**
      * 外部配方（客户端经 JEI 收割的任意模组机器配方），按产出物品分组。
      * 会话级暂存不落盘：客户端每次打开/换目标时重新收割，JEI 缺席则自动退回原版数据。
      */
-    final Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes = new LinkedHashMap<>();
+    public final Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes = new LinkedHashMap<>();
     /**
      * 材料配方（客户端收割的"产出材料"的机器配方，如 溶解室：矿石→脏浆液、洗矿机），按
      * 键空间 → 材料键两级分组。会话级暂存不落盘：树上材料叶子据此上溯展开成完整材料链。
      */
-    final Map<String, Map<String, List<SmartTreeNetwork.ChemicalRecipeDef>>> materialRecipes = new LinkedHashMap<>();
+    public final Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes = new LinkedHashMap<>();
     /** AE2 部件框架要求的构造（PartItem 经反射/工厂创建部件实例时调用） */
     public PartSmartPatternEncodingTerminal(appeng.api.parts.IPartItem<?> partItem) {
         super(partItem);

@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.client.gui;
+package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
 import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
@@ -17,14 +17,14 @@ import java.util.Map;
  * 深度栈找父行、点选标记、配方节点的查看器标题/图标增强、机器槽构建（含服务端兜底图标）、
  * 节点种类判定（{@link NodeKind}）。产出通用树组件的种子序列（深度 + 业务数据）。
  */
-final class TreeEntries {
+public final class TreeEntries {
 
     /** 工具类只放静态成员，禁止实例化 */
     private TreeEntries() {
     }
 
     /** 树行 → 展示条目：身份键推导、父行点选标记、配方节点查看器标题/图标增强、机器槽与节点种类组装 */
-    static List<TreeGraph.Seed<SmartNodeData>> build(List<TreeData.Row> rows,
+    public static List<TreeGraph.Seed<SmartNodeData>> build(List<TreeData.Row> rows,
                                                      Map<String, String> recipeSelections,
                                                      Map<String, String> machineChoices) {
         var entries = new ArrayList<TreeGraph.Seed<SmartNodeData>>();

@@ -2,6 +2,7 @@ package io.github.madoka520.ae2intelligence.parts;
 
 import appeng.api.stacks.GenericStack;
 import appeng.parts.encoding.EncodingMode;
+import io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.RecipeSource;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -269,7 +270,7 @@ final class PartPatternEditor {
 
     /** 按材料配方的确定性合成 id（ae2intelligence:chem/<hash>，单一权威 ChemRecipeIds）
      *  在按键空间分组暂存的配方表里反查定义 */
-    private static io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef findChemicalRecipe(
+    private static MaterialRecipeDef findChemicalRecipe(
             PartSmartPatternEncodingTerminal part, String recipeId) {
         for (var byKey : part.materialRecipes.values()) {
             for (var defs : byKey.values()) {

@@ -18,7 +18,7 @@ import java.util.function.BooleanSupplier;
  * 拖拽期间（鼠标左键按住时）物品图标暂时不渲染，
  * 让 EMI 拖放的悬浮物品可见，不被格子内容遮盖。
  */
-public class SlotComponent extends ItemComponent {
+public class ItemSlot extends ItemComponent {
 
     public static final int SIZE = 18;
 
@@ -30,7 +30,7 @@ public class SlotComponent extends ItemComponent {
     private BooleanSupplier treePanning;
 
     /** 建格子：固定 18px、悬停显示物品 tooltip、左键触发回调 */
-    public SlotComponent(@Nullable ItemStack stack, int frameColor) {
+    public ItemSlot(@Nullable ItemStack stack, int frameColor) {
         super(stack == null ? ItemStack.EMPTY : stack);
         this.frameColor = frameColor;
         this.sizing(Sizing.fixed(SIZE), Sizing.fixed(SIZE));
@@ -45,19 +45,19 @@ public class SlotComponent extends ItemComponent {
     }
 
     /** 设置状态色描边（流式设值） */
-    public SlotComponent frameColor(int frameColor) {
+    public ItemSlot frameColor(int frameColor) {
         this.frameColor = frameColor;
         return this;
     }
 
     /** 设置左键回调（流式设值） */
-    public SlotComponent onLeftClick(Runnable action) {
+    public ItemSlot onLeftClick(Runnable action) {
         this.onLeftClick = action;
         return this;
     }
 
     /** 设置"树画布拖拽中"判定（流式设值；屏幕注入画布的 isDragging） */
-    public SlotComponent treePanning(BooleanSupplier state) {
+    public ItemSlot treePanning(BooleanSupplier state) {
         this.treePanning = state;
         return this;
     }

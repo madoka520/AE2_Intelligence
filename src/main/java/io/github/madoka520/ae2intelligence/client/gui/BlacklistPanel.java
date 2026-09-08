@@ -25,7 +25,7 @@ import javax.annotation.Nullable;
  * 居中内容；点条目移除、点外部关闭、ESC 由屏幕层拦截关闭。
  * open/close 显式维护 {@link #open} 标记——屏幕的输入守卫依赖它与实际状态严格同步。
  */
-final class BlacklistPanel {
+public final class BlacklistPanel {
 
     private final SmartTreeScreen screen;
     @Nullable
@@ -40,7 +40,7 @@ final class BlacklistPanel {
     }
 
     /** 弹窗是否处于打开状态（屏幕层输入让位的守卫依据） */
-    boolean isOpen() {
+    public boolean isOpen() {
         return this.open;
     }
 
@@ -141,7 +141,7 @@ final class BlacklistPanel {
             }
             var row = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(20));
             row.verticalAlignment(VerticalAlignment.CENTER);
-            row.child(new SlotComponent(stack, UiStyle.RAW));
+            row.child(new ItemSlot(stack, UiStyle.RAW));
             var label = Components.label(Component.literal(name));
             label.margins(Insets.left(4));
             row.child(label);

@@ -1,7 +1,8 @@
 package io.github.madoka520.ae2intelligence.client.gui.browser;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-import io.github.madoka520.ae2intelligence.client.gui.SmartTreeJeiPlugin;
+import io.github.madoka520.ae2intelligence.client.gui.integration.SmartTreeJeiPlugin;
+import io.github.madoka520.ae2intelligence.crafting.ExternalRecipeDef;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotView;
@@ -107,17 +108,17 @@ public class JeiBrowser implements RecipeBrowser {
     @Nullable
     private IJeiRuntime harvestCacheSource;
     /** 产出物品 → 外部配方列表（首次收割惰性构建；只在客户端主线程访问，无需并发容器） */
-    private final Map<Item, List<SmartTreeNetwork.ExternalDef>> harvestCache = new HashMap<>();
+    private final Map<Item, List<ExternalRecipeDef>> harvestCache = new HashMap<>();
 
     /** 查表产出指定物品集合的全部配方（缓存未构建时先触发全量扫描，见类注释） */
     @Override
-    public List<SmartTreeNetwork.ExternalDef> harvest(Set<Item> targets) {
+    public List<ExternalRecipeDef> harvest(Set<Item> targets) {
         IJeiRuntime runtime = SmartTreeJeiPlugin.runtime();
         if (runtime == null || targets.isEmpty()) {
             return List.of();
         }
         ensureHarvestCache(runtime);
-        List<SmartTreeNetwork.ExternalDef> result = new ArrayList<>();
+        List<ExternalRecipeDef> result = new ArrayList<>();
         for (Item target : targets) {
             result.addAll(harvestCache.getOrDefault(target, List.of()));
         }
@@ -129,7 +130,7 @@ public class JeiBrowser implements RecipeBrowser {
         if (harvestCacheSource == runtime) {
             return;
         }
-        var fresh = new HashMap<Item, List<SmartTreeNetwork.ExternalDef>>();
+        var fresh = new HashMap<Item, List<ExternalRecipeDef>>();
         IRecipeManager recipeManager = runtime.getRecipeManager();
         // 布局构建需要焦点组参数，收割本身不聚焦 → 传空焦点
         IFocusGroup emptyFocus = runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup();
@@ -158,7 +159,7 @@ public class JeiBrowser implements RecipeBrowser {
 
     /** 收割单个 JEI 分类：跳过 minecraft 命名空间（服务端原版层已精确覆盖），逐配方建布局提取槽位 */
     private <R> void harvestCategory(IRecipeManager recipeManager, IRecipeCategory<R> category,
-                                     IFocusGroup focus, Map<Item, List<SmartTreeNetwork.ExternalDef>> out) {
+                                     IFocusGroup focus, Map<Item, List<ExternalRecipeDef>> out) {
         var type = category.getRecipeType();
         if ("minecraft".equals(type.getUid().getNamespace())) {
             return;
@@ -174,7 +175,7 @@ public class JeiBrowser implements RecipeBrowser {
      * 流体输入槽按 AE2 一等材料收集（"流体id 毫桶数"）；输出取数量最多的槽（多产物配方以主产物计）。
      */
     private void harvestRecipe(IRecipeLayoutDrawable<?> layout, String categoryUid,
-                               Map<Item, List<SmartTreeNetwork.ExternalDef>> out) {
+                               Map<Item, List<ExternalRecipeDef>> out) {
         List<IRecipeSlotView> slots = layout.getRecipeSlotsView().getSlotViews();
         List<ItemStack> inputs = new ArrayList<>();
         List<String> fluidInputs = new ArrayList<>();
@@ -237,7 +238,7 @@ public class JeiBrowser implements RecipeBrowser {
         if (output == null || (inputs.isEmpty() && fluidInputs.isEmpty() && chemicalInputs.isEmpty())) {
             return;
         }
-        out.computeIfAbsent(output.getItem(), item -> new ArrayList<>()).add(new SmartTreeNetwork.ExternalDef(
+        out.computeIfAbsent(output.getItem(), item -> new ArrayList<>()).add(new ExternalRecipeDef(
                 output.getItem().builtInRegistryHolder().key().location().toString(),
                 Math.max(1, output.getCount()), inputs, categoryUid, fluidInputs, chemicalInputs));
     }

@@ -1,5 +1,6 @@
-package io.github.madoka520.ae2intelligence.network;
+package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import net.neoforged.fml.loading.FMLEnvironment;
 
 /**
@@ -17,7 +18,7 @@ public final class SmartTreeScreenHooks {
         if (!FMLEnvironment.dist.isClient()) {
             return;
         }
-        io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen.ifOpen(screen -> screen.onStorageItems(payload));
+        SmartTreeScreen.ifOpen(screen -> screen.onStorageItems(payload));
     }
 
     // ---------- 树数据分块组装（超长树单包会超 32767 字符上限炸连接） ----------
@@ -57,6 +58,6 @@ public final class SmartTreeScreenHooks {
             treePartsReceived = 0;
         }
         String fullData = data;
-        io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen.ifOpen(screen -> screen.onTreeData(fullData));
+        SmartTreeScreen.ifOpen(screen -> screen.onTreeData(fullData));
     }
 }

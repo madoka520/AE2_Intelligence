@@ -1,6 +1,7 @@
-package io.github.madoka520.ae2intelligence.client.gui;
+package io.github.madoka520.ae2intelligence.client.gui.integration;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;

@@ -6,9 +6,7 @@
  * 状态持久化在部件 NBT（目标/截断/黑名单/配方选择/可见深度，旧格式自动迁移），
  * 解析时与全局记忆/配置合并出"生效状态"。
  * <p>
- * {@link io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers} 是全部 C2S 载荷的
- * 服务端入口（统一骨架：定位部件 → 应用变更 → 重发整棵树）；
  * {@link io.github.madoka520.ae2intelligence.parts.PartPatternEditor} 负责双击节点打开
- * 处理样板编辑时的预填与兜底。
+ * 处理样板编辑时的预填与兜底；C2S 载荷的服务端入口在 network 包的 SmartTreeHandlers。
  */
 package io.github.madoka520.ae2intelligence.parts;

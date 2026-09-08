@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.browser;
 
-import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
+import io.github.madoka520.ae2intelligence.crafting.ExternalRecipeDef;
+import io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -18,7 +19,7 @@ import java.util.Set;
  * （{@code SmartTreeEmiPlugin} / {@code SmartTreeJeiPlugin}），回调都汇到
  * {@code SmartTreeScreen} 的同三个方法（只含 MC 类型，无查看器类型）。
  * <p>
- * 返回的 {@link SmartTreeNetwork.ExternalDef} 与分类 uid（typeUid）是客户端-服务端
+ * 返回的 {@link ExternalRecipeDef} 与分类 uid（typeUid）是客户端-服务端
  * 协议契约：服务端只把 category 当不透明字符串原样传回，由客户端实现负责解释。
  */
 public interface RecipeBrowser {
@@ -34,7 +35,7 @@ public interface RecipeBrowser {
      * 收集查看器中产出指定物品集合的全部机器配方（外部配方）。
      * 跳过 minecraft 命名空间（服务端原版索引已精确覆盖，避免重复与失真）。
      */
-    List<SmartTreeNetwork.ExternalDef> harvest(Set<Item> targets);
+    List<ExternalRecipeDef> harvest(Set<Item> targets);
 
     /** 按配方查分类显示信息：先经配方 id 反查分类，失败用 typeUid（外部配方自带的分类 uid）直查；未就绪/查不到返回 null */
     @Nullable
@@ -76,7 +77,7 @@ public interface RecipeBrowser {
      * 收集查看器中"产出指定化学品"的机器配方（化学品链上溯：溶解室 矿石→脏浆液、
      * 洗矿机 脏浆液+水→纯净浆液…）。跳过 minecraft 命名空间；JEI 侧暂未实现（返回空）。
      */
-    default List<SmartTreeNetwork.ChemicalRecipeDef> harvestChemicals(Set<String> chemicalKeys) {
+    default List<MaterialRecipeDef> harvestChemicals(Set<String> chemicalKeys) {
         return List.of();
     }
 

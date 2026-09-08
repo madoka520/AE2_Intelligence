@@ -27,13 +27,13 @@ final class InventorySections {
     /** 存储网格：按搜索框内容过滤 storageItems 后铺 9 列网格 */
     static void rebuildStorageGrid(@Nullable FlowLayout storageFlow, List<ItemStack> storageItems,
                                    String filterText,
-                                   BiFunction<ItemStack, String, SlotComponent> slotFactory) {
+                                   BiFunction<ItemStack, String, ItemSlot> slotFactory) {
         if (storageFlow == null) {
             return;
         }
         storageFlow.clearChildren();
         String filter = filterText.trim().toLowerCase();
-        var slots = new java.util.ArrayList<SlotComponent>();
+        var slots = new java.util.ArrayList<ItemSlot>();
         for (ItemStack stack : storageItems) {
             if (!filter.isEmpty() && !stack.getHoverName().getString().toLowerCase().contains(filter)) {
                 continue;
@@ -55,7 +55,7 @@ final class InventorySections {
 
     /** 玩家背包网格：36 格铺 9 列 × 4 行 */
     static void rebuildPlayerInventory(@Nullable FlowLayout playerInvFlow,
-                                       BiFunction<ItemStack, String, SlotComponent> slotFactory) {
+                                       BiFunction<ItemStack, String, ItemSlot> slotFactory) {
         var player = Minecraft.getInstance().player;
         if (player == null || playerInvFlow == null) {
             return;

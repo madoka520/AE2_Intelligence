@@ -1,6 +1,10 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.client.gui.browser.TreeHarvest;
+import io.github.madoka520.ae2intelligence.client.gui.tree.NodeClicks;
+import io.github.madoka520.ae2intelligence.client.gui.tree.SmartNodeData;
+import io.github.madoka520.ae2intelligence.client.gui.tree.SmartTreePresenter;
+import io.github.madoka520.ae2intelligence.client.gui.tree.TreeEntries;
 import io.github.madoka520.ae2intelligence.client.gui.widget.CanvasComponent;
 import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
@@ -60,8 +64,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 面板内容宽（屏幕宽的 55%，下限 240），build 时计算 */
     private int contentW = 280;
 
-    final BlockPos pos;
-    final Direction side;
+    public final BlockPos pos;
+    public final Direction side;
 
     /** 服务端推来的树行数据（onTreeData 整体替换） */
     private final List<TreeData.Row> rows = new ArrayList<>();
@@ -78,26 +82,26 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     @Nullable
     FlowLayout playerInvFlow;
     @Nullable
-    io.github.madoka520.ae2intelligence.client.gui.SlotComponent targetItem;
+    ItemSlot targetItem;
     /** 空白样板格（阶段 C 批量编码的样板来源，不限数量） */
-    io.github.madoka520.ae2intelligence.client.gui.SlotComponent blankPatternSlot;
+    ItemSlot blankPatternSlot;
     /** 依次截断按钮的标签与热区（左键截断/右键展开，服务端为权威） */
     @Nullable
     io.wispforest.owo.ui.component.LabelComponent collapseLabel;
     @Nullable
-    io.wispforest.owo.ui.core.Component collapseBtnRef;
+    public io.wispforest.owo.ui.core.Component collapseBtnRef;
 
     /** 服务端推来的部件黑名单（onTreeData 整体替换；BlacklistPanel 读取渲染条目） */
     final List<String> blacklistItems = new ArrayList<>();
     /** 黑名单弹窗控制器（UI 构建/开关/条目重建，见 BlacklistPanel） */
-    final BlacklistPanel blacklistPanel = new BlacklistPanel(this);
+    public final BlacklistPanel blacklistPanel = new BlacklistPanel(this);
     /** 当前生效的配方选择（服务端 #sel 行：物品 id → 配方 id），锁定节点可左键恢复全展开 */
     final Map<String, String> recipeSelections = new LinkedHashMap<>();
     /** 当前生效的机器选择（#sel 第 4 列：物品 id → 机器键），同配方下"用哪台机器" */
     final Map<String, String> machineChoices = new LinkedHashMap<>();
     /** 树画布（行数据到达后由 rebuildTree 重建；视口状态/拖拽/缩放归它） */
     @Nullable
-    CanvasComponent canvas;
+    public CanvasComponent canvas;
     /** 画布上的通用树组件（呈现/事件经 SmartTreePresenter/NodeClicks 注入） */
     @Nullable
     TreeGraph<SmartNodeData> tree;
@@ -299,10 +303,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     }
 
     /** 造一个物品格子；itemId 非空时左键 = 把该物品设为合成树目标 */
-    io.github.madoka520.ae2intelligence.client.gui.SlotComponent slotItem(ItemStack stack, @Nullable String itemId) {
-        // 注：基类 BaseOwoHandledScreen 有同名内部类 SlotComponent（菜单槽包装），
-        // 会遮蔽同包的本模组 SlotComponent——凡在屏幕类里引用一律全限定
-        var comp = new io.github.madoka520.ae2intelligence.client.gui.SlotComponent(stack, UiStyle.RAW);
+    ItemSlot slotItem(ItemStack stack, @Nullable String itemId) {
+        var comp = new ItemSlot(stack, UiStyle.RAW);
         // 树画布拖拽中格子物品照常显示（与查看器拖放区分，见 SlotComponent.draw）
         comp.treePanning(() -> this.canvas != null && this.canvas.isDragging());
         if (itemId != null) {

@@ -1,5 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui.browser;
 
+import io.github.madoka520.ae2intelligence.crafting.ExternalRecipeDef;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -20,7 +21,7 @@ public class NoopBrowser implements RecipeBrowser {
     }
 
     @Override
-    public List<io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ExternalDef> harvest(Set<Item> targets) {
+    public List<ExternalRecipeDef> harvest(Set<Item> targets) {
         return List.of();
     }
 

@@ -57,7 +57,7 @@ public final class TreeHarvest {
                 // 是否有可上溯的配方源由键空间描述符声明（化学品 true，流体暂无）
                 if (!row.material().isEmpty()) {
                     var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(row.material());
-                    if (spec != null && io.github.madoka520.ae2intelligence.client.gui.MaterialKinds
+                    if (spec != null && MaterialKinds
                             .of(spec.kind()).harvestUpstream()) {
                         var next = i + 1 < rows.size() ? rows.get(i + 1) : null;
                         boolean hasMethodChild = next != null && next.depth() == row.depth() + 1

@@ -1,6 +1,5 @@
-package io.github.madoka520.ae2intelligence.client.gui;
+package io.github.madoka520.ae2intelligence.client.gui.browser;
 
-import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
 import io.github.madoka520.ae2intelligence.crafting.MaterialSpec;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import net.minecraft.ChatFormatting;

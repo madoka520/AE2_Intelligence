@@ -1,5 +1,6 @@
-package io.github.madoka520.ae2intelligence.client.gui;
+package io.github.madoka520.ae2intelligence.client.gui.tree;
 
+import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
 import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
@@ -18,11 +19,11 @@ import javax.annotation.Nullable;
  * overlay、"收起/展开"按钮悬浮在树视口内同样让位给按钮自身。
  * 拖拽平移/双击窗口/挂起单击等通用输入机制在树组件内部，不在这里。
  */
-final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
+public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
 
     private final SmartTreeScreen screen;
 
-    NodeClicks(SmartTreeScreen screen) {
+    public NodeClicks(SmartTreeScreen screen) {
         this.screen = screen;
     }
 
@@ -32,26 +33,26 @@ final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
      * 树视口内的点击路由；返回 true = 已消费（屏幕不再走 owo 派发）。
      * 弹窗/收按钮让位守卫在这里，视口判定与节点/拖拽仲裁在画布。
      */
-    boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
         return !this.screen.blacklistPanel.isOpen() && !this.insideCollapseButton(mouseX, mouseY)
                 && this.screen.canvas != null
                 && this.screen.canvas.mouseClicked(mouseX, mouseY, button);
     }
 
     /** 拖拽平移进行中（画布持有状态）；未在拖拽时返回 false 交回屏幕 */
-    boolean mouseDragged(double mouseX, double mouseY) {
+    public boolean mouseDragged(double mouseX, double mouseY) {
         return this.screen.canvas != null && this.screen.canvas.mouseDragged(mouseX, mouseY);
     }
 
     /** 松开鼠标：结束拖拽平移（无论落点在哪都复位标记） */
-    void mouseReleased() {
+    public void mouseReleased() {
         if (this.screen.canvas != null) {
             this.screen.canvas.mouseReleased();
         }
     }
 
     /** 树视口内的滚轮 = 缩放（画布以视口中心为锚点）；弹窗打开时不抢 */
-    boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         return !this.screen.blacklistPanel.isOpen() && this.screen.canvas != null
                 && this.screen.canvas.mouseScrolled(mouseX, mouseY, scrollY);
     }

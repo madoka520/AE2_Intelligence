@@ -2,7 +2,9 @@ package io.github.madoka520.ae2intelligence.network;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
-import io.github.madoka520.ae2intelligence.parts.SmartTreeHandlers;
+import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreenHooks;
+import io.github.madoka520.ae2intelligence.crafting.ExternalRecipeDef;
+import io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -223,31 +225,14 @@ public final class SmartTreeNetwork {
     }
 
     // ---------- C2S：查看器（EMI/JEI）收割的外部配方（任意模组机器配方，客户端经查看器索引/布局提取） ----------
+    // 定义记录在 crafting 包（域）：ExternalRecipeDef / MaterialRecipeDef；本类只负责运输与注册。
 
-    /**
-     * 一条外部配方：产出物品 + 数量 + 输入材料 + 查看器分类 uid（客户端查机器名/图标用）
-     * + 流体输入（每条 "流体id 毫桶数"——AE2 一等流体材料，树上挂流体叶子、样板可直接编码）
-     * + 化学品输入（气体等，每条 "键 数量"——AE2 样板无法编码，树上挂化学品叶子仅作标注；
-     * 键 = EMI 注册 id / JEI 显示名，只在同一客户端会话内用于渲染反查）
-     */
-    public record ExternalDef(String outputItemId, int outputCount, List<ItemStack> inputs, String category,
-                              List<String> fluidInputs, List<String> chemicalInputs) {
-        public static final StreamCodec<RegistryFriendlyByteBuf, ExternalDef> CODEC = StreamCodec.composite(
-                ByteBufCodecs.STRING_UTF8, ExternalDef::outputItemId,
-                ByteBufCodecs.VAR_INT, ExternalDef::outputCount,
-                ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(64)), ExternalDef::inputs,
-                ByteBufCodecs.STRING_UTF8, ExternalDef::category,
-                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)), ExternalDef::fluidInputs,
-                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)), ExternalDef::chemicalInputs,
-                ExternalDef::new);
-    }
-
-    public record ExternalRecipes(BlockPos pos, Direction side, List<ExternalDef> defs) implements CustomPacketPayload {
+    public record ExternalRecipes(BlockPos pos, Direction side, List<ExternalRecipeDef> defs) implements CustomPacketPayload {
         public static final Type<ExternalRecipes> TYPE = new Type<>(AE2Intelligence.id("smart_tree_external"));
         public static final StreamCodec<RegistryFriendlyByteBuf, ExternalRecipes> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, ExternalRecipes::pos,
                 Direction.STREAM_CODEC, ExternalRecipes::side,
-                ExternalDef.CODEC.apply(ByteBufCodecs.list(256)), ExternalRecipes::defs,
+                ExternalRecipeDef.CODEC.apply(ByteBufCodecs.list(256)), ExternalRecipes::defs,
                 ExternalRecipes::new);
 
         @Override
@@ -256,51 +241,12 @@ public final class SmartTreeNetwork {
         }
     }
 
-    /**
-     * 一条材料配方（查看器收割的"产出材料"的机器配方，如 溶解室：矿石→脏浆液、
-     * 洗矿机：脏浆液+水→纯净浆液）：键空间（"chem" 等，见 MaterialSpec.KINDS）+
-     * 材料键 + 产出量 + 输入（物品/流体/化学品同 {@link ExternalDef} 的格式）。
-     * 树上的材料叶子据此上溯展开成完整材料链；服务端按键空间分组暂存。
-     * （7 个字段超出 StreamCodec.composite 的 6 参数上限，手写编解码）
-     */
-    public record ChemicalRecipeDef(String kind, String chemicalKey, int outputAmount, List<ItemStack> inputs,
-                                    String category, List<String> fluidInputs, List<String> chemicalInputs) {
-        public static final StreamCodec<RegistryFriendlyByteBuf, ChemicalRecipeDef> CODEC =
-                new StreamCodec<>() {
-                    private final StreamCodec<RegistryFriendlyByteBuf, List<ItemStack>> inputsCodec =
-                            ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(64));
-
-                    @Override
-                    public ChemicalRecipeDef decode(RegistryFriendlyByteBuf buf) {
-                        return new ChemicalRecipeDef(
-                                ByteBufCodecs.STRING_UTF8.decode(buf),
-                                ByteBufCodecs.STRING_UTF8.decode(buf),
-                                ByteBufCodecs.VAR_INT.decode(buf),
-                                this.inputsCodec.decode(buf),
-                                ByteBufCodecs.STRING_UTF8.decode(buf),
-                                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)).decode(buf),
-                                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)).decode(buf));
-                    }
-
-                    @Override
-                    public void encode(RegistryFriendlyByteBuf buf, ChemicalRecipeDef def) {
-                        ByteBufCodecs.STRING_UTF8.encode(buf, def.kind());
-                        ByteBufCodecs.STRING_UTF8.encode(buf, def.chemicalKey());
-                        ByteBufCodecs.VAR_INT.encode(buf, def.outputAmount());
-                        this.inputsCodec.encode(buf, def.inputs());
-                        ByteBufCodecs.STRING_UTF8.encode(buf, def.category());
-                        ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)).encode(buf, def.fluidInputs());
-                        ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)).encode(buf, def.chemicalInputs());
-                    }
-                };
-    }
-
-    public record ChemicalRecipes(BlockPos pos, Direction side, List<ChemicalRecipeDef> defs) implements CustomPacketPayload {
+    public record ChemicalRecipes(BlockPos pos, Direction side, List<MaterialRecipeDef> defs) implements CustomPacketPayload {
         public static final Type<ChemicalRecipes> TYPE = new Type<>(AE2Intelligence.id("smart_tree_chemical"));
         public static final StreamCodec<RegistryFriendlyByteBuf, ChemicalRecipes> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, ChemicalRecipes::pos,
                 Direction.STREAM_CODEC, ChemicalRecipes::side,
-                ChemicalRecipeDef.CODEC.apply(ByteBufCodecs.list(64)), ChemicalRecipes::defs,
+                MaterialRecipeDef.CODEC.apply(ByteBufCodecs.list(64)), ChemicalRecipes::defs,
                 ChemicalRecipes::new);
 
         @Override

@@ -6,6 +6,8 @@ import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.recipe.EmiRecipeManager;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import io.github.madoka520.ae2intelligence.crafting.ExternalRecipeDef;
+import io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -81,12 +83,12 @@ public class EmiBrowser implements RecipeBrowser {
      * （服务端原版索引已精确覆盖，避免重复与失真）。
      */
     @Override
-    public List<SmartTreeNetwork.ExternalDef> harvest(Set<Item> targets) {
+    public List<ExternalRecipeDef> harvest(Set<Item> targets) {
         if (!available() || targets.isEmpty()) {
             return List.of();
         }
         var manager = EmiApi.getRecipeManager();
-        List<SmartTreeNetwork.ExternalDef> result = new ArrayList<>();
+        List<ExternalRecipeDef> result = new ArrayList<>();
         for (Item target : targets) {
             for (EmiRecipe recipe : manager.getRecipesByOutput(EmiStack.of(target))) {
                 try {
@@ -105,7 +107,7 @@ public class EmiBrowser implements RecipeBrowser {
      * 供树上挂流体叶子与样板编码；输出取匹配目标的数量。
      * 模组声明不参与合成树（supportsRecipeTree = false）的配方跳过。
      */
-    private void harvestRecipe(EmiRecipe recipe, Item target, List<SmartTreeNetwork.ExternalDef> out) {
+    private void harvestRecipe(EmiRecipe recipe, Item target, List<ExternalRecipeDef> out) {
         if ("minecraft".equals(recipe.getId().getNamespace()) || !recipe.supportsRecipeTree()) {
             return;
         }
@@ -125,7 +127,7 @@ public class EmiBrowser implements RecipeBrowser {
         if (inputs.isEmpty() && fluidInputs.isEmpty() && chemicalInputs.isEmpty()) {
             return;
         }
-        out.add(new SmartTreeNetwork.ExternalDef(
+        out.add(new ExternalRecipeDef(
                 target.builtInRegistryHolder().key().location().toString(),
                 (int) Math.min(Integer.MAX_VALUE, outputCount), inputs,
                 recipe.getCategory().id.toString(), fluidInputs, chemicalInputs));
@@ -173,12 +175,12 @@ public class EmiBrowser implements RecipeBrowser {
      * 化学品 EmiStack 从收割索引反查（与树叶子同键）。
      */
     @Override
-    public List<SmartTreeNetwork.ChemicalRecipeDef> harvestChemicals(Set<String> chemicalKeys) {
+    public List<MaterialRecipeDef> harvestChemicals(Set<String> chemicalKeys) {
         if (!available() || chemicalKeys.isEmpty()) {
             return List.of();
         }
         var manager = EmiApi.getRecipeManager();
-        List<SmartTreeNetwork.ChemicalRecipeDef> result = new ArrayList<>();
+        List<MaterialRecipeDef> result = new ArrayList<>();
         for (String key : chemicalKeys) {
             EmiStack target = chemicalIndex.get(key);
             if (target == null) {
@@ -205,7 +207,7 @@ public class EmiBrowser implements RecipeBrowser {
                 if (inputs.isEmpty() && fluidInputs.isEmpty() && chemicalInputs.isEmpty()) {
                     continue;
                 }
-                result.add(new SmartTreeNetwork.ChemicalRecipeDef(
+                result.add(new MaterialRecipeDef(
                         io.github.madoka520.ae2intelligence.crafting.MaterialSpec.CHEMICAL, key,
                         (int) Math.min(Integer.MAX_VALUE, outputAmount), inputs,
                         recipe.getCategory().id.toString(), fluidInputs, chemicalInputs));

@@ -1,5 +1,6 @@
-package io.github.madoka520.ae2intelligence.client.gui;
+package io.github.madoka520.ae2intelligence.client.gui.tree;
 
+import io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds;
 import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
 import io.github.madoka520.ae2intelligence.crafting.MaterialSpec;
@@ -17,9 +18,9 @@ import java.util.List;
  * {@link MaterialKinds}（键空间描述符）/ {@link NodeGestures}（手势资格）——
  * 新增材料类型不改本类以外的事件与布局代码。
  */
-final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeData> {
+public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeData> {
 
-    static final SmartTreePresenter INSTANCE = new SmartTreePresenter();
+    public static final SmartTreePresenter INSTANCE = new SmartTreePresenter();
 
     /** 工具类只放静态成员，禁止实例化 */
     private SmartTreePresenter() {

@@ -11,5 +11,10 @@
  * 玩家决策持久化：按部件的截断/黑名单/选择存在部件 NBT（旧数据会迁移播种）；
  * 全局共享的配方选择/截断/样板展开存在
  * {@link io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory}（世界级存档）。
+ * <p>
+ * 客户端收割上报的传输定义（域记录，含编解码）：
+ * {@link io.github.madoka520.ae2intelligence.crafting.ExternalRecipeDef}（外部机器配方）、
+ * {@link io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef}（产出材料的配方）——
+ * network 包只运输，不定义。
  */
 package io.github.madoka520.ae2intelligence.crafting;

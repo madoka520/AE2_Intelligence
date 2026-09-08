@@ -173,7 +173,7 @@ public final class RecipeTreeResolver {
     /** 候选配方溯源（原版索引 + EMI 外部配方 + 机器/标签代表选择） */
     private RecipeSource source;
     /** 材料配方（客户端收割的"产出材料"的机器配方），键空间 → 材料键 → 配方列表；材料叶子上溯展开用 */
-    private Map<String, Map<String, List<io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef>>>
+    private Map<String, Map<String, List<MaterialRecipeDef>>>
             materialRecipes = Map.of();
     /** 网络样板状态：covered = 网络已有样板产出的物品；expanded = 用户手动展开的覆盖 */
     private PatternState patterns = PatternState.EMPTY;
@@ -227,7 +227,7 @@ public final class RecipeTreeResolver {
                                Map<String, ResourceLocation> materialSelections,
                                Map<Item, List<RecipeOption>> multiRecipes,
                                Map<Item, List<ExternalRecipe>> externalRecipes,
-                               Map<String, Map<String, List<io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef>>> materialRecipes,
+                               Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes,
                                PatternState patterns) {
         var resolver = new RecipeTreeResolver();
         resolver.source = new RecipeSource(recipes, registryAccess, externalRecipes);
@@ -462,13 +462,13 @@ public final class RecipeTreeResolver {
     /** 化学品配方的确定性合成 id（客户端按类型 uid 查机器名/图标，双击按它反查定义）——
      *  命名方案单一权威见 {@link ChemRecipeIds} */
     private static ResourceLocation chemicalRecipeId(
-            io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef recipe) {
+            MaterialRecipeDef recipe) {
         return ChemRecipeIds.of(recipe.hashCode());
     }
 
     /** 化学品配方的材料摘要（机器行 tooltip 提示）：物品名×数量 + 流体/化学品计数 */
     private static String chemicalSummary(
-            io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef recipe) {
+            MaterialRecipeDef recipe) {
         var sb = new StringBuilder();
         var counts = new LinkedHashMap<String, Integer>();
         for (ItemStack input : recipe.inputs()) {

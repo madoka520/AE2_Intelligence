@@ -1,5 +1,6 @@
-package io.github.madoka520.ae2intelligence.client.gui;
+package io.github.madoka520.ae2intelligence.client.gui.tree;
 
+import io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 

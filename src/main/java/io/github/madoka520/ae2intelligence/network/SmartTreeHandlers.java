@@ -1,8 +1,9 @@
-package io.github.madoka520.ae2intelligence.parts;
+package io.github.madoka520.ae2intelligence.network;
 
 import appeng.blockentity.networking.CableBusBlockEntity;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory;
+import io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
