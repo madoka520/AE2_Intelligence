@@ -87,14 +87,15 @@ public final class AmCompatibility {
         }
 
         static GenericStack chemicalStack(ResourceLocation id, long amount) {
-            var chemical = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.get(id);
-            if (chemical == null) {
+            // 10.7.11+ 构造走 Holder 形态（ChemicalStack(Chemical, long) 与 Chemical.getAsHolder()
+            // 均已弃用待移除）；未注册 id 经 getHolder 显式判空（不落 DefaultedRegistry 的默认回退）
+            var holder = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.getHolder(id);
+            if (holder.isEmpty()) {
                 return null;
             }
-            // 10.7.11+ 构造走 Holder 形态（ChemicalStack(Chemical, long) 已弃用待移除）
-            var chemicalStack = new mekanism.api.chemical.ChemicalStack(chemical.getAsHolder(), amount);
+            var chemicalStack = new mekanism.api.chemical.ChemicalStack(holder.get(), amount);
             if (chemicalStack.isEmpty()) {
-                return null;   // DefaultedRegistry 查空回默认空化学品
+                return null;
             }
             return new GenericStack(
                     me.ramidzkh.mekae2.ae2.MekanismKey.of(chemicalStack), amount);

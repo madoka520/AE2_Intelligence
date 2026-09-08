@@ -88,11 +88,19 @@ public class JeiBrowser implements RecipeBrowser {
         manager.getIngredientRenderer(ingredient).render(context, ingredient);
     }
 
-    /** 泛型桥：同上，tooltip 首行（化学品键 = 显示名） */
+    /**
+     * 泛型桥：同上，tooltip 首行（化学品键 = 显示名）。
+     * JEI 19.52 起两参/收集式的 getTooltip 均已弃用待移除，走四参重载
+     * （Item.TooltipContext + Player；其默认实现仅委托旧路径，行为一致）。
+     */
     private static <T> java.util.List<net.minecraft.network.chat.Component> tooltipTyped(
             mezz.jei.api.runtime.IIngredientManager manager, ITypedIngredient<T> ingredient) {
-        return manager.getIngredientRenderer(ingredient)
-                .getTooltip(ingredient, net.minecraft.world.item.TooltipFlag.NORMAL);
+        var minecraft = Minecraft.getInstance();
+        return manager.getIngredientRenderer(ingredient).getTooltip(
+                ingredient,
+                net.minecraft.world.item.Item.TooltipContext.of(minecraft.level),
+                minecraft.player,
+                net.minecraft.world.item.TooltipFlag.NORMAL);
     }
 
     /** 化学品显示名（索引里存了键→名字映射）；索引未命中返回 null */
