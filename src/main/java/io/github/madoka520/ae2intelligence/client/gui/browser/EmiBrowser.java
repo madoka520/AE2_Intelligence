@@ -90,13 +90,32 @@ public class EmiBrowser implements RecipeBrowser {
         var manager = EmiApi.getRecipeManager();
         List<ExternalRecipeDef> result = new ArrayList<>();
         for (Item target : targets) {
+            // 逐目标诊断计数：机器行无材料补不上链时，读日志即可定位卡在哪个跳过分支
+            int scanned = 0;
+            int unsupported = 0;
+            int noOutput = 0;
+            int noInputs = 0;
+            int failed = 0;
+            int before = result.size();
             for (EmiRecipe recipe : manager.getRecipesByOutput(EmiStack.of(target))) {
+                scanned++;
                 try {
-                    harvestRecipe(recipe, target, result);
+                    int verdict = harvestRecipe(recipe, target, result);
+                    if (verdict == 1) {
+                        unsupported++;
+                    } else if (verdict == 2) {
+                        noOutput++;
+                    } else if (verdict == 3) {
+                        noInputs++;
+                    }
                 } catch (Throwable ignored) {
-                    // 个别模组配方数据异常：跳过该条，不影响其余
+                    failed++;
                 }
             }
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                    "[收割] {}: EMI 产出配方 {} 条 -> 收割 {} 条 (跳过: 不支持配方树 {} / 无匹配输出 {} / 提不出输入 {} / 异常 {})",
+                    target.getDefaultInstance().getHoverName().getString(), scanned, result.size() - before,
+                    unsupported, noOutput, noInputs, failed);
         }
         return result;
     }
@@ -107,9 +126,9 @@ public class EmiBrowser implements RecipeBrowser {
      * 供树上挂流体叶子与样板编码；输出取匹配目标的数量。
      * 模组声明不参与合成树（supportsRecipeTree = false）的配方跳过。
      */
-    private void harvestRecipe(EmiRecipe recipe, Item target, List<ExternalRecipeDef> out) {
+    private int harvestRecipe(EmiRecipe recipe, Item target, List<ExternalRecipeDef> out) {
         if ("minecraft".equals(recipe.getId().getNamespace()) || !recipe.supportsRecipeTree()) {
-            return;
+            return 1;
         }
         long outputCount = 0;
         for (EmiStack stack : recipe.getOutputs()) {
@@ -118,19 +137,20 @@ public class EmiBrowser implements RecipeBrowser {
             }
         }
         if (outputCount <= 0) {
-            return;
+            return 2;
         }
         List<ItemStack> inputs = new ArrayList<>();
         List<String> fluidInputs = new ArrayList<>();
         List<String> chemicalInputs = new ArrayList<>();
         collectInputs(recipe, inputs, fluidInputs, chemicalInputs);
         if (inputs.isEmpty() && fluidInputs.isEmpty() && chemicalInputs.isEmpty()) {
-            return;
+            return 3;
         }
         out.add(new ExternalRecipeDef(
                 target.builtInRegistryHolder().key().location().toString(),
                 (int) Math.min(Integer.MAX_VALUE, outputCount), inputs,
                 recipe.getCategory().id.toString(), fluidInputs, chemicalInputs));
+        return 0;
     }
 
     /**

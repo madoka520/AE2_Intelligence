@@ -164,12 +164,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.listener = listener;
     }
 
-    /** 新树数据：按种子重建节点与布局，初始视口 = 内容居中（缩放不动） */
+    /** 新树数据：按种子重建节点与布局，初始视口 = 顶级节点居中（SPEC S-30） */
     public void setData(List<Seed<T>> seeds) {
         this.seeds.clear();
         this.seeds.addAll(seeds);
         this.relayout(false);
-        this.canvas.centerContent(this.contentWidth(), this.contentHeight());
+        this.centerRoot();
     }
 
     /**
@@ -218,8 +218,26 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /**
+     * 顶级节点（首个根）居中于视口，缩放复位 100%。
+     * 首次加载 / 切换目标用（SPEC S-30）：整树包围盒居中会把深树的根顶到画面上部，
+     * 用户视线锚点是根，不是包围盒。
+     */
+    public void centerRoot() {
+        if (this.roots.isEmpty()) {
+            return;
+        }
+        TreeNode<T> root = this.roots.get(0);
+        double cx = root.x + TreeLayout.nodeContentWidth(root, this.expandedForLayout) / 2.0;
+        // 根在层级 0：内容坐标 y = 0*LEVEL_H + 4（TreeLayout.place），框中心 = 4 + NODE/2
+        double cy = 4 + TreeLayout.NODE / 2.0;
+        this.canvas.setViewport(1.0,
+                (int) Math.round(this.canvas.viewWidth() / 2.0 - cx),
+                (int) Math.round(this.canvas.viewHeight() / 2.0 - cy));
+    }
+
+    /**
      * 纵向适配：缩放至整棵树高度恰好放进视口（上限 100%、下限 50%），内容居中。
-     * 截断/展开按钮专用——深树的底层收起发生在视野外，不缩放到全貌的话
+     * "收"按钮的重置专用——深树的底层收起发生在视野外，不缩放到全貌的话
      * 每次点击的变化根本看不见（"点了没反应"的真正原因）
      */
     public void fitVertically() {

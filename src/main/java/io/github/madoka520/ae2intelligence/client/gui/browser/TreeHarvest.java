@@ -8,6 +8,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import javax.annotation.Nullable;
+
 import java.util.LinkedHashSet;
 import java.util.List;
 
@@ -23,6 +25,24 @@ public final class TreeHarvest {
 
     /** 工具类只放静态成员，禁止实例化 */
     private TreeHarvest() {
+    }
+
+    /** 按<b>深度回溯</b>找方法行的直接父物品行（深度 d-1 的最近前置非 label 行；DFS 保证即父行） */
+    @Nullable
+    private static Item parentItemRow(List<TreeData.Row> rows, int index, int depth) {
+        if (depth <= 0) {
+            return null;
+        }
+        for (int j = index - 1; j >= 0; j--) {
+            var back = rows.get(j);
+            if (back.depth() < depth - 1) {
+                return null;   // 越过父层仍未找到：结构异常，放弃
+            }
+            if (back.depth() == depth - 1 && back.label().isEmpty()) {
+                return back.stack().getItem();
+            }
+        }
+        return null;
     }
 
     /** 收割轮数上限（防未收敛循环）与当前根目标（变化时重置轮数）；静态状态：单屏幕场景足够 */
@@ -68,12 +88,19 @@ public final class TreeHarvest {
                     }
                     continue;
                 }
-                // 方法行材料摘要为空 → 其父物品（DFS 序的上一行）需要收割补材料。
+                // 方法行材料摘要为空 → 其父物品需要收割补材料。
                 // 典型场景：Mekanism 机器配方在原版索引里提不出材料（getIngredients 空），
-                // 解析出"有机器无材料"的方法行——hub 与单组两种形态都要覆盖，
-                // 查看器里的同款配方带真实材料，收割回来即被采用（hasReal 淘汰空材料候选）
-                if (row.recipeId() != null && row.inputsSummary().isEmpty() && i > 0) {
-                    unresolved.add(rows.get(i - 1).stack().getItem());
+                // 解析出"有机器无材料"的方法行——查看器里的同款配方带真实材料，
+                // 收割回来即被采用（hasReal 淘汰空材料候选）。
+                // 父物品 = 按<b>深度回溯</b>的直接父行（DFS 序上一行在 hub 多组形态下
+                // 是前一组的最后一个材料/机器图标——历史缺陷，第 2+ 组永远收不到链）
+                if (row.recipeId() != null && row.inputsSummary().isEmpty()) {
+                    var parent = parentItemRow(rows, i, row.depth());
+                    if (parent != null) {
+                        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                                "[收割] 形态2: {} 的机器行无材料，收割其配方", parent.getDefaultInstance().getHoverName().getString());
+                        unresolved.add(parent);
+                    }
                 }
                 continue;
             }

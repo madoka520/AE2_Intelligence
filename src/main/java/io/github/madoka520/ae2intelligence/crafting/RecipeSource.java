@@ -81,7 +81,7 @@ public final class RecipeSource {
         // 一个物品都没有——只看物品会让原版空候选挤掉带浆液信息的外部候选
         // （铀晶体树丢失纯净铀浆液、样板填不进浆液的根因）
         boolean hasReal = candidates.stream().anyMatch(c -> !c.inputs().isEmpty()
-                || !c.materials().isEmpty());
+                || c.fluid() != null || !c.materials().isEmpty());
         if (hasReal) {
             candidates.removeIf(c -> c.inputs().isEmpty() && c.materials().isEmpty());
         }

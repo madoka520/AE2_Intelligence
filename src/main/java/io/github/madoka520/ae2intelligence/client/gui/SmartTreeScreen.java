@@ -119,8 +119,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     private int displayDepth = Integer.MAX_VALUE;
     /** 上一次树数据的根物品 id（换目标检测：视口随目标切换重置） */
     private String lastRootId = "";
-    /** 截断/展开按钮触发的树更新：重建时重置视口（回中），让层数变化一目了然 */
+    /** 换目标（根物品变化）触发的树更新：不携带旧视口（重建走顶级节点居中，SPEC S-30） */
     boolean pendingViewportReset = false;
+    /** "收"按钮触发的树更新：重建时整树纵向适配（层数变化一目了然） */
+    boolean pendingViewportFit = false;
 
     /** @param payload 服务端的打开指令（携带部件位置，后续 C2S 都定位回这个部件） */
     public SmartTreeScreen(SmartTreeNetwork.OpenScreen payload) {
@@ -364,11 +366,14 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 : this.rows.stream().filter(r -> r.depth() < this.displayDepth).toList();
         var seeds = TreeEntries.build(visibleRows, this.recipeSelections, this.machineChoices,
                 java.util.Set.copyOf(this.machineBlacklistItems));
-        // 常规更新携带旧视口（缩放/平移不跳）；截断/展开按钮改为整树纵向适配视口——
-        // 深树的收起发生在视野外，只有缩放到全貌每次点击的变化才可见
-        boolean collapseReset = this.pendingViewportReset;
+        // 常规更新携带旧视口（缩放/平移不跳）；换目标/首载不携带——setData 默认
+        // 顶级节点居中（SPEC S-30）；"收"按钮改为整树纵向适配视口——深树的收起
+        // 发生在视野外，只有缩放到全貌每次点击的变化才可见
+        boolean rootReset = this.pendingViewportReset;
+        boolean fitReset = this.pendingViewportFit;
         this.pendingViewportReset = false;
-        CanvasComponent.ViewState prevView = collapseReset || this.canvas == null
+        this.pendingViewportFit = false;
+        CanvasComponent.ViewState prevView = rootReset || this.canvas == null
                 ? null : this.canvas.viewState();
         this.canvas = new CanvasComponent(this.contentW + 2, this.treeViewportH);
         this.tree = new TreeGraph<>(this.canvas, SmartTreePresenter.INSTANCE, TREE_STYLE);
@@ -376,9 +381,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.tree.setData(seeds);
         if (prevView != null) {
             this.canvas.applyViewState(prevView);
-        } else if (collapseReset) {
+        } else if (fitReset) {
             this.tree.fitVertically();
         }
+        // 其余（首载/换目标）：setData 已把顶级节点居中（100% 缩放，SPEC S-30）
         this.treeFlow.child(this.canvas);
     }
 
@@ -506,7 +512,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             int next = this.displayDepth == Integer.MAX_VALUE ? Integer.MAX_VALUE : this.displayDepth + 2;
             this.displayDepth = next > maxDepth ? Integer.MAX_VALUE : next;
         }
-        this.pendingViewportReset = true;
+        this.pendingViewportFit = true;
         this.rebuildTree();
     }
 
