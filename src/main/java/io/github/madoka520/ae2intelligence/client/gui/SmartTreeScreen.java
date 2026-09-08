@@ -61,7 +61,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     private static final int MAX_TREE_ROWS = 10000;
     /** 通用树组件的视觉常量注入（连线/悬停/状态底/选中描边，取自 UiStyle 色板） */
     private static final TreeGraph.Style TREE_STYLE = new TreeGraph.Style(
-            UiStyle.LINE, UiStyle.HOVER_TINT, UiStyle.STATUS_ALPHA, UiStyle.FLUIX, UiStyle.FUNCTION);
+            UiStyle.LINE, UiStyle.HOVER_TINT, UiStyle.STATUS_ALPHA, UiStyle.FLUIX, UiStyle.FUNCTION, 3);
     /** 空白样板的物品 id（样板格显示网络存量） */
     private static final String BLANK_PATTERN_ID = "ae2:blank_pattern";
     /** 面板内容宽（屏幕宽的 55%，下限 240），build 时计算 */
@@ -128,6 +128,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     boolean pendingViewportFit = false;
     /** 收割级联进行中（上次树更新派发了收割，服务端还会重发）：期间保持顶级节点居中（SPEC S-30） */
     private boolean harvestCascade = false;
+    /** 用户动作（选配方/选机器/截断/拉黑…）触发的树更新在途：到达时不重定位视口。
+     *  收割级联标记会在服务端"全部已知不重发"后滞留 true——若不区分动作来源，
+     *  之后每次点选机器/切换选择都会被误判成收割重发而拉回居中（视口重置回归的根因） */
+    private boolean pendingUserUpdate = false;
 
     /** @param payload 服务端的打开指令（携带部件位置，后续 C2S 都定位回这个部件） */
     public SmartTreeScreen(SmartTreeNetwork.OpenScreen payload) {
@@ -226,9 +230,12 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.rebuildTree();
         // 黑名单变化时同步刷新弹窗条目
         this.blacklistPanel.rebuildRows();
-        // 收割级联期间的同目标更新：携带旧视口重建后再把顶级节点拉回中心
-        // （级联每轮树都在变宽，根的布局坐标会漂移；SPEC S-30）
-        if (this.harvestCascade && this.tree != null) {
+        // 收割重发期间的同目标更新：携带旧视口重建后再把顶级节点拉回中心
+        // （重发的树在变宽，根的布局坐标会漂移；SPEC S-30）。
+        // 用户动作触发的重发除外——那只是内容微调，视点应该原地不动
+        boolean userUpdate = this.pendingUserUpdate;
+        this.pendingUserUpdate = false;
+        if (this.harvestCascade && !userUpdate && this.tree != null) {
             this.tree.requestCenterRoot();
         }
         // 查看器外部配方收割：树上出现"无配方/无材料"节点时，从当前查看器
@@ -364,6 +371,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 重建玩家背包网格（36 格 = 9 列 × 4 行） */
     private void rebuildPlayerInv() {
         InventorySections.rebuildPlayerInventory(this.playerInvFlow, this::slotItem);
+    }
+
+    /** 用户动作发包前调用：其触发的树重发到达时不重定位视口（SPEC S-30 携带旧视口） */
+    public void markUserAction() {
+        this.pendingUserUpdate = true;
     }
 
     /** 左键点函数引用节点 → 视口平移到该物品的定义框（缩放不变；找不到静默） */

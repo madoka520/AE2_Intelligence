@@ -33,17 +33,17 @@ final class TreeLayout<T> {
 
     final List<TreeNode<T>> roots = new ArrayList<>();
     final List<TreeNode<T>> flat = new ArrayList<>();
-    int maxDepth = 0;
+    /** 最深内容行（行单位，小数——机器框多行占高会让子树行偏移非整数）；普通树 = 最大深度 + 1 */
+    double maxRow = 0;
     int graphWidth = 60;
     private final int viewWidth;
-    /** 展开中的选项行（按数据身份比较；展开行按全部选项占宽，把邻居推开） */
-    @Nullable
-    private final T expanded;
+    /** 行内选项每行图标数（超过折行）：布局宽度与行高折算共用 */
+    private final int optionWrap;
 
     /** 由（已快照的）节点序列构建父子树（深度栈还原）并完成两遍法布局 */
-    TreeLayout(List<TreeNode<T>> nodes, int viewWidth, @Nullable T expanded) {
+    TreeLayout(List<TreeNode<T>> nodes, int viewWidth, int optionWrap) {
         this.viewWidth = viewWidth;
-        this.expanded = expanded;
+        this.optionWrap = optionWrap;
         // 深度栈还原父子：DFS 序行最近一条 depth-1 即父行
         List<TreeNode<T>> stack = new ArrayList<>();
         for (TreeNode<T> node : nodes) {
@@ -73,7 +73,7 @@ final class TreeLayout<T> {
     /** 布局主体：保留带摆放（place）→ 根节点水平居中 → 归一化使内容左上角 = (0, 0) */
     private void layout() {
         double cursor = 8;
-        this.maxDepth = 0;
+        this.maxRow = 0;
         for (TreeNode<T> root : this.roots) {
             cursor = this.place(root, cursor, 0) + SIBLING_GAP;
         }
@@ -162,9 +162,10 @@ final class TreeLayout<T> {
      * 子节点居中起摆，父盒也在带内居中——父永远压不到邻居，且中心与子节点自然对齐。
      * boxed 节点的带比内容宽两侧各 BOX_RESERVE，内容整体右移一个 inset 起摆。
      */
-    private double place(TreeNode<T> node, double x, int depth) {
-        node.y = depth * LEVEL_H + 4;
-        this.maxDepth = Math.max(this.maxDepth, depth);
+    private double place(TreeNode<T> node, double x, double row) {
+        node.rowOffset = row;
+        node.y = (int) (row * LEVEL_H) + 4;
+        this.maxRow = Math.max(this.maxRow, row + this.occupiedRows(node));
         double own = widthOf(node);
         double total = this.subtreeWidth(node);
         double pad = node.boxed ? BOX_RESERVE : 0;
@@ -174,12 +175,15 @@ final class TreeLayout<T> {
         }
         double span = this.childrenSpan(node);
         double cx = x + pad + (total - 2 * pad - span) / 2.0;
+        // 子树行起点 = 本行 + 本节点占用行数：普通节点 1 行（与按深度等距的旧行为完全一致），
+        // 机器框按折行行数占高（多行框不再压住下排子节点）
+        double childRow = row + this.occupiedRows(node);
         TreeNode<T> prev = null;
         for (TreeNode<T> child : node.children) {
             if (prev != null) {
                 cx += siblingAdvance(prev, child);
             }
-            cx = this.place(child, cx, depth + 1);
+            cx = this.place(child, cx, childRow);
             prev = child;
         }
         // 父盒在保留带内居中（子节点也居中于带 → 父子中心自动对齐，垂直连线笔直）
@@ -187,14 +191,22 @@ final class TreeLayout<T> {
         return x + total;
     }
 
+    /** 节点占用的行数：普通节点 1 行；机器框每多一行折行 +18 逻辑像素折算成行（18/26） */
+    private double occupiedRows(TreeNode<T> node) {
+        if (node.options.isEmpty()) {
+            return 1;
+        }
+        int lines = (node.options.size() + this.optionWrap - 1) / this.optionWrap;
+        return 1 + (lines - 1) * (NODE + 2) / (double) LEVEL_H;
+    }
+
     /**
-     * 节点内容宽（逻辑像素）：选项行默认一台宽（只显示选中/首个选项），
-     * 展开中的选项行按全部选项占宽（把相邻节点推开，不用浮层遮挡）；
-     * 物品/自绘节点 = 16；无图标文字回退节点 = 文字宽 + 内边距
+     * 节点内容宽（逻辑像素）：选项行（机器框）按折行后的最宽行占宽
+     * （每行 wrap 个图标）；物品/自绘节点 = 16；无图标文字回退节点 = 文字宽 + 内边距
      */
-    static int nodeContentWidth(TreeNode<?> node, @Nullable Object expanded) {
+    static int nodeContentWidth(TreeNode<?> node, int optionWrap) {
         if (!node.options.isEmpty()) {
-            return (node.data == expanded ? node.options.size() : 1) * (NODE + 2);
+            return Math.min(node.options.size(), optionWrap) * (NODE + 2);
         }
         if (node.customPaint) {
             // 自绘节点按标准节点宽（text 只是展示层标记，不参与排版）
@@ -207,7 +219,7 @@ final class TreeLayout<T> {
     }
 
     private int widthOf(TreeNode<T> node) {
-        return nodeContentWidth(node, this.expanded);
+        return nodeContentWidth(node, this.optionWrap);
     }
 }
 
@@ -243,6 +255,8 @@ final class TreeNode<T> {
     double x;
     double targetX;
     int y;
+    /** 布局行偏移（行单位，小数：机器框多行占高让子树行位下移；普通树 == depth） */
+    double rowOffset;
 
     TreeNode(TreeGraph.Seed<T> seed, TreeGraph.Presenter<T> presenter) {
         this.data = seed.data();

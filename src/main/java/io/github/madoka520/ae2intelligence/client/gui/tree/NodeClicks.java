@@ -80,6 +80,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             // 机器图标点选：为父物品选用该机器（机器键 = 配方 id 或工作台位物品 id）
             var slot = (MachineSlot) option.tag();
             if (hit.pickParentItemId() != null) {
+                this.screen.markUserAction();
                 PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
                         this.screen.pos, this.screen.side, hit.pickParentItemId(),
                         slot.recipeId().toString(), slot.key()));
@@ -88,15 +89,23 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
         if (shift && NodeGestures.blacklistable(hit)) {
             // Shift+左键：拉黑（与中键同语义）
+            this.screen.markUserAction();
             PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.screen.pos, this.screen.side, hit.key()));
             return true;
         }
         if (!hit.label().isEmpty() && !hit.machines().isEmpty()
-                && hit.pickParentItemId() != null) {
-            return true;   // 点在机器行框上但没点中具体图标：无动作
+                && hit.pickParentItemId() != null && hit.branchRecipe() != null) {
+            // 点在机器框空白处 = 选用该配方（配方级选择，机器选择随之清空）——
+            // 机器框常驻显示全部机器后，框内空白就是"选这组配方"的热区
+            this.screen.markUserAction();
+            PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
+                    this.screen.pos, this.screen.side, hit.pickParentItemId(),
+                    hit.branchRecipe().toString(), ""));
+            return true;
         }
         if (NodeGestures.branchSelectable(hit)) {
             // 分支选用会切换配方 → 机器选择随之清除（服务端按空 machineId 处理）
+            this.screen.markUserAction();
             PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
                     this.screen.pos, this.screen.side, hit.pickParentItemId(),
                     hit.branchRecipe().toString(), ""));
@@ -104,6 +113,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
         if (hit.selectionLocked()) {
             // 恢复全展开（清选择）：物品/材料统一用身份键（#sel 同格式）
+            this.screen.markUserAction();
             PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
                     this.screen.pos, this.screen.side, hit.key(), "", ""));
             return true;
@@ -117,6 +127,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         // 非物品材料节点：与物品材料同语义的手动截断（金色叶子，可再右键取消）——
         // 身份键直接用 key（材料键，与物品截断同一记忆集合）
         if (!hit.material().isEmpty()) {
+            this.screen.markUserAction();
             PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(
                     this.screen.pos, this.screen.side, hit.key()));
             return;
@@ -124,6 +135,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         if (!hit.label().isEmpty()) {
             return;
         }
+        this.screen.markUserAction();
         if (hit.patternCovered()) {
             PacketDistributor.sendToServer(new SmartTreeNetwork.TogglePatternExpand(this.screen.pos, this.screen.side, hit.key()));
         } else {
@@ -137,6 +149,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
     public void onNodeMiddleClick(SmartNodeData hit, @Nullable TreeGraph.NodeOption option) {
         if (option != null) {
             var slot = (MachineSlot) option.tag();
+            this.screen.markUserAction();
             PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleMachineBlacklist(
                     this.screen.pos, this.screen.side, slot.key()));
             return;
@@ -144,6 +157,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         if (!NodeGestures.blacklistable(hit)) {
             return;
         }
+        this.screen.markUserAction();
         PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(
                 this.screen.pos, this.screen.side, hit.key()));
     }

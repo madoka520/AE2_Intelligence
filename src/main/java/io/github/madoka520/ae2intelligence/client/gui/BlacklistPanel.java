@@ -149,6 +149,7 @@ public final class BlacklistPanel {
             row.child(label);
             row.mouseDown().subscribe((mx, my, button) -> {
                 if (button == 0) {
+                    this.screen.markUserAction();
                     PacketDistributor.sendToServer(
                             new SmartTreeNetwork.ToggleBlacklist(this.screen.pos, this.screen.side, itemId));
                     return true;
