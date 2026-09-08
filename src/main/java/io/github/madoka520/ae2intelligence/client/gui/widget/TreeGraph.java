@@ -615,9 +615,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private void drawFunctionBox(OwoUIDrawContext context, TreeNode<T> node) {
         int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
         this.subtreeBounds(node, bounds);
-        // 内边距与布局保留带同一常量（TreeLayout.BOX_PAD）：框恰好落在自己的带内，
-        // 相邻带互不侵入 → 框不可能重叠
-        int pad = TreeLayout.BOX_PAD;
+        // 绘制 pad 随缩放换算成屏幕像素（布局预留是逻辑像素，缩小时跟着缩；
+        // 若用恒定屏幕像素，0.5 倍下预留 2.5px 撑不住 5px 的框边距 → 重叠）。
+        // 布局侧 BOX_RESERVE 比本值多 2px 余量（覆盖框线与取整），任意缩放不重叠
+        int pad = Math.max(1, (int) Math.round(TreeLayout.BOX_PAD * this.canvas.zoom()));
         int x0 = bounds[0] - pad;
         int y0 = bounds[1] - pad;
         int x1 = bounds[2] + pad;
@@ -630,14 +631,15 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.fill(x1, y0, x1 + 1, y1, color);
     }
 
-    /** 递归收集子树的屏幕包围盒（bounds = [minX, minY, maxX, maxY]，含 2px 描边余量） */
+    /** 递归收集子树的屏幕包围盒（bounds = [minX, minY, maxX, maxY]，与绘制方框几何严格一致：
+     *  方框含 1px 描边，范围 = [sx-1, sx+bw] × [sy-1, sy+size]） */
     private void subtreeBounds(TreeNode<T> node, int[] bounds) {
         int sx = this.screenX(node);
         int sy = this.screenY(node);
-        bounds[0] = Math.min(bounds[0], sx - 2);
-        bounds[1] = Math.min(bounds[1], sy - 2);
-        bounds[2] = Math.max(bounds[2], sx + this.boxWidth(node) + 1);
-        bounds[3] = Math.max(bounds[3], sy + this.frameSize() + 1);
+        bounds[0] = Math.min(bounds[0], sx - 1);
+        bounds[1] = Math.min(bounds[1], sy - 1);
+        bounds[2] = Math.max(bounds[2], sx + this.boxWidth(node));
+        bounds[3] = Math.max(bounds[3], sy + this.frameSize());
         for (TreeNode<T> child : node.children) {
             this.subtreeBounds(child, bounds);
         }
