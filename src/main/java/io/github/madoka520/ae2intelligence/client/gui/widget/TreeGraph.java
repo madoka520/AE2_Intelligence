@@ -117,6 +117,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     public static final long DOUBLE_CLICK_MS = 400;
     /** 离开展开行的收起宽限（毫秒）：立即缩回太突兀，稍作停留再收 */
     private static final long EXPAND_GRACE_MS = 500;
+    /** 跳转定义后的呼吸灯高亮时长（毫秒）与呼吸周期（毫秒） */
+    private static final long HIGHLIGHT_MS = 3000;
+    private static final long PULSE_MS = 1200;
 
     private final CanvasComponent canvas;
     private final Presenter<T> presenter;
@@ -149,6 +152,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private boolean layoutAnimating;
     /** 机器框失去悬停的时刻（0 = 悬停中；宽限期内移回不收起） */
     private long expandLostSince;
+    /** 呼吸灯高亮的定义框节点与截止时刻（跳转定义后几秒内的定位提示） */
+    @Nullable
+    private TreeNode<T> highlightNode;
+    private long highlightUntil;
 
     /** 双击检测：上次点击的节点身份与时间戳 */
     @Nullable
@@ -201,6 +208,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             for (TreeNode<T> node : this.flat) {
                 if (node.data == this.expandedForLayout) {
                     this.expandedOptionNode = node;
+                    break;
+                }
+            }
+        }
+        // 呼吸灯高亮目标重绑（高亮窗口内树可能因选择/收割重发重建）
+        if (this.highlightNode != null) {
+            String highlightId = this.presenter.nodeId(this.highlightNode.data);
+            this.highlightNode = null;
+            for (TreeNode<T> node : this.flat) {
+                if (node.boxed && highlightId.equals(this.presenter.nodeId(node.data))) {
+                    this.highlightNode = node;
                     break;
                 }
             }
@@ -568,6 +586,15 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         for (TreeNode<T> root : this.roots) {
             this.drawNode(context, root, mouseX, mouseY);
         }
+        // 跳转定义后的呼吸灯高亮：到期自动熄灭
+        if (this.highlightNode != null) {
+            long now = System.currentTimeMillis();
+            if (now >= this.highlightUntil) {
+                this.highlightNode = null;
+            } else {
+                this.drawHighlightPulse(context, this.highlightNode, now);
+            }
+        }
         // 离开机器框：宽限期内不收起（移回即保留），超时才收回一台宽
         boolean onExpandedRow = this.expandedOptionNode != null && this.hoveredNode == this.expandedOptionNode;
         if (this.expandedOptionNode != null && !onExpandedRow) {
@@ -702,17 +729,43 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     public boolean focusDefinition(String key) {
         for (TreeNode<T> node : this.flat) {
             if (node.boxed && key.equals(this.presenter.nodeId(node.data))) {
-                double cx = node.x + TreeLayout.nodeContentWidth(node, this.style.optionWrap(), this.expandedForLayout) / 2.0;
-                double cy = node.rowOffset * this.levelPitchScreen() + 4 * this.canvas.zoom() + this.frameSize() / 2.0;
+                // 视口中心 = 函数实现（定义框整个子树包围盒）的中心：平移量按当前
+                // 屏幕几何直接算（包围盒中心 → 视口中心的差值从 pan 里扣）
+                int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+                this.subtreeBounds(node, bounds);
+                int bcx = (bounds[0] + bounds[2]) / 2;
+                int bcy = (bounds[1] + bounds[3]) / 2;
                 int w = this.canvas.width() > 0 ? this.canvas.width() : this.canvas.viewWidth();
                 int h = this.canvas.height() > 0 ? this.canvas.height() : this.canvas.viewHeight();
                 this.canvas.setViewport(this.canvas.zoom(),
-                        (int) Math.round(w / 2.0 - this.canvas.originX() - cx * this.canvas.zoom()),
-                        (int) Math.round(h / 2.0 - this.canvas.originY() - cy));
+                        this.canvas.panX() - (bcx - w / 2),
+                        this.canvas.panY() - (bcy - h / 2));
+                // 呼吸灯高亮该定义框，几秒后自动消失
+                this.highlightNode = node;
+                this.highlightUntil = System.currentTimeMillis() + HIGHLIGHT_MS;
                 return true;
             }
         }
         return false;
+    }
+
+    /** 呼吸灯：定义框边框透明度正弦脉动（叠加在普通定义框之上，画在节点后可见） */
+    private void drawHighlightPulse(OwoUIDrawContext context, TreeNode<T> node, long now) {
+        int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        this.subtreeBounds(node, bounds);
+        int pad = Math.max(2, (int) Math.round(TreeLayout.BOX_PAD * this.canvas.zoom()));
+        int x0 = bounds[0] - pad;
+        int y0 = bounds[1] - pad;
+        int x1 = bounds[2] + pad;
+        int y1 = bounds[3] + pad;
+        float phase = (now % PULSE_MS) / (float) PULSE_MS;
+        int alpha = (int) Math.round(80 + 90 * Math.sin(phase * Math.PI * 2));
+        int color = (this.style.functionBox() & 0x00FFFFFF) | (alpha << 24);
+        // 2px 呼吸描边（四边）
+        context.fill(x0 - 2, y0 - 2, x1 + 2, y0, color);
+        context.fill(x0 - 2, y1, x1 + 2, y1 + 2, color);
+        context.fill(x0 - 2, y0, x0, y1, color);
+        context.fill(x1, y0, x1 + 2, y1, color);
     }
 
     /**
