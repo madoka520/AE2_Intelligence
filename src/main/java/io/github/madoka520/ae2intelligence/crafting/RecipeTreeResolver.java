@@ -33,7 +33,7 @@ public final class RecipeTreeResolver {
     /** 每个物品最多展开的配方分支数 */
     private static final int MAX_BRANCHES = 8;
     /** 整棵树的节点预算 */
-    private static final int NODE_BUDGET = 240;
+    private static final int NODE_BUDGET = 2000;
     /** 递归深度硬上限（也是"依次截断"的满展开值） */
     public static final int MAX_DEPTH = 16;
 
@@ -431,6 +431,10 @@ public final class RecipeTreeResolver {
             return node;   // 终端叶子：配方还没收割到（TreeHarvest 下一轮会补）
         }
         p.visitingMaterials.add(spec.truncationKey());
+        // 材料节点/机器行计入节点预算（爆炸修复：此前只数物品节点，纯化学品链
+        // （材料→机器行→材料…不含物品）永远不触发预算，闭包收割一次性合并大量
+        // 化学品配方后递归分支爆炸到 11 万行、客户端布局冻结）
+        this.nodeCount++;
         try {
             // 配方选择（与物品选择同构）：选中某配方时只保留该分支，且节点携带该配方 id
             //（双击节点 = 编辑选中配方，同物品产物节点语义）；单一配方同理
@@ -443,6 +447,10 @@ public final class RecipeTreeResolver {
                 if (selected != null && !chemicalRecipeId(recipe).equals(selected)) {
                     continue;
                 }
+                if (this.nodeCount >= NODE_BUDGET) {
+                    break;
+                }
+                this.nodeCount++;
                 var recipeId = chemicalRecipeId(recipe);
                 Node method = labelled(ItemStack.EMPTY, recipeId, recipeId, "机器",
                         chemicalSummary(recipe));

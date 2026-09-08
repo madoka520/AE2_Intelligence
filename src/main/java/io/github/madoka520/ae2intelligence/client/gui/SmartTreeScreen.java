@@ -56,6 +56,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     /** 9 列格子的宽度（18px × 9，网格与搜索行的统一宽度基准） */
     static final int GRID_W = 162;
+
+    /** 客户端树行数保险丝：超过即拒绝重建（服务端节点预算失效时的最后防线，防布局冻结） */
+    private static final int MAX_TREE_ROWS = 10000;
     /** 通用树组件的视觉常量注入（连线/悬停/状态底/选中描边，取自 UiStyle 色板） */
     private static final TreeGraph.Style TREE_STYLE = new TreeGraph.Style(
             UiStyle.LINE, UiStyle.HOVER_TINT, UiStyle.STATUS_ALPHA, UiStyle.FLUIX);
@@ -180,6 +183,15 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     /** S2C 树数据（分块已组装成整棵）到达：解析行/黑名单/选择，重建树组件并按需触发 EMI 收割 */
     public void onTreeData(String data) {
+        // 保险丝（先解析后动状态）：服务端预算失效时树可能爆炸（实锤 11 万行，
+        // 布局/绘制直接冻结客户端）——超限拒绝重建，保住当前画面并留下日志定位
+        var parsed = TreeData.parse(data);
+        if (parsed.rows().size() > MAX_TREE_ROWS) {
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.error(
+                    "[树] 数据 {} 行超过客户端上限 {}，拒绝重建（服务端预算疑似失效）",
+                    parsed.rows().size(), MAX_TREE_ROWS);
+            return;
+        }
         this.rows.clear();
         this.blacklistItems.clear();
         this.machineBlacklistItems.clear();
@@ -188,7 +200,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 视图折叠随新树数据复位："截"只该是临时看全貌的镜头，
         // 跨更新保留会让材料行（深层）一直被过滤，看起来像数据丢了
         this.displayDepth = Integer.MAX_VALUE;
-        var parsed = TreeData.parse(data);
         io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
                 "[树] 数据到达: {} 行", parsed.rows().size());
         for (var row : parsed.rows()) {
