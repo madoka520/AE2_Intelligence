@@ -69,6 +69,9 @@ final class NodeTooltip {
                         ? Component.literal("[已选用] 左键其它图标可更换机器").withStyle(ChatFormatting.LIGHT_PURPLE)
                         : Component.literal("[左键] 用这台机器处理此配方").withStyle(ChatFormatting.YELLOW));
             }
+            if (NodeGestures.machineBlacklistable(hovered)) {
+                lines.add(Component.literal("[中键] 拉黑此机器").withStyle(ChatFormatting.DARK_GRAY));
+            }
             return;
         }
         for (MachineSlot slot : hovered.machines()) {

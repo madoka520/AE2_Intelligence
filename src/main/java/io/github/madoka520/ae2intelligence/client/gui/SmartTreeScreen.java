@@ -93,6 +93,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     /** 服务端推来的部件黑名单（onTreeData 整体替换；BlacklistPanel 读取渲染条目） */
     final List<String> blacklistItems = new ArrayList<>();
+    /** 服务端推来的机器黑名单（#mbl 头行；工作台位过滤与黑名单弹窗用，TREE_SPEC S-20） */
+    public final List<String> machineBlacklistItems = new ArrayList<>();
     /** 黑名单弹窗控制器（UI 构建/开关/条目重建，见 BlacklistPanel） */
     public final BlacklistPanel blacklistPanel = new BlacklistPanel(this);
     /** 当前生效的配方选择（服务端 #sel 行：物品 id → 配方 id），锁定节点可左键恢复全展开 */
@@ -176,6 +178,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     public void onTreeData(String data) {
         this.rows.clear();
         this.blacklistItems.clear();
+        this.machineBlacklistItems.clear();
         this.recipeSelections.clear();
         this.machineChoices.clear();
         // 视图折叠随新树数据复位："截"只该是临时看全貌的镜头，
@@ -184,6 +187,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         var parsed = TreeData.parse(data);
         this.rows.addAll(parsed.rows());
         this.blacklistItems.addAll(parsed.blacklist());
+        this.machineBlacklistItems.addAll(parsed.machineBlacklist());
         this.recipeSelections.putAll(parsed.selections());
         this.machineChoices.putAll(parsed.machines());
         // 换目标（根物品变化）重置视口：旧树的缩放/平移对新树毫无意义，
@@ -358,7 +362,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         var visibleRows = this.displayDepth == Integer.MAX_VALUE
                 ? this.rows
                 : this.rows.stream().filter(r -> r.depth() < this.displayDepth).toList();
-        var seeds = TreeEntries.build(visibleRows, this.recipeSelections, this.machineChoices);
+        var seeds = TreeEntries.build(visibleRows, this.recipeSelections, this.machineChoices,
+                java.util.Set.copyOf(this.machineBlacklistItems));
         // 常规更新携带旧视口（缩放/平移不跳）；截断/展开按钮改为整树纵向适配视口——
         // 深树的收起发生在视野外，只有缩放到全貌每次点击的变化才可见
         boolean collapseReset = this.pendingViewportReset;

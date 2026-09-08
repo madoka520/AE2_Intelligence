@@ -95,7 +95,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
         void onNodeRightClick(T data);
 
-        void onNodeMiddleClick(T data);
+        /** 中键：option 非空 = 点在行内选项上（如拉黑该机器）；物品节点 = 拉黑物品 */
+        void onNodeMiddleClick(T data, @Nullable NodeOption option);
 
         boolean onNodeDoubleClick(T data);
     }
@@ -356,6 +357,16 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 return true;
             }
         }
+        if (button == 2) {
+            // 中键命中行内选项：携带选项送达（如拉黑该机器），消费不落空
+            var optionHit = this.hitOption(gx, gy);
+            if (optionHit != null) {
+                if (this.listener != null) {
+                    this.listener.onNodeMiddleClick(optionHit.node.data, optionHit.option());
+                }
+                return true;
+            }
+        }
         var node = this.hitNode(gx, gy);
         if (node == null) {
             return false;
@@ -379,7 +390,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             }
         } else if (button == 2) {
             if (this.listener != null) {
-                this.listener.onNodeMiddleClick(node.data);
+                this.listener.onNodeMiddleClick(node.data, null);
             }
         } else if (button == 0) {
             boolean shift = Screen.hasShiftDown();

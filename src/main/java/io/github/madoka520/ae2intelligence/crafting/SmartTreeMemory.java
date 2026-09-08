@@ -28,6 +28,7 @@ public class SmartTreeMemory extends SavedData {
     private static final String TAG_MACHINES = "machines";
     private static final String TAG_TRUNCATIONS = "truncations";
     private static final String TAG_PATTERN_EXPANDS = "pattern_expands";
+    private static final String TAG_MACHINE_BLACKLIST = "machine_blacklist";
     private static final String TAG_ITEM = "item";
     private static final String TAG_RECIPE = "recipe";
 
@@ -38,6 +39,8 @@ public class SmartTreeMemory extends SavedData {
     private final Set<String> truncations = new HashSet<>();
     /** 网络已有样板的物品中，被用户手动展开的（其余折叠为绿色节点） */
     private final Set<String> patternExpands = new HashSet<>();
+    /** 机器黑名单（机器键 = 配方 id 或工作台位物品 id，见 TREE_SPEC S-20）：命中的机器不进树 */
+    private final Set<String> machineBlacklist = new HashSet<>();
 
     /** 取本世界的全局缓存记忆（不存在则创建；随世界存档自动保存） */
     public static SmartTreeMemory get(MinecraftServer server) {
@@ -118,6 +121,26 @@ public class SmartTreeMemory extends SavedData {
         this.setDirty();
     }
 
+    // ---------- 机器黑名单（TREE_SPEC S-20） ----------
+
+    /** 只读视图（解析树过滤 + #mbl 头行编码用） */
+    public Set<String> machineBlacklistView() {
+        return Set.copyOf(this.machineBlacklist);
+    }
+
+    /** 切换机器黑名单（存在则移除，不存在则加入）；返回切换后的状态（true = 已拉黑） */
+    public boolean toggleMachineBlacklist(String machineKey) {
+        boolean blacklisted;
+        if (!this.machineBlacklist.remove(machineKey)) {
+            this.machineBlacklist.add(machineKey);
+            blacklisted = true;
+        } else {
+            blacklisted = false;
+        }
+        this.setDirty();
+        return blacklisted;
+    }
+
     // ---------- 序列化 ----------
 
     @Override
@@ -151,6 +174,12 @@ public class SmartTreeMemory extends SavedData {
             mach.add(c);
         }
         tag.put(TAG_MACHINES, mach);
+
+        ListTag mbl = new ListTag();
+        for (String key : this.machineBlacklist) {
+            mbl.add(StringTag.valueOf(key));
+        }
+        tag.put(TAG_MACHINE_BLACKLIST, mbl);
         return tag;
     }
 
@@ -187,6 +216,13 @@ public class SmartTreeMemory extends SavedData {
             String machine = c.getString("machine");
             if (!item.isEmpty() && !machine.isEmpty()) {
                 memory.machines.put(item, machine);
+            }
+        }
+        ListTag mbl = tag.getList(TAG_MACHINE_BLACKLIST, Tag.TAG_STRING);
+        for (int i = 0; i < mbl.size(); i++) {
+            String key = mbl.getString(i);
+            if (!key.isEmpty()) {
+                memory.machineBlacklist.add(key);
             }
         }
         return memory;

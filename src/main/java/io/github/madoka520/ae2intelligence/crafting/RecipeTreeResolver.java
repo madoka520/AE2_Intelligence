@@ -145,6 +145,8 @@ public final class RecipeTreeResolver {
         /** 截断的材料键（自描述形态 "键空间:id"，与物品截断同一语义：命中即金色叶子不展开） */
         final Set<String> materialTruncations;
         final Set<Item> blacklist;
+        /** 机器黑名单（机器键 = 配方 id 或工作台位物品 id，TREE_SPEC S-20）：命中的候选不进树 */
+        final Set<String> machineBlacklist;
         final Set<String> bannedMods;
         final Map<Item, ResourceLocation> selections;
         /** 材料的配方选择（自描述材料键 → 选中配方；多配方材料收拢到选中分支，与物品选择同构） */
@@ -156,12 +158,14 @@ public final class RecipeTreeResolver {
         final LinkedHashSet<String> visitingMaterials = new LinkedHashSet<>();
 
         Params(Set<Item> truncations, Set<String> materialTruncations, Set<Item> blacklist,
-               Set<String> bannedMods, Map<Item, ResourceLocation> selections,
+               Set<String> machineBlacklist, Set<String> bannedMods,
+               Map<Item, ResourceLocation> selections,
                Map<String, ResourceLocation> materialSelections,
                Map<Item, List<RecipeOption>> multiRecipes) {
             this.truncations = truncations;
             this.materialTruncations = materialTruncations;
             this.blacklist = blacklist;
+            this.machineBlacklist = machineBlacklist;
             this.bannedMods = bannedMods;
             this.selections = selections;
             this.materialSelections = materialSelections;
@@ -202,8 +206,8 @@ public final class RecipeTreeResolver {
                                Map<Item, ResourceLocation> selections,
                                Map<Item, List<RecipeOption>> multiRecipes,
                                Map<Item, List<ExternalRecipe>> externalRecipes) {
-        return resolve(recipes, registryAccess, target, truncations, Set.of(), blacklist, bannedMods,
-                selections, Map.of(), multiRecipes, externalRecipes, Map.of(), PatternState.EMPTY);
+        return resolve(recipes, registryAccess, target, truncations, Set.of(), blacklist, Set.of(),
+                bannedMods, selections, Map.of(), multiRecipes, externalRecipes, Map.of(), PatternState.EMPTY);
     }
 
     /**
@@ -212,6 +216,7 @@ public final class RecipeTreeResolver {
      * @param truncations          按物品的手动截断集合（命中即金色截断叶子）
      * @param materialTruncations  按材料键（自描述形态）的手动截断集合（与物品截断同一记忆存储）
      * @param blacklist            物品黑名单（部件 + 全局配置合并后的生效集合）
+     * @param machineBlacklist     机器黑名单（机器键集合，TREE_SPEC S-20：命中的候选不进树）
      * @param bannedMods           模组屏蔽集合（输入或产物属屏蔽模组的候选直接剔除）
      * @param selections           物品 → 手动指定的配方（多配方物品收拢到该配方所在材料组）
      * @param materialSelections   材料（自描述键）→ 手动指定的配方（多配方材料收拢，与物品选择同构）
@@ -222,7 +227,8 @@ public final class RecipeTreeResolver {
      */
     public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                                Set<Item> truncations, Set<String> materialTruncations,
-                               Set<Item> blacklist, Set<String> bannedMods,
+                               Set<Item> blacklist, Set<String> machineBlacklist,
+                               Set<String> bannedMods,
                                Map<Item, ResourceLocation> selections,
                                Map<String, ResourceLocation> materialSelections,
                                Map<Item, List<RecipeOption>> multiRecipes,
@@ -233,8 +239,8 @@ public final class RecipeTreeResolver {
         resolver.source = new RecipeSource(recipes, registryAccess, externalRecipes);
         resolver.materialRecipes = materialRecipes;
         resolver.patterns = patterns;
-        var params = new Params(truncations, materialTruncations, blacklist, bannedMods,
-                selections, materialSelections, multiRecipes);
+        var params = new Params(truncations, materialTruncations, blacklist, machineBlacklist,
+                bannedMods, selections, materialSelections, multiRecipes);
         return resolver.doResolve(params, target, null, 1, 0);
     }
 
@@ -408,9 +414,18 @@ public final class RecipeTreeResolver {
             node.material = spec;
             return node;
         }
-        // 链上溯按本键空间的配方源查表（化学品有溶解室/洗矿机配方源；流体暂无 → 终端叶子）
-        var recipes = this.materialRecipes.getOrDefault(spec.kind(), Map.of()).get(spec.id());
-        if (recipes == null || recipes.isEmpty()) {
+        // 链上溯按本键空间的配方源查表（化学品有溶解室/洗矿机配方源；流体暂无 → 终端叶子）；
+        // 机器黑名单过滤（机器键 = 化学品配方的合成 id），全部被拉黑 = 终端叶子
+        var all = this.materialRecipes.getOrDefault(spec.kind(), Map.of()).get(spec.id());
+        List<MaterialRecipeDef> recipes = new ArrayList<>();
+        if (all != null) {
+            for (var recipe : all) {
+                if (!p.machineBlacklist.contains(chemicalRecipeId(recipe).toString())) {
+                    recipes.add(recipe);
+                }
+            }
+        }
+        if (recipes.isEmpty()) {
             Node node = labelled(ItemStack.EMPTY, null, null, spec.id(), "");
             node.material = spec;
             return node;   // 终端叶子：配方还没收割到（TreeHarvest 下一轮会补）
@@ -519,6 +534,11 @@ public final class RecipeTreeResolver {
     private List<Candidate> eligibleCandidates(Params p, Item target) {
         var result = new ArrayList<Candidate>();
         for (Candidate candidate : this.source.candidates(target)) {
+            // 机器黑名单（TREE_SPEC S-20）：命中的候选（机器）从树里消失——
+            // 整组机器都被拉黑时该配方组/分支随之消失
+            if (p.machineBlacklist.contains(candidate.recipeId().toString())) {
+                continue;
+            }
             // 环配方照常保留（赛特斯粉←压印赛特斯水晶，而水晶的 transform 又要粉）：
             // 环输入在 appendInputs 中标记为蓝色"环"叶子，递归同样终止
             boolean banned = false;

@@ -14,6 +14,11 @@ final class NodeGestures {
     private NodeGestures() {
     }
 
+    /** 中键拉黑机器资格：机器行（图标悬停时中键由监听者拿到具体选项，TREE_SPEC S-20） */
+    static boolean machineBlacklistable(SmartNodeData data) {
+        return !data.machines().isEmpty();
+    }
+
     /** 中键/Shift+左键拉黑资格：仅物品节点（配方/材料叶子是展示层，不参与拉黑） */
     static boolean blacklistable(SmartNodeData data) {
         return data.label().isEmpty();

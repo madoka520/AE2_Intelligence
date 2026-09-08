@@ -110,6 +110,16 @@ public final class SmartTreeHandlers {
         });
     }
 
+    /** C2S 切换机器黑名单（TREE_SPEC S-20）：记忆 toggle 后重发树；无部件镜像（记忆是唯一权威） */
+    public static void handleToggleMachineBlacklist(ServerPlayer player, SmartTreeNetwork.ToggleMachineBlacklist payload) {
+        withPart(player, payload.pos(), payload.side(), part -> {
+            if (player.getServer() != null) {
+                SmartTreeMemory.get(player.getServer()).toggleMachineBlacklist(payload.machineKey());
+            }
+            resendTree(player, part);
+        });
+    }
+
     /** C2S 为多配方物品/材料指定/清除配方（recipeId 空串 = 清除，恢复全部分支展开） */
     public static void handleSelectRecipe(ServerPlayer player, SmartTreeNetwork.SelectRecipe payload) {
         withPart(player, payload.pos(), payload.side(), part -> {

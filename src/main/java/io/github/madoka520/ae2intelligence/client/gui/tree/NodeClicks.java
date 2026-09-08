@@ -126,9 +126,16 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
     }
 
-    /** 中键：拉黑（仅物品节点；配方/材料叶子是展示层不参与） */
+    /** 中键：机器图标 = 拉黑该机器（TREE_SPEC S-20，移除走黑名单弹窗）；
+     *  物品节点 = 拉黑物品（配方/材料叶子是展示层不参与） */
     @Override
-    public void onNodeMiddleClick(SmartNodeData hit) {
+    public void onNodeMiddleClick(SmartNodeData hit, @Nullable TreeGraph.NodeOption option) {
+        if (option != null) {
+            var slot = (MachineSlot) option.tag();
+            PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleMachineBlacklist(
+                    this.screen.pos, this.screen.side, slot.key()));
+            return;
+        }
         if (!NodeGestures.blacklistable(hit)) {
             return;
         }

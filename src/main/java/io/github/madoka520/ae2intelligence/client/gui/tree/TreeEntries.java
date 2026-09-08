@@ -26,7 +26,8 @@ public final class TreeEntries {
     /** 树行 → 展示条目：身份键推导、父行点选标记、配方节点查看器标题/图标增强、机器槽与节点种类组装 */
     public static List<TreeGraph.Seed<SmartNodeData>> build(List<TreeData.Row> rows,
                                                      Map<String, String> recipeSelections,
-                                                     Map<String, String> machineChoices) {
+                                                     Map<String, String> machineChoices,
+                                                     java.util.Set<String> machineBlacklist) {
         var entries = new ArrayList<TreeGraph.Seed<SmartNodeData>>();
         // 深度栈找父行：行按 DFS 序排列，最近一条 depth-1 的行即父行（键栈并行携带父行身份键）
         var lastAtDepth = new ArrayList<TreeData.Row>();
@@ -85,7 +86,7 @@ public final class TreeEntries {
                     row.inputsSummary(), row.amount(), pickParent,
                     locked, row.processing(),
                     row.patternCovered(), row.patternCollapsed(), entryLabel,
-                    machineSlots(row, pickParent, recipeSelections, machineChoices),
+                    machineSlots(row, pickParent, recipeSelections, machineChoices, machineBlacklist),
                     row.material(), key, kind)));
             lastAtDepth.add(row);
             lastKeysAtDepth.add(key);
@@ -98,7 +99,8 @@ public final class TreeEntries {
      * 末尾并入该查看器分类的其它工作台位（同类别还有哪些机器能跑，见方法尾部） */
     private static List<MachineSlot> machineSlots(TreeData.Row row, @Nullable String pickParent,
                                                   Map<String, String> recipeSelections,
-                                                  Map<String, String> machineChoices) {
+                                                  Map<String, String> machineChoices,
+                                                  java.util.Set<String> machineBlacklist) {
         var slots = new ArrayList<MachineSlot>();
         if (row.label().isEmpty() || row.machines().isEmpty()) {
             return slots;
@@ -145,7 +147,7 @@ public final class TreeEntries {
                         && (onlyMachine || machineId.toString().equals(selectedRecipe)));
             slots.add(new MachineSlot(machineId, machineId.toString(), icon, name, selected));
         }
-        appendWorkstations(slots, row, categoryIds, chosenMachine);
+        appendWorkstations(slots, row, categoryIds, chosenMachine, machineBlacklist);
         return slots;
     }
 
@@ -158,7 +160,8 @@ public final class TreeEntries {
      */
     private static void appendWorkstations(List<MachineSlot> slots,
                                            TreeData.Row row, java.util.Set<ResourceLocation> categoryIds,
-                                           @Nullable String chosenMachine) {
+                                           @Nullable String chosenMachine,
+                                           java.util.Set<String> machineBlacklist) {
         if (slots.isEmpty() || row.recipeId() == null || categoryIds.isEmpty()) {
             return;
         }
@@ -176,6 +179,10 @@ public final class TreeEntries {
                 shownItems.add(workstation.getItem());
                 String key = net.minecraft.core.registries.BuiltInRegistries.ITEM
                         .getKey(workstation.getItem()).toString();
+                // 机器黑名单（TREE_SPEC S-20）：服务端候选已过滤，查看器附加的工作台位在此过滤
+                if (machineBlacklist.contains(key)) {
+                    continue;
+                }
                 slots.add(new MachineSlot(row.recipeId(), key, workstation,
                         workstation.getHoverName().getString(), key.equals(chosenMachine)));
             }

@@ -23,7 +23,7 @@ import java.util.Map;
  * machines 为 "配方id@类型uid@兜底图标id" 引用的逗号列表；
  * material 非空 = 非物品材料叶子（"键空间:id 数量"，见 {@link MaterialSpec}——
  * 流体/化学品/未来键空间统一表示；截断键 = id，与物品截断同一记忆集合）。
- * 头部行：{@code #bl;itemId}（黑名单）、
+ * 头部行：{@code #bl;itemId}（物品黑名单）、{@code #mbl;machineKey}（机器黑名单，TREE_SPEC S-20）、
  * {@code #sel;itemId;recipeId;machine}（生效的配方选择 + 机器选择，machine "-" = 未选）。
  */
 public final class TreeData {
@@ -40,19 +40,23 @@ public final class TreeData {
                       String label, List<String> machines, String material) {
     }
 
-    /** 整棵树的解析结果：节点行 + 黑名单清单 + 生效配方选择 + 机器选择 */
-    public record Parsed(List<Row> rows, List<String> blacklist, Map<String, String> selections,
-                         Map<String, String> machines) {
+    /** 整棵树的解析结果：节点行 + 物品黑名单 + 机器黑名单 + 生效配方选择 + 机器选择 */
+    public record Parsed(List<Row> rows, List<String> blacklist, List<String> machineBlacklist,
+                         Map<String, String> selections, Map<String, String> machines) {
     }
 
     /** 服务端编码：黑名单/选择头行 + 根子树的全部行（选择含物品与材料两套键） */
     public static String encode(RecipeTreeResolver.Node root,
-                                Iterable<Item> blacklist, Map<Item, ResourceLocation> selections,
+                                Iterable<Item> blacklist, Iterable<String> machineBlacklist,
+                                Map<Item, ResourceLocation> selections,
                                 Map<String, ResourceLocation> materialSelections,
                                 Map<String, String> machines) {
         StringBuilder sb = new StringBuilder();
         for (Item item : blacklist) {
             sb.append("#bl;").append(BuiltInRegistries.ITEM.getKey(item)).append('\n');
+        }
+        for (String key : machineBlacklist) {
+            sb.append("#mbl;").append(key).append('\n');
         }
         for (var entry : selections.entrySet()) {
             String itemId = BuiltInRegistries.ITEM.getKey(entry.getKey()).toString();
@@ -114,11 +118,16 @@ public final class TreeData {
     public static Parsed parse(String data) {
         var rows = new ArrayList<Row>();
         var blacklist = new ArrayList<String>();
+        var machineBlacklist = new ArrayList<String>();
         var selections = new LinkedHashMap<String, String>();
         var machines = new LinkedHashMap<String, String>();
         for (String line : data.split("\n")) {
             if (line.startsWith("#bl;")) {
                 blacklist.add(line.substring(4));
+                continue;
+            }
+            if (line.startsWith("#mbl;")) {
+                machineBlacklist.add(line.substring(5));
                 continue;
             }
             if (line.startsWith("#sel;")) {
@@ -144,7 +153,7 @@ public final class TreeData {
                 AE2Intelligence.LOGGER.warn("树数据行解析失败: {}", line, e);
             }
         }
-        return new Parsed(rows, blacklist, selections, machines);
+        return new Parsed(rows, blacklist, machineBlacklist, selections, machines);
     }
 
     /** 单个节点行 → Row（列数不足时按旧格式容错取默认值） */

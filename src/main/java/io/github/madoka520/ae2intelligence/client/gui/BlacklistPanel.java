@@ -76,10 +76,12 @@ public final class BlacklistPanel {
         titleRow.child(closeArea);
         content.child(titleRow);
 
-        // 条目列表：最多 8 行可见，超出滚动
+        // 条目列表：最多 8 行可见，超出滚动（物品条目 + 机器条目分区）
         this.rows = Containers.verticalFlow(Sizing.content(), Sizing.content());
         this.rows.gap(2);
-        int listH = Math.min(8, Math.max(1, this.screen.blacklistItems.size())) * 20;
+        int entries = this.screen.blacklistItems.size() + this.screen.machineBlacklistItems.size()
+                + (this.screen.machineBlacklistItems.isEmpty() ? 0 : 1);
+        int listH = Math.min(8, Math.max(1, entries)) * 20;
         content.child(Containers.verticalScroll(Sizing.fixed(208), Sizing.fixed(listH), this.rows));
         this.rebuildRows();
 
@@ -126,7 +128,7 @@ public final class BlacklistPanel {
             return;
         }
         this.rows.clearChildren();
-        if (this.screen.blacklistItems.isEmpty()) {
+        if (this.screen.blacklistItems.isEmpty() && this.screen.machineBlacklistItems.isEmpty()) {
             this.rows.child(Components.label(
                     Component.literal("（黑名单为空）").withStyle(ChatFormatting.GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
             return;
@@ -149,6 +151,47 @@ public final class BlacklistPanel {
                 if (button == 0) {
                     PacketDistributor.sendToServer(
                             new SmartTreeNetwork.ToggleBlacklist(this.screen.pos, this.screen.side, itemId));
+                    return true;
+                }
+                return false;
+            });
+            this.rows.child(row);
+        }
+        if (!this.screen.machineBlacklistItems.isEmpty()) {
+            this.rows.child(Components.label(
+                    Component.literal("—— 机器 ——").withStyle(ChatFormatting.DARK_GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
+            this.appendMachineRows();
+        }
+    }
+
+    /** 机器黑名单条目（key = 配方 id 或工作台位物品 id）：物品 id 出图标+名，其余出原始键文本 */
+    private void appendMachineRows() {
+        for (String key : this.screen.machineBlacklistItems) {
+            ItemStack stack = ItemStack.EMPTY;
+            try {
+                var id = ResourceLocation.tryParse(key);
+                var item = id == null ? null : BuiltInRegistries.ITEM.get(id);
+                if (item != null && item != net.minecraft.world.item.Items.AIR) {
+                    stack = new ItemStack(item);
+                }
+            } catch (Exception ignored) {
+            }
+            var row = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(20));
+            row.verticalAlignment(VerticalAlignment.CENTER);
+            if (!stack.isEmpty()) {
+                row.child(new ItemSlot(stack, UiStyle.MACHINE));
+            }
+            var label = Components.label(Component.literal(
+                    stack.isEmpty() ? key : stack.getHoverName().getString()));
+            label.margins(Insets.left(4));
+            if (stack.isEmpty()) {
+                label.color(Color.ofRgb(UiStyle.DIM_TEXT));
+            }
+            row.child(label);
+            row.mouseDown().subscribe((mx, my, button) -> {
+                if (button == 0) {
+                    PacketDistributor.sendToServer(
+                            new SmartTreeNetwork.ToggleMachineBlacklist(this.screen.pos, this.screen.side, key));
                     return true;
                 }
                 return false;

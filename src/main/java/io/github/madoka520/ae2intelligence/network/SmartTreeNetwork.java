@@ -170,6 +170,23 @@ public final class SmartTreeNetwork {
         }
     }
 
+    // ---------- C2S：切换机器黑名单（TREE_SPEC S-20） ----------
+
+    /** 切换机器黑名单：machineKey = 配方 id 或工作台位物品 id；命中的机器从树里消失（黑名单弹窗可移除） */
+    public record ToggleMachineBlacklist(BlockPos pos, Direction side, String machineKey) implements CustomPacketPayload {
+        public static final Type<ToggleMachineBlacklist> TYPE = new Type<>(AE2Intelligence.id("smart_tree_machine_blacklist"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, ToggleMachineBlacklist> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, ToggleMachineBlacklist::pos,
+                Direction.STREAM_CODEC, ToggleMachineBlacklist::side,
+                ByteBufCodecs.STRING_UTF8, ToggleMachineBlacklist::machineKey,
+                ToggleMachineBlacklist::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     // ---------- C2S：选择配方（多配方物品手动指定；recipeId 空 = 清除；machineId = 机器级选择，空 = 清除） ----------
 
     public record SelectRecipe(BlockPos pos, Direction side, String itemId, String recipeId, String machineId) implements CustomPacketPayload {
@@ -263,12 +280,12 @@ public final class SmartTreeNetwork {
     }
 
     /**
-     * 注册全部载荷与处理器（协议版本 "7"：ToggleTruncation 去掉 boolean chemical 改自描述键路由；
-     * ChemicalRecipeDef 加键空间列；C2S 侧统一经 serverPlayer 解包出服务端玩家）
+     * 注册全部载荷与处理器（协议版本 "8"：新增 ToggleMachineBlacklist + #mbl 头行；
+     * v7 曾改自描述键路由/材料配方 kind 列；C2S 侧统一经 serverPlayer 解包出服务端玩家）
      */
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("7");
+        PayloadRegistrar registrar = event.registrar("8");
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeScreen.open(payload)));
         registrar.playToClient(StorageItems.TYPE, StorageItems.CODEC, (payload, ctx) ->
@@ -283,6 +300,8 @@ public final class SmartTreeNetwork {
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleTruncation(serverPlayer(ctx), payload)));
         registrar.playToServer(ToggleBlacklist.TYPE, ToggleBlacklist.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleBlacklist(serverPlayer(ctx), payload)));
+        registrar.playToServer(ToggleMachineBlacklist.TYPE, ToggleMachineBlacklist.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleMachineBlacklist(serverPlayer(ctx), payload)));
         registrar.playToServer(SelectRecipe.TYPE, SelectRecipe.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleSelectRecipe(serverPlayer(ctx), payload)));
         registrar.playToServer(TogglePatternExpand.TYPE, TogglePatternExpand.CODEC, (payload, ctx) ->
