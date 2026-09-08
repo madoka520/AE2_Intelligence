@@ -3,13 +3,14 @@
  * <p>
  * 渲染流水线：服务端的树行数据（{@link io.github.madoka520.ae2intelligence.crafting.TreeData.Row}）
  * → {@link io.github.madoka520.ae2intelligence.client.gui.TreeEntries} 组装展示条目
- * （JEI 机器名/图标增强、机器槽构建）→
- * {@link io.github.madoka520.ae2intelligence.client.gui.TreeLayout} 两遍法布局
- * （保留带摆放，宽节点不越带）→
- * {@link io.github.madoka520.ae2intelligence.client.gui.TreeGraphComponent} 绘制与命中。
+ * （查看器机器名/图标增强、机器槽构建、节点种类判定）→
+ * {@link io.github.madoka520.ae2intelligence.client.gui.widget.CanvasComponent}（画布：
+ * 视口/拖拽/缩放/点击仲裁）上的 {@link io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph}
+ * （通用树组件：布局/绘制/命中/悬停/行内选项展开动画/双击窗口）。
  * <p>
  * {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen} 是界面的壳
- * （数据回调/生命周期/区块重建），职责拆给协作者：输入语义
+ * （数据回调/生命周期/区块重建），职责拆给协作者：呈现分派
+ * {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreePresenter}、事件语义
  * {@link io.github.madoka520.ae2intelligence.client.gui.NodeClicks}、控件构建
  * {@link io.github.madoka520.ae2intelligence.client.gui.ScreenWidgets}、黑名单弹窗
  * {@link io.github.madoka520.ae2intelligence.client.gui.BlacklistPanel}。

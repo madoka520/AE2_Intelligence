@@ -1,0 +1,245 @@
+package io.github.madoka520.ae2intelligence.client.gui.widget;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.item.ItemStack;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 树布局引擎（通用，与业务无关）：深度栈把 (深度, 数据) 序列还原为父子树，
+ * 两遍法布局——自底向上算子树保留带宽（宽节点如选项行不越带），再按带摆放、
+ * 父子中心对齐。
+ * <p>
+ * 节点的展示属性（图标/文字/选项行等）在 {@link TreeNode} 构建时经
+ * {@link TreeGraph.Presenter} 快照一次，布局只读快照，不回调业务。
+ */
+final class TreeLayout<T> {
+
+    /** 图标逻辑尺寸 / 叶距 / 分支间隙 / 兄弟间隙（绘制与布局共用） */
+    static final int NODE = 16;
+    static final int LEAF_W = 24;
+    static final int BRANCH_GAP = 14;
+    static final double SIBLING_GAP = LEAF_W - NODE;
+    /** 每层逻辑行高基值（绘制侧的屏幕级距会随缩放下限放大） */
+    static final int LEVEL_H = 26;
+
+    final List<TreeNode<T>> roots = new ArrayList<>();
+    final List<TreeNode<T>> flat = new ArrayList<>();
+    int maxDepth = 0;
+    int graphWidth = 60;
+    private final int viewWidth;
+    /** 展开中的选项行（按数据身份比较；展开行按全部选项占宽，把邻居推开） */
+    @Nullable
+    private final T expanded;
+
+    /** 由（已快照的）节点序列构建父子树（深度栈还原）并完成两遍法布局 */
+    TreeLayout(List<TreeNode<T>> nodes, int viewWidth, @Nullable T expanded) {
+        this.viewWidth = viewWidth;
+        this.expanded = expanded;
+        // 深度栈还原父子：DFS 序行最近一条 depth-1 即父行
+        List<TreeNode<T>> stack = new ArrayList<>();
+        for (TreeNode<T> node : nodes) {
+            int d = node.depth;
+            while (stack.size() > d) {
+                stack.remove(stack.size() - 1);
+            }
+            TreeNode<T> parent = d > 0 && !stack.isEmpty() ? stack.get(d - 1) : null;
+            if (parent == null) {
+                this.roots.add(node);
+            } else {
+                parent.children.add(node);
+            }
+            for (int i = stack.size(); i < d; i++) {
+                stack.add(null);
+            }
+            if (stack.size() == d) {
+                stack.add(node);
+            } else {
+                stack.set(d, node);
+            }
+            this.flat.add(node);
+        }
+        this.layout();
+    }
+
+    /** 布局主体：保留带摆放（place）→ 根节点水平居中 → 归一化使内容左上角 = (0, 0) */
+    private void layout() {
+        double cursor = 8;
+        this.maxDepth = 0;
+        for (TreeNode<T> root : this.roots) {
+            cursor = this.place(root, cursor, 0) + SIBLING_GAP;
+        }
+
+        if (!this.roots.isEmpty()) {
+            // 根节点水平居中（按中心而非左边沿，与 place() 的中心对齐一致）
+            double rootCenter = 0;
+            for (TreeNode<T> root : this.roots) {
+                rootCenter += root.x + widthOf(root) / 2.0;
+            }
+            rootCenter /= this.roots.size();
+            double graphW = Math.max(cursor + 10, viewWidth);
+            double shift = graphW / 2.0 - rootCenter;
+            for (TreeNode<T> node : this.flat) {
+                node.x += shift;
+            }
+        }
+
+        // 归一化：平移使内容左上角 = (0, 0)，内容宽由此起算
+        double minLeft = Double.MAX_VALUE;
+        double minTop = Double.MAX_VALUE;
+        double maxRight = 0;
+        double maxBottom = 0;
+        for (TreeNode<T> node : this.flat) {
+            minLeft = Math.min(minLeft, node.x);
+            minTop = Math.min(minTop, node.y);
+            maxRight = Math.max(maxRight, node.x + widthOf(node));
+            maxBottom = Math.max(maxBottom, node.y + NODE);
+        }
+        if (minLeft == Double.MAX_VALUE) {
+            minLeft = 0;
+            minTop = 0;
+            maxRight = viewWidth;
+            maxBottom = 0;
+        }
+        // 平移到原点（maxBottom 只用于归一化界；树高的绘制侧按屏幕级距另行计算）
+        for (TreeNode<T> node : this.flat) {
+            node.x -= minLeft;
+            node.y -= minTop;
+        }
+        this.graphWidth = (int) (maxRight - minLeft + 10);
+        // 布局终值即动画目标（组件侧会用旧位置覆盖 x 作动画起点）
+        for (TreeNode<T> node : this.flat) {
+            node.targetX = node.x;
+        }
+    }
+
+    /** 相邻兄弟间的推进间隙：基础间隙；两边的分组不同时额外加分支部间隙 */
+    private static double siblingAdvance(TreeNode<?> prev, TreeNode<?> next) {
+        double gap = SIBLING_GAP;
+        Object a = prev.branchGroup;
+        Object b = next.branchGroup;
+        if (a != null && b != null && !a.equals(b)) {
+            gap += BRANCH_GAP;
+        }
+        return gap;
+    }
+
+    /** 子节点横向跨度：Σ(各子树保留宽) + 兄弟间隙（相邻分组不同时额外加分组间隙） */
+    private double childrenSpan(TreeNode<T> node) {
+        double w = 0;
+        TreeNode<T> prev = null;
+        for (TreeNode<T> child : node.children) {
+            if (prev != null) {
+                w += siblingAdvance(prev, child);
+            }
+            w += this.subtreeWidth(child);
+            prev = child;
+        }
+        return w;
+    }
+
+    /** 子树保留宽 = max(自身宽, 子节点跨度)：自身较宽（宽选项行少材料）时也预留整带 */
+    private double subtreeWidth(TreeNode<T> node) {
+        if (node.children.isEmpty()) {
+            return widthOf(node);
+        }
+        return Math.max(widthOf(node), this.childrenSpan(node));
+    }
+
+    /**
+     * 把 node 的子树摆进保留带 [x, x+subtreeWidth)，返回带右缘。
+     * 子节点居中起摆，父盒也在带内居中——父永远压不到邻居，且中心与子节点自然对齐。
+     */
+    private double place(TreeNode<T> node, double x, int depth) {
+        node.y = depth * LEVEL_H + 4;
+        this.maxDepth = Math.max(this.maxDepth, depth);
+        double own = widthOf(node);
+        if (node.children.isEmpty()) {
+            node.x = x;
+            return x + own;
+        }
+        double total = this.subtreeWidth(node);
+        double span = this.childrenSpan(node);
+        double cx = x + (total - span) / 2.0;
+        TreeNode<T> prev = null;
+        for (TreeNode<T> child : node.children) {
+            if (prev != null) {
+                cx += siblingAdvance(prev, child);
+            }
+            cx = this.place(child, cx, depth + 1);
+            prev = child;
+        }
+        // 父盒在保留带内居中（子节点也居中于带 → 父子中心自动对齐，垂直连线笔直）
+        node.x = x + (total - own) / 2.0;
+        return x + total;
+    }
+
+    /**
+     * 节点内容宽（逻辑像素）：选项行默认一台宽（只显示选中/首个选项），
+     * 展开中的选项行按全部选项占宽（把相邻节点推开，不用浮层遮挡）；
+     * 物品/自绘节点 = 16；无图标文字回退节点 = 文字宽 + 内边距
+     */
+    static int nodeContentWidth(TreeNode<?> node, @Nullable Object expanded) {
+        if (!node.options.isEmpty()) {
+            return (node.data == expanded ? node.options.size() : 1) * (NODE + 2);
+        }
+        if (node.customPaint) {
+            // 自绘节点按标准节点宽（text 只是展示层标记，不参与排版）
+            return NODE;
+        }
+        if (node.text.isEmpty() || !node.icon.isEmpty()) {
+            return NODE;
+        }
+        return Minecraft.getInstance().font.width(node.text) + 8;
+    }
+
+    private int widthOf(TreeNode<T> node) {
+        return nodeContentWidth(node, this.expanded);
+    }
+}
+
+/**
+ * 布局节点：包裹业务数据，携带布局坐标（x = 当前显示位置，targetX = 布局目标位置，
+ * 两者分离供展开/收起的推让动画插值；y = 顶层基线）。
+ * 展示属性经 {@link TreeGraph.Presenter} 在构建时快照一次，布局/绘制直接读。
+ */
+final class TreeNode<T> {
+
+    final T data;
+    final int depth;
+    final List<TreeNode<T>> children = new ArrayList<>();
+
+    // ---------- Presenter 快照（构建时一次取值） ----------
+    /** 物品图标（空 = 自绘/文字回退节点） */
+    final ItemStack icon;
+    /** 文字回退内容（空 = 非文字节点） */
+    final String text;
+    /** 状态色（方框底/描边） */
+    final int color;
+    /** 右下角数量角标（<=1 不显示） */
+    final int badge;
+    /** 非物品图标（自绘渲染路径） */
+    final boolean customPaint;
+    /** 行内可点选选项（空列表 = 普通节点） */
+    final List<TreeGraph.NodeOption> options;
+    /** 分组标记：相邻兄弟不同组时布局额外加间隙（如配方分支） */
+    final Object branchGroup;
+
+    double x;
+    double targetX;
+    int y;
+
+    TreeNode(TreeGraph.Seed<T> seed, TreeGraph.Presenter<T> presenter) {
+        this.data = seed.data();
+        this.depth = seed.depth();
+        this.icon = presenter.icon(this.data);
+        this.text = presenter.text(this.data);
+        this.color = presenter.color(this.data);
+        this.badge = presenter.badge(this.data);
+        this.customPaint = presenter.customPaint(this.data);
+        this.options = presenter.options(this.data);
+        this.branchGroup = presenter.branchGroup(this.data);
+    }
+}

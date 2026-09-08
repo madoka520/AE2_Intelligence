@@ -1,6 +1,8 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.client.gui.browser.TreeHarvest;
+import io.github.madoka520.ae2intelligence.client.gui.widget.CanvasComponent;
+import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import io.wispforest.owo.ui.base.BaseOwoHandledScreen;
@@ -42,13 +44,17 @@ import java.util.Map;
  * 本类是界面的"壳"：数据回调（S2C 载荷到达）、owo 生命周期（build/resize/render）、
  * 各区块重建。具体职责已拆给同包协作类——
  * 输入语义见 {@link NodeClicks}，控件构建见 {@link ScreenWidgets}，黑名单弹窗见
- * {@link BlacklistPanel}，网格铺格见 {@link InventorySections}，树画布见
- * {@link TreeGraphComponent}（其数据流：行 → TreeEntries → TreeLayout → 绘制）。
+ * {@link BlacklistPanel}，网格铺格见 {@link InventorySections}，树视图见
+ * {@link CanvasComponent} + {@link TreeGraph}（通用组件，呈现/事件经
+ * {@link SmartTreePresenter} / {@link NodeClicks} 注入；数据流：行 → TreeEntries → 布局 → 绘制）。
  */
 public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu> {
 
     /** 9 列格子的宽度（18px × 9，网格与搜索行的统一宽度基准） */
     static final int GRID_W = 162;
+    /** 通用树组件的视觉常量注入（连线/悬停/状态底/选中描边，取自 UiStyle 色板） */
+    private static final TreeGraph.Style TREE_STYLE = new TreeGraph.Style(
+            UiStyle.LINE, UiStyle.HOVER_TINT, UiStyle.STATUS_ALPHA, UiStyle.FLUIX);
     /** 空白样板的物品 id（样板格显示网络存量） */
     private static final String BLANK_PATTERN_ID = "ae2:blank_pattern";
     /** 面板内容宽（屏幕宽的 55%，下限 240），build 时计算 */
@@ -89,9 +95,12 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     final Map<String, String> recipeSelections = new LinkedHashMap<>();
     /** 当前生效的机器选择（#sel 第 4 列：物品 id → 机器键），同配方下"用哪台机器" */
     final Map<String, String> machineChoices = new LinkedHashMap<>();
-    /** 树画布（行数据到达后由 rebuildTree 重建） */
+    /** 树画布（行数据到达后由 rebuildTree 重建；视口状态/拖拽/缩放归它） */
     @Nullable
-    TreeGraphComponent graph;
+    CanvasComponent canvas;
+    /** 画布上的通用树组件（呈现/事件经 SmartTreePresenter/NodeClicks 注入） */
+    @Nullable
+    TreeGraph<SmartNodeData> tree;
     /** 树视区的输入路由（点击语义/拖拽平移/双击判定） */
     private final NodeClicks nodeClicks = new NodeClicks(this);
     private String lastInvSignature = "";
@@ -294,6 +303,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 注：基类 BaseOwoHandledScreen 有同名内部类 SlotComponent（菜单槽包装），
         // 会遮蔽同包的本模组 SlotComponent——凡在屏幕类里引用一律全限定
         var comp = new io.github.madoka520.ae2intelligence.client.gui.SlotComponent(stack, UiStyle.RAW);
+        // 树画布拖拽中格子物品照常显示（与查看器拖放区分，见 SlotComponent.draw）
+        comp.treePanning(() -> this.canvas != null && this.canvas.isDragging());
         if (itemId != null) {
             comp.onLeftClick(() ->
                     PacketDistributor.sendToServer(new SmartTreeNetwork.SetTarget(this.pos, this.side, itemId)));
@@ -320,8 +331,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     }
 
     /**
-     * 重建树画布：行 → 展示条目（EMI 增强）→ 新树组件。
-     * 关键点：携带旧组件的视口（缩放/平移）到新组件——截断/选配方等操作都会让
+     * 重建树视图：行 → 展示条目（EMI 增强）→ 画布 + 通用树组件。
+     * 关键点：携带旧画布的视口（缩放/平移）到新画布——截断/选配方等操作都会让
      * 服务端重发整棵树并走这里，不带视口的话每次操作画面都会跳回居中 100%。
      */
     private void rebuildTree() {
@@ -335,29 +346,33 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         if (this.rows.isEmpty()) {
             this.treeFlow.child(Components.label(
                     Component.literal("（空）点击上方物品设为目标").withStyle(ChatFormatting.GRAY)));
-            this.graph = null;
+            this.canvas = null;
+            this.tree = null;
             return;
         }
 
-        // 行 → 展示条目（EMI 机器名/图标增强 + 机器槽组装），见 TreeEntries；
+        // 行 → 展示条目（EMI 机器名/图标增强 + 机器槽组装 + 节点种类判定），见 TreeEntries；
         // "收"按钮的视图折叠在此过滤行——纯显示层控制，数据与截断标记不受影响
         var visibleRows = this.displayDepth == Integer.MAX_VALUE
                 ? this.rows
                 : this.rows.stream().filter(r -> r.depth() < this.displayDepth).toList();
-        var entries = TreeEntries.build(visibleRows, this.recipeSelections, this.machineChoices);
+        var seeds = TreeEntries.build(visibleRows, this.recipeSelections, this.machineChoices);
         // 常规更新携带旧视口（缩放/平移不跳）；截断/展开按钮改为整树纵向适配视口——
         // 深树的收起发生在视野外，只有缩放到全貌每次点击的变化才可见
         boolean collapseReset = this.pendingViewportReset;
         this.pendingViewportReset = false;
-        TreeGraphComponent.ViewState prevView = collapseReset || this.graph == null
-                ? null : this.graph.viewState();
-        this.graph = new TreeGraphComponent(entries, this.contentW + 2, this.treeViewportH);
+        CanvasComponent.ViewState prevView = collapseReset || this.canvas == null
+                ? null : this.canvas.viewState();
+        this.canvas = new CanvasComponent(this.contentW + 2, this.treeViewportH);
+        this.tree = new TreeGraph<>(this.canvas, SmartTreePresenter.INSTANCE, TREE_STYLE);
+        this.tree.setListener(this.nodeClicks);
+        this.tree.setData(seeds);
         if (prevView != null) {
-            this.graph.applyViewState(prevView);
+            this.canvas.applyViewState(prevView);
         } else if (collapseReset) {
-            this.graph.fitVertically();
+            this.tree.fitVertically();
         }
-        this.treeFlow.child(this.graph);
+        this.treeFlow.child(this.canvas);
     }
 
     // ---------- 查看器集成辅助（EMI/JEI 共用，只含 MC 类型） ----------
@@ -401,9 +416,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        // 双击窗口结束 → 执行挂起的单击动作（双击时已被取消）
-        this.nodeClicks.flushPendingClick();
-        // 世界背景压暗（仿通量网络的沉浸感）
+        // 世界背景压暗（仿通量网络的沉浸感）；挂起单击的结算在树组件 draw 里
         guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         this.rebuildPlayerInvIfChanged();
@@ -462,8 +475,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 树视口内的滚轮 = 缩放（以视口中心为锚点）；弹窗打开时不抢 */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (!this.blacklistPanel.isOpen() && this.graph != null && this.graph.isInsideView(mouseX, mouseY)) {
-            this.graph.zoomBy(scrollY);
+        if (this.nodeClicks.mouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);

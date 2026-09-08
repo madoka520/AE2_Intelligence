@@ -1,7 +1,5 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
-import io.github.madoka520.ae2intelligence.client.gui.TreeGraphComponent.Entry;
-import io.github.madoka520.ae2intelligence.client.gui.TreeGraphComponent.MachineSlot;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
@@ -10,8 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 悬停提示组装（从 TreeGraphComponent 抽出）：纯文字组合，不碰绘制状态。
- * 结构：标题（具体机器/机器列表/文字标签/物品名）→ 状态行（按 {@link NodeKind}）→ 操作提示。
+ * 悬停提示组装（业务侧）：纯文字组合，不碰绘制状态。
+ * 结构：标题（具体机器/机器列表/材料/物品名）→ 状态行（按 {@link NodeKind}）→ 操作提示。
  */
 final class NodeTooltip {
 
@@ -19,11 +17,11 @@ final class NodeTooltip {
     private NodeTooltip() {
     }
 
-    /** 组装悬停节点的全部提示行（kind 由调用方按悬停节点算好传入） */
-    static List<Component> build(Entry hovered, @Nullable MachineSlot hoveredMachine, NodeKind kind) {
+    /** 组装悬停节点的全部提示行（种类随 {@link SmartNodeData#kind()} 组装时判定） */
+    static List<Component> build(SmartNodeData hovered, @Nullable MachineSlot hoveredMachine) {
         var lines = new ArrayList<Component>();
         appendTitle(lines, hovered, hoveredMachine);
-        appendStatus(lines, hovered, kind);
+        appendStatus(lines, hovered, hovered.kind());
         // 配方材料摘要：机器节点不显示（材料就是其子节点），仅物品配方节点兜底展示
         if (hovered.label().isEmpty() && hovered.recipeId() != null
                 && !hovered.inputsSummary().isEmpty()) {
@@ -41,8 +39,8 @@ final class NodeTooltip {
         return lines;
     }
 
-    /** 标题段：悬停机器图标 → 该机器名；机器节点 → 全部机器列表；伪材料 → 标签；物品 → 物品名 */
-    private static void appendTitle(List<Component> lines, Entry hovered, @Nullable MachineSlot hoveredMachine) {
+    /** 标题段：悬停机器图标 → 该机器名；机器节点 → 全部机器列表；材料叶子 → 键空间名；物品 → 物品名 */
+    private static void appendTitle(List<Component> lines, SmartNodeData hovered, @Nullable MachineSlot hoveredMachine) {
         boolean labelNode = !hovered.label().isEmpty();
         boolean machineNode = !hovered.machines().isEmpty();
         if (machineNode && hoveredMachine != null) {
@@ -90,7 +88,8 @@ final class NodeTooltip {
                         .chemicalName(spec.id());
                 lines.add(Component.literal(name != null ? name : spec.id()).withStyle(ChatFormatting.WHITE));
                 if (spec.amount() > 0) {
-                    lines.add(Component.literal("需求 " + spec.amount() + "mB").withStyle(ChatFormatting.GRAY));
+                    lines.add(Component.literal("需求 " + spec.amount() + "mB")
+                            .withStyle(ChatFormatting.GRAY));
                 }
                 if (io.github.madoka520.ae2intelligence.compat.AmCompatibility.enabled()) {
                     lines.add(Component.literal("[可编码] Applied Mekanistics 联动，双击可自动填入样板")
@@ -109,7 +108,7 @@ final class NodeTooltip {
     }
 
     /** 状态段：按节点种类给出状态说明与可用操作（机器/锁定/配方节点无状态行） */
-    private static void appendStatus(List<Component> lines, Entry hovered, NodeKind kind) {
+    private static void appendStatus(List<Component> lines, SmartNodeData hovered, NodeKind kind) {
         boolean labelNode = !hovered.label().isEmpty();
         switch (kind) {
             case TRUNCATED -> lines.add(Component.literal("[截断] 子树不生成样板").withStyle(ChatFormatting.GOLD));

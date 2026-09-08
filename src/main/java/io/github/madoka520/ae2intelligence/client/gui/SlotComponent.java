@@ -1,5 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.client.gui.widget.StackSizeRenderer;
 import io.wispforest.owo.ui.component.ItemComponent;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import io.wispforest.owo.ui.core.Sizing;
@@ -7,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
+import java.util.function.BooleanSupplier;
 
 /**
  * 通用物品格子：继承 owo 原生 {@link ItemComponent}（官方测试代码验证过的
@@ -23,6 +25,9 @@ public class SlotComponent extends ItemComponent {
     private int frameColor = UiStyle.RAW;
     @Nullable
     private Runnable onLeftClick;
+    /** 树画布拖拽进行中的判定（注入；非空且为 true = 画布平移而非查看器拖放） */
+    @Nullable
+    private BooleanSupplier treePanning;
 
     /** 建格子：固定 18px、悬停显示物品 tooltip、左键触发回调 */
     public SlotComponent(@Nullable ItemStack stack, int frameColor) {
@@ -51,6 +56,12 @@ public class SlotComponent extends ItemComponent {
         return this;
     }
 
+    /** 设置"树画布拖拽中"判定（流式设值；屏幕注入画布的 isDragging） */
+    public SlotComponent treePanning(BooleanSupplier state) {
+        this.treePanning = state;
+        return this;
+    }
+
     /** 画格子：底色 + 状态色描边 →（非 EMI 拖拽期间）居中物品图标 → 右下角数量角标 */
     @Override
     public void draw(OwoUIDrawContext context, int mouseX, int mouseY, float partialTick, float delta) {
@@ -69,10 +80,11 @@ public class SlotComponent extends ItemComponent {
             return;
         }
 
-        // EMI 拖拽期间（左键按住且不是树区平移）不渲染物品图标，让 EMI 悬浮物可见；
-        // 树区平移时物品正常显示，不受影响
+        // EMI 拖拽期间（左键按住且不是树画布平移）不渲染物品图标，让 EMI 悬浮物可见；
+        // 树画布平移时物品正常显示，不受影响
+        boolean panning = this.treePanning != null && this.treePanning.getAsBoolean();
         boolean viewerDragging = Minecraft.getInstance().mouseHandler.isLeftPressed()
-                && !NodeClicks.treePanning;
+                && !panning;
         if (!viewerDragging) {
             // AE2 槽位观感：16px 图标内缩 1px。ItemComponent.draw 会按
             // width/height 等比缩放并把图标画满，这里临时借用字段实现内缩。

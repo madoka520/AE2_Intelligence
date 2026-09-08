@@ -1,10 +1,10 @@
-package io.github.madoka520.ae2intelligence.client.gui;
+package io.github.madoka520.ae2intelligence.client.gui.widget;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
- * 数量标签：白字，右下角绝对定位，字号/间距随方框尺寸等比缩放。
+ * 数量标签（通用）：白字，右下角绝对定位，字号/间距随方框尺寸等比缩放。
  * <p>
  * 不画阴影层（干净的白字，MC 原版物品栏数量就是纯白字无阴影）。
  */
@@ -12,6 +12,8 @@ public final class StackSizeRenderer {
 
     private static final float BASE_SCALE = 0.666f;
     private static final int BASE_FRAME = 18;
+    /** 标准格子（18px），供 {@link #render} 的固定尺寸调用方 */
+    private static final int SLOT = 18;
 
     /** 工具类只放静态成员，禁止实例化 */
     private StackSizeRenderer() {
@@ -52,6 +54,6 @@ public final class StackSizeRenderer {
 
     /** 标准格子（18px） */
     public static void render(GuiGraphics g, Font font, int x, int y, int count) {
-        renderAtFrame(g, font, x, y, SlotComponent.SIZE, SlotComponent.SIZE, count);
+        renderAtFrame(g, font, x, y, SLOT, SLOT, count);
     }
 }

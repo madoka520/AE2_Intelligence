@@ -1,113 +1,57 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
+import io.github.madoka520.ae2intelligence.crafting.MaterialSpec;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 
 /**
- * 树视口的输入路由（从 SmartTreeScreen 抽出）：屏幕层把树区内的鼠标事件
- * 从 owo 事件派发里接管过来后，交给本类决定"点到了什么、发什么载荷"。
+ * 树节点的事件语义（从 SmartTreeScreen 抽出）：实现通用树组件的
+ * {@link TreeGraph.Listener}，把手势回调翻译成 C2S 载荷。
  * <p>
- * 持有三块状态：拖拽平移、双击判定（同一节点 {@link UiStyle#DOUBLE_CLICK_MS} 内连点）、
- * 挂起的单击（左键选分支等动作延迟到双击窗口结束再执行，双击发生时取消——
- * 避免双击的第一下误触发单击动作）。
+ * 输入路由（屏幕层守卫 → 画布）也经本类委托：黑名单弹窗打开时输入让位给 owo
+ * overlay、"收起/展开"按钮悬浮在树视口内同样让位给按钮自身。
+ * 拖拽平移/双击窗口/挂起单击等通用输入机制在树组件内部，不在这里。
  */
-final class NodeClicks {
-
-    /** 树区拖拽平移进行中（SlotComponent 据此区分树平移与 EMI 拖拽：平移时物品图标照常显示） */
-    static boolean treePanning = false;
+final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
 
     private final SmartTreeScreen screen;
-    private boolean dragging = false;
-    private double lastDragX, lastDragY;
-    /** 双击节点检测：上次点击的节点物品与时间戳 */
-    @Nullable
-    private String lastNodeClickId;
-    private long lastNodeClickTime;
-    /** 挂起的单击动作（延迟到双击窗口结束再执行，双击时取消） */
-    @Nullable
-    private Runnable pendingNodeClick;
-    private long pendingNodeClickDeadline;
 
     NodeClicks(SmartTreeScreen screen) {
         this.screen = screen;
     }
 
-    // ---------- 每帧维护 ----------
-
-    /** 双击窗口结束 → 执行挂起的单击动作（双击时已被取消；屏幕 render 每帧调用） */
-    void flushPendingClick() {
-        if (this.pendingNodeClick != null && System.currentTimeMillis() >= this.pendingNodeClickDeadline) {
-            var action = this.pendingNodeClick;
-            this.pendingNodeClick = null;
-            action.run();
-        }
-    }
-
-    // ---------- 鼠标事件入口（屏幕一行委托） ----------
+    // ---------- 输入入口（屏幕一行委托） ----------
 
     /**
      * 树视口内的点击路由；返回 true = 已消费（屏幕不再走 owo 派发）。
-     * 命中节点 → 节点点击语义；空白处 → 进入拖拽平移。
+     * 弹窗/收按钮让位守卫在这里，视口判定与节点/拖拽仲裁在画布。
      */
     boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (!this.treeAreaOwnsClick(mouseX, mouseY)) {
-            return false;
-        }
-        // 展开的机器行优先命中：浮层展开区在节点收起框之外，
-        // 走普通节点命中会被当成空白处（拖拽）
-        if (button == 0) {
-            var machine = this.screen.graph.hitMachine(mouseX, mouseY);
-            if (machine != null && machine.node().pickParentItemId() != null) {
-                PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
-                        this.screen.pos, this.screen.side, machine.node().pickParentItemId(),
-                        machine.slot().recipeId().toString(), machine.slot().key()));
-                return true;
-            }
-        }
-        var hit = this.screen.graph.hitGlobal(mouseX, mouseY);
-        if (hit != null) {
-            this.onNodeClicked(hit, button, mouseX, mouseY);
-            return true;
-        }
-        // 空白处：接管拖拽平移
-        this.dragging = true;
-        treePanning = true;
-        this.lastDragX = mouseX;
-        this.lastDragY = mouseY;
-        return true;
+        return !this.screen.blacklistPanel.isOpen() && !this.insideCollapseButton(mouseX, mouseY)
+                && this.screen.canvas != null
+                && this.screen.canvas.mouseClicked(mouseX, mouseY, button);
     }
 
-    /** 拖拽平移进行中：按鼠标增量移动树内容；未在拖拽时返回 false 交回屏幕 */
+    /** 拖拽平移进行中（画布持有状态）；未在拖拽时返回 false 交回屏幕 */
     boolean mouseDragged(double mouseX, double mouseY) {
-        if (this.dragging && this.screen.graph != null) {
-            this.screen.graph.panBy(mouseX - this.lastDragX, mouseY - this.lastDragY);
-            this.lastDragX = mouseX;
-            this.lastDragY = mouseY;
-            return true;
-        }
-        return false;
+        return this.screen.canvas != null && this.screen.canvas.mouseDragged(mouseX, mouseY);
     }
 
     /** 松开鼠标：结束拖拽平移（无论落点在哪都复位标记） */
     void mouseReleased() {
-        this.dragging = false;
-        treePanning = false;
+        if (this.screen.canvas != null) {
+            this.screen.canvas.mouseReleased();
+        }
     }
 
-    // ---------- 点击语义 ----------
-
-    /**
-     * 树视口是否接管本次点击：黑名单弹窗打开时输入必须让位给 owo overlay
-     * （否则弹窗内点击全被树吃掉）；"收起/展开"按钮悬浮在树视口内，同样让位给按钮自身。
-     */
-    private boolean treeAreaOwnsClick(double mouseX, double mouseY) {
-        return !this.screen.blacklistPanel.isOpen() && !this.insideCollapseButton(mouseX, mouseY)
-                && this.screen.graph != null && this.screen.graph.isInsideView(mouseX, mouseY);
+    /** 树视口内的滚轮 = 缩放（画布以视口中心为锚点）；弹窗打开时不抢 */
+    boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        return !this.screen.blacklistPanel.isOpen() && this.screen.canvas != null
+                && this.screen.canvas.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     /** 点击是否落在"依次截断"按钮上（屏幕层树输入路由让位给 owo 按钮） */
@@ -115,68 +59,65 @@ final class NodeClicks {
         return this.screen.collapseBtnRef != null && this.screen.collapseBtnRef.isInBoundingBox(mouseX, mouseY);
     }
 
-    /** 命中节点后的点击路由（调用前已确认落在树视口内） */
-    private void onNodeClicked(TreeGraphComponent.Entry hit, int button, double mouseX, double mouseY) {
-        String itemId = BuiltInRegistries.ITEM.getKey(hit.stack().getItem()).toString();
-        // 配方节点/材料叶子是展示层：不参与截断（右键除外）、拉黑、样板编辑
-        boolean labelNode = !hit.label().isEmpty();
-        // 双击进样板编辑：任意物品节点（hub/样板覆盖态也行——配方由服务端按
-        // "选择记忆 > 首条收割配方 > 原版兜底"解析）；带配方的材料节点与化学品配方机器行同享。
-        // 机器图标、分支节点（label 节点）永远不构成双击
-        boolean editorCapable = !labelNode
-                || (!hit.material().isEmpty() && hit.recipeId() != null)
-                || isChemicalRecipe(hit.recipeId());
-        long now = System.currentTimeMillis();
-        if (this.tryOpenPatternEditor(hit, itemId, editorCapable, now)) {
-            return;
-        }
-        this.lastNodeClickId = itemId;
-        this.lastNodeClickTime = now;
-        if (button == 1) {
-            this.onNodeRightClick(hit, itemId, labelNode);
-        } else if (!labelNode && (Screen.hasShiftDown() || button == 2)) {
-            // Shift+左键 或 中键：拉黑
-            PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.screen.pos, this.screen.side, itemId));
-        } else if (button == 0) {
-            this.onNodeLeftClick(hit, itemId, labelNode, editorCapable, now, mouseX, mouseY);
-        }
-    }
+    // ---------- 节点事件（树组件回调 → C2S 载荷） ----------
 
     /**
-     * 双击进入处理样板编辑（命中时取消挂起的单击动作）。
-     * 配方已确定的非合成节点（熔炼/切石等）+ 截断节点（配方 id 未定，由服务端
-     * 按产物自行查找处理配方）可进；合成样板由智能树批量生成，不手工编辑。
+     * 左键：机器图标点选 / Shift+左键拉黑 / 分支选用 / 解锁。
+     * 机器图标与修饰左键立即送达（树组件不等双击窗口）；
+     * 普通左键在双击资格节点上由树组件挂起到窗口结束再调进来。
      */
-    private boolean tryOpenPatternEditor(TreeGraphComponent.Entry hit, String itemId, boolean editorCapable, long now) {
-        if (!editorCapable || !itemId.equals(this.lastNodeClickId)
-                || now - this.lastNodeClickTime >= UiStyle.DOUBLE_CLICK_MS) {
-            return false;
+    @Override
+    public boolean onNodeLeftClick(SmartNodeData hit, @Nullable TreeGraph.NodeOption option, boolean shift) {
+        String itemId = itemIdOf(hit);
+        boolean labelNode = !hit.label().isEmpty();
+        if (option != null) {
+            // 机器图标点选：为父物品选用该机器（机器键 = 配方 id 或工作台位物品 id）
+            var slot = (MachineSlot) option.tag();
+            if (hit.pickParentItemId() != null) {
+                PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
+                        this.screen.pos, this.screen.side, hit.pickParentItemId(),
+                        slot.recipeId().toString(), slot.key()));
+            }
+            return true;
         }
-        // 材料路径（材料节点/化学品机器行）：itemId 无意义（非物品产物），服务端按
-        // 材料规格或配方 id 前缀（ae2intelligence:chem/）路由到化学品配方填充
-        if (!hit.material().isEmpty() || isChemicalRecipe(hit.recipeId())) {
-            itemId = "";
+        if (!labelNode && shift) {
+            // Shift+左键：拉黑（与中键同语义）
+            PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.screen.pos, this.screen.side, itemId));
+            return true;
         }
-        this.pendingNodeClick = null;
-        this.lastNodeClickId = null;
-        PacketDistributor.sendToServer(new SmartTreeNetwork.OpenPatternEditor(
-                this.screen.pos, this.screen.side, itemId,
-                hit.recipeId() != null ? hit.recipeId().toString() : "", hit.material()));
-        return true;
-    }
-
-    /** 是否化学品配方的合成 id（ae2intelligence:chem/<hash>，收割的"产出化学品"配方） */
-    private static boolean isChemicalRecipe(@Nullable ResourceLocation recipeId) {
-        return recipeId != null && "ae2intelligence".equals(recipeId.getNamespace())
-                && recipeId.getPath().startsWith("chem/");
+        if (labelNode && !hit.machines().isEmpty() && hit.pickParentItemId() != null) {
+            return true;   // 点在机器行框上但没点中具体图标：无动作
+        }
+        if (hit.pickParentItemId() != null && hit.branchRecipe() != null) {
+            // 分支选用会切换配方 → 机器选择随之清除（服务端按空 machineId 处理）
+            PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
+                    this.screen.pos, this.screen.side, hit.pickParentItemId(),
+                    hit.branchRecipe().toString(), ""));
+            return true;
+        }
+        if (hit.selectionLocked()) {
+            // 恢复全展开（清选择）：材料节点用材料 id 作键（与物品同构）
+            String key = itemId;
+            if (!hit.material().isEmpty()) {
+                var spec = MaterialSpec.parse(hit.material());
+                key = spec != null ? spec.truncationKey() : itemId;
+            }
+            PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
+                    this.screen.pos, this.screen.side, key, "", ""));
+            return true;
+        }
+        return false;
     }
 
     /** 右键：绿色样板节点 = 展开/收起子树；普通节点 = 截断；材料节点（流体/化学品）= 截断（同一语义）；配方节点不响应 */
-    private void onNodeRightClick(TreeGraphComponent.Entry hit, String itemId, boolean labelNode) {
+    @Override
+    public void onNodeRightClick(SmartNodeData hit) {
+        String itemId = itemIdOf(hit);
+        boolean labelNode = !hit.label().isEmpty();
         // 非物品材料节点：与物品材料同语义的手动截断（金色叶子，可再右键取消）——
         // 截断键 = 材料规格里的 id（与物品截断同一记忆集合）
         if (!hit.material().isEmpty()) {
-            var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(hit.material());
+            var spec = MaterialSpec.parse(hit.material());
             PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(
                     this.screen.pos, this.screen.side, spec != null ? spec.truncationKey() : "", true));
             return;
@@ -191,60 +132,38 @@ final class NodeClicks {
         }
     }
 
-    /**
-     * 左键：机器图标点选 / 分支选用 / 解锁。
-     * 只有"可双击进样板编辑"的节点才需要等双击窗口结束再执行；
-     * 机器图标/分支节点是展示层、永不构成双击，立即执行——否则每次切换机器都白等 400ms。
-     */
-    private void onNodeLeftClick(TreeGraphComponent.Entry hit, String itemId, boolean labelNode,
-                                 boolean editorCapable, long now, double mouseX, double mouseY) {
-        Runnable action = this.leftClickAction(hit, itemId, labelNode, mouseX, mouseY);
-        if (action == null) {
+    /** 中键：拉黑（仅物品节点；配方/材料叶子是展示层不参与） */
+    @Override
+    public void onNodeMiddleClick(SmartNodeData hit) {
+        if (!hit.label().isEmpty()) {
             return;
         }
-        if (editorCapable) {
-            this.deferNodeClick(now, action);
-        } else {
-            action.run();
-        }
+        PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(
+                this.screen.pos, this.screen.side, itemIdOf(hit)));
     }
 
-    /** 解析左键动作：机器图标点选 → 分支选用 → 解锁；无可用动作返回 null */
-    @Nullable
-    private Runnable leftClickAction(TreeGraphComponent.Entry hit, String itemId, boolean labelNode,
-                                     double mouseX, double mouseY) {
-        if (labelNode && !hit.machines().isEmpty() && hit.pickParentItemId() != null) {
-            var machine = this.screen.graph.hitMachine(mouseX, mouseY);
-            if (machine != null) {
-                return () -> PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
-                        this.screen.pos, this.screen.side, machine.node().pickParentItemId(),
-                        machine.slot().recipeId().toString(), machine.slot().key()));
-            }
-            return null;   // 点在机器节点上但没点中具体图标：无动作
+    /**
+     * 双击进处理样板编辑（资格由 {@link SmartTreePresenter#doubleClickCapable} 判定：
+     * 任意物品节点 / 带配方的材料节点 / 化学品配方机器行）。
+     * 材料路径（材料节点/化学品机器行）：itemId 无意义（非物品产物），服务端按
+     * 材料规格或配方 id 前缀（ae2intelligence:chem/）路由到化学品配方填充
+     */
+    @Override
+    public boolean onNodeDoubleClick(SmartNodeData hit) {
+        String itemId = itemIdOf(hit);
+        if (!hit.material().isEmpty() || SmartTreePresenter.isChemicalRecipe(hit.recipeId())) {
+            itemId = "";
         }
-        if (hit.pickParentItemId() != null && hit.branchRecipe() != null) {
-            // 分支选用会切换配方 → 机器选择随之清除（服务端按空 machineId 处理）
-            return () -> PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
-                    this.screen.pos, this.screen.side, hit.pickParentItemId(),
-                    hit.branchRecipe().toString(), ""));
-        }
-        if (hit.selectionLocked()) {
-            // 恢复全展开（清选择）：材料节点用材料 id 作键（与物品同构）
-            String key = itemId;
-            if (!hit.material().isEmpty()) {
-                var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(hit.material());
-                key = spec != null ? spec.truncationKey() : itemId;
-            }
-            String selectionKey = key;
-            return () -> PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
-                    this.screen.pos, this.screen.side, selectionKey, "", ""));
-        }
-        return null;
+        PacketDistributor.sendToServer(new SmartTreeNetwork.OpenPatternEditor(
+                this.screen.pos, this.screen.side, itemId,
+                hit.recipeId() != null ? hit.recipeId().toString() : "", hit.material()));
+        return true;
     }
 
-    /** 把单击动作推迟到双击窗口结束后执行（双击发生时会被取消） */
-    private void deferNodeClick(long now, Runnable action) {
-        this.pendingNodeClick = action;
-        this.pendingNodeClickDeadline = now + UiStyle.DOUBLE_CLICK_MS;
+    // ---------- 辅助 ----------
+
+    /** 节点的物品 id（双击/拉黑/截断的载荷键；材料节点由调用方改写为材料键） */
+    private static String itemIdOf(SmartNodeData hit) {
+        return BuiltInRegistries.ITEM.getKey(hit.stack().getItem()).toString();
     }
 }

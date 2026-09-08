@@ -1,0 +1,656 @@
+package io.github.madoka520.ae2intelligence.client.gui.widget;
+
+import io.wispforest.owo.ui.core.OwoUIDrawContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+
+import static io.github.madoka520.ae2intelligence.client.gui.widget.TreeLayout.LEVEL_H;
+import static io.github.madoka520.ae2intelligence.client.gui.widget.TreeLayout.NODE;
+
+/**
+ * 通用树组件（与业务无关）：族谱式布局 + 多分支展开，绘制在
+ * {@link CanvasComponent} 画布上（视口状态/拖拽/缩放由画布持有）。
+ * <p>
+ * 节点的呈现（图标/文字/颜色/行内选项/提示）与事件语义全部经
+ * {@link Presenter} / {@link Listener} 由业务注入——本类只认识
+ * "深度序列 → 父子树 → 布局 → 绘制/命中/悬停/行内选项展开动画/双击窗口"。
+ * <p>
+ * 交互约定（从业务屏历史实现原样搬移）：
+ * <ul>
+ * <li>行内选项（如机器行）默认只显示选中/首个，悬浮整行展开全部（真实布局推让 +
+ *     指数缓动 + 500ms 离开宽限），点选项立即执行、不等双击窗口；</li>
+ * <li>双击窗口内同身份连点 = 双击；有双击资格的节点，其未修饰左键单击
+ *     挂起到窗口结束再执行（双击发生时取消）——避免双击的第一下误触发单击；</li>
+ * <li>Shift+左键 / 中键不参与挂起，立即送达。</li>
+ * </ul>
+ */
+public class TreeGraph<T> implements CanvasComponent.Content {
+
+    /** 种子：DFS 序的（深度, 业务数据）序列，树按它还原父子结构 */
+    public record Seed<T>(int depth, T data) {
+    }
+
+    /** 行内可点选选项（通用机器槽）：图标 + 选中态 + 业务令牌（tag 原样回传） */
+    public record NodeOption(ItemStack icon, boolean selected, Object tag) {
+    }
+
+    /**
+     * 业务 → 视图 的分派回调。图标/文字/颜色/角标/选项/分组在节点构建时
+     * <b>快照一次</b>；paint/tooltip/nodeId/doubleClickCapable 每次交互实时调用。
+     */
+    public interface Presenter<T> {
+
+        /** 物品图标；空 = 自绘（{@link #customPaint}）或文字回退节点 */
+        ItemStack icon(T data);
+
+        /** 文字回退内容；空 = 非文字节点 */
+        String text(T data);
+
+        /** 是否为非物品图标节点（走 {@link #paint} 自绘，如流体/化学品） */
+        boolean customPaint(T data);
+
+        /**
+         * 非物品图标的自绘：调用方给出方框外沿的屏幕位置与尺寸和当前缩放，
+         * 业务自行组织姿态/查看器渲染器与手绘兜底。
+         */
+        void paint(OwoUIDrawContext context, T data, int sx, int sy, int size, float zoom);
+
+        /** 右下角数量角标（<=1 不显示） */
+        int badge(T data);
+
+        /** 状态色（方框半透明底 + 描边） */
+        int color(T data);
+
+        /** 行内可点选选项（机器行等）；空列表 = 普通节点 */
+        List<NodeOption> options(T data);
+
+        /** 分组标记：相邻兄弟不同组时布局额外加间隙（如配方分支）；无分组返回 null */
+        Object branchGroup(T data);
+
+        /** 悬停提示行（hoveredOption = 悬停中的行内选项，可空） */
+        List<Component> tooltip(T data, @Nullable NodeOption hoveredOption);
+
+        /** 双击资格：只有可双击的节点其未修饰左键单击才挂起到双击窗口结束 */
+        boolean doubleClickCapable(T data);
+
+        /** 点击身份（双击判定"同一节点"的比较键） */
+        String nodeId(T data);
+    }
+
+    /** 节点事件：材料/物品节点四个手势 + 行内选项点选（并入左键，option 非空） */
+    public interface Listener<T> {
+
+        /**
+         * 左键：option 非空 = 点在行内选项上（tag 携带业务数据）；
+         * shift = 修饰左键（业务自行解释，如替代中键动作）。立即送达。
+         */
+        boolean onNodeLeftClick(T data, @Nullable NodeOption option, boolean shift);
+
+        void onNodeRightClick(T data);
+
+        void onNodeMiddleClick(T data);
+
+        boolean onNodeDoubleClick(T data);
+    }
+
+    /** 视觉常量注入（连线/悬停/状态底/选项选中描边），业务从自家色板取值 */
+    public record Style(int line, int hoverTint, int statusAlpha, int selectedTint) {
+    }
+
+    /** 双击判定窗口（毫秒）：同身份连点间隔小于此值视为双击 */
+    public static final long DOUBLE_CLICK_MS = 400;
+    /** 离开展开行的收起宽限（毫秒）：立即缩回太突兀，稍作停留再收 */
+    private static final long EXPAND_GRACE_MS = 500;
+
+    private final CanvasComponent canvas;
+    private final Presenter<T> presenter;
+    private final Style style;
+    @Nullable
+    private Listener<T> listener;
+    /** 构建时的原始种子（选项行展开/收起重布局用） */
+    private final List<Seed<T>> seeds = new ArrayList<>();
+
+    private final List<TreeNode<T>> roots = new ArrayList<>();
+    private final List<TreeNode<T>> flat = new ArrayList<>();
+    private int graphWidth = 60;
+    private int maxDepth = 0;
+
+    /** 悬停中的节点本体（null = 未悬停在节点上） */
+    @Nullable
+    private TreeNode<T> hoveredNode;
+    /** 悬停中的行内选项（null = 未悬停在选项图标上） */
+    @Nullable
+    private NodeOption hoveredOption;
+    /** 展开选项行的节点（跨帧保留：默认只画首个选项，悬浮整行时展开全部；
+     *  每帧无任何悬停时按宽限收起，见 draw 尾部） */
+    @Nullable
+    private TreeNode<T> expandedOptionNode;
+    /** 布局按"全宽"计的选项行数据（展开时重布局把邻居推开，不用浮层遮挡）；
+     *  与 expandedOptionNode 同步（见 draw 尾部的变化检测），变化即重跑布局 */
+    @Nullable
+    private T expandedForLayout;
+    /** 布局推让动画进行中（x 向 targetX 插值，见 draw 头部） */
+    private boolean layoutAnimating;
+    /** 展开行失去悬停的时刻（0 = 悬停中；宽限期内移回不收起） */
+    private long expandLostSince;
+
+    /** 双击检测：上次点击的节点身份与时间戳 */
+    @Nullable
+    private String lastClickId;
+    private long lastClickTime;
+    /** 挂起的单击动作（延迟到双击窗口结束再执行，双击时取消） */
+    @Nullable
+    private Runnable pendingClick;
+    private long pendingClickDeadline;
+
+    /** 树绘制在 canvas 上；呈现与事件经 presenter/listener 注入，视觉常量经 style */
+    public TreeGraph(CanvasComponent canvas, Presenter<T> presenter, Style style) {
+        this.canvas = canvas;
+        this.presenter = presenter;
+        this.style = style;
+        canvas.setContent(this);
+    }
+
+    /** 设置节点事件监听（屏幕/业务侧实现） */
+    public void setListener(@Nullable Listener<T> listener) {
+        this.listener = listener;
+    }
+
+    /** 新树数据：按种子重建节点与布局，初始视口 = 内容居中（缩放不动） */
+    public void setData(List<Seed<T>> seeds) {
+        this.seeds.clear();
+        this.seeds.addAll(seeds);
+        this.relayout(false);
+        this.canvas.centerContent(this.contentWidth(), this.contentHeight());
+    }
+
+    /**
+     * 按当前种子重跑布局：展开的选项行按全部选项占宽（邻居被推开），
+     * 收起后回到一台宽（邻居收回）。视口的缩放/平移保持不动。
+     */
+    private void relayout(boolean animate) {
+        // 动画起点：按数据身份记录旧位置（首次构建无旧位置 = 直接落位）
+        var oldX = new IdentityHashMap<T, Double>();
+        if (animate) {
+            for (TreeNode<T> node : this.flat) {
+                oldX.put(node.data, node.x);
+            }
+        }
+        var nodes = new ArrayList<TreeNode<T>>(this.seeds.size());
+        for (Seed<T> seed : this.seeds) {
+            nodes.add(new TreeNode<>(seed, this.presenter));
+        }
+        var layout = new TreeLayout<>(nodes, this.canvas.viewWidth(), this.expandedForLayout);
+        this.roots.clear();
+        this.flat.clear();
+        this.roots.addAll(layout.roots);
+        this.flat.addAll(layout.flat);
+        this.maxDepth = layout.maxDepth;
+        this.graphWidth = layout.graphWidth;
+        if (animate) {
+            for (TreeNode<T> node : this.flat) {
+                Double old = oldX.get(node.data);
+                if (old != null) {
+                    node.x = old;
+                }
+            }
+            this.layoutAnimating = true;
+        }
+    }
+
+    /** 树内容缩放后的像素宽（graphWidth × zoom） */
+    private int contentWidth() {
+        return (int) (this.graphWidth * this.canvas.zoom());
+    }
+
+    /** 树内容缩放后的像素高：按屏幕级距公式计算，与 screenY 保持一致 */
+    private int contentHeight() {
+        // 与 screenY 的屏幕级距保持一致（低倍率下比 graphHeight*zoom 更高）
+        return (int) Math.round(this.maxDepth * this.levelPitchScreen() + (4 + NODE + 6) * this.canvas.zoom());
+    }
+
+    /**
+     * 纵向适配：缩放至整棵树高度恰好放进视口（上限 100%、下限 50%），内容居中。
+     * 截断/展开按钮专用——深树的底层收起发生在视野外，不缩放到全貌的话
+     * 每次点击的变化根本看不见（"点了没反应"的真正原因）
+     */
+    public void fitVertically() {
+        double logicalHeight = this.maxDepth * LEVEL_H + NODE + 10;
+        double zoom = Math.max(0.5, Math.min(1.0, this.canvas.viewHeight() / Math.max(1, logicalHeight)));
+        this.canvas.setViewport(zoom, 0, 0);
+        this.canvas.centerContent(this.contentWidth(), this.contentHeight());
+    }
+
+    /** 节点方框左上角的屏幕 X：布局坐标 × 缩放 + 平移 + 画布原点 */
+    private int screenX(TreeNode<T> node) {
+        return this.canvas.toScreenX(node.x);
+    }
+
+    /** 节点方框左上角的屏幕 Y：层级 × 屏幕级距（不直接缩放布局 Y，见方法体内说明） */
+    private int screenY(TreeNode<T> node) {
+        // 低倍率下 26*zoom 会把层间空隙压到 2~3px，竖向连线细得像断裂；
+        // 改为屏幕级距展开：保证父框底与子框顶之间至少留出画连线的空隙
+        return this.canvas.originY() + (int) Math.round(node.depth * this.levelPitchScreen() + 4 * this.canvas.zoom())
+                + this.canvas.panY();
+    }
+
+    /** 屏幕上的层级间距：常规随缩放，但不小于 方框+12px（连线至少有 ~5px 竖向长度） */
+    private int levelPitchScreen() {
+        return (int) Math.max(LEVEL_H * this.canvas.zoom(), this.frameSize() + 12.0);
+    }
+
+    /** 节点方框外沿的屏幕尺寸（方框比图标四周各大 1px） */
+    private int frameSize() {
+        return (int) (NODE * this.canvas.zoom()) + 2;
+    }
+
+    /**
+     * 图标在边框内沿的居中内边距：内沿宽 = size-1，图标宽 = 16×zoom，
+     * 固定 +1 会导致左 1px 右 0px 的偏心（低缩放还会压住右边框）
+     */
+    private float iconPad() {
+        return (float) ((this.frameSize() - 1 - NODE * this.canvas.zoom()) / 2.0);
+    }
+
+    /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；选项行/文字回退节点 = 内容缩放宽（不小于方形尺寸） */
+    private int boxWidth(TreeNode<T> node) {
+        if (node.options.isEmpty() && node.text.isEmpty()) {
+            return this.frameSize();
+        }
+        if (!node.options.isEmpty()) {
+            // 与布局同一口径：默认一台宽，展开的行全宽（邻居已被布局推开）
+            return Math.max(this.frameSize(), (int) Math.round(TreeLayout.nodeContentWidth(node, this.expandedForLayout) * this.canvas.zoom()));
+        }
+        if (!node.icon.isEmpty()) {
+            return this.frameSize();
+        }
+        return Math.max(this.frameSize(), (int) Math.round(TreeLayout.nodeContentWidth(node, this.expandedForLayout) * this.canvas.zoom()));
+    }
+
+    /** 方框命中判断（含 1px 描边余量；点击命中与悬停高亮共用同一几何） */
+    private static boolean inFrame(double gx, double gy, int sx, int sy, int bw, int size) {
+        return gx >= sx - 1 && gx < sx + bw && gy >= sy - 1 && gy < sy + size;
+    }
+
+    /** 视口内坐标命中测试：遍历全部节点方框（几何与绘制完全一致，含 1px 描边余量） */
+    @Nullable
+    private TreeNode<T> hitNode(double gx, double gy) {
+        int size = this.frameSize();
+        for (TreeNode<T> node : this.flat) {
+            int sx = this.screenX(node);
+            int sy = this.screenY(node);
+            int bw = this.boxWidth(node);
+            // 命中区域 = 方框外沿（与绘制完全一致；文字节点随文字加宽）
+            if (inFrame(gx, gy, sx, sy, bw, size)) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    /** 选项点击命中：展开中的选项行 + 具体选项 */
+    private record OptionHit<T>(TreeNode<T> node, NodeOption option) {
+    }
+
+    /**
+     * 视口内坐标命中行内选项：只认"展开中"的选项行（默认收起只显示首个时，
+     * 首个在节点框内、其余在展开带内——都以展开行为准）
+     */
+    @Nullable
+    private OptionHit<T> hitOption(double gx, double gy) {
+        if (this.expandedOptionNode == null) {
+            return null;
+        }
+        TreeNode<T> node = this.expandedOptionNode;
+        if (node.options.isEmpty()) {
+            return null;
+        }
+        for (int i = 0; i < node.options.size(); i++) {
+            if (this.optionIconRect(node, i).contains(gx, gy)) {
+                return new OptionHit<>(node, node.options.get(i));
+            }
+        }
+        return null;
+    }
+
+    /** 选项行里一个图标的屏幕矩形（绘制与命中共用同一几何：pitch = 图标 16px + 2px 间距） */
+    private record IconRect(int x, int y, int size) {
+
+        /** 点是否落在图标矩形内（命中范围含 1px 描边余量，与方框命中一致） */
+        boolean contains(double gx, double gy) {
+            return gx >= this.x - 1 && gx < this.x + this.size && gy >= this.y - 1 && gy < this.y + this.size;
+        }
+    }
+
+    /** 选项行里第 index 个图标的屏幕矩形（绘制与命中共用同一几何） */
+    private IconRect optionIconRect(TreeNode<T> node, int index) {
+        int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.canvas.zoom()));
+        int iw = Math.max(1, (int) Math.round(NODE * this.canvas.zoom()));
+        int sx = this.screenX(node);
+        int sy = this.screenY(node);
+        return new IconRect((int) Math.round(sx + iconPad() + index * pitch), sy + 1, iw);
+    }
+
+    // ---------- 输入仲裁（画布转发：全屏坐标） ----------
+
+    /**
+     * 视口内的点击路由：行内选项优先（展开带在收起框之外，走普通节点命中
+     * 会被当成空白处）；命中节点 → 节点手势；未命中返回 false（画布进入拖拽）。
+     */
+    @Override
+    public boolean onMouseClicked(double gx, double gy, int button) {
+        if (button == 0) {
+            var option = this.hitOption(gx, gy);
+            if (option != null) {
+                // 选项点击立即执行，不参与双击窗口
+                if (this.listener != null) {
+                    this.listener.onNodeLeftClick(option.node.data, option.option(), Screen.hasShiftDown());
+                }
+                return true;
+            }
+        }
+        var node = this.hitNode(gx, gy);
+        if (node == null) {
+            return false;
+        }
+        this.onNodeClicked(node, button);
+        return true;
+    }
+
+    /** 命中节点后的手势路由（调用前已确认落在视口内且未命中选项） */
+    private void onNodeClicked(TreeNode<T> node, int button) {
+        long now = System.currentTimeMillis();
+        // 双击：同身份 + 窗口内（与历史实现一致，不限定按键；命中即取消挂起的单击）
+        if (this.tryDoubleClick(node, now)) {
+            return;
+        }
+        this.lastClickId = this.presenter.nodeId(node.data);
+        this.lastClickTime = now;
+        if (button == 1) {
+            if (this.listener != null) {
+                this.listener.onNodeRightClick(node.data);
+            }
+        } else if (button == 2) {
+            if (this.listener != null) {
+                this.listener.onNodeMiddleClick(node.data);
+            }
+        } else if (button == 0) {
+            boolean shift = Screen.hasShiftDown();
+            if (this.listener == null) {
+                return;
+            }
+            // 有双击资格且未修饰的左键 → 挂起到窗口结束（双击发生时被取消）；
+            // 修饰左键（shift）立即送达，不参与挂起
+            if (!shift && this.presenter.doubleClickCapable(node.data)) {
+                this.deferClick(now, () -> this.listener.onNodeLeftClick(node.data, null, false));
+            } else {
+                this.listener.onNodeLeftClick(node.data, null, shift);
+            }
+        }
+    }
+
+    /** 双击判定：双击资格 + 同身份 + 窗口内；命中则取消挂起单击并回调 */
+    private boolean tryDoubleClick(TreeNode<T> node, long now) {
+        String id = this.presenter.nodeId(node.data);
+        if (this.listener == null
+                || !this.presenter.doubleClickCapable(node.data)
+                || id == null || !id.equals(this.lastClickId)
+                || now - this.lastClickTime >= DOUBLE_CLICK_MS) {
+            return false;
+        }
+        this.pendingClick = null;
+        this.lastClickId = null;
+        this.listener.onNodeDoubleClick(node.data);
+        return true;
+    }
+
+    /** 把单击动作推迟到双击窗口结束后执行（双击发生时会被取消） */
+    private void deferClick(long now, Runnable action) {
+        this.pendingClick = action;
+        this.pendingClickDeadline = now + DOUBLE_CLICK_MS;
+    }
+
+    /** 双击窗口结束 → 执行挂起的单击动作（双击时已被取消；每帧 draw 调用） */
+    private void flushPendingClick() {
+        if (this.pendingClick != null && System.currentTimeMillis() >= this.pendingClickDeadline) {
+            Runnable action = this.pendingClick;
+            this.pendingClick = null;
+            action.run();
+        }
+    }
+
+    // ---------- 绘制 ----------
+
+    /** 每帧绘制入口：挂起单击结算 → 推让动画 → 递归画树（顺带收集悬停目标）→ tooltip */
+    @Override
+    public void draw(OwoUIDrawContext context, CanvasComponent canvas, int mouseX, int mouseY) {
+        this.flushPendingClick();
+        this.hoveredNode = null;
+        this.hoveredOption = null;
+        // 推让动画：x 向 targetX 指数缓动，接近即吸附收尾
+        if (this.layoutAnimating) {
+            boolean done = true;
+            for (TreeNode<T> node : this.flat) {
+                double diff = node.targetX - node.x;
+                if (Math.abs(diff) > 0.4) {
+                    node.x += diff * 0.3;
+                    done = false;
+                } else {
+                    node.x = node.targetX;
+                }
+            }
+            this.layoutAnimating = !done;
+        }
+        for (TreeNode<T> root : this.roots) {
+            this.drawNode(context, root, mouseX, mouseY);
+        }
+        // 离开展开行：宽限期内不收起（移回即保留），超时才收
+        boolean onExpandedRow = this.expandedOptionNode != null && this.hoveredNode == this.expandedOptionNode;
+        if (this.expandedOptionNode != null && !onExpandedRow) {
+            if (this.expandLostSince == 0) {
+                this.expandLostSince = System.currentTimeMillis();
+            } else if (System.currentTimeMillis() - this.expandLostSince > EXPAND_GRACE_MS) {
+                this.expandedOptionNode = null;
+                this.expandLostSince = 0;
+            }
+        } else {
+            this.expandLostSince = 0;
+        }
+        // 展开目标变化（展开/收起/换行）→ 动画重布局推开或收回邻居
+        T expandedNow = this.expandedOptionNode == null ? null : this.expandedOptionNode.data;
+        if (expandedNow != this.expandedForLayout) {
+            this.expandedForLayout = expandedNow;
+            this.relayout(true);
+        }
+        // 展开的选项行处于"选择交互"状态：不在图标上时不弹节点 tooltip
+        // （全量选项列表又高又宽，会把展开的图标整个盖住）；图标上仅显示单项小提示
+        boolean expandedRow = this.hoveredNode != null && this.hoveredNode == this.expandedOptionNode;
+        boolean suppressTooltip = expandedRow && this.hoveredOption == null;
+        this.canvas.setTooltip(this.hoveredNode != null && !suppressTooltip
+                ? this.presenter.tooltip(this.hoveredNode.data, this.hoveredOption)
+                : List.<Component>of());
+    }
+
+    /** 节点内容形态：选项行 / 自绘节点 / 文字回退（图标缺失）/ 物品图标 */
+    private enum Content {
+        OPTIONS, CUSTOM, TEXT, ITEM
+    }
+
+    /** 判定节点的内容形态（选项行优先，其次自绘标记，图标缺失才回退文字） */
+    private static <T> Content contentOf(TreeNode<T> node) {
+        if (!node.options.isEmpty()) {
+            return Content.OPTIONS;
+        }
+        if (node.customPaint) {
+            return Content.CUSTOM;
+        }
+        // 图标缺失（模组未装）才回退文字
+        return !node.text.isEmpty() && node.icon.isEmpty() ? Content.TEXT : Content.ITEM;
+    }
+
+    /**
+     * 画一个节点（绘制顺序有意为之，后画的盖住先画的）：
+     * 子树连线（转角被上层方框盖住更干净）→ 内容（选项行/自绘/文字/物品）→
+     * 状态色方框（半透明底 + 描边）→ 右下角数量角标 → 悬停高亮并记录悬停目标。
+     */
+    private void drawNode(OwoUIDrawContext context, TreeNode<T> node, int mouseX, int mouseY) {
+        int size = this.frameSize();          // 方框外沿尺寸（高度）
+        int bw = this.boxWidth(node);         // 方框外沿宽度（选项行/文字回退节点随内容加宽）
+        int sx = this.screenX(node);          // 方框左上
+        int sy = this.screenY(node);
+
+        // 连线先画，转角被上层方框盖住更干净；单子节点走整段直线（见 drawConnector）
+        boolean onlyChild = node.children.size() == 1;
+        for (TreeNode<T> child : node.children) {
+            this.drawConnector(context, sx, sy, bw, size, child, onlyChild);
+            this.drawNode(context, child, mouseX, mouseY);
+        }
+
+        // 内容分发：选项行 / 自绘节点 / 文字回退 / 物品图标
+        switch (contentOf(node)) {
+            case OPTIONS -> this.drawOptionsRow(context, node, sx, sy, mouseX, mouseY);
+            case CUSTOM -> this.presenter.paint(context, node.data, sx, sy, size, (float) this.canvas.zoom());
+            case TEXT -> this.drawText(context, node, sx, sy, bw, size);
+            case ITEM -> this.drawItem(context, node, sx, sy);
+        }
+
+        // 状态色方框（半透明底 + 四边描边，外沿宽 = bw）
+        int status = node.color;
+        context.fill(sx, sy, sx + bw - 1, sy + size - 1, (status & 0x00FFFFFF) | this.style.statusAlpha);
+        context.fill(sx - 1, sy - 1, sx + bw, sy, status);
+        context.fill(sx - 1, sy + size - 1, sx + bw, sy + size, status);
+        context.fill(sx - 1, sy, sx, sy + size - 1, status);
+        context.fill(sx + bw - 1, sy, sx + bw, sy + size - 1, status);
+
+        // 右下角数量角标（<=1 由渲染器自跳过）
+        var font = Minecraft.getInstance().font;
+        StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.badge);
+
+        // 选项行的活动区 = 收起框；展开后扩到整条展开带——鼠标从框移向展开的
+        // 选项图标途中不能丢悬停，否则行立即收起、选项根本点不到
+        int activeW = bw;
+        if (!node.options.isEmpty() && node == this.expandedOptionNode) {
+            int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.canvas.zoom()));
+            int iconW = Math.max(1, (int) Math.round(NODE * this.canvas.zoom()));
+            activeW = Math.max(bw, iconW + node.options.size() * pitch + 2);
+        }
+        if (inFrame(mouseX, mouseY, sx, sy, activeW, size)) {
+            context.fill(sx - 2, sy - 2, sx + activeW + 1, sy + size + 1, this.style.hoverTint);
+            this.hoveredNode = node;
+            if (!node.options.isEmpty()) {
+                this.expandedOptionNode = node;
+            }
+        }
+    }
+
+    /**
+     * 连线：父底边中点 → 子顶边中点。
+     * <p>
+     * 单子节点（或中心对齐 ±1px）画整段竖直直线——布局上单链本来就是中心对齐，
+     * 实际偏差只来自缩放取整（1~2px），画肘形会留一个几乎不可见却破坏笔直感的小折角；
+     * 多子节点且中心错开时画肘形三段（2px 粗，互相重叠 1px 保证连续）。
+     */
+    private void drawConnector(OwoUIDrawContext context, int sx, int sy, int bw, int size,
+                               TreeNode<T> child, boolean onlyChild) {
+        int csx = this.screenX(child);
+        int csy = this.screenY(child);
+        int cbw = this.boxWidth(child);
+        int parentBottomX = sx + bw / 2;
+        int parentBottomY = sy + size;          // 父方框底边（外沿下一行）
+        int childTopX = csx + cbw / 2;
+        int childTopY = csy - 1;                // 子方框顶边（外沿行）
+        if (onlyChild || Math.abs(parentBottomX - childTopX) <= 1) {
+            int straightX = Math.min(parentBottomX, childTopX);
+            context.fill(straightX, parentBottomY, straightX + 2, childTopY + 1, this.style.line);
+            return;
+        }
+        int midY = (parentBottomY + childTopY) / 2;
+        // 肘形三段（2px 粗，互相重叠 1px 保证连续）
+        context.fill(parentBottomX, parentBottomY, parentBottomX + 2, midY + 2, this.style.line);
+        int left = Math.min(parentBottomX, childTopX);
+        int right = Math.max(parentBottomX, childTopX);
+        context.fill(left, midY, right + 1, midY + 2, this.style.line);
+        context.fill(childTopX, midY, childTopX + 2, childTopY + 1, this.style.line);
+    }
+
+    /**
+     * 选项行：默认只画首个选项（布局也只占一台宽，避免宽行把树撑开）；
+     * 悬浮本节点时展开全部选项（布局已按全宽推开邻居），点图标选用，离开即收起
+     */
+    private void drawOptionsRow(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy,
+                                int mouseX, int mouseY) {
+        // 展开的行：布局已按全宽推开邻居，直接并列画全部选项；收起态只画
+        // 已选中的那个（未选过 = 首个），画在收起格位置
+        if (node == this.expandedOptionNode) {
+            for (int i = 0; i < node.options.size(); i++) {
+                this.drawOptionSlot(context, node, i, i, mouseX, mouseY);
+            }
+            return;
+        }
+        int shown = 0;
+        for (int i = 0; i < node.options.size(); i++) {
+            if (node.options.get(i).selected()) {
+                shown = i;
+                break;
+            }
+        }
+        this.drawOptionSlot(context, node, shown, 0, mouseX, mouseY);
+    }
+
+    /** 画一个选项：slotIndex 决定图标与选中态，rectIndex 决定几何位置（收起态两者可不同） */
+    private void drawOptionSlot(OwoUIDrawContext context, TreeNode<T> node, int slotIndex, int rectIndex,
+                                int mouseX, int mouseY) {
+        NodeOption slot = node.options.get(slotIndex);
+        IconRect icon = this.optionIconRect(node, rectIndex);
+        int x0 = icon.x();
+        int y0 = icon.y();
+        int iw = icon.size();
+        if (!slot.icon().isEmpty()) {
+            var pose = context.pose();
+            pose.pushPose();
+            pose.translate(x0, y0, 0);
+            pose.scale((float) this.canvas.zoom(), (float) this.canvas.zoom(), 1);
+            context.renderItem(slot.icon(), 0, 0);
+            pose.popPose();
+        }
+        // 已选用的选项：注入描边色标出；悬停的选项：高亮
+        if (slot.selected()) {
+            context.fill(x0 - 1, y0 - 1, x0 + iw, y0, this.style.selectedTint);
+            context.fill(x0 - 1, y0 + iw - 1, x0 + iw, y0 + iw, this.style.selectedTint);
+            context.fill(x0 - 1, y0, x0, y0 + iw - 1, this.style.selectedTint);
+            context.fill(x0 + iw - 1, y0, x0 + iw, y0 + iw - 1, this.style.selectedTint);
+        }
+        if (icon.contains(mouseX, mouseY)) {
+            context.fill(x0 - 1, y0 - 1, x0 + iw, y0 + iw, this.style.hoverTint);
+            this.hoveredOption = slot;
+        }
+    }
+
+    /** 文字回退节点：按文字渲染（owo drawText 自带缩放），在方框内居中 */
+    private void drawText(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy, int bw, int size) {
+        var font = Minecraft.getInstance().font;
+        String label = node.text;
+        float scale = (float) this.canvas.zoom();
+        float textW = font.width(label) * scale;
+        float textH = 8.0f * scale;
+        context.drawText(Component.literal(label),
+                (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
+    }
+
+    /** 物品图标：缩放渲染，方框内沿绝对居中 */
+    private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
+        var pose = context.pose();
+        pose.pushPose();
+        pose.translate(sx + iconPad(), sy + iconPad(), 0);
+        pose.scale((float) this.canvas.zoom(), (float) this.canvas.zoom(), 1);
+        context.renderItem(node.icon, 0, 0);
+        pose.popPose();
+    }
+}

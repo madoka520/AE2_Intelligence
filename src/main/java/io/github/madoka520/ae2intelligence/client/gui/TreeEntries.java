@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
+import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -13,7 +14,8 @@ import java.util.Map;
 
 /**
  * 行 → 展示条目 的组装（从 SmartTreeScreen 抽出）：
- * 深度栈找父行、点选标记、配方节点的查看器标题/图标增强、机器槽构建（含服务端兜底图标）。
+ * 深度栈找父行、点选标记、配方节点的查看器标题/图标增强、机器槽构建（含服务端兜底图标）、
+ * 节点种类判定（{@link NodeKind}）。产出通用树组件的种子序列（深度 + 业务数据）。
  */
 final class TreeEntries {
 
@@ -21,14 +23,15 @@ final class TreeEntries {
     private TreeEntries() {
     }
 
-    /** 树行 → 展示条目：找父行（点选标记）、配方节点做查看器（EMI/JEI）标题/图标增强、组装机器槽 */
-    static List<TreeGraphComponent.Entry> build(List<TreeData.Row> rows,
-                                                Map<String, String> recipeSelections,
-                                                Map<String, String> machineChoices) {
-        var entries = new ArrayList<TreeGraphComponent.Entry>();
+    /** 树行 → 展示条目：找父行（点选标记）、配方节点做查看器（EMI/JEI）标题/图标增强、组装机器槽与节点种类 */
+    static List<TreeGraph.Seed<SmartNodeData>> build(List<TreeData.Row> rows,
+                                                     Map<String, String> recipeSelections,
+                                                     Map<String, String> machineChoices) {
+        var entries = new ArrayList<TreeGraph.Seed<SmartNodeData>>();
         // 深度栈找父行：行按 DFS 序排列，最近一条 depth-1 的行即父行
         var lastAtDepth = new ArrayList<TreeData.Row>();
-        for (var row : rows) {
+        for (int index = 0; index < rows.size(); index++) {
+            var row = rows.get(index);
             while (lastAtDepth.size() > row.depth()) {
                 lastAtDepth.remove(lastAtDepth.size() - 1);
             }
@@ -73,12 +76,16 @@ final class TreeEntries {
                 var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(row.material());
                 selectionKey = spec != null ? spec.id() : itemId;
             }
-            entries.add(new TreeGraphComponent.Entry(row.depth(), entryStack, row.branchRecipe(), row.recipeId(),
-                    row.truncated(), row.cycle(), row.blacklisted(), row.inputsSummary(), row.amount(),
-                    pickParent, recipeSelections.containsKey(selectionKey), row.processing(),
+            // 节点种类：行数据 + 选择记忆 + 子行结构（DFS 序下一行深度 +1 即有子行）
+            boolean hasChildren = index + 1 < rows.size() && rows.get(index + 1).depth() == row.depth() + 1;
+            var kind = NodeKind.of(row, recipeSelections.containsKey(selectionKey), hasChildren);
+            entries.add(new TreeGraph.Seed<>(row.depth(), new SmartNodeData(row.depth(), entryStack,
+                    row.branchRecipe(), row.recipeId(), row.truncated(), row.cycle(), row.blacklisted(),
+                    row.inputsSummary(), row.amount(), pickParent,
+                    recipeSelections.containsKey(selectionKey), row.processing(),
                     row.patternCovered(), row.patternCollapsed(), entryLabel,
                     machineSlots(row, pickParent, recipeSelections, machineChoices),
-                    row.material()));
+                    row.material(), kind)));
             lastAtDepth.add(row);
         }
         return entries;
@@ -87,10 +94,10 @@ final class TreeEntries {
     /** 机器槽：同材料组合的全部可用机器。图标/名称优先查看器分类（工作台位），
      * 查不到时用服务端兜底图标 + 图标物品的本地化名；选中态按选择记忆。
      * 末尾并入该查看器分类的其它工作台位（同类别还有哪些机器能跑，见方法尾部） */
-    private static List<TreeGraphComponent.MachineSlot> machineSlots(TreeData.Row row, @Nullable String pickParent,
-                                                                     Map<String, String> recipeSelections,
-                                                                     Map<String, String> machineChoices) {
-        var slots = new ArrayList<TreeGraphComponent.MachineSlot>();
+    private static List<MachineSlot> machineSlots(TreeData.Row row, @Nullable String pickParent,
+                                                  Map<String, String> recipeSelections,
+                                                  Map<String, String> machineChoices) {
+        var slots = new ArrayList<MachineSlot>();
         if (row.label().isEmpty() || row.machines().isEmpty()) {
             return slots;
         }
@@ -134,7 +141,7 @@ final class TreeEntries {
             boolean selected = machineId.toString().equals(chosenMachine)
                     || (chosenMachine == null
                         && (onlyMachine || machineId.toString().equals(selectedRecipe)));
-            slots.add(new TreeGraphComponent.MachineSlot(machineId, machineId.toString(), icon, name, selected));
+            slots.add(new MachineSlot(machineId, machineId.toString(), icon, name, selected));
         }
         appendWorkstations(slots, row, categoryIds, chosenMachine);
         return slots;
@@ -147,7 +154,7 @@ final class TreeEntries {
      * 成组，而模组熔炉只登记在熔炼类别下，只查首选配方的类别会在选中高炉配方后
      * 丢掉全部模组机器）。图标物品已出现的跳过。
      */
-    private static void appendWorkstations(List<TreeGraphComponent.MachineSlot> slots,
+    private static void appendWorkstations(List<MachineSlot> slots,
                                            TreeData.Row row, java.util.Set<ResourceLocation> categoryIds,
                                            @Nullable String chosenMachine) {
         if (slots.isEmpty() || row.recipeId() == null || categoryIds.isEmpty()) {
@@ -167,7 +174,7 @@ final class TreeEntries {
                 shownItems.add(workstation.getItem());
                 String key = net.minecraft.core.registries.BuiltInRegistries.ITEM
                         .getKey(workstation.getItem()).toString();
-                slots.add(new TreeGraphComponent.MachineSlot(row.recipeId(), key, workstation,
+                slots.add(new MachineSlot(row.recipeId(), key, workstation,
                         workstation.getHoverName().getString(), key.equals(chosenMachine)));
             }
         }

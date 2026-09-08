@@ -15,7 +15,7 @@ import net.minecraft.world.level.material.Fluids;
  * 自定义材料）一律用本类贯穿全链路——树上叶子、序列化列、渲染分派、tooltip、
  * 截断键、样板编码全部消费同一个规格字符串 {@code "键空间:id 数量"}，
  * 新增键空间只需：实现 {@link #toGenericStack} 的编码逻辑 + 客户端渲染分派
- * （TreeGraphComponent.drawMaterial 的 switch）各加一支，不再散改十个文件。
+ * （SmartTreePresenter.paint 的 switch）各加一支，不再散改十个文件。
  * <p>
  * 键空间：{@link #FLUID}（AE2 一等流体，AEFluidKey 可直接进样板）、
  * {@link #CHEMICAL}（Mekanism 化学品，装 Applied Mekanistics 时经

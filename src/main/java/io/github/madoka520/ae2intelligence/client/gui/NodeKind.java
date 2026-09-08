@@ -1,9 +1,11 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.crafting.TreeData;
+
 /**
- * 树节点种类（从 TreeGraphComponent 抽出）：判定顺序与状态色的单一权威。
- * 此前取色链与提示链各算一遍、顺序还略有出入；现在绘制取色
- * （{@code drawNode}）与悬停状态行（{@link NodeTooltip}）共用这一份判定。
+ * 树节点种类：判定顺序与状态色的单一权威。
+ * 判定在 {@link TreeEntries} 组装时完成（行数据 + 选择记忆 + 子行结构），
+ * 结果随 {@link SmartNodeData#kind()} 供绘制取色与悬停提示共用同一份。
  */
 enum NodeKind {
     /** 截断：金 */
@@ -32,9 +34,13 @@ enum NodeKind {
         this.color = color;
     }
 
-    /** 判定节点种类（顺序即优先级：截断 > 黑名单 > 样板 > 环 > 机器 > 锁定 > hub > 配方/原料） */
-    static NodeKind of(Node node) {
-        var e = node.entry;
+    /**
+     * 判定节点种类（顺序即优先级：截断 > 黑名单 > 样板 > 环 > 机器 > 锁定 > hub > 配方/原料）。
+     *
+     * @param selectionLocked 本行物品/材料已锁定配方（选择记忆命中，组装时判定）
+     * @param hasChildren     本行是否有子行（DFS 序下一行深度 +1 即有子行 → 多配方展开中 = hub）
+     */
+    static NodeKind of(TreeData.Row e, boolean selectionLocked, boolean hasChildren) {
         if (e.truncated()) {
             return TRUNCATED;
         }
@@ -50,10 +56,10 @@ enum NodeKind {
         if (!e.label().isEmpty() && e.recipeId() != null) {
             return MACHINE;
         }
-        if (e.selectionLocked()) {
+        if (selectionLocked) {
             return LOCKED;
         }
-        if (e.recipeId() == null && !node.children.isEmpty()) {
+        if (e.recipeId() == null && hasChildren) {
             return HUB;
         }
         return e.recipeId() != null ? RECIPE : RAW;

@@ -2,7 +2,7 @@ package io.github.madoka520.ae2intelligence.client.gui;
 
 /**
  * 界面视觉常量（单一权威）：主题色板、树节点状态色、连线/悬停色。
- * 此前这些值散落在 TreeGraphComponent 的取色表、SmartTreeScreen 的图例、
+ * 此前这些值散落在树组件的取色表、SmartTreeScreen 的图例、
  * BlacklistPanel/按钮样式等处各写一遍，改主题要满文件追。
  */
 public final class UiStyle {
@@ -56,7 +56,5 @@ public final class UiStyle {
 
     // ---------- 交互 ----------
 
-    /** 双击判定窗口（毫秒）：同节点连点间隔小于此值视为双击 */
-    public static final long DOUBLE_CLICK_MS = 400;
-    /** 水流体的展示数量（1 桶 = 1000mB，与 AE2 样板的流体标记一致） */
+    // 注：双击判定窗口（400ms）在通用树组件 TreeGraph.DOUBLE_CLICK_MS（输入机制归组件）
 }
