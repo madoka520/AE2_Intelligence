@@ -19,7 +19,7 @@ public record SmartNodeData(int depth, ItemStack stack,
                             int amount, @Nullable String pickParentItemId, boolean selectionLocked,
                             boolean processingRecipe, boolean patternCovered, boolean patternCollapsed,
                             String label, List<MachineSlot> machines, String material, String fn,
-                            String key, NodeKind kind) {
+                            boolean singleRecipeGroup, String key, NodeKind kind) {
 
     /**
      * @param stack            物品图标（材料叶子为空 → 走 Presenter 自绘）
@@ -40,6 +40,8 @@ public record SmartNodeData(int depth, ItemStack stack,
      * @param machines         此材料组合的全部可用机器（多机器并列渲染，点击图标选用）
      * @param material         非空 = 非物品材料叶子（"键空间:id 数量"，见 MaterialSpec）
      * @param fn               函数折叠标记（S-42）："r" 引用节点（左键跳转定义）/ "d" 定义框（子树画在框里）
+     * @param singleRecipeGroup 父物品/材料当前只有一个（或已选定的）配方组（父节点带 recipeId）——
+     *                         没有配方可选，机器图标直接是机器级选择，空白点击无事件（S-43 例外）
      * @param key              身份键（组装时一次算好：物品节点 = 物品 id，材料节点 = 材料键）——
      *                         截断/选择/解锁/拉黑/双击判定统一用它，不再各处重推
      * @param kind             节点种类（组装时按行数据 + 选择记忆 + 子行结构判定，状态色/提示的单一权威）

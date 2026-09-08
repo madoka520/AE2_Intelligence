@@ -78,15 +78,16 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
         if (option != null) {
             // 机器图标点选（两段式，S-43：必须先选配方才能选机器——首次点击只触发配方选择）：
-            // 配方未选定 → 第一击 = 选定该机器对应的配方（收拢到该组，机器高亮为配方级）；
-            // 配方已选定 → 再点机器 = 机器级选择（同配方下用哪台）
+            // 单配方组例外——没有配方可选，机器图标直接是机器级选择；
+            // 多配方时：配方未选定 → 第一击 = 选定该机器对应的配方（收拢到该组，机器高亮为配方级）；
+            //           配方已选定 → 再点机器 = 机器级选择（同配方下用哪台）
             var slot = (MachineSlot) option.tag();
             if (hit.pickParentItemId() != null) {
                 this.screen.markUserAction();
-                boolean recipeSelected = rowRecipeSelected(hit);
+                boolean machineLevel = hit.singleRecipeGroup() || rowRecipeSelected(hit);
                 PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
                         this.screen.pos, this.screen.side, hit.pickParentItemId(),
-                        slot.recipeId().toString(), recipeSelected ? slot.key() : ""));
+                        slot.recipeId().toString(), machineLevel ? slot.key() : ""));
             }
             return true;
         }
@@ -96,14 +97,17 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.screen.pos, this.screen.side, hit.key()));
             return true;
         }
-        if (!hit.label().isEmpty() && !hit.machines().isEmpty()
-                && hit.pickParentItemId() != null && hit.branchRecipe() != null) {
-            // 点在机器框空白处 = 选用该配方（配方级选择，机器选择随之清空）——
-            // 机器框常驻显示全部机器后，框内空白就是"选这组配方"的热区
-            this.screen.markUserAction();
-            PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
-                    this.screen.pos, this.screen.side, hit.pickParentItemId(),
-                    hit.branchRecipe().toString(), ""));
+        if (!hit.label().isEmpty() && !hit.machines().isEmpty() && hit.pickParentItemId() != null) {
+            if (hit.singleRecipeGroup()) {
+                return true;   // 单配方组：没有配方可选，空白点击无事件（S-43 例外）
+            }
+            if (hit.branchRecipe() != null) {
+                // 点在机器框空白处 = 选用该配方（配方级选择，机器选择随之清空）
+                this.screen.markUserAction();
+                PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
+                        this.screen.pos, this.screen.side, hit.pickParentItemId(),
+                        hit.branchRecipe().toString(), ""));
+            }
             return true;
         }
         if (NodeGestures.branchSelectable(hit)) {

@@ -88,7 +88,9 @@ public final class TreeEntries {
                     locked, row.processing(),
                     row.patternCovered(), row.patternCollapsed(), entryLabel,
                     machineSlots(row, pickParent, recipeSelections, machineChoices, machineBlacklist),
-                    row.material(), row.fn(), key, kind)));
+                    row.material(), row.fn(),
+                    parent != null && parent.recipeId() != null,
+                    key, kind)));
             lastAtDepth.add(row);
             lastKeysAtDepth.add(key);
         }
