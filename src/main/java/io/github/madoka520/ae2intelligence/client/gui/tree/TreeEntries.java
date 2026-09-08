@@ -42,12 +42,17 @@ public final class TreeEntries {
                     ? lastAtDepth.get(row.depth() - 1) : null;
             String parentKey = row.depth() > 0 && lastKeysAtDepth.size() == row.depth()
                     ? lastKeysAtDepth.get(row.depth() - 1) : null;
-            // 身份键（一次算好，节点全部交互语义统一消费）：物品 = 物品 id，材料 = 材料键
+            // 身份键（一次算好，节点全部交互语义统一消费）：物品 = 物品 id，材料 = 材料键，
+            // 机器行 = 父键#配方id（机器行无物品图标，裸物品 id 全是 minecraft:air 会互相撞——
+            // 跨树重建按身份找回展开目标时必须唯一）
             String itemId = BuiltInRegistries.ITEM.getKey(row.stack().getItem()).toString();
             String key = itemId;
             if (!row.material().isEmpty()) {
                 var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(row.material());
                 key = spec != null ? spec.truncationKey() : itemId;
+            } else if (!row.label().isEmpty() && !row.machines().isEmpty() && row.recipeId() != null
+                    && parentKey != null) {
+                key = parentKey + "#" + row.recipeId();
             }
             // 父为多配方 hub（recipeId 空）时，本节点就是一条可点选的配方分支；
             // 配方节点（label 非空且带机器列表）的父物品始终可点选——点机器图标为父物品选用该机器。

@@ -178,9 +178,33 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      * （SPEC S-30：等渲染布局完成、画布拿到实际指派尺寸后再定位）。
      */
     public void setData(List<Seed<T>> seeds) {
+        // 跨树更新保持机器框展开：选机器会触发整树重发重建（节点是新对象），
+        // 按点击身份（nodeId）在新种子里找回展开目标——布局直接按展开几何起排，
+        // 重建瞬间不塌陷（用户规则：选完机器不需要主动关闭展开的框）
+        String expandedId = this.expandedOptionNode == null
+                ? null : this.presenter.nodeId(this.expandedOptionNode.data);
+        this.expandedOptionNode = null;
+        this.expandedForLayout = null;
         this.seeds.clear();
         this.seeds.addAll(seeds);
+        if (expandedId != null) {
+            for (Seed<T> seed : seeds) {
+                if (expandedId.equals(this.presenter.nodeId(seed.data()))
+                        && !this.presenter.options(seed.data).isEmpty()) {
+                    this.expandedForLayout = seed.data;
+                    break;
+                }
+            }
+        }
         this.relayout(false);
+        if (this.expandedForLayout != null) {
+            for (TreeNode<T> node : this.flat) {
+                if (node.data == this.expandedForLayout) {
+                    this.expandedOptionNode = node;
+                    break;
+                }
+            }
+        }
     }
 
     /**
