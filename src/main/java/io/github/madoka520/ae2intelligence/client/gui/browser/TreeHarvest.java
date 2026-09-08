@@ -98,6 +98,9 @@ public final class TreeHarvest {
         // visited 保证每个物品/化学品整个闭包内只收割一次，循环必然终止
         var defs = new java.util.ArrayList<ExternalRecipeDef>();
         var chemicalDefs = new java.util.ArrayList<MaterialRecipeDef>();
+        // 材料配方的按化学品分布（诊断用：判断单化学品配方数偏高是"真有多台机器"
+        // 还是"同配方跨分类重复"——后者即机器行重复工作台的同一根因）
+        var chemDefCounts = new java.util.LinkedHashMap<String, Integer>();
         var visitedItems = new LinkedHashSet<Item>();
         var visitedChemicals = new LinkedHashSet<String>();
         var itemQueue = new ArrayDeque<Item>(seedItems);
@@ -137,6 +140,7 @@ public final class TreeHarvest {
                         break;
                     }
                     chemicalDefs.add(def);
+                    chemDefCounts.merge(def.chemicalKey(), 1, Integer::sum);
                     for (ItemStack input : def.inputs()) {
                         enqueueItem(itemQueue, visitedItems, input.getItem());
                     }
@@ -164,9 +168,14 @@ public final class TreeHarvest {
             sent = true;
         }
         if (sent) {
+            var distribution = new java.util.ArrayList<String>();
+            chemDefCounts.entrySet().stream()
+                    .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
+                    .forEach(e -> distribution.add(e.getKey() + "×" + e.getValue()));
             io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                    "[收割] 闭包完成: 外部配方 {} 条 / 材料配方 {} 条（覆盖物品 {} / 化学品 {}）",
-                    defs.size(), chemicalDefs.size(), visitedItems.size(), visitedChemicals.size());
+                    "[收割] 闭包完成: 外部配方 {} 条 / 材料配方 {} 条（覆盖物品 {} / 化学品 {}；分布: {}）",
+                    defs.size(), chemicalDefs.size(), visitedItems.size(), visitedChemicals.size(),
+                    String.join(", ", distribution));
         }
         return sent;
     }
