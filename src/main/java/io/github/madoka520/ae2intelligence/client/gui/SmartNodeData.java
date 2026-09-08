@@ -18,7 +18,7 @@ public record SmartNodeData(int depth, ItemStack stack,
                             boolean truncated, boolean cycle, boolean blacklisted, String inputsSummary,
                             int amount, @Nullable String pickParentItemId, boolean selectionLocked,
                             boolean processingRecipe, boolean patternCovered, boolean patternCollapsed,
-                            String label, List<MachineSlot> machines, String material, NodeKind kind) {
+                            String label, List<MachineSlot> machines, String material, String key, NodeKind kind) {
 
     /**
      * @param stack            物品图标（材料叶子为空 → 走 Presenter 自绘）
@@ -38,6 +38,8 @@ public record SmartNodeData(int depth, ItemStack stack,
      *                         无物品图标，按对应形态渲染
      * @param machines         此材料组合的全部可用机器（多机器并列渲染，点击图标选用）
      * @param material         非空 = 非物品材料叶子（"键空间:id 数量"，见 MaterialSpec）
+     * @param key              身份键（组装时一次算好：物品节点 = 物品 id，材料节点 = 材料键）——
+     *                         截断/选择/解锁/拉黑/双击判定统一用它，不再各处重推
      * @param kind             节点种类（组装时按行数据 + 选择记忆 + 子行结构判定，状态色/提示的单一权威）
      */
     public SmartNodeData {

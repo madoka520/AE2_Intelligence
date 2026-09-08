@@ -1,9 +1,8 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
-import io.github.madoka520.ae2intelligence.crafting.MaterialSpec;
+import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
@@ -12,6 +11,9 @@ import javax.annotation.Nullable;
  * 树节点的事件语义（从 SmartTreeScreen 抽出）：实现通用树组件的
  * {@link TreeGraph.Listener}，把手势回调翻译成 C2S 载荷。
  * <p>
+ * 身份键（截断/选择/解锁/拉黑）统一用 {@link SmartNodeData#key}（组装时算好）；
+ * 手势资格（哪个节点允许哪个手势）统一经 {@link NodeGestures}；
+ * 化学品配方 id 判定统一经 {@link ChemRecipeIds}。
  * 输入路由（屏幕层守卫 → 画布）也经本类委托：黑名单弹窗打开时输入让位给 owo
  * overlay、"收起/展开"按钮悬浮在树视口内同样让位给按钮自身。
  * 拖拽平移/双击窗口/挂起单击等通用输入机制在树组件内部，不在这里。
@@ -68,8 +70,6 @@ final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
      */
     @Override
     public boolean onNodeLeftClick(SmartNodeData hit, @Nullable TreeGraph.NodeOption option, boolean shift) {
-        String itemId = itemIdOf(hit);
-        boolean labelNode = !hit.label().isEmpty();
         if (option != null) {
             // 机器图标点选：为父物品选用该机器（机器键 = 配方 id 或工作台位物品 id）
             var slot = (MachineSlot) option.tag();
@@ -80,15 +80,16 @@ final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             }
             return true;
         }
-        if (!labelNode && shift) {
+        if (shift && NodeGestures.blacklistable(hit)) {
             // Shift+左键：拉黑（与中键同语义）
-            PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.screen.pos, this.screen.side, itemId));
+            PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(this.screen.pos, this.screen.side, hit.key()));
             return true;
         }
-        if (labelNode && !hit.machines().isEmpty() && hit.pickParentItemId() != null) {
+        if (!hit.label().isEmpty() && !hit.machines().isEmpty()
+                && hit.pickParentItemId() != null) {
             return true;   // 点在机器行框上但没点中具体图标：无动作
         }
-        if (hit.pickParentItemId() != null && hit.branchRecipe() != null) {
+        if (NodeGestures.branchSelectable(hit)) {
             // 分支选用会切换配方 → 机器选择随之清除（服务端按空 machineId 处理）
             PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
                     this.screen.pos, this.screen.side, hit.pickParentItemId(),
@@ -96,14 +97,9 @@ final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             return true;
         }
         if (hit.selectionLocked()) {
-            // 恢复全展开（清选择）：材料节点用材料 id 作键（与物品同构）
-            String key = itemId;
-            if (!hit.material().isEmpty()) {
-                var spec = MaterialSpec.parse(hit.material());
-                key = spec != null ? spec.truncationKey() : itemId;
-            }
+            // 恢复全展开（清选择）：物品/材料统一用身份键（#sel 同格式）
             PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
-                    this.screen.pos, this.screen.side, key, "", ""));
+                    this.screen.pos, this.screen.side, hit.key(), "", ""));
             return true;
         }
         return false;
@@ -112,58 +108,48 @@ final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
     /** 右键：绿色样板节点 = 展开/收起子树；普通节点 = 截断；材料节点（流体/化学品）= 截断（同一语义）；配方节点不响应 */
     @Override
     public void onNodeRightClick(SmartNodeData hit) {
-        String itemId = itemIdOf(hit);
-        boolean labelNode = !hit.label().isEmpty();
         // 非物品材料节点：与物品材料同语义的手动截断（金色叶子，可再右键取消）——
-        // 截断键 = 材料规格里的 id（与物品截断同一记忆集合）
+        // 身份键直接用 key（材料键，与物品截断同一记忆集合）
         if (!hit.material().isEmpty()) {
-            var spec = MaterialSpec.parse(hit.material());
             PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(
-                    this.screen.pos, this.screen.side, spec != null ? spec.truncationKey() : "", true));
+                    this.screen.pos, this.screen.side, hit.key(), true));
             return;
         }
-        if (labelNode) {
+        if (!hit.label().isEmpty()) {
             return;
         }
         if (hit.patternCovered()) {
-            PacketDistributor.sendToServer(new SmartTreeNetwork.TogglePatternExpand(this.screen.pos, this.screen.side, itemId));
+            PacketDistributor.sendToServer(new SmartTreeNetwork.TogglePatternExpand(this.screen.pos, this.screen.side, hit.key()));
         } else {
-            PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.screen.pos, this.screen.side, itemId, false));
+            PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.screen.pos, this.screen.side, hit.key(), false));
         }
     }
 
     /** 中键：拉黑（仅物品节点；配方/材料叶子是展示层不参与） */
     @Override
     public void onNodeMiddleClick(SmartNodeData hit) {
-        if (!hit.label().isEmpty()) {
+        if (!NodeGestures.blacklistable(hit)) {
             return;
         }
         PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(
-                this.screen.pos, this.screen.side, itemIdOf(hit)));
+                this.screen.pos, this.screen.side, hit.key()));
     }
 
     /**
-     * 双击进处理样板编辑（资格由 {@link SmartTreePresenter#doubleClickCapable} 判定：
+     * 双击进处理样板编辑（资格由 {@link NodeGestures#doubleClickCapable} 判定：
      * 任意物品节点 / 带配方的材料节点 / 化学品配方机器行）。
      * 材料路径（材料节点/化学品机器行）：itemId 无意义（非物品产物），服务端按
      * 材料规格或配方 id 前缀（ae2intelligence:chem/）路由到化学品配方填充
      */
     @Override
     public boolean onNodeDoubleClick(SmartNodeData hit) {
-        String itemId = itemIdOf(hit);
-        if (!hit.material().isEmpty() || SmartTreePresenter.isChemicalRecipe(hit.recipeId())) {
+        String itemId = hit.key();
+        if (!hit.material().isEmpty() || ChemRecipeIds.is(hit.recipeId())) {
             itemId = "";
         }
         PacketDistributor.sendToServer(new SmartTreeNetwork.OpenPatternEditor(
                 this.screen.pos, this.screen.side, itemId,
                 hit.recipeId() != null ? hit.recipeId().toString() : "", hit.material()));
         return true;
-    }
-
-    // ---------- 辅助 ----------
-
-    /** 节点的物品 id（双击/拉黑/截断的载荷键；材料节点由调用方改写为材料键） */
-    private static String itemIdOf(SmartNodeData hit) {
-        return BuiltInRegistries.ITEM.getKey(hit.stack().getItem()).toString();
     }
 }

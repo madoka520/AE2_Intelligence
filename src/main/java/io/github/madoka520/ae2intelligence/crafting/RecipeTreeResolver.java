@@ -476,11 +476,11 @@ public final class RecipeTreeResolver {
         }
     }
 
-    /** 化学品配方的确定性合成 id（客户端按类型 uid 查机器名/图标，双击按它反查定义） */
+    /** 化学品配方的确定性合成 id（客户端按类型 uid 查机器名/图标，双击按它反查定义）——
+     *  命名方案单一权威见 {@link ChemRecipeIds} */
     private static ResourceLocation chemicalRecipeId(
             io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef recipe) {
-        return ResourceLocation.fromNamespaceAndPath("ae2intelligence",
-                "chem/" + Integer.toHexString(recipe.hashCode()));
+        return ChemRecipeIds.of(recipe.hashCode());
     }
 
     /** 化学品配方的材料摘要（机器行 tooltip 提示）：物品名×数量 + 流体/化学品计数 */

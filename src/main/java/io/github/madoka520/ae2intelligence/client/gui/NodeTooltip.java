@@ -27,19 +27,19 @@ final class NodeTooltip {
                 && !hovered.inputsSummary().isEmpty()) {
             lines.add(Component.literal("材料: " + hovered.inputsSummary()).withStyle(ChatFormatting.GRAY));
         }
-        if (hovered.pickParentItemId() != null && hovered.machines().isEmpty()) {
+        if (NodeGestures.branchSelectable(hovered)) {
             lines.add(Component.literal("[分支] 左键选用此配方").withStyle(ChatFormatting.YELLOW));
         }
         if (hovered.selectionLocked()) {
             lines.add(Component.literal("[已锁定] 左键恢复全部配方").withStyle(ChatFormatting.LIGHT_PURPLE));
         }
-        if (hovered.recipeId() != null && hovered.processingRecipe()) {
+        if (NodeGestures.doubleClickCapable(hovered)) {
             lines.add(Component.literal("[双击] 编辑处理样板").withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }
 
-    /** 标题段：悬停机器图标 → 该机器名；机器节点 → 全部机器列表；材料叶子 → 键空间名；物品 → 物品名 */
+    /** 标题段：悬停机器图标 → 该机器名；机器节点 → 全部机器列表；材料叶子 → 键空间描述符；物品 → 物品名 */
     private static void appendTitle(List<Component> lines, SmartNodeData hovered, @Nullable MachineSlot hoveredMachine) {
         boolean labelNode = !hovered.label().isEmpty();
         boolean machineNode = !hovered.machines().isEmpty();
@@ -64,40 +64,14 @@ final class NodeTooltip {
                 lines.add(Component.literal("[左键] 点击机器图标选用").withStyle(ChatFormatting.YELLOW));
             }
         } else if (!hovered.material().isEmpty()) {
-            // 非物品材料叶子（流体/化学品，MaterialSpec）：按键空间显示名字/数量/可编码性
+            // 非物品材料叶子（流体/化学品/未来键空间）：标题与附加行全部经键空间描述符分派
             var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(hovered.material());
             if (spec == null) {
                 lines.add(Component.literal(hovered.label()));
-            } else if (io.github.madoka520.ae2intelligence.crafting.MaterialSpec.FLUID.equals(spec.kind())) {
-                var fluidId = net.minecraft.resources.ResourceLocation.tryParse(spec.id());
-                var fluid = fluidId == null ? null
-                        : net.minecraft.core.registries.BuiltInRegistries.FLUID.get(fluidId);
-                if (fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
-                    lines.add(new net.neoforged.neoforge.fluids.FluidStack(
-                            fluid, net.neoforged.neoforge.fluids.FluidType.BUCKET_VOLUME).getHoverName());
-                    if (spec.amount() > 0) {
-                        lines.add(Component.literal("需求 " + spec.amount() + "mB")
-                                .withStyle(ChatFormatting.GRAY));
-                    }
-                } else {
-                    lines.add(Component.literal(hovered.label()));
-                }
             } else {
-                // 化学品/未来键空间：查看器名字 + 数量 + 可编码性（AM 联动）
-                var name = io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers.get()
-                        .chemicalName(spec.id());
-                lines.add(Component.literal(name != null ? name : spec.id()).withStyle(ChatFormatting.WHITE));
-                if (spec.amount() > 0) {
-                    lines.add(Component.literal("需求 " + spec.amount() + "mB")
-                            .withStyle(ChatFormatting.GRAY));
-                }
-                if (io.github.madoka520.ae2intelligence.compat.AmCompatibility.enabled()) {
-                    lines.add(Component.literal("[可编码] Applied Mekanistics 联动，双击可自动填入样板")
-                            .withStyle(ChatFormatting.GREEN));
-                } else {
-                    lines.add(Component.literal("[气体] AE2 样板无法编码（装 Applied Mekanistics 可解）")
-                            .withStyle(ChatFormatting.DARK_GRAY));
-                }
+                var descriptor = MaterialKinds.of(spec.kind());
+                lines.add(descriptor.title(spec, hovered.label()));
+                lines.addAll(descriptor.tooltipExtras(spec));
             }
         } else if (labelNode) {
             // 其它伪材料：只显示文字标签

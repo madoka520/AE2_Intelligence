@@ -54,11 +54,11 @@ public final class TreeHarvest {
             if (!row.label().isEmpty()) {
                 // 材料行（label=键 是展示层门控）：没有机器行子行 = 还没上溯展开，
                 // 收割它的生产配方（溶解室/洗矿机…），下一轮树会展开成完整材料链。
-                // 链上溯目前只在化学品键空间（流体无生产配方源）
+                // 是否有可上溯的配方源由键空间描述符声明（化学品 true，流体暂无）
                 if (!row.material().isEmpty()) {
                     var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(row.material());
-                    if (spec != null && io.github.madoka520.ae2intelligence.crafting.MaterialSpec.CHEMICAL
-                            .equals(spec.kind())) {
+                    if (spec != null && io.github.madoka520.ae2intelligence.client.gui.MaterialKinds
+                            .of(spec.kind()).harvestUpstream()) {
                         var next = i + 1 < rows.size() ? rows.get(i + 1) : null;
                         boolean hasMethodChild = next != null && next.depth() == row.depth() + 1
                                 && !next.label().isEmpty();

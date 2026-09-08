@@ -1,0 +1,39 @@
+package io.github.madoka520.ae2intelligence.client.gui;
+
+import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
+
+/**
+ * 节点手势资格的单一权威：哪个节点允许哪些手势（拉黑/双击/选分支），
+ * 点击行为（{@link NodeClicks}）、双击资格（{@link SmartTreePresenter}）与
+ * tooltip 操作提示（{@link NodeTooltip}）共同消费——防止两处各算一份漂移
+ * （历史上 tooltip 的双击提示条件与实际可双击条件就不一致过）。
+ */
+final class NodeGestures {
+
+    /** 工具类只放静态成员，禁止实例化 */
+    private NodeGestures() {
+    }
+
+    /** 中键/Shift+左键拉黑资格：仅物品节点（配方/材料叶子是展示层，不参与拉黑） */
+    static boolean blacklistable(SmartNodeData data) {
+        return data.label().isEmpty();
+    }
+
+    /**
+     * 双击进样板编辑资格：任意物品节点（hub/样板覆盖态也行——配方由服务端按
+     * "选择记忆 > 首条收割配方 > 原版兜底"解析）；带配方的材料节点与化学品配方机器行同享。
+     * 机器图标、分支节点（label 节点）永远不构成双击。
+     */
+    static boolean doubleClickCapable(SmartNodeData data) {
+        boolean labelNode = !data.label().isEmpty();
+        return !labelNode
+                || (!data.material().isEmpty() && data.recipeId() != null)
+                || ChemRecipeIds.is(data.recipeId());
+    }
+
+    /** 左键选用分支资格：分支节点（带配方标记、无机器行——机器行走图标点选） */
+    static boolean branchSelectable(SmartNodeData data) {
+        return data.pickParentItemId() != null && data.branchRecipe() != null
+                && data.machines().isEmpty();
+    }
+}

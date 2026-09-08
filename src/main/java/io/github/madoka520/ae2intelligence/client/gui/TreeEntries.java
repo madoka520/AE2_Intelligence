@@ -23,35 +23,40 @@ final class TreeEntries {
     private TreeEntries() {
     }
 
-    /** 树行 → 展示条目：找父行（点选标记）、配方节点做查看器（EMI/JEI）标题/图标增强、组装机器槽与节点种类 */
+    /** 树行 → 展示条目：身份键推导、父行点选标记、配方节点查看器标题/图标增强、机器槽与节点种类组装 */
     static List<TreeGraph.Seed<SmartNodeData>> build(List<TreeData.Row> rows,
                                                      Map<String, String> recipeSelections,
                                                      Map<String, String> machineChoices) {
         var entries = new ArrayList<TreeGraph.Seed<SmartNodeData>>();
-        // 深度栈找父行：行按 DFS 序排列，最近一条 depth-1 的行即父行
+        // 深度栈找父行：行按 DFS 序排列，最近一条 depth-1 的行即父行（键栈并行携带父行身份键）
         var lastAtDepth = new ArrayList<TreeData.Row>();
+        var lastKeysAtDepth = new ArrayList<String>();
         for (int index = 0; index < rows.size(); index++) {
             var row = rows.get(index);
             while (lastAtDepth.size() > row.depth()) {
                 lastAtDepth.remove(lastAtDepth.size() - 1);
+                lastKeysAtDepth.remove(lastKeysAtDepth.size() - 1);
             }
             var parent = row.depth() > 0 && lastAtDepth.size() == row.depth()
                     ? lastAtDepth.get(row.depth() - 1) : null;
+            String parentKey = row.depth() > 0 && lastKeysAtDepth.size() == row.depth()
+                    ? lastKeysAtDepth.get(row.depth() - 1) : null;
+            // 身份键（一次算好，节点全部交互语义统一消费）：物品 = 物品 id，材料 = 材料键
             String itemId = BuiltInRegistries.ITEM.getKey(row.stack().getItem()).toString();
+            String key = itemId;
+            if (!row.material().isEmpty()) {
+                var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(row.material());
+                key = spec != null ? spec.truncationKey() : itemId;
+            }
             // 父为多配方 hub（recipeId 空）时，本节点就是一条可点选的配方分支；
             // 配方节点（label 非空且带机器列表）的父物品始终可点选——点机器图标为父物品选用该机器。
             // 注意材料叶子（流体/化学品）虽然 label 非空但没有机器列表，不得给点选标记；
-            // 材料父节点的机器行/配方行照常给点选标记——父键 = 材料 id（选择记忆同构）
+            // 材料父节点的机器行/配方行照常给点选标记——父键 = 父行身份键（选择记忆同构）
             String pickParent = null;
             if (row.branchRecipe() != null && parent != null
                     && !parent.truncated() && !parent.cycle() && !parent.blacklisted()
                     && (parent.recipeId() == null || !row.machines().isEmpty())) {
-                if (!parent.material().isEmpty()) {
-                    var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(parent.material());
-                    pickParent = spec != null ? spec.id() : null;
-                } else {
-                    pickParent = BuiltInRegistries.ITEM.getKey(parent.stack().getItem()).toString();
-                }
+                pickParent = parentKey;
             }
             // 配方节点：优先用查看器分类的标题（本地化机器名）+ 工作台位图标；
             // 查询失败时沿用服务端随树带来的静态标签；
@@ -70,23 +75,20 @@ final class TreeEntries {
                     entryLabel = entryStack.getHoverName().getString();
                 }
             }
-            // 选择锁定标记（点击 = 恢复全展开）：物品按物品 id、材料节点按材料 id（#sel 同格式）
-            String selectionKey = itemId;
-            if (!row.material().isEmpty()) {
-                var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(row.material());
-                selectionKey = spec != null ? spec.id() : itemId;
-            }
+            // 选择锁定标记（点击 = 恢复全展开）：按身份键查 #sel 选择记忆（物品/材料同格式）
+            boolean locked = recipeSelections.containsKey(key);
             // 节点种类：行数据 + 选择记忆 + 子行结构（DFS 序下一行深度 +1 即有子行）
             boolean hasChildren = index + 1 < rows.size() && rows.get(index + 1).depth() == row.depth() + 1;
-            var kind = NodeKind.of(row, recipeSelections.containsKey(selectionKey), hasChildren);
+            var kind = NodeKind.of(row, locked, hasChildren);
             entries.add(new TreeGraph.Seed<>(row.depth(), new SmartNodeData(row.depth(), entryStack,
                     row.branchRecipe(), row.recipeId(), row.truncated(), row.cycle(), row.blacklisted(),
                     row.inputsSummary(), row.amount(), pickParent,
-                    recipeSelections.containsKey(selectionKey), row.processing(),
+                    locked, row.processing(),
                     row.patternCovered(), row.patternCollapsed(), entryLabel,
                     machineSlots(row, pickParent, recipeSelections, machineChoices),
-                    row.material(), kind)));
+                    row.material(), key, kind)));
             lastAtDepth.add(row);
+            lastKeysAtDepth.add(key);
         }
         return entries;
     }

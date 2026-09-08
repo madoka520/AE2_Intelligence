@@ -267,14 +267,13 @@ final class PartPatternEditor {
         logic.getEncodedOutputInv().setStack(0, output);
     }
 
-    /** 按化学品配方的确定性合成 id（ae2intelligence:chem/<hash>）反查定义 */
+    /** 按化学品配方的确定性合成 id（ae2intelligence:chem/<hash>，单一权威 ChemRecipeIds）反查定义 */
     private static io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef findChemicalRecipe(
             PartSmartPatternEncodingTerminal part, String recipeId) {
         for (var defs : part.chemicalRecipes.values()) {
             for (var def : defs) {
-                var id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ae2intelligence",
-                        "chem/" + Integer.toHexString(def.hashCode()));
-                if (id.toString().equals(recipeId)) {
+                if (io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds.of(def.hashCode())
+                        .toString().equals(recipeId)) {
                     return def;
                 }
             }
