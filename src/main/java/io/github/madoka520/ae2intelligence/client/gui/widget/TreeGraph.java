@@ -782,6 +782,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     public boolean focusDefinition(String key) {
         for (TreeNode<T> node : this.flat) {
             if (node.boxed && key.equals(this.presenter.nodeId(node.data))) {
+                // 跳转 = 场景切换：清掉双击窗口——引用与定义共享点击身份，
+                // "点引用 → 落地后紧接着点定义"不该被误判成定义节点的双击
+                this.lastClickId = null;
+                this.pendingClick = null;
                 // 视口中心 = 函数实现（定义框整个子树包围盒）的中心：平移量按当前
                 // 屏幕几何直接算（包围盒中心 → 视口中心的差值从 pan 里扣）
                 int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};

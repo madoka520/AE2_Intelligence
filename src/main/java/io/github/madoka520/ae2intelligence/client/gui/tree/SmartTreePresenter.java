@@ -101,8 +101,10 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
     @Override
     public String nodeId(SmartNodeData data) {
         // 点击身份：物品/材料 = 身份键；化学品配方机器行 = 键 + 配方 id
-        // （机器行的物品图标相同（如发射器），不拼配方 id 会把不同行误判为同一节点）
-        return ChemRecipeIds.is(data.recipeId())
+        // （机器行的物品图标相同（如发射器），不拼配方 id 会把不同行误判为同一节点）。
+        // 后缀只给机器行（材料为空的行）——材料定义节点（单配方/已选配方时 recipeId
+        // 是 chem id）若也拼后缀，与引用节点的裸键对不上，函数跳转会静默找不到定义
+        return ChemRecipeIds.is(data.recipeId()) && data.material().isEmpty()
                 ? data.key() + "#" + data.recipeId()
                 : data.key();
     }
