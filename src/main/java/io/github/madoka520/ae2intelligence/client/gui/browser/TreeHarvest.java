@@ -1,5 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui.browser;
 
+import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import net.minecraft.core.BlockPos;
@@ -20,6 +21,10 @@ import java.util.List;
  * <p>
  * 未解析判定必须看子行的结构，不能只看本行字段（历史教训：物品行自身永远不带摘要，
  * 曾把所有已解析物品都误判进收割名单，收割全覆盖后每条配方都被收割出重复候选，机器行双份）。
+ * <p>
+ * 轮次上限必须显著大于树的深度/2：每轮合并只让"当轮的空行"长出材料，下一棵树才暴露
+ * 更深一层的空行（每轮约向下解析 2 层）。深树（铜链到 15 层）需要 7~8 轮才收敛，
+ * 上限 3 会在碎屑/更深节点刚暴露时掐死级联（用户实测卡在"机器行无材料"）。
  */
 public final class TreeHarvest {
 
@@ -46,7 +51,7 @@ public final class TreeHarvest {
     }
 
     /** 收割轮数上限（防未收敛循环）与当前根目标（变化时重置轮数）；静态状态：单屏幕场景足够 */
-    private static final int MAX_ROUNDS = 3;
+    private static final int MAX_ROUNDS = 16;
     private static int harvestRounds = 0;
     private static String lastHarvestRoot = "";
 
@@ -101,9 +106,13 @@ public final class TreeHarvest {
                 // 典型场景：Mekanism 机器配方在原版索引里提不出材料（getIngredients 空），
                 // 解析出"有机器无材料"的方法行——查看器里的同款配方带真实材料，
                 // 收割回来即被采用（hasReal 淘汰空材料候选）。
+                // 例外：化学品配方行（ae2intelligence:chem/…）的输入是流体/化学品叶子，
+                // 不进物品摘要——摘要为空是正常形态；且其父行是材料节点不是物品行，
+                // 深度回溯会收割到无关物品，白烧轮次。
                 // 父物品 = 按<b>深度回溯</b>的直接父行（DFS 序上一行在 hub 多组形态下
                 // 是前一组的最后一个材料/机器图标——历史缺陷，第 2+ 组永远收不到链）
-                if (row.recipeId() != null && row.inputsSummary().isEmpty()) {
+                if (row.recipeId() != null && row.inputsSummary().isEmpty()
+                        && !ChemRecipeIds.is(row.recipeId())) {
                     var parent = parentItemRow(rows, i, row.depth());
                     if (parent != null) {
                         io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
