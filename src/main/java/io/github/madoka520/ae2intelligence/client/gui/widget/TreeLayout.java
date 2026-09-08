@@ -39,11 +39,16 @@ final class TreeLayout<T> {
     private final int viewWidth;
     /** 行内选项每行图标数（超过折行）：布局宽度与行高折算共用 */
     private final int optionWrap;
+    /** 展开中的选项行（按数据身份比较）：收起行只占一台宽/一行高，
+     *  展开行按折行网格占宽占高（把邻居推开，不用浮层遮挡） */
+    @Nullable
+    private final T expanded;
 
     /** 由（已快照的）节点序列构建父子树（深度栈还原）并完成两遍法布局 */
-    TreeLayout(List<TreeNode<T>> nodes, int viewWidth, int optionWrap) {
+    TreeLayout(List<TreeNode<T>> nodes, int viewWidth, int optionWrap, @Nullable T expanded) {
         this.viewWidth = viewWidth;
         this.optionWrap = optionWrap;
+        this.expanded = expanded;
         // 深度栈还原父子：DFS 序行最近一条 depth-1 即父行
         List<TreeNode<T>> stack = new ArrayList<>();
         for (TreeNode<T> node : nodes) {
@@ -117,9 +122,10 @@ final class TreeLayout<T> {
             node.y -= minTop;
         }
         this.graphWidth = (int) (maxRight - minLeft + 10);
-        // 布局终值即动画目标（组件侧会用旧位置覆盖 x 作动画起点）
+        // 布局终值即动画目标（组件侧会用旧位置覆盖 x/行偏移作动画起点）
         for (TreeNode<T> node : this.flat) {
             node.targetX = node.x;
+            node.targetRow = node.rowOffset;
         }
     }
 
@@ -191,9 +197,10 @@ final class TreeLayout<T> {
         return x + total;
     }
 
-    /** 节点占用的行数：普通节点 1 行；机器框每多一行折行 +18 逻辑像素折算成行（18/26） */
+    /** 节点占用的行数：普通节点 1 行；机器框收起态 1 行，展开态每多一行折行
+     *  +18 逻辑像素折算成行（18/26）——子树行偏移随展开/收起推让 */
     private double occupiedRows(TreeNode<T> node) {
-        if (node.options.isEmpty()) {
+        if (node.options.isEmpty() || node.data != this.expanded) {
             return 1;
         }
         int lines = (node.options.size() + this.optionWrap - 1) / this.optionWrap;
@@ -201,12 +208,13 @@ final class TreeLayout<T> {
     }
 
     /**
-     * 节点内容宽（逻辑像素）：选项行（机器框）按折行后的最宽行占宽
+     * 节点内容宽（逻辑像素）：机器框收起态占一台宽，展开态按折行后的最宽行占宽
      * （每行 wrap 个图标）；物品/自绘节点 = 16；无图标文字回退节点 = 文字宽 + 内边距
      */
-    static int nodeContentWidth(TreeNode<?> node, int optionWrap) {
+    static int nodeContentWidth(TreeNode<?> node, int optionWrap, @Nullable Object expanded) {
         if (!node.options.isEmpty()) {
-            return Math.min(node.options.size(), optionWrap) * (NODE + 2);
+            int perLine = node.data == expanded ? Math.min(node.options.size(), optionWrap) : 1;
+            return perLine * (NODE + 2);
         }
         if (node.customPaint) {
             // 自绘节点按标准节点宽（text 只是展示层标记，不参与排版）
@@ -219,7 +227,7 @@ final class TreeLayout<T> {
     }
 
     private int widthOf(TreeNode<T> node) {
-        return nodeContentWidth(node, this.optionWrap);
+        return nodeContentWidth(node, this.optionWrap, this.expanded);
     }
 }
 
@@ -255,8 +263,10 @@ final class TreeNode<T> {
     double x;
     double targetX;
     int y;
-    /** 布局行偏移（行单位，小数：机器框多行占高让子树行位下移；普通树 == depth） */
+    /** 布局行偏移（行单位，小数：机器框展开多行占高让子树行位下移；普通树 == depth） */
     double rowOffset;
+    /** 行偏移的动画目标（推让动画：x 与行偏移都插值） */
+    double targetRow;
 
     TreeNode(TreeGraph.Seed<T> seed, TreeGraph.Presenter<T> presenter) {
         this.data = seed.data();

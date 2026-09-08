@@ -24,9 +24,10 @@ import static io.github.madoka520.ae2intelligence.client.gui.widget.TreeLayout.N
  * <p>
  * 交互约定：
  * <ul>
- * <li>行内选项（如机器行）全部<b>常驻</b>显示，按 Style.optionWrap 个一行折行
- *     （多行框占高，布局行偏移自动下移子树）；点选项立即执行、不等双击窗口；
- *     点框内空白 = 普通节点点击（业务侧解释为选配方等）；</li>
+ * <li>行内选项（如机器框）默认<b>收起</b>只显示选中/首个，悬浮整行展开全部
+ *     （按 Style.optionWrap 个一行折行；真实布局推让——宽度与行高都参与，子树
+ *     行偏移下移，500ms 离开宽限，禁用浮层遮挡）；点选项立即执行、不等双击窗口；
+ *     收起态点击框体 = 普通节点点击（业务侧解释为选配方）；</li>
  * <li>双击窗口内同身份连点 = 双击；有双击资格的节点，其未修饰左键单击
  *     挂起到窗口结束再执行（双击发生时取消）——避免双击的第一下误触发单击；</li>
  * <li>Shift+左键 / 中键不参与挂起，立即送达。</li>
@@ -114,6 +115,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
     /** 双击判定窗口（毫秒）：同身份连点间隔小于此值视为双击 */
     public static final long DOUBLE_CLICK_MS = 400;
+    /** 离开展开行的收起宽限（毫秒）：立即缩回太突兀，稍作停留再收 */
+    private static final long EXPAND_GRACE_MS = 500;
 
     private final CanvasComponent canvas;
     private final Presenter<T> presenter;
@@ -135,6 +138,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /** 悬停中的行内选项（null = 未悬停在选项图标上） */
     @Nullable
     private NodeOption hoveredOption;
+    /** 展开中的机器框节点（跨帧保留：默认收起只显示选中/首个，悬浮展开全部；
+     *  每帧无任何悬停时按宽限收起，见 draw 尾部） */
+    @Nullable
+    private TreeNode<T> expandedOptionNode;
+    /** 布局按"展开态"计的机器框数据（与 expandedOptionNode 同步；变化即动画重布局） */
+    @Nullable
+    private T expandedForLayout;
+    /** 布局推让动画进行中（x/行偏移向目标插值，见 draw 头部） */
+    private boolean layoutAnimating;
+    /** 机器框失去悬停的时刻（0 = 悬停中；宽限期内移回不收起） */
+    private long expandLostSince;
 
     /** 双击检测：上次点击的节点身份与时间戳 */
     @Nullable
@@ -166,22 +180,47 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     public void setData(List<Seed<T>> seeds) {
         this.seeds.clear();
         this.seeds.addAll(seeds);
-        this.relayout();
+        this.relayout(false);
     }
 
-    /** 按当前种子重跑布局（机器框常驻折行宽/高都进布局，无需展开态重排）。视口保持不动 */
-    private void relayout() {
+    /**
+     * 按当前种子重跑布局：展开中的机器框按折行网格占宽占高（邻居与下方子树被推开），
+     * 收起后回到一台宽一行高。视口的缩放/平移保持不动。
+     */
+    private void relayout(boolean animate) {
+        // 动画起点：按数据身份记录旧位置（首次构建无旧位置 = 直接落位）
+        var oldX = new IdentityHashMap<T, Double>();
+        var oldRow = new IdentityHashMap<T, Double>();
+        if (animate) {
+            for (TreeNode<T> node : this.flat) {
+                oldX.put(node.data, node.x);
+                oldRow.put(node.data, node.rowOffset);
+            }
+        }
         var nodes = new ArrayList<TreeNode<T>>(this.seeds.size());
         for (Seed<T> seed : this.seeds) {
             nodes.add(new TreeNode<>(seed, this.presenter));
         }
-        var layout = new TreeLayout<>(nodes, this.canvas.viewWidth(), this.style.optionWrap());
+        var layout = new TreeLayout<>(nodes, this.canvas.viewWidth(), this.style.optionWrap(), this.expandedForLayout);
         this.roots.clear();
         this.flat.clear();
         this.roots.addAll(layout.roots);
         this.flat.addAll(layout.flat);
         this.maxRow = layout.maxRow;
         this.graphWidth = layout.graphWidth;
+        if (animate) {
+            for (TreeNode<T> node : this.flat) {
+                Double oldXv = oldX.get(node.data);
+                if (oldXv != null) {
+                    node.x = oldXv;
+                }
+                Double oldRowv = oldRow.get(node.data);
+                if (oldRowv != null) {
+                    node.rowOffset = oldRowv;
+                }
+            }
+            this.layoutAnimating = true;
+        }
     }
 
     /** 树内容缩放后的像素宽（graphWidth × zoom） */
@@ -211,7 +250,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             return;
         }
         TreeNode<T> root = this.roots.get(0);
-        double cx = root.x + TreeLayout.nodeContentWidth(root, this.style.optionWrap()) / 2.0;
+        double cx = root.x + TreeLayout.nodeContentWidth(root, this.style.optionWrap(), this.expandedForLayout) / 2.0;
         // 根在层级 0：内容坐标 y = 0*LEVEL_H + 4（TreeLayout.place），框中心 = 4 + NODE/2
         double cy = 4 + TreeLayout.NODE / 2.0;
         // 画布实际指派尺寸优先（draw 时布局已完成；尺寸异常时回退构造尺寸）
@@ -267,21 +306,25 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return (float) ((this.frameSize() - 1 - NODE * this.canvas.zoom()) / 2.0);
     }
 
-    /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器框/文字回退节点 = 内容缩放宽（不小于方形尺寸） */
+    /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器框（收起一台宽/展开折行宽）/
+     *  文字回退节点 = 内容缩放宽（不小于方形尺寸）——与布局同一口径（expandedForLayout） */
     private int boxWidth(TreeNode<T> node) {
         if (node.options.isEmpty() && node.text.isEmpty()) {
             return this.frameSize();
         }
         if (!node.options.isEmpty() || node.icon.isEmpty()) {
-            // 与布局同一口径：机器框按折行后的最宽行占宽
-            return Math.max(this.frameSize(), (int) Math.round(TreeLayout.nodeContentWidth(node, this.style.optionWrap()) * this.canvas.zoom()));
+            return Math.max(this.frameSize(), (int) Math.round(
+                    TreeLayout.nodeContentWidth(node, this.style.optionWrap(), this.expandedForLayout) * this.canvas.zoom()));
         }
         return this.frameSize();
     }
 
-    /** 方框外沿的屏幕高度：机器框按折行行数增高（每行一个图标高 + 边距），其余 = 方形尺寸 */
+    /** 方框外沿的屏幕高度：机器框收起态一行高、展开态按折行行数增高，其余 = 方形尺寸 */
     private int boxHeight(TreeNode<T> node) {
         if (node.options.isEmpty()) {
+            return this.frameSize();
+        }
+        if (node.data != this.expandedForLayout) {
             return this.frameSize();
         }
         int lines = (node.options.size() + this.style.optionWrap() - 1) / this.style.optionWrap();
@@ -312,18 +355,21 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /**
-     * 视口内坐标命中机器框里的具体图标：命中节点（含其选项行折行网格）后逐格判定
+     * 视口内坐标命中<b>展开中</b>机器框里的具体图标：收起态只显示一台（在节点框内），
+     * 点击它走普通节点命中（业务侧 = 选配方，两段式的第一击）
      */
     @Nullable
     private OptionHit<T> hitOption(double gx, double gy) {
-        for (TreeNode<T> node : this.flat) {
-            if (node.options.isEmpty()) {
-                continue;
-            }
-            for (int i = 0; i < node.options.size(); i++) {
-                if (this.optionIconRect(node, i).contains(gx, gy)) {
-                    return new OptionHit<>(node, node.options.get(i));
-                }
+        if (this.expandedOptionNode == null) {
+            return null;
+        }
+        TreeNode<T> node = this.expandedOptionNode;
+        if (node.options.isEmpty()) {
+            return null;
+        }
+        for (int i = 0; i < node.options.size(); i++) {
+            if (this.optionIconRect(node, i).contains(gx, gy)) {
+                return new OptionHit<>(node, node.options.get(i));
             }
         }
         return null;
@@ -460,6 +506,27 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.flushPendingClick();
         this.hoveredNode = null;
         this.hoveredOption = null;
+        // 推让动画：x 与行偏移向目标指数缓动，接近即吸附收尾（宽与高都推让）
+        if (this.layoutAnimating) {
+            boolean done = true;
+            for (TreeNode<T> node : this.flat) {
+                double dx = node.targetX - node.x;
+                if (Math.abs(dx) > 0.4) {
+                    node.x += dx * 0.3;
+                    done = false;
+                } else {
+                    node.x = node.targetX;
+                }
+                double dr = node.targetRow - node.rowOffset;
+                if (Math.abs(dr) > 0.02) {
+                    node.rowOffset += dr * 0.3;
+                    done = false;
+                } else {
+                    node.rowOffset = node.targetRow;
+                }
+            }
+            this.layoutAnimating = !done;
+        }
         // 分组定义框（Presenter.boxed）：子树包围盒外的半透明底 + 描边，
         // 先于全部节点/连线绘制（后画的盖在其上）；嵌套定义按 DFS 序外框先画、内框后画
         for (TreeNode<T> node : this.flat) {
@@ -469,6 +536,25 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
         for (TreeNode<T> root : this.roots) {
             this.drawNode(context, root, mouseX, mouseY);
+        }
+        // 离开机器框：宽限期内不收起（移回即保留），超时才收回一台宽
+        boolean onExpandedRow = this.expandedOptionNode != null && this.hoveredNode == this.expandedOptionNode;
+        if (this.expandedOptionNode != null && !onExpandedRow) {
+            long lostSince = this.expandLostSince;
+            if (lostSince == 0) {
+                this.expandLostSince = System.currentTimeMillis();
+            } else if (System.currentTimeMillis() - lostSince > EXPAND_GRACE_MS) {
+                this.expandedOptionNode = null;
+                this.expandLostSince = 0;
+            }
+        } else {
+            this.expandLostSince = 0;
+        }
+        // 展开目标变化（展开/收起/换行）→ 动画重布局推开或收回邻居与下方子树
+        T expandedNow = this.expandedOptionNode == null ? null : this.expandedOptionNode.data;
+        if (expandedNow != this.expandedForLayout) {
+            this.expandedForLayout = expandedNow;
+            this.relayout(true);
         }
         this.canvas.setTooltip(this.hoveredNode != null
                 ? this.presenter.tooltip(this.hoveredNode.data, this.hoveredOption)
@@ -533,6 +619,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         if (inFrame(mouseX, mouseY, sx, sy, bw, size)) {
             context.fill(sx - 2, sy - 2, sx + bw + 1, sy + size + 1, this.style.hoverTint);
             this.hoveredNode = node;
+            if (!node.options.isEmpty()) {
+                this.expandedOptionNode = node;
+            }
         }
     }
 
@@ -580,7 +669,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     public boolean focusDefinition(String key) {
         for (TreeNode<T> node : this.flat) {
             if (node.boxed && key.equals(this.presenter.nodeId(node.data))) {
-                double cx = node.x + TreeLayout.nodeContentWidth(node, this.style.optionWrap()) / 2.0;
+                double cx = node.x + TreeLayout.nodeContentWidth(node, this.style.optionWrap(), this.expandedForLayout) / 2.0;
                 double cy = node.rowOffset * this.levelPitchScreen() + 4 * this.canvas.zoom() + this.frameSize() / 2.0;
                 int w = this.canvas.width() > 0 ? this.canvas.width() : this.canvas.viewWidth();
                 int h = this.canvas.height() > 0 ? this.canvas.height() : this.canvas.viewHeight();
@@ -624,14 +713,26 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /**
-     * 机器框：全部选项常驻显示，每 {@code Style.optionWrap} 个一行折行
-     * （布局宽度/高度同一口径）。点图标 = 选用该机器；点框内空白 = 普通节点点击
+     * 机器框：默认收起只画选中/首个选项（布局也只占一台宽一行高，避免宽框把树撑开）；
+     * 悬浮本节点时展开全部（每 {@code Style.optionWrap} 个一行折行，布局已按展开几何
+     * 推开邻居与下方子树），点图标选用，离开宽限期后收回
      */
     private void drawOptionsRow(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy,
                                 int mouseX, int mouseY) {
-        for (int i = 0; i < node.options.size(); i++) {
-            this.drawOptionSlot(context, node, i, i, mouseX, mouseY);
+        if (node == this.expandedOptionNode) {
+            for (int i = 0; i < node.options.size(); i++) {
+                this.drawOptionSlot(context, node, i, i, mouseX, mouseY);
+            }
+            return;
         }
+        int shown = 0;
+        for (int i = 0; i < node.options.size(); i++) {
+            if (node.options.get(i).selected()) {
+                shown = i;
+                break;
+            }
+        }
+        this.drawOptionSlot(context, node, shown, 0, mouseX, mouseY);
     }
 
     /** 画一个选项：slotIndex 决定图标与选中态，rectIndex 决定几何位置（收起态两者可不同） */
