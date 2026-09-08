@@ -737,9 +737,13 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 int bcy = (bounds[1] + bounds[3]) / 2;
                 int w = this.canvas.width() > 0 ? this.canvas.width() : this.canvas.viewWidth();
                 int h = this.canvas.height() > 0 ? this.canvas.height() : this.canvas.viewHeight();
+                // 视口中心 = 画布原点 + 半宽/半高（包围盒是全屏坐标，别拿画布局部半宽去减——
+                // 漏掉原点会让框落在中心偏左上正好一个画布局偏移的位置）
+                int vcx = this.canvas.originX() + w / 2;
+                int vcy = this.canvas.originY() + h / 2;
                 this.canvas.setViewport(this.canvas.zoom(),
-                        this.canvas.panX() - (bcx - w / 2),
-                        this.canvas.panY() - (bcy - h / 2));
+                        this.canvas.panX() - (bcx - vcx),
+                        this.canvas.panY() - (bcy - vcy));
                 // 呼吸灯高亮该定义框，几秒后自动消失
                 this.highlightNode = node;
                 this.highlightUntil = System.currentTimeMillis() + HIGHLIGHT_MS;
