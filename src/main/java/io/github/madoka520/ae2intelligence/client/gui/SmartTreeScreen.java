@@ -427,10 +427,14 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.pendingViewportFit = false;
         CanvasComponent.ViewState prevView = rootReset || this.canvas == null
                 ? null : this.canvas.viewState();
+        // 交互状态跨实例携带（与视口同理）：展开中的机器框 + 呼吸灯高亮——
+        // 重建换的是全新树组件实例，不带走的话选完机器重发一来，展开的框就塌了
+        TreeGraph.Carry prevCarry = this.tree == null
+                ? TreeGraph.Carry.EMPTY : this.tree.carryState();
         this.canvas = new CanvasComponent(this.contentW + 2, this.treeViewportH);
         this.tree = new TreeGraph<>(this.canvas, SmartTreePresenter.INSTANCE, TREE_STYLE);
         this.tree.setListener(this.nodeClicks);
-        this.tree.setData(seeds);
+        this.tree.setData(seeds, prevCarry);
         if (prevView != null) {
             this.canvas.applyViewState(prevView);
         } else if (fitReset) {

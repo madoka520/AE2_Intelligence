@@ -192,19 +192,25 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      * （SPEC S-30：等渲染布局完成、画布拿到实际指派尺寸后再定位）。
      */
     public void setData(List<Seed<T>> seeds) {
-        // 跨树更新保持机器框展开：选机器会触发整树重发重建（节点是新对象），
-        // 按点击身份（nodeId）在新种子里找回展开目标——布局直接按展开几何起排，
-        // 重建瞬间不塌陷（用户规则：选完机器不需要主动关闭展开的框）
-        String expandedId = this.expandedOptionNode == null
-                ? null : this.presenter.nodeId(this.expandedOptionNode.data);
+        this.setData(seeds, Carry.EMPTY);
+    }
+
+    /**
+     * 新树数据（跨实例携带交互状态）。屏幕层的重建会<b>换组件实例</b>（携带视口），
+     * 展开中的机器框与呼吸灯高亮的状态在旧实例里——屏幕从旧实例取
+     * {@link #carryState()} 传入，这里按点击身份（nodeId）在新种子里重绑：
+     * 选完机器触发整树重发重建后，展开的机器框不塌陷（用户规则：选完机器
+     * 不需要主动关闭展开的框）；高亮窗口内的重发也不丢呼吸灯（含剩余时长）。
+     */
+    public void setData(List<Seed<T>> seeds, Carry carry) {
         this.expandedOptionNode = null;
         this.expandedForLayout = null;
         this.seeds.clear();
         this.seeds.addAll(seeds);
-        if (expandedId != null) {
+        if (carry.expandedNodeId() != null) {
             for (Seed<T> seed : seeds) {
-                if (expandedId.equals(this.presenter.nodeId(seed.data()))
-                        && !this.presenter.options(seed.data).isEmpty()) {
+                if (carry.expandedNodeId().equals(this.presenter.nodeId(seed.data()))
+                        && !this.presenter.options(seed.data()).isEmpty()) {
                     this.expandedForLayout = seed.data;
                     break;
                 }
@@ -219,17 +225,39 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 }
             }
         }
-        // 呼吸灯高亮目标重绑（高亮窗口内树可能因选择/收割重发重建）
-        if (this.highlightNode != null) {
-            String highlightId = this.presenter.nodeId(this.highlightNode.data);
-            this.highlightNode = null;
+        // 呼吸灯高亮目标重绑（高亮窗口内树可能因选择/收割重发重建；仅定义框节点；
+        // 剩余时长一并还原——新实例的归零值会让高亮下一帧就被过期清理）
+        if (carry.highlightNodeId() != null) {
             for (TreeNode<T> node : this.flat) {
-                if (node.boxed && highlightId.equals(this.presenter.nodeId(node.data))) {
+                if (node.boxed && carry.highlightNodeId().equals(this.presenter.nodeId(node.data))) {
                     this.highlightNode = node;
+                    this.highlightUntil = carry.highlightDeadline();
                     break;
                 }
             }
         }
+    }
+
+    /** 跨重建携带的交互状态快照（屏幕层从旧实例捕获，喂给新实例的 setData） */
+    public record Carry(String expandedNodeId, String highlightNodeId, long highlightDeadline) {
+        public static final Carry EMPTY = new Carry(null, null, 0);
+    }
+
+    /** 捕获当前交互状态（展开中的机器框 + 呼吸灯高亮目标及剩余截止时刻） */
+    public Carry carryState() {
+        return new Carry(this.expandedNodeId(), this.highlightNodeId(), this.highlightUntil);
+    }
+
+    /** 当前展开中的机器框的点击身份（null = 无展开） */
+    public String expandedNodeId() {
+        return this.expandedOptionNode == null
+                ? null : this.presenter.nodeId(this.expandedOptionNode.data);
+    }
+
+    /** 呼吸灯高亮目标的点击身份（null = 无高亮） */
+    public String highlightNodeId() {
+        return this.highlightNode == null
+                ? null : this.presenter.nodeId(this.highlightNode.data);
     }
 
     /**
