@@ -33,8 +33,17 @@ public final class MaterialKinds {
         /** 悬停标题行（fallbackLabel = 服务端随树带来的展示层标签，注册表查不到时用） */
         Component title(MaterialSpec spec, String fallbackLabel);
 
-        /** 悬停附加行（数量/可编码性等，跟在标题后） */
-        List<Component> tooltipExtras(MaterialSpec spec);
+        /**
+         * 悬停附加行（数量/可编码性等，跟在标题后）。
+         *
+         * @param patternEditable 该节点<b>当前</b>双击是否能进样板编码
+         *                        （NodeGestures 双击资格，由调用方传入）——操作提示行
+         *                        必须跟随此标记出现/隐藏，防止 tooltip 承诺了做不到的动作
+         *                        （多配方材料未选用时 recipeId 为空、双击无效，却曾显示
+         *                        "双击可自动填入样板"）。材料类型层面的说明
+         *                        （如未装 AM 无法编码）与节点状态无关，不受此标记影响。
+         */
+        List<Component> tooltipExtras(MaterialSpec spec, boolean patternEditable);
 
         /** 图标绘制：查看器渲染器（16px 逻辑基准 + pose 缩放）+ 手绘兜底 */
         void paint(OwoUIDrawContext context, MaterialSpec spec, int sx, int sy, int size, float zoom);
@@ -76,10 +85,15 @@ public final class MaterialKinds {
         }
 
         @Override
-        public List<Component> tooltipExtras(MaterialSpec spec) {
+        public List<Component> tooltipExtras(MaterialSpec spec, boolean patternEditable) {
             var lines = new ArrayList<Component>();
             if (spec.amount() > 0) {
                 lines.add(Component.literal("需求 " + spec.amount() + "mB").withStyle(ChatFormatting.GRAY));
+            }
+            // 流体是 AE2 一等材料，无需联动即可编码；提示仅在当前真能双击时出现
+            if (patternEditable) {
+                lines.add(Component.literal("[可编码] 双击可自动填入样板")
+                        .withStyle(ChatFormatting.GREEN));
             }
             return lines;
         }
@@ -143,14 +157,19 @@ public final class MaterialKinds {
         }
 
         @Override
-        public List<Component> tooltipExtras(MaterialSpec spec) {
+        public List<Component> tooltipExtras(MaterialSpec spec, boolean patternEditable) {
             var lines = new ArrayList<Component>();
             if (spec.amount() > 0) {
                 lines.add(Component.literal("需求 " + spec.amount() + "mB").withStyle(ChatFormatting.GRAY));
             }
             if (io.github.madoka520.ae2intelligence.compat.AmCompatibility.enabled()) {
-                lines.add(Component.literal("[可编码] Applied Mekanistics 联动，双击可自动填入样板")
-                        .withStyle(ChatFormatting.GREEN));
+                // 装了 AM 才承诺可编码，且只在当前真能双击时提示动作
+                // （多配方未选用 → recipeId 空 → 双击无效，此时不显示操作提示，
+                //  由 [多配方]/[函数] 状态行指引用户先去选用配方）
+                if (patternEditable) {
+                    lines.add(Component.literal("[可编码] Applied Mekanistics 联动，双击可自动填入样板")
+                            .withStyle(ChatFormatting.GREEN));
+                }
             } else {
                 lines.add(Component.literal("[气体] AE2 样板无法编码（装 Applied Mekanistics 可解）")
                         .withStyle(ChatFormatting.DARK_GRAY));
@@ -193,7 +212,7 @@ public final class MaterialKinds {
         }
 
         @Override
-        public List<Component> tooltipExtras(MaterialSpec spec) {
+        public List<Component> tooltipExtras(MaterialSpec spec, boolean patternEditable) {
             var lines = new ArrayList<Component>();
             if (spec.amount() > 0) {
                 lines.add(Component.literal("需求 " + spec.amount() + "mB").withStyle(ChatFormatting.GRAY));

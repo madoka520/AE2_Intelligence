@@ -92,7 +92,8 @@ final class NodeTooltip {
         }
         var descriptor = MaterialKinds.of(spec.kind());
         lines.add(descriptor.title(spec, hovered.label()));
-        lines.addAll(descriptor.tooltipExtras(spec));
+        // 双击资格同一权威（NodeGestures）：材料附加行里的操作提示随真实资格出现/隐藏
+        lines.addAll(descriptor.tooltipExtras(spec, NodeGestures.doubleClickCapable(hovered)));
     }
 
     /** 状态段：按节点种类给出状态说明与可用操作（机器/锁定/配方节点无状态行） */
