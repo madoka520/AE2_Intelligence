@@ -63,12 +63,12 @@ public final class SmartTreeHandlers {
         });
     }
 
-    /** C2S 切换某物品/化学品的手动截断（右键材料节点；与"依次截断"的深度机制相互独立） */
+    /** C2S 切换某物品/材料的手动截断（右键材料节点；与"依次截断"的深度机制相互独立） */
     public static void handleToggleTruncation(ServerPlayer player, SmartTreeNetwork.ToggleTruncation payload) {
         withPart(player, payload.pos(), payload.side(), part -> {
-            // 化学品截断：权威状态同样在记忆（截断集合是字符串，化学品键直接共存），
-            // 无物品镜像（化学品没有 Item 对象）
-            if (payload.chemical()) {
+            // 材料截断：itemId 为自描述材料键（"键空间:id"），权威状态同样在记忆
+            // （截断集合是字符串，材料键直接共存），无物品镜像（材料没有 Item 对象）
+            if (io.github.madoka520.ae2intelligence.crafting.MaterialSpec.isMaterialKey(payload.itemId())) {
                 if (player.getServer() != null) {
                     SmartTreeMemory.get(player.getServer()).toggleTruncation(payload.itemId());
                 }
@@ -109,15 +109,13 @@ public final class SmartTreeHandlers {
         });
     }
 
-    /** C2S 为多配方物品指定/清除配方（recipeId 空串 = 清除，恢复全部分支展开） */
+    /** C2S 为多配方物品/材料指定/清除配方（recipeId 空串 = 清除，恢复全部分支展开） */
     public static void handleSelectRecipe(ServerPlayer player, SmartTreeNetwork.SelectRecipe payload) {
         withPart(player, payload.pos(), payload.side(), part -> {
-            // 材料（化学品等）的配方选择：itemId 载荷承载材料 id（非注册物品时走材料通道）。
+            // 材料（化学品等）的配方选择：itemId 载荷承载自描述材料键
+            // （"键空间:id"，按形态路由——不靠注册表嗅探，材料 id 撞物品 id 也不会误路由）。
             // 选择写入全局记忆（与物品同一 selections 存储，跨终端共享），无物品镜像
-            var id = ResourceLocation.tryParse(payload.itemId());
-            boolean isItem = id != null
-                    && BuiltInRegistries.ITEM.get(id) != net.minecraft.world.item.Items.AIR;
-            if (!isItem) {
+            if (io.github.madoka520.ae2intelligence.crafting.MaterialSpec.isMaterialKey(payload.itemId())) {
                 if (player.getServer() != null) {
                     var memory = SmartTreeMemory.get(player.getServer());
                     memory.setSelection(payload.itemId(), payload.recipeId());
@@ -126,7 +124,11 @@ public final class SmartTreeHandlers {
                 resendTree(player, part);
                 return;
             }
-            Item item = BuiltInRegistries.ITEM.get(id);
+            var id = ResourceLocation.tryParse(payload.itemId());
+            Item item = id == null ? null : BuiltInRegistries.ITEM.get(id);
+            if (item == null || item == net.minecraft.world.item.Items.AIR) {
+                return;   // 既非材料键也非注册物品（历史残留）：丢弃，不污染任何一侧
+            }
             // 配方 + 机器选择写入全局缓存记忆（跨终端共享），部件字段同步保留作旧数据兜底；
             // 换配方/清除配方时同步清除机器选择（机器选择依附于当前配方）
             if (player.getServer() != null) {
@@ -167,14 +169,15 @@ public final class SmartTreeHandlers {
     }
 
     /**
-     * C2S 接收化学品配方收割结果（化学品链上溯）：按化学品键合并暂存，
+     * C2S 接收材料配方收割结果（材料链上溯）：按键空间 → 材料键两级分组暂存，
      * 只有合并到新条目才重发树（与 {@link #handleExternalRecipes} 同一防级联策略）。
      */
     public static void handleChemicalRecipes(ServerPlayer player, SmartTreeNetwork.ChemicalRecipes payload) {
         withPart(player, payload.pos(), payload.side(), part -> {
             int added = 0;
             for (var def : payload.defs()) {
-                var list = part.chemicalRecipes.computeIfAbsent(def.chemicalKey(), k -> new ArrayList<>());
+                var byKind = part.materialRecipes.computeIfAbsent(def.kind(), k -> new java.util.LinkedHashMap<>());
+                var list = byKind.computeIfAbsent(def.chemicalKey(), k -> new ArrayList<>());
                 if (list.stream().noneMatch(e -> e.equals(def))) {
                     list.add(def);
                     added++;

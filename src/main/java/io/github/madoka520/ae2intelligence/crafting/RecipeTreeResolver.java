@@ -142,25 +142,25 @@ public final class RecipeTreeResolver {
      */
     private static final class Params {
         final Set<Item> truncations;
-        /** 截断的化学品键（与物品截断同一语义：命中即金色叶子不展开；记忆里同一字符串集合） */
-        final Set<String> chemicalTruncations;
+        /** 截断的材料键（自描述形态 "键空间:id"，与物品截断同一语义：命中即金色叶子不展开） */
+        final Set<String> materialTruncations;
         final Set<Item> blacklist;
         final Set<String> bannedMods;
         final Map<Item, ResourceLocation> selections;
-        /** 材料的配方选择（材料 id → 选中配方；多配方材料收拢到选中分支，与物品选择同构） */
+        /** 材料的配方选择（自描述材料键 → 选中配方；多配方材料收拢到选中分支，与物品选择同构） */
         final Map<String, ResourceLocation> materialSelections;
         final Map<Item, List<RecipeOption>> multiRecipes;
         /** 递归路径上的物品（环检测；进入时加入、离开时移除） */
         final LinkedHashSet<Item> visiting = new LinkedHashSet<>();
-        /** 递归路径上的化学品键（化学品空间的环检测，如 自增殖化学品配方） */
-        final LinkedHashSet<String> visitingChemicals = new LinkedHashSet<>();
+        /** 递归路径上的材料键（材料空间的环检测，如 自增殖化学品配方） */
+        final LinkedHashSet<String> visitingMaterials = new LinkedHashSet<>();
 
-        Params(Set<Item> truncations, Set<String> chemicalTruncations, Set<Item> blacklist,
+        Params(Set<Item> truncations, Set<String> materialTruncations, Set<Item> blacklist,
                Set<String> bannedMods, Map<Item, ResourceLocation> selections,
                Map<String, ResourceLocation> materialSelections,
                Map<Item, List<RecipeOption>> multiRecipes) {
             this.truncations = truncations;
-            this.chemicalTruncations = chemicalTruncations;
+            this.materialTruncations = materialTruncations;
             this.blacklist = blacklist;
             this.bannedMods = bannedMods;
             this.selections = selections;
@@ -172,9 +172,9 @@ public final class RecipeTreeResolver {
     private int nodeCount = 0;
     /** 候选配方溯源（原版索引 + EMI 外部配方 + 机器/标签代表选择） */
     private RecipeSource source;
-    /** 化学品配方（客户端收割的"产出化学品"的机器配方），化学品叶子上溯展开用 */
-    private Map<String, List<io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef>>
-            chemicalRecipes = Map.of();
+    /** 材料配方（客户端收割的"产出材料"的机器配方），键空间 → 材料键 → 配方列表；材料叶子上溯展开用 */
+    private Map<String, Map<String, List<io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef>>>
+            materialRecipes = Map.of();
     /** 网络样板状态：covered = 网络已有样板产出的物品；expanded = 用户手动展开的覆盖 */
     private PatternState patterns = PatternState.EMPTY;
 
@@ -210,30 +210,30 @@ public final class RecipeTreeResolver {
      * 完整入口：构建独立解析器（每次调用互不影响）并解析目标物品的合成树。
      *
      * @param truncations          按物品的手动截断集合（命中即金色截断叶子）
-     * @param chemicalTruncations  按化学品键的手动截断集合（与物品截断同一记忆存储）
+     * @param materialTruncations  按材料键（自描述形态）的手动截断集合（与物品截断同一记忆存储）
      * @param blacklist            物品黑名单（部件 + 全局配置合并后的生效集合）
      * @param bannedMods           模组屏蔽集合（输入或产物属屏蔽模组的候选直接剔除）
      * @param selections           物品 → 手动指定的配方（多配方物品收拢到该配方所在材料组）
-     * @param materialSelections   材料 → 手动指定的配方（多配方材料收拢，与物品选择同构）
+     * @param materialSelections   材料（自描述键）→ 手动指定的配方（多配方材料收拢，与物品选择同构）
      * @param multiRecipes         传出：解析途中遇到的多配方物品及其全部候选（给客户端选择器）
      * @param externalRecipes      客户端经查看器收割的外部机器配方（按产出物品分组）
-     * @param chemicalRecipes      客户端收割的化学品配方（按化学品键分组，化学品叶子上溯展开用）
+     * @param materialRecipes      客户端收割的材料配方（键空间 → 材料键分组，材料叶子上溯展开用）
      * @param patterns             网络样板状态（covered 折叠为绿色节点 / expanded 手动展开）
      */
     public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
-                               Set<Item> truncations, Set<String> chemicalTruncations,
+                               Set<Item> truncations, Set<String> materialTruncations,
                                Set<Item> blacklist, Set<String> bannedMods,
                                Map<Item, ResourceLocation> selections,
                                Map<String, ResourceLocation> materialSelections,
                                Map<Item, List<RecipeOption>> multiRecipes,
                                Map<Item, List<ExternalRecipe>> externalRecipes,
-                               Map<String, List<io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef>> chemicalRecipes,
+                               Map<String, Map<String, List<io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef>>> materialRecipes,
                                PatternState patterns) {
         var resolver = new RecipeTreeResolver();
         resolver.source = new RecipeSource(recipes, registryAccess, externalRecipes);
-        resolver.chemicalRecipes = chemicalRecipes;
+        resolver.materialRecipes = materialRecipes;
         resolver.patterns = patterns;
-        var params = new Params(truncations, chemicalTruncations, blacklist, bannedMods,
+        var params = new Params(truncations, materialTruncations, blacklist, bannedMods,
                 selections, materialSelections, multiRecipes);
         return resolver.doResolve(params, target, null, 1, 0);
     }
@@ -395,32 +395,31 @@ public final class RecipeTreeResolver {
      * 单一配方时节点携带配方 id（双击可进处理样板编辑，见 PartPatternEditor）。
      */
     private Node materialNode(Params p, MaterialSpec spec, int depth) {
-        // 手动截断（与物品截断同一语义：金色叶子不展开）
-        if (p.chemicalTruncations.contains(spec.truncationKey())) {
+        // 手动截断（与物品截断同一语义：金色叶子不展开；键为自描述形态 "键空间:id"）
+        if (p.materialTruncations.contains(spec.truncationKey())) {
             Node truncated = truncatedMaterial(spec.id());
             truncated.material = spec;
             return truncated;
         }
         // 环/深度/节点预算守卫（同物品空间）
-        if (p.visitingChemicals.contains(spec.truncationKey())
+        if (p.visitingMaterials.contains(spec.truncationKey())
                 || depth >= MAX_DEPTH || this.nodeCount >= NODE_BUDGET) {
             Node node = labelled(ItemStack.EMPTY, null, null, spec.id(), "");
             node.material = spec;
             return node;
         }
-        // 链上溯只在化学品键空间（溶解室/洗矿机配方）；流体暂无生产配方源
-        var recipes = MaterialSpec.CHEMICAL.equals(spec.kind())
-                ? this.chemicalRecipes.get(spec.id()) : null;
+        // 链上溯按本键空间的配方源查表（化学品有溶解室/洗矿机配方源；流体暂无 → 终端叶子）
+        var recipes = this.materialRecipes.getOrDefault(spec.kind(), Map.of()).get(spec.id());
         if (recipes == null || recipes.isEmpty()) {
             Node node = labelled(ItemStack.EMPTY, null, null, spec.id(), "");
             node.material = spec;
             return node;   // 终端叶子：配方还没收割到（TreeHarvest 下一轮会补）
         }
-        p.visitingChemicals.add(spec.truncationKey());
+        p.visitingMaterials.add(spec.truncationKey());
         try {
             // 配方选择（与物品选择同构）：选中某配方时只保留该分支，且节点携带该配方 id
             //（双击节点 = 编辑选中配方，同物品产物节点语义）；单一配方同理
-            var selected = p.materialSelections.get(spec.id());
+            var selected = p.materialSelections.get(spec.truncationKey());
             ResourceLocation nodeRecipeId = selected != null ? selected
                     : recipes.size() == 1 ? chemicalRecipeId(recipes.get(0)) : null;
             Node node = labelled(ItemStack.EMPTY, nodeRecipeId, null, spec.id(), "");
@@ -444,26 +443,10 @@ public final class RecipeTreeResolver {
                     method.children.add(this.doResolve(p, entry.getKey(), recipeId,
                             entry.getValue(), depth + 1));
                 }
-                // 流体/化学品材料叶子（同规则，去重）
+                // 流体/化学品材料叶子：统一走 RecipeSource.parseMaterials 的收割格式解析（去重）
                 var childMaterials = new LinkedHashMap<String, MaterialSpec>();
-                for (String fluidSpec : recipe.fluidInputs()) {
-                    String[] seg = fluidSpec.split(" ");
-                    childMaterials.putIfAbsent(MaterialSpec.FLUID + ":" + seg[0],
-                            new MaterialSpec(MaterialSpec.FLUID, seg[0], 0));
-                }
-                for (String childSpec : recipe.chemicalInputs()) {
-                    int bar = childSpec.indexOf('|');
-                    String key = bar >= 0 ? childSpec.substring(bar + 1) : childSpec;
-                    long amount = 0;
-                    if (bar > 0) {
-                        try {
-                            amount = Long.parseLong(childSpec.substring(0, bar));
-                        } catch (NumberFormatException ignored) {
-                            // 数量段异常：按未知处理
-                        }
-                    }
-                    childMaterials.putIfAbsent(MaterialSpec.CHEMICAL + ":" + key,
-                            new MaterialSpec(MaterialSpec.CHEMICAL, key, amount));
+                for (MaterialSpec child : RecipeSource.parseMaterials(recipe.fluidInputs(), recipe.chemicalInputs())) {
+                    childMaterials.putIfAbsent(child.kind() + ":" + child.id(), child);
                 }
                 for (MaterialSpec child : childMaterials.values()) {
                     method.children.add(this.materialNode(p, child, depth + 1));
@@ -472,7 +455,7 @@ public final class RecipeTreeResolver {
             }
             return node;
         } finally {
-            p.visitingChemicals.remove(spec.truncationKey());
+            p.visitingMaterials.remove(spec.truncationKey());
         }
     }
 

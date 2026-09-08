@@ -132,14 +132,18 @@ public final class SmartTreeNetwork {
 
     // ---------- C2S：切换截断 ----------
 
-    /** 切换截断（物品或化学品材料节点；chemical=true 时 itemId 为化学品键） */
-    public record ToggleTruncation(BlockPos pos, Direction side, String itemId, boolean chemical) implements CustomPacketPayload {
+    /**
+     * 切换截断（物品或材料节点）。itemId 为<b>自描述键</b>：物品 id（"命名空间:路径"）
+     * 或材料键（"键空间:id"，如 "chem:mekanism:hydrogen"）——服务端按
+     * {@link io.github.madoka520.ae2intelligence.crafting.MaterialSpec#isMaterialKey} 路由，
+     * 不再需要 boolean 类型标记（第三个键空间也能表达）。
+     */
+    public record ToggleTruncation(BlockPos pos, Direction side, String itemId) implements CustomPacketPayload {
         public static final Type<ToggleTruncation> TYPE = new Type<>(AE2Intelligence.id("smart_tree_toggle"));
         public static final StreamCodec<RegistryFriendlyByteBuf, ToggleTruncation> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, ToggleTruncation::pos,
                 Direction.STREAM_CODEC, ToggleTruncation::side,
                 ByteBufCodecs.STRING_UTF8, ToggleTruncation::itemId,
-                ByteBufCodecs.BOOL, ToggleTruncation::chemical,
                 ToggleTruncation::new);
 
         @Override
@@ -253,20 +257,42 @@ public final class SmartTreeNetwork {
     }
 
     /**
-     * 一条化学品配方（查看器收割的"产出化学品"的机器配方，如 溶解室：矿石→脏浆液、
-     * 洗矿机：脏浆液+水→纯净浆液）：化学品键 + 产出量 + 输入（物品/流体/化学品同
-     * {@link ExternalDef} 的格式）。树上的化学品叶子据此上溯展开成完整材料链。
+     * 一条材料配方（查看器收割的"产出材料"的机器配方，如 溶解室：矿石→脏浆液、
+     * 洗矿机：脏浆液+水→纯净浆液）：键空间（"chem" 等，见 MaterialSpec.KINDS）+
+     * 材料键 + 产出量 + 输入（物品/流体/化学品同 {@link ExternalDef} 的格式）。
+     * 树上的材料叶子据此上溯展开成完整材料链；服务端按键空间分组暂存。
+     * （7 个字段超出 StreamCodec.composite 的 6 参数上限，手写编解码）
      */
-    public record ChemicalRecipeDef(String chemicalKey, int outputAmount, List<ItemStack> inputs,
+    public record ChemicalRecipeDef(String kind, String chemicalKey, int outputAmount, List<ItemStack> inputs,
                                     String category, List<String> fluidInputs, List<String> chemicalInputs) {
-        public static final StreamCodec<RegistryFriendlyByteBuf, ChemicalRecipeDef> CODEC = StreamCodec.composite(
-                ByteBufCodecs.STRING_UTF8, ChemicalRecipeDef::chemicalKey,
-                ByteBufCodecs.VAR_INT, ChemicalRecipeDef::outputAmount,
-                ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(64)), ChemicalRecipeDef::inputs,
-                ByteBufCodecs.STRING_UTF8, ChemicalRecipeDef::category,
-                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)), ChemicalRecipeDef::fluidInputs,
-                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)), ChemicalRecipeDef::chemicalInputs,
-                ChemicalRecipeDef::new);
+        public static final StreamCodec<RegistryFriendlyByteBuf, ChemicalRecipeDef> CODEC =
+                new StreamCodec<>() {
+                    private final StreamCodec<RegistryFriendlyByteBuf, List<ItemStack>> inputsCodec =
+                            ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(64));
+
+                    @Override
+                    public ChemicalRecipeDef decode(RegistryFriendlyByteBuf buf) {
+                        return new ChemicalRecipeDef(
+                                ByteBufCodecs.STRING_UTF8.decode(buf),
+                                ByteBufCodecs.STRING_UTF8.decode(buf),
+                                ByteBufCodecs.VAR_INT.decode(buf),
+                                this.inputsCodec.decode(buf),
+                                ByteBufCodecs.STRING_UTF8.decode(buf),
+                                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)).decode(buf),
+                                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)).decode(buf));
+                    }
+
+                    @Override
+                    public void encode(RegistryFriendlyByteBuf buf, ChemicalRecipeDef def) {
+                        ByteBufCodecs.STRING_UTF8.encode(buf, def.kind());
+                        ByteBufCodecs.STRING_UTF8.encode(buf, def.chemicalKey());
+                        ByteBufCodecs.VAR_INT.encode(buf, def.outputAmount());
+                        this.inputsCodec.encode(buf, def.inputs());
+                        ByteBufCodecs.STRING_UTF8.encode(buf, def.category());
+                        ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)).encode(buf, def.fluidInputs());
+                        ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)).encode(buf, def.chemicalInputs());
+                    }
+                };
     }
 
     public record ChemicalRecipes(BlockPos pos, Direction side, List<ChemicalRecipeDef> defs) implements CustomPacketPayload {
@@ -290,10 +316,13 @@ public final class SmartTreeNetwork {
         return ctx.player() instanceof ServerPlayer sp ? sp : null;
     }
 
-    /** 注册全部载荷与处理器（协议版本 "6"：OpenPatternEditor 加 materialSpec；C2S 侧统一经 serverPlayer 解包出服务端玩家） */
+    /**
+     * 注册全部载荷与处理器（协议版本 "7"：ToggleTruncation 去掉 boolean chemical 改自描述键路由；
+     * ChemicalRecipeDef 加键空间列；C2S 侧统一经 serverPlayer 解包出服务端玩家）
+     */
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("6");
+        PayloadRegistrar registrar = event.registrar("7");
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeScreen.open(payload)));
         registrar.playToClient(StorageItems.TYPE, StorageItems.CODEC, (payload, ctx) ->

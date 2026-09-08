@@ -59,10 +59,10 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      */
     final Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes = new LinkedHashMap<>();
     /**
-     * 化学品配方（客户端收割的"产出化学品"的机器配方，如 溶解室/洗矿机），按化学品键分组。
-     * 会话级暂存不落盘：树上化学品叶子据此上溯展开成完整材料链（矿石→脏浆液→纯净浆液…）。
+     * 材料配方（客户端收割的"产出材料"的机器配方，如 溶解室：矿石→脏浆液、洗矿机），按
+     * 键空间 → 材料键两级分组。会话级暂存不落盘：树上材料叶子据此上溯展开成完整材料链。
      */
-    final Map<String, List<SmartTreeNetwork.ChemicalRecipeDef>> chemicalRecipes = new LinkedHashMap<>();
+    final Map<String, Map<String, List<SmartTreeNetwork.ChemicalRecipeDef>>> materialRecipes = new LinkedHashMap<>();
     /** AE2 部件框架要求的构造（PartItem 经反射/工厂创建部件实例时调用） */
     public PartSmartPatternEncodingTerminal(appeng.api.parts.IPartItem<?> partItem) {
         super(partItem);
@@ -182,9 +182,9 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         var effectiveSelections = new LinkedHashMap<Item, ResourceLocation>();
         var effectiveMaterialSelections = new LinkedHashMap<String, ResourceLocation>();
         var effectiveTruncations = new HashSet<Item>();
-        var effectiveChemicalTruncations = new HashSet<String>();
+        var effectiveMaterialTruncations = new HashSet<String>();
         this.applyMemory(level, effectiveSelections, effectiveMaterialSelections,
-                effectiveTruncations, effectiveChemicalTruncations);
+                effectiveTruncations, effectiveMaterialTruncations);
 
         // 生效集合 = 部件自身状态 ∪ 全局配置（模组屏蔽 / 物品黑名单）
         var effectiveMods = new HashSet<>(SmartTreeConfig.bannedModSet());
@@ -199,9 +199,9 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
         RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(
                 level.getServer().getRecipeManager(), level.registryAccess(), this.target,
-                effectiveTruncations, effectiveChemicalTruncations, effectiveItems, effectiveMods,
+                effectiveTruncations, effectiveMaterialTruncations, effectiveItems, effectiveMods,
                 effectiveSelections, effectiveMaterialSelections, multiRecipes,
-                this.externalRecipes, this.chemicalRecipes, this.buildPatternState(level));
+                this.externalRecipes, this.materialRecipes, this.buildPatternState(level));
         return new ResolvedTree(root, effectiveSelections, effectiveMaterialSelections);
     }
 
@@ -209,33 +209,37 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      * 读取全局缓存记忆（配方选择/截断）到传出集合——记忆是唯一权威，
      * 部件字段只是处理器同步写入的镜像，不再参与解析（此前的"播种"会把部件
      * 旧数据反复写回记忆，清掉的状态会被复活）。
-     * 选择与截断都是字符串键集合：解析成注册物品的走物品通道，其余（材料 id——
-     * 流体/化学品）走材料通道（材料选择/截断与物品同构，见 Params）。
+     * 键按形态路由：自描述材料键（"键空间:id"）走材料通道，其余按注册物品走物品通道——
+     * 不靠注册表嗅探（材料 id 撞物品 id 会误路由）；既非材料键也非注册物品的
+     * 历史残留（旧版未加前缀的化学品键）直接丢弃，一次性作废。
      */
     private void applyMemory(Level level, LinkedHashMap<Item, ResourceLocation> outSelections,
                              LinkedHashMap<String, ResourceLocation> outMaterialSelections,
-                             HashSet<Item> outTruncations, HashSet<String> outChemicalTruncations) {
+                             HashSet<Item> outTruncations, HashSet<String> outMaterialTruncations) {
         var memory = SmartTreeMemory.get(level.getServer());
         for (var entry : memory.selectionsView().entrySet()) {
-            var itemId = ResourceLocation.tryParse(entry.getKey());
             var recipeId = ResourceLocation.tryParse(entry.getValue());
-            if (itemId == null || recipeId == null) {
+            if (recipeId == null) {
                 continue;
             }
-            Item item = BuiltInRegistries.ITEM.get(itemId);
-            if (item == net.minecraft.world.item.Items.AIR) {
-                outMaterialSelections.put(entry.getKey(), recipeId);   // 材料选择（化学品 id 等）
-            } else {
+            if (io.github.madoka520.ae2intelligence.crafting.MaterialSpec.isMaterialKey(entry.getKey())) {
+                outMaterialSelections.put(entry.getKey(), recipeId);   // 材料选择（自描述键）
+                continue;
+            }
+            var itemId = ResourceLocation.tryParse(entry.getKey());
+            Item item = itemId == null ? null : BuiltInRegistries.ITEM.get(itemId);
+            if (item != null && item != net.minecraft.world.item.Items.AIR) {
                 outSelections.put(item, recipeId);
             }
         }
         for (String id : memory.truncationsView()) {
+            if (io.github.madoka520.ae2intelligence.crafting.MaterialSpec.isMaterialKey(id)) {
+                outMaterialTruncations.add(id);   // 材料截断（自描述键）
+                continue;
+            }
             var rl = ResourceLocation.tryParse(id);
-            var item = rl == null ? net.minecraft.world.item.Items.AIR
-                    : BuiltInRegistries.ITEM.get(rl);
-            if (item == net.minecraft.world.item.Items.AIR) {
-                outChemicalTruncations.add(id);   // 材料键（或未注册 id，按材料处理无害）
-            } else {
+            Item item = rl == null ? null : BuiltInRegistries.ITEM.get(rl);
+            if (item != null && item != net.minecraft.world.item.Items.AIR) {
                 outTruncations.add(item);
             }
         }

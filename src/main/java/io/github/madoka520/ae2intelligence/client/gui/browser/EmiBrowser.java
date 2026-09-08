@@ -205,7 +205,8 @@ public class EmiBrowser implements RecipeBrowser {
                 if (inputs.isEmpty() && fluidInputs.isEmpty() && chemicalInputs.isEmpty()) {
                     continue;
                 }
-                result.add(new SmartTreeNetwork.ChemicalRecipeDef(key,
+                result.add(new SmartTreeNetwork.ChemicalRecipeDef(
+                        io.github.madoka520.ae2intelligence.crafting.MaterialSpec.CHEMICAL, key,
                         (int) Math.min(Integer.MAX_VALUE, outputAmount), inputs,
                         recipe.getCategory().id.toString(), fluidInputs, chemicalInputs));
             }

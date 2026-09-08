@@ -14,8 +14,8 @@ import net.minecraft.world.level.material.Fluids;
  * 物品走原本的 ItemStack 路径；流体/化学品（以及未来的新键空间，如其它模组的
  * 自定义材料）一律用本类贯穿全链路——树上叶子、序列化列、渲染分派、tooltip、
  * 截断键、样板编码全部消费同一个规格字符串 {@code "键空间:id 数量"}，
- * 新增键空间只需：实现 {@link #toGenericStack} 的编码逻辑 + 客户端渲染分派
- * （SmartTreePresenter.paint 的 switch）各加一支，不再散改十个文件。
+ * 新增键空间只需：在 {@link #KINDS} 登记键空间 + 实现 {@link #toGenericStack} 的
+ * 编码逻辑 + 客户端 MaterialKinds 注册一个描述符，事件路由/handler/记忆零改动。
  * <p>
  * 键空间：{@link #FLUID}（AE2 一等流体，AEFluidKey 可直接进样板）、
  * {@link #CHEMICAL}（Mekanism 化学品，装 Applied Mekanistics 时经
@@ -27,6 +27,8 @@ public record MaterialSpec(String kind, String id, long amount) {
     public static final String FLUID = "fluid";
     /** Mekanism 化学品（Applied Mekanistics 的 MekanismKey） */
     public static final String CHEMICAL = "chem";
+    /** 已注册的全部键空间（自描述键路由用；新增键空间在此登记） */
+    public static final java.util.Set<String> KINDS = java.util.Set.of(FLUID, CHEMICAL);
 
     /** 序列化规格："键空间:id 数量"（数量 0 = 未知的省略态，渲染不受影响） */
     public String format() {
@@ -58,9 +60,26 @@ public record MaterialSpec(String kind, String id, long amount) {
         return new MaterialSpec(kind, id, amount);
     }
 
-    /** 截断/记忆键：id 本身（流体/化学品注册表 id 天然不冲突；记忆里与物品截断同存） */
+    /**
+     * 截断/选择/记忆键：<b>自描述前缀形态 {@code "键空间:id"}</b>（如 "chem:mekanism:hydrogen"）。
+     * 物品键恒为 "命名空间:路径"（单冒号），材料键至少两个冒号——服务端凭形态路由
+     * 物品/材料通道（{@link #isMaterialKey}），不靠注册表嗅探（材料 id 撞物品 id 会误路由）。
+     */
     public String truncationKey() {
-        return this.id;
+        return this.kind + ":" + this.id;
+    }
+
+    /**
+     * 是否材料键（自描述形态：至少两个冒号且首段为已注册键空间）。
+     * 旧存档里未加前缀的化学品键（单冒号）不满足形态 → 按未注册物品丢弃，一次性作废。
+     */
+    public static boolean isMaterialKey(String key) {
+        if (key == null || key.isBlank()) {
+            return false;
+        }
+        int first = key.indexOf(':');
+        return first > 0 && key.indexOf(':', first + 1) > 0
+                && KINDS.contains(key.substring(0, first));
     }
 
     /**

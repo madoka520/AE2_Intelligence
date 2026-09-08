@@ -37,17 +37,17 @@ final class PartPatternEditor {
         logic.getEncodedOutputInv().clear();
         logic.setMode(EncodingMode.PROCESSING);
 
-        // 材料路径（双击化学品节点或化学品配方机器行）：按收割的化学品配方填充
-        // （输出 = 化学品本身，需要 Applied Mekanistics 的 MekanismKey 才能编码；
-        // 未装/查不到配方则不开编辑）。路由判据：材料规格非空 或 配方 id 前缀 ae2intelligence:chem/
+        // 材料路径（双击材料节点或材料配方机器行）：按收割的材料配方填充
+        // （输出 = 材料本身，经 MaterialSpec.toGenericStack 按键空间编码——化学品需要
+        // Applied Mekanistics 的 MekanismKey；未装/查不到配方则不开编辑）。
+        // 路由判据：材料规格非空 或 配方 id 为化学品合成 id（ChemRecipeIds 单一权威）
         var recipeIdLoc = ResourceLocation.tryParse(recipeId == null ? "" : recipeId);
-        boolean chemicalPath = (materialSpec != null && !materialSpec.isBlank())
-                || (recipeIdLoc != null && "ae2intelligence".equals(recipeIdLoc.getNamespace())
-                        && recipeIdLoc.getPath().startsWith("chem/"));
-        if (chemicalPath) {
+        boolean materialPath = (materialSpec != null && !materialSpec.isBlank())
+                || io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds.is(recipeIdLoc);
+        if (materialPath) {
             fillFromChemicalRecipe(part, logic, recipeId);
             if (logic.getEncodedOutputInv().getStack(0) == null) {
-                return;   // 化学品配方没找到/AM 不可用：样板无法编码化学品输出，不开编辑
+                return;   // 材料配方没找到/键空间无法编码：样板编不出材料输出，不开编辑
             }
             part.getHost().markForSave();
             appeng.menu.MenuOpener.open(part.getMenuType(player), player,
@@ -224,19 +224,19 @@ final class PartPatternEditor {
     }
 
     /**
-     * 材料节点路径的样板填充（双击化学品节点，如 洗矿机/溶解室配方）：
-     * 按 recipeId（ae2intelligence:chem/<hash>）反查收割的化学品配方——输入照常
-     * （物品合并数量 + 流体/化学品按 MaterialSpec 编码），输出 = 化学品本身
-     * （GenericStack(MekanismKey)，需要 Applied Mekanistics；未装联动/查不到配方直接不开编辑）。
+     * 材料节点路径的样板填充（双击材料节点，如 洗矿机/溶解室配方）：
+     * 按 recipeId（ae2intelligence:chem/<hash>）反查收割的材料配方——输入照常
+     * （物品合并数量 + 流体/化学品按 MaterialSpec 编码），输出 = 材料本身
+     * （统一经 {@link io.github.madoka520.ae2intelligence.crafting.MaterialSpec#toGenericStack}
+     * 按键空间编码——未来新键空间的输出无需再改这里；未装联动/查不到配方直接不开编辑）。
      */
     private static void fillFromChemicalRecipe(PartSmartPatternEncodingTerminal part,
                                                appeng.parts.encoding.PatternEncodingLogic logic,
                                                String recipeId) {
         var def = findChemicalRecipe(part, recipeId);
         var output = def == null ? null
-                : io.github.madoka520.ae2intelligence.compat.AmCompatibility.chemicalStack(
-                        net.minecraft.resources.ResourceLocation.tryParse(def.chemicalKey()),
-                        Math.max(1, def.outputAmount()));
+                : new io.github.madoka520.ae2intelligence.crafting.MaterialSpec(
+                        def.kind(), def.chemicalKey(), def.outputAmount()).toGenericStack();
         if (def == null || output == null) {
             return;
         }
@@ -267,14 +267,17 @@ final class PartPatternEditor {
         logic.getEncodedOutputInv().setStack(0, output);
     }
 
-    /** 按化学品配方的确定性合成 id（ae2intelligence:chem/<hash>，单一权威 ChemRecipeIds）反查定义 */
+    /** 按材料配方的确定性合成 id（ae2intelligence:chem/<hash>，单一权威 ChemRecipeIds）
+     *  在按键空间分组暂存的配方表里反查定义 */
     private static io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef findChemicalRecipe(
             PartSmartPatternEncodingTerminal part, String recipeId) {
-        for (var defs : part.chemicalRecipes.values()) {
-            for (var def : defs) {
-                if (io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds.of(def.hashCode())
-                        .toString().equals(recipeId)) {
-                    return def;
+        for (var byKey : part.materialRecipes.values()) {
+            for (var defs : byKey.values()) {
+                for (var def : defs) {
+                    if (io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds.of(def.hashCode())
+                            .toString().equals(recipeId)) {
+                        return def;
+                    }
                 }
             }
         }

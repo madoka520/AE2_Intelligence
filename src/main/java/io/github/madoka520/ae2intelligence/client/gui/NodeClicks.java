@@ -112,7 +112,7 @@ final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         // 身份键直接用 key（材料键，与物品截断同一记忆集合）
         if (!hit.material().isEmpty()) {
             PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(
-                    this.screen.pos, this.screen.side, hit.key(), true));
+                    this.screen.pos, this.screen.side, hit.key()));
             return;
         }
         if (!hit.label().isEmpty()) {
@@ -121,7 +121,7 @@ final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         if (hit.patternCovered()) {
             PacketDistributor.sendToServer(new SmartTreeNetwork.TogglePatternExpand(this.screen.pos, this.screen.side, hit.key()));
         } else {
-            PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.screen.pos, this.screen.side, hit.key(), false));
+            PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleTruncation(this.screen.pos, this.screen.side, hit.key()));
         }
     }
 
