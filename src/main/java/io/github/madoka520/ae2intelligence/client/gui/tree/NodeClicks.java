@@ -77,13 +77,16 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             return true;
         }
         if (option != null) {
-            // 机器图标点选：为父物品选用该机器（机器键 = 配方 id 或工作台位物品 id）
+            // 机器图标点选（两段式，S-43：必须先选配方才能选机器——首次点击只触发配方选择）：
+            // 配方未选定 → 第一击 = 选定该机器对应的配方（收拢到该组，机器高亮为配方级）；
+            // 配方已选定 → 再点机器 = 机器级选择（同配方下用哪台）
             var slot = (MachineSlot) option.tag();
             if (hit.pickParentItemId() != null) {
                 this.screen.markUserAction();
+                boolean recipeSelected = rowRecipeSelected(hit);
                 PacketDistributor.sendToServer(new SmartTreeNetwork.SelectRecipe(
                         this.screen.pos, this.screen.side, hit.pickParentItemId(),
-                        slot.recipeId().toString(), slot.key()));
+                        slot.recipeId().toString(), recipeSelected ? slot.key() : ""));
             }
             return true;
         }
@@ -160,6 +163,21 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         this.screen.markUserAction();
         PacketDistributor.sendToServer(new SmartTreeNetwork.ToggleBlacklist(
                 this.screen.pos, this.screen.side, hit.key()));
+    }
+
+    /** 本机器行是否已是父（物品/材料）当前选定的配方组（#sel 指向本行任一候选；
+     *  组内主配方与工作台位槽都参与比对——玩家选的可能是组内非首选候选） */
+    private boolean rowRecipeSelected(SmartNodeData hit) {
+        String selected = this.screen.selectedRecipeOf(hit.pickParentItemId());
+        if (selected == null) {
+            return false;
+        }
+        for (MachineSlot slot : hit.machines()) {
+            if (selected.equals(slot.recipeId().toString())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

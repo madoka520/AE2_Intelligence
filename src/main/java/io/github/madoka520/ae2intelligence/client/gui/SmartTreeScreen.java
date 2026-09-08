@@ -378,6 +378,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.pendingUserUpdate = true;
     }
 
+    /** 父键（物品 id / 材料键）当前生效的配方选择（#sel 记忆；无选择返回 null） */
+    public String selectedRecipeOf(String parentKey) {
+        return this.recipeSelections.get(parentKey);
+    }
+
     /** 左键点函数引用节点 → 视口平移到该物品的定义框（缩放不变；找不到静默） */
     public void focusFunctionDefinition(String key) {
         if (this.tree != null) {
