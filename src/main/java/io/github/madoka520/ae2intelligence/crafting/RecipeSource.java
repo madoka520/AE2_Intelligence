@@ -98,6 +98,16 @@ public final class RecipeSource {
             candidates.removeIf(c -> EXTERNAL_NAMESPACE.equals(c.recipeId().getNamespace())
                     && realKeys.contains(dedupeKey(c)));
         }
+        // 诊断：过滤后仍含"全空"候选（物品/流体/化学品皆无）= 该物品的材料链有问题——
+        // 外部收割没进 map（外部 0 条）或 hasReal 判定与预期不符
+        long empties = candidates.stream().filter(c -> c.inputs().isEmpty()
+                && c.materials().isEmpty() && c.fluid() == null).count();
+        if (empties > 0) {
+            long externals = candidates.stream().filter(c -> EXTERNAL_NAMESPACE.equals(c.recipeId().getNamespace())).count();
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                    "[诊断] {} 的候选: 原版空输入 {} 条 / 外部收割 {} 条（hasReal 后仍留空候选）",
+                    BuiltInRegistries.ITEM.getKey(target), empties, externals);
+        }
         // 不做全局去重：同材料的多机器候选由 doResolve 分组为一个配方节点（机器并列、玩家点选）
         return candidates;
     }

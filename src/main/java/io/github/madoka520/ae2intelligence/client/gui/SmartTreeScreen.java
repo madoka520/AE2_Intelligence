@@ -191,6 +191,13 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         var parsed = TreeData.parse(data);
         io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
                 "[树] 数据到达: {} 行", parsed.rows().size());
+        for (var row : parsed.rows()) {
+            if (!row.label().isEmpty() && row.inputsSummary().isEmpty() && row.recipeId() != null) {
+                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                        "[诊断] 空材料机器行: depth={} recipe={} machines={}",
+                        row.depth(), row.recipeId(), row.machines());
+            }
+        }
         this.rows.addAll(parsed.rows());
         this.blacklistItems.addAll(parsed.blacklist());
         this.machineBlacklistItems.addAll(parsed.machineBlacklist());
