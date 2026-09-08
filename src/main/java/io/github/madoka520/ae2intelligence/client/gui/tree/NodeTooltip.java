@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds;
+import io.github.madoka520.ae2intelligence.crafting.MaterialSpec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
@@ -40,46 +41,55 @@ final class NodeTooltip {
         return lines;
     }
 
-    /** 标题段：悬停机器图标 → 该机器名；机器节点 → 全部机器列表；材料叶子 → 键空间描述符；物品 → 物品名 */
+    /** 标题段：按节点内容形态分派（与树组件 contentOf 同序：机器行 → 材料叶子 → 文字回退 → 物品名） */
     private static void appendTitle(List<Component> lines, SmartNodeData hovered, @Nullable MachineSlot hoveredMachine) {
-        boolean labelNode = !hovered.label().isEmpty();
-        boolean machineNode = !hovered.machines().isEmpty();
-        if (machineNode && hoveredMachine != null) {
-            // 悬停在具体机器图标上：只显示这台机器（名字 + 选用状态/操作提示）
-            lines.add(Component.literal(hoveredMachine.name())
-                    .withStyle(hoveredMachine.selected()
-                            ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.WHITE));
-            // 唯一机器不提示（自动选用，无需操作）；多机器才给切换/选用提示
-            if (hovered.machines().size() > 1 && hovered.pickParentItemId() != null) {
-                lines.add(hoveredMachine.selected()
-                        ? Component.literal("[已选用] 左键其它图标可更换机器").withStyle(ChatFormatting.LIGHT_PURPLE)
-                        : Component.literal("[左键] 用这台机器处理此配方").withStyle(ChatFormatting.YELLOW));
-            }
-        } else if (machineNode) {
-            // 机器节点（未悬停在图标上）：列出全部可用机器（✔ = 已选用，按配方选择记忆）
-            for (MachineSlot slot : hovered.machines()) {
-                lines.add(Component.literal((slot.selected() ? "✔ " : "· ") + slot.name())
-                        .withStyle(slot.selected() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
-            }
-            if (hovered.machines().size() > 1 && hovered.pickParentItemId() != null) {
-                lines.add(Component.literal("[左键] 点击机器图标选用").withStyle(ChatFormatting.YELLOW));
-            }
+        if (!hovered.machines().isEmpty()) {
+            appendMachineTitle(lines, hovered, hoveredMachine);
         } else if (!hovered.material().isEmpty()) {
-            // 非物品材料叶子（流体/化学品/未来键空间）：标题与附加行全部经键空间描述符分派
-            var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(hovered.material());
-            if (spec == null) {
-                lines.add(Component.literal(hovered.label()));
-            } else {
-                var descriptor = MaterialKinds.of(spec.kind());
-                lines.add(descriptor.title(spec, hovered.label()));
-                lines.addAll(descriptor.tooltipExtras(spec));
-            }
-        } else if (labelNode) {
+            appendMaterialTitle(lines, hovered);
+        } else if (!hovered.label().isEmpty()) {
             // 其它伪材料：只显示文字标签
             lines.add(Component.literal(hovered.label()));
         } else {
             lines.add(hovered.stack().getHoverName());
         }
+    }
+
+    /** 机器行标题：悬停具体图标 → 该机器名 + 选用提示；未悬停图标 → 全部机器列表（✔ = 已选用） */
+    private static void appendMachineTitle(List<Component> lines, SmartNodeData hovered,
+                                           @Nullable MachineSlot hoveredMachine) {
+        // 多机器且可点选才给操作提示（唯一机器自动选用，无需提示）
+        boolean hintSwitch = hovered.machines().size() > 1 && hovered.pickParentItemId() != null;
+        if (hoveredMachine != null) {
+            lines.add(Component.literal(hoveredMachine.name())
+                    .withStyle(hoveredMachine.selected()
+                            ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.WHITE));
+            if (hintSwitch) {
+                lines.add(hoveredMachine.selected()
+                        ? Component.literal("[已选用] 左键其它图标可更换机器").withStyle(ChatFormatting.LIGHT_PURPLE)
+                        : Component.literal("[左键] 用这台机器处理此配方").withStyle(ChatFormatting.YELLOW));
+            }
+            return;
+        }
+        for (MachineSlot slot : hovered.machines()) {
+            lines.add(Component.literal((slot.selected() ? "✔ " : "· ") + slot.name())
+                    .withStyle(slot.selected() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
+        }
+        if (hintSwitch) {
+            lines.add(Component.literal("[左键] 点击机器图标选用").withStyle(ChatFormatting.YELLOW));
+        }
+    }
+
+    /** 材料叶子标题：键空间描述符出标题与附加行（流体/化学品/未来键空间）；规格解析失败回退文字标签 */
+    private static void appendMaterialTitle(List<Component> lines, SmartNodeData hovered) {
+        var spec = MaterialSpec.parse(hovered.material());
+        if (spec == null) {
+            lines.add(Component.literal(hovered.label()));
+            return;
+        }
+        var descriptor = MaterialKinds.of(spec.kind());
+        lines.add(descriptor.title(spec, hovered.label()));
+        lines.addAll(descriptor.tooltipExtras(spec));
     }
 
     /** 状态段：按节点种类给出状态说明与可用操作（机器/锁定/配方节点无状态行） */
