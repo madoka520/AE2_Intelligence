@@ -36,15 +36,23 @@ import java.util.Set;
 public final class TreeHarvest {
 
     /**
-     * 闭包预算（防枢纽物品把半个索引拉进来）：
-     * 外部配方条数上限（ExternalRecipes 载荷列表上限 256，留余量）、
-     * 物品数上限、材料配方条数上限（ChemicalRecipes 载荷列表上限 64，留余量）、
-     * 单批收割物品数（每批一次查看器索引查询）。
+     * 闭包预算（防枢纽物品把半个索引拉进来）：外部配方条数上限（ExternalRecipes
+     * 载荷列表上限 256，留余量）、材料配方条数上限、物品数上限、单批收割物品数。
+     * 预算<b>逐条</b>检查——一批收割可能带回几十条配方（一个化学品由多台机器生产），
+     * 只在批次间检查会瞬间冲破载荷上限，编码失败直接踢连接（123>64 的实锤案例）。
      */
     private static final int DEF_BUDGET = 240;
     private static final int ITEM_BUDGET = 64;
-    private static final int CHEM_DEF_BUDGET = 60;
+    private static final int CHEM_DEF_BUDGET = 200;
     private static final int BATCH = 16;
+
+    /**
+     * 单包字节上限（C2S custom_payload 协议硬限 32767，与 sendTreeData 同思路留余量）。
+     * 发送前用暂存缓冲<b>实测</b>每条定义的编码字节数，按"条数上限 + 字节上限"双重约束分块
+     */
+    private static final int MAX_PACKET_BYTES = 30000;
+    private static final int CHEM_PACKET_COUNT = 60;
+    private static final int DEF_PACKET_COUNT = 240;
 
     /** 工具类只放静态成员，禁止实例化 */
     private TreeHarvest() {
@@ -103,6 +111,9 @@ public final class TreeHarvest {
                 }
                 visitedItems.addAll(batch);
                 for (var def : RecipeBrowsers.harvest(batch)) {
+                    if (defs.size() >= DEF_BUDGET) {
+                        break;
+                    }
                     defs.add(def);
                     for (ItemStack input : def.inputs()) {
                         enqueueItem(itemQueue, visitedItems, input.getItem());
@@ -122,6 +133,9 @@ public final class TreeHarvest {
                 }
                 visitedChemicals.addAll(batch);
                 for (var def : RecipeBrowsers.get().harvestChemicals(batch)) {
+                    if (chemicalDefs.size() >= CHEM_DEF_BUDGET) {
+                        break;
+                    }
                     chemicalDefs.add(def);
                     for (ItemStack input : def.inputs()) {
                         enqueueItem(itemQueue, visitedItems, input.getItem());
@@ -138,11 +152,15 @@ public final class TreeHarvest {
         }
         boolean sent = false;
         if (!defs.isEmpty()) {
-            PacketDistributor.sendToServer(new SmartTreeNetwork.ExternalRecipes(pos, side, defs));
+            for (var chunk : chunkByBytes(defs, ExternalRecipeDef.CODEC, DEF_PACKET_COUNT)) {
+                PacketDistributor.sendToServer(new SmartTreeNetwork.ExternalRecipes(pos, side, chunk));
+            }
             sent = true;
         }
         if (!chemicalDefs.isEmpty()) {
-            PacketDistributor.sendToServer(new SmartTreeNetwork.ChemicalRecipes(pos, side, chemicalDefs));
+            for (var chunk : chunkByBytes(chemicalDefs, MaterialRecipeDef.CODEC, CHEM_PACKET_COUNT)) {
+                PacketDistributor.sendToServer(new SmartTreeNetwork.ChemicalRecipes(pos, side, chunk));
+            }
             sent = true;
         }
         if (sent) {
@@ -151,6 +169,46 @@ public final class TreeHarvest {
                     defs.size(), chemicalDefs.size(), visitedItems.size(), visitedChemicals.size());
         }
         return sent;
+    }
+
+    /**
+     * 按"实际编码字节数 + 条数上限"分块：C2S custom_payload 有 32767 字节协议硬限，
+     * 载荷列表另有条数上限，双重约束都必须满足。逐条用暂存缓冲<b>实测</b>编码字节数
+     * （按字段估字节数不可靠，ItemStack 组件差异大）。多块时服务端逐块合并、逐块重发树，
+     * 客户端每棵到达的树闭包种子趋于空，自然收敛。
+     */
+    private static <T> List<List<T>> chunkByBytes(List<T> defs,
+                                                  net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, T> codec,
+                                                  int countCap) {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        var scratch = new net.minecraft.network.RegistryFriendlyByteBuf(
+                io.netty.buffer.Unpooled.buffer(),
+                level == null ? net.minecraft.core.RegistryAccess.EMPTY : level.registryAccess(),
+                net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE);
+        var chunks = new java.util.ArrayList<List<T>>();
+        var current = new java.util.ArrayList<T>();
+        int currentBytes = 0;
+        try {
+            for (T def : defs) {
+                scratch.clear();
+                codec.encode(scratch, def);
+                int size = scratch.writerIndex();
+                if (!current.isEmpty()
+                        && (current.size() >= countCap || currentBytes + size > MAX_PACKET_BYTES)) {
+                    chunks.add(current);
+                    current = new java.util.ArrayList<>();
+                    currentBytes = 0;
+                }
+                current.add(def);
+                currentBytes += size;
+            }
+        } finally {
+            scratch.release();
+        }
+        if (!current.isEmpty()) {
+            chunks.add(current);
+        }
+        return chunks;
     }
 
     /** 物品入队（闭包内去重 + 预算封顶；物品未注册过忽略） */
