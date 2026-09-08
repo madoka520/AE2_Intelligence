@@ -113,11 +113,6 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return "d".equals(data.fn());
     }
 
-    /** 函数引用节点（fn="r"）：框下标注「函数」，左键跳转定义 */
-    @Override
-    public boolean functionRef(SmartNodeData data) {
-        return "r".equals(data.fn());
-    }
 
     // ---------- 辅助 ----------
 

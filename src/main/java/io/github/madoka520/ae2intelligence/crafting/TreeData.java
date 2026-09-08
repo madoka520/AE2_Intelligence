@@ -46,8 +46,22 @@ public final class TreeData {
                          Map<String, String> selections, Map<String, String> machines) {
     }
 
-    /** 服务端编码：黑名单/选择头行 + 根子树的全部行（选择含物品与材料两套键） */
+    /**
+     * 服务端编码（无函数定义组）：黑名单/选择头行 + 主树全部行。
+     */
     public static String encode(RecipeTreeResolver.Node root,
+                                Iterable<Item> blacklist, Iterable<String> machineBlacklist,
+                                Map<Item, ResourceLocation> selections,
+                                Map<String, ResourceLocation> materialSelections,
+                                Map<String, String> machines) {
+        return encode(root, List.of(), blacklist, machineBlacklist, selections, materialSelections, machines);
+    }
+
+    /**
+     * 完整入口：黑名单/选择头行 + 主树全部行 + 独立函数定义组（S-42：定义组也按
+     * depth 0 根编码，客户端深度栈自然还原成多根——定义组排在主树之后）。
+     */
+    public static String encode(RecipeTreeResolver.Node root, List<RecipeTreeResolver.Node> definitions,
                                 Iterable<Item> blacklist, Iterable<String> machineBlacklist,
                                 Map<Item, ResourceLocation> selections,
                                 Map<String, ResourceLocation> materialSelections,
@@ -72,6 +86,9 @@ public final class TreeData {
                     .append(';').append(machines.getOrDefault(entry.getKey(), "-")).append('\n');
         }
         appendRow(sb, root, 0);
+        for (RecipeTreeResolver.Node definition : definitions) {
+            appendRow(sb, definition, 0);
+        }
         return sb.toString();
     }
 

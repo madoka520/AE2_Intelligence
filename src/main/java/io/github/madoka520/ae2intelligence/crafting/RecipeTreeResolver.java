@@ -211,13 +211,21 @@ public final class RecipeTreeResolver {
     }
 
     /** 便捷重载：满深度展开、不考虑网络样板状态（/ae2int tree 指令打印树用） */
-    public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
-                               Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
-                               Map<Item, ResourceLocation> selections,
-                               Map<Item, List<RecipeOption>> multiRecipes,
-                               Map<Item, List<ExternalRecipe>> externalRecipes) {
+    public static Result resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
+                                 Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
+                                 Map<Item, ResourceLocation> selections,
+                                 Map<Item, List<RecipeOption>> multiRecipes,
+                                 Map<Item, List<ExternalRecipe>> externalRecipes) {
         return resolve(recipes, registryAccess, target, truncations, Set.of(), blacklist, Set.of(),
                 bannedMods, selections, Map.of(), multiRecipes, externalRecipes, Map.of(), PatternState.EMPTY);
+    }
+
+    /**
+     * 一次解析的结果：主树根 + 独立的函数定义组。
+     * definitions = 被引用过的物品的定义子树（fn="d"，不挂在主树上——主树里该物品的
+     * 所有出现都是引用节点 fn="r"，定义组独立渲染，见 TREE_SPEC S-42）。
+     */
+    public record Result(Node root, List<Node> definitions) {
     }
 
     /**
@@ -235,7 +243,7 @@ public final class RecipeTreeResolver {
      * @param materialRecipes      客户端收割的材料配方（键空间 → 材料键分组，材料叶子上溯展开用）
      * @param patterns             网络样板状态（covered 折叠为绿色节点 / expanded 手动展开）
      */
-    public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
+    public static Result resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                                Set<Item> truncations, Set<String> materialTruncations,
                                Set<Item> blacklist, Set<String> machineBlacklist,
                                Set<String> bannedMods,
@@ -252,15 +260,34 @@ public final class RecipeTreeResolver {
         var params = new Params(truncations, materialTruncations, blacklist, machineBlacklist,
                 bannedMods, selections, materialSelections, multiRecipes);
         Node root = resolver.doResolve(params, target, null, 1, 0);
-        // 收尾：出现过引用的物品给其定义节点回填 "d"（客户端画函数定义框）；
-        // 只出现一次的物品保持普通节点（没有引用就不需要框）
+        // 收尾：出现过引用的物品 → 定义节点标记 "d" 并从主树上摘下成为独立组
+        //（原位换成引用节点——同类型物品的全部出现都是引用，定义独立于主树，S-42）
         for (Item item : resolver.refItems) {
             Node def = resolver.defNodes.get(item);
             if (def != null) {
                 def.fn = "d";
             }
         }
-        return root;
+        var definitions = new java.util.ArrayList<Node>();
+        resolver.detachDefinitions(root, definitions);
+        return new Result(root, definitions);
+    }
+
+    /**
+     * 把 fn="d" 的定义节点从主树上摘下（搬进 definitions，原位换成引用节点）。
+     * 嵌套定义先深入处理再摘外层——定义子树里的定义同样独立。
+     */
+    private void detachDefinitions(Node node, List<Node> definitions) {
+        for (int i = 0; i < node.children.size(); i++) {
+            Node child = node.children.get(i);
+            this.detachDefinitions(child, definitions);
+            if ("d".equals(child.fn)) {
+                Node ref = leaf(child.output, child.branchRecipe, child.amount, false, false, false);
+                ref.fn = "r";
+                node.children.set(i, ref);
+                definitions.add(child);
+            }
+        }
     }
 
     /**

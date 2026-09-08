@@ -167,12 +167,14 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         // 机器选择（同配方下"用哪台机器"）直接读全局记忆，编码进 #sel 第 4 列
         var memory = SmartTreeMemory.get(level.getServer());
         var machines = memory.machinesView();
-        return TreeData.encode(resolved.root(), this.blacklist, memory.machineBlacklistView(),
+        return TreeData.encode(resolved.root(), resolved.definitions(), this.blacklist,
+                memory.machineBlacklistView(),
                 resolved.selections(), resolved.materialSelections(), machines);
     }
 
-    /** 一次解析的结果：树 + 参与解析的生效配方选择（物品与材料两套，#sel 头行用） */
-    private record ResolvedTree(RecipeTreeResolver.Node root, Map<Item, ResourceLocation> selections,
+    /** 一次解析的结果：树 + 独立函数定义组 + 参与解析的生效配方选择（物品与材料两套，#sel 头行用） */
+    private record ResolvedTree(RecipeTreeResolver.Node root, List<RecipeTreeResolver.Node> definitions,
+                                Map<Item, ResourceLocation> selections,
                                 Map<String, ResourceLocation> materialSelections) {
     }
 
@@ -200,13 +202,14 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         }
 
         var effectiveMachineBlacklist = SmartTreeMemory.get(level.getServer()).machineBlacklistView();
-        RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(
+        RecipeTreeResolver.Result resolved = RecipeTreeResolver.resolve(
                 level.getServer().getRecipeManager(), level.registryAccess(), this.target,
                 effectiveTruncations, effectiveMaterialTruncations, effectiveItems,
                 effectiveMachineBlacklist, effectiveMods,
                 effectiveSelections, effectiveMaterialSelections, multiRecipes,
                 this.externalRecipes, this.materialRecipes, this.buildPatternState(level));
-        return new ResolvedTree(root, effectiveSelections, effectiveMaterialSelections);
+        return new ResolvedTree(resolved.root(), resolved.definitions(),
+                effectiveSelections, effectiveMaterialSelections);
     }
 
     /**

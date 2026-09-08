@@ -59,12 +59,16 @@ public final class ModCommands {
         if (!(source.getLevel() instanceof ServerLevel level)) {
             return 0;
         }
-        var node = RecipeTreeResolver.resolve(
+        var resolved = RecipeTreeResolver.resolve(
                 level.getRecipeManager(), level.registryAccess(), item, Set.of(), Set.of(), Set.of(),
                 Map.of(), new LinkedHashMap<>(), Map.of());
 
         MutableComponent report = Component.literal("");
-        appendNode(report, node, 0);
+        appendNode(report, resolved.root(), 0);
+        // 独立函数定义组（S-42）：同类型物品的子树不在主树上展开，单独列出
+        for (RecipeTreeResolver.Node definition : resolved.definitions()) {
+            appendNode(report, definition, 0);
+        }
         source.sendSuccess(() -> report, false);
         return 1;
     }

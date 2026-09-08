@@ -87,11 +87,6 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         default boolean boxed(T data) {
             return false;
         }
-
-        /** 引用节点标记：true = 在节点框下标注引用（如「函数」，指向 boxed 的定义处）；默认无 */
-        default boolean functionRef(T data) {
-            return false;
-        }
     }
 
     /** 节点事件：材料/物品节点四个手势 + 行内选项点选（并入左键，option 非空） */
@@ -595,17 +590,6 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         // 右下角数量角标（<=1 由渲染器自跳过）
         var font = Minecraft.getInstance().font;
         StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.badge);
-
-        // 引用节点标注（Presenter.functionRef）：框下居中的引用文字（如「函数」）。
-        // 引用是叶子（无子行），标注落在自身行带内，不与下一层节点重叠
-        if (node.functionRef) {
-            String tag = "函数";
-            float tagScale = (float) Math.max(0.5, this.canvas.zoom());
-            float tagW = font.width(tag) * tagScale;
-            context.drawText(Component.literal(tag),
-                    (float) (sx + (bw - tagW) / 2.0), (float) (sy + size + 1), tagScale,
-                    node.color);
-        }
 
         // 选项行的活动区 = 收起框；展开后扩到整条展开带——鼠标从框移向展开的
         // 选项图标途中不能丢悬停，否则行立即收起、选项根本点不到
