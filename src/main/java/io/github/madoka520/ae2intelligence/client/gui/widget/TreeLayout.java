@@ -206,7 +206,7 @@ final class TreeLayout<T> {
             return 1;
         }
         int lines = (node.options.size() + this.optionWrap - 1) / this.optionWrap;
-        double height = (lines * (NODE + 2) + 2 * OPTION_INSET) / (double) LEVEL_H;
+        double height = (lines * (NODE + 2) - 2 + 2 * OPTION_INSET) / (double) LEVEL_H;
         return Math.max(1, height);
     }
 
@@ -216,8 +216,11 @@ final class TreeLayout<T> {
      */
     static int nodeContentWidth(TreeNode<?> node, int optionWrap, @Nullable Object expanded) {
         if (!node.options.isEmpty()) {
-            int perLine = node.data == expanded ? Math.min(node.options.size(), optionWrap) : 1;
-            return perLine * (NODE + 2) + 2 * OPTION_INSET;
+            if (node.data != expanded) {
+                return NODE;   // 收起态 = 单图标节点，与物品节点同尺寸（图标居中）
+            }
+            int perLine = Math.min(node.options.size(), optionWrap);
+            return perLine * (NODE + 2) - 2 + 2 * OPTION_INSET;   // 末列不留间距 → 内边距左右对称
         }
         if (node.customPaint) {
             // 自绘节点按标准节点宽（text 只是展示层标记，不参与排版）

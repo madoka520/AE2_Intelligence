@@ -329,7 +329,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
         int lines = (node.options.size() + this.style.optionWrap() - 1) / this.style.optionWrap();
         return Math.max(this.frameSize(), (int) Math.round(
-                (lines * (NODE + 2) + 2 * TreeLayout.OPTION_INSET) * this.canvas.zoom()) + 2);
+                (lines * (NODE + 2) - 2 + 2 * TreeLayout.OPTION_INSET) * this.canvas.zoom()) + 2);
     }
 
     /** 方框命中判断（含 1px 描边余量；点击命中与悬停高亮共用同一几何） */
@@ -385,15 +385,20 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
     }
 
-    /** 机器框里第 index 个图标的屏幕矩形（绘制与命中共用同一几何：每 optionWrap 个一行折行） */
+    /** 机器框里第 index 个图标的屏幕矩形（绘制与命中共用同一几何）：
+     *  收起态 = 单图标在方框内居中（与物品节点同观感）；展开态 = 每 optionWrap 个一行折行网格 */
     private IconRect optionIconRect(TreeNode<T> node, int index) {
-        int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.canvas.zoom()));
         int iw = Math.max(1, (int) Math.round(NODE * this.canvas.zoom()));
         int sx = this.screenX(node);
         int sy = this.screenY(node);
+        if (node.data != this.expandedForLayout) {
+            return new IconRect((int) Math.round(sx + (this.boxWidth(node) - iw) / 2.0),
+                    (int) Math.round(sy + (this.boxHeight(node) - iw) / 2.0), iw);
+        }
+        int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.canvas.zoom()));
+        int pad = Math.max(1, (int) Math.round(TreeLayout.OPTION_INSET * this.canvas.zoom()));
         int line = index / this.style.optionWrap();
         int col = index % this.style.optionWrap();
-        int pad = Math.max(1, (int) Math.round(TreeLayout.OPTION_INSET * this.canvas.zoom()));
         return new IconRect((int) Math.round(sx + pad + col * pitch), sy + pad + line * pitch, iw);
     }
 
@@ -621,7 +626,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         if (inFrame(mouseX, mouseY, sx, sy, bw, size)) {
             context.fill(sx - 2, sy - 2, sx + bw + 1, sy + size + 1, this.style.hoverTint);
             this.hoveredNode = node;
-            if (!node.options.isEmpty()) {
+            // 只有多于一台机器才展开：单机器无选择余地（唯一机器默认选中），
+            // 展开只会让边框几何跳一下（收起单格 ≠ 一格网格的带内边距尺寸）
+            if (node.options.size() > 1) {
                 this.expandedOptionNode = node;
             }
         }
