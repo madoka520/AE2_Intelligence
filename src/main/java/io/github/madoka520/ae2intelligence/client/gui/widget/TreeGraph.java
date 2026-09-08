@@ -120,6 +120,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /** 跳转定义后的呼吸灯高亮时长（毫秒）与呼吸周期（毫秒） */
     private static final long HIGHLIGHT_MS = 3000;
     private static final long PULSE_MS = 1200;
+    /** 跳转平移动画时长（毫秒，ease-out cubic） */
+    private static final long PAN_ANIM_MS = 300;
 
     private final CanvasComponent canvas;
     private final Presenter<T> presenter;
@@ -156,6 +158,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     @Nullable
     private TreeNode<T> highlightNode;
     private long highlightUntil;
+    /** 跳转平移动画：起/终点 pan + 动画期间的缩放 + 上一帧写入值（外部改视口即中止） */
+    private boolean panAnimating;
+    private double panAnimZoom;
+    private int panFromX, panFromY, panToX, panToY, panLastX, panLastY;
+    private long panStartMs;
 
     /** 双击检测：上次点击的节点身份与时间戳 */
     @Nullable
@@ -553,6 +560,24 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.centerRoot();
         }
         this.flushPendingClick();
+        // 跳转平移动画：发现外部改了视口（拖拽/缩放）立即中止，用户主导
+        if (this.panAnimating) {
+            if (this.canvas.panX() != this.panLastX || this.canvas.panY() != this.panLastY
+                    || this.canvas.zoom() != this.panAnimZoom) {
+                this.panAnimating = false;
+            } else {
+                double t = Math.min(1.0, (System.currentTimeMillis() - this.panStartMs) / (double) PAN_ANIM_MS);
+                double eased = 1.0 - Math.pow(1.0 - t, 3);
+                int px = (int) Math.round(this.panFromX + (this.panToX - this.panFromX) * eased);
+                int py = (int) Math.round(this.panFromY + (this.panToY - this.panFromY) * eased);
+                this.canvas.setViewport(this.panAnimZoom, px, py);
+                this.panLastX = px;
+                this.panLastY = py;
+                if (t >= 1.0) {
+                    this.panAnimating = false;
+                }
+            }
+        }
         this.hoveredNode = null;
         this.hoveredOption = null;
         // 推让动画：x 与行偏移向目标指数缓动，接近即吸附收尾（宽与高都推让）
@@ -741,9 +766,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 // 漏掉原点会让框落在中心偏左上正好一个画布局偏移的位置）
                 int vcx = this.canvas.originX() + w / 2;
                 int vcy = this.canvas.originY() + h / 2;
-                this.canvas.setViewport(this.canvas.zoom(),
-                        this.canvas.panX() - (bcx - vcx),
-                        this.canvas.panY() - (bcy - vcy));
+                // 平移动画飞过去（ease-out）：从当前 pan 滑到目标 pan；
+                // 用户中途拖拽/缩放会让位（见 draw 头部的中止检测）
+                this.panFromX = this.canvas.panX();
+                this.panFromY = this.canvas.panY();
+                this.panToX = this.panFromX - (bcx - vcx);
+                this.panToY = this.panFromY - (bcy - vcy);
+                this.panLastX = this.panFromX;
+                this.panLastY = this.panFromY;
+                this.panAnimZoom = this.canvas.zoom();
+                this.panStartMs = System.currentTimeMillis();
+                this.panAnimating = true;
                 // 呼吸灯高亮该定义框，几秒后自动消失
                 this.highlightNode = node;
                 this.highlightUntil = System.currentTimeMillis() + HIGHLIGHT_MS;
