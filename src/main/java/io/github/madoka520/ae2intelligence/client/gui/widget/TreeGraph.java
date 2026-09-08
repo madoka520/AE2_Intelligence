@@ -328,7 +328,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             return this.frameSize();
         }
         int lines = (node.options.size() + this.style.optionWrap() - 1) / this.style.optionWrap();
-        return Math.max(this.frameSize(), (int) Math.round(lines * (NODE + 2) * this.canvas.zoom()) + 2);
+        return Math.max(this.frameSize(), (int) Math.round(
+                (lines * (NODE + 2) + 2 * TreeLayout.OPTION_INSET) * this.canvas.zoom()) + 2);
     }
 
     /** 方框命中判断（含 1px 描边余量；点击命中与悬停高亮共用同一几何） */
@@ -392,7 +393,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int sy = this.screenY(node);
         int line = index / this.style.optionWrap();
         int col = index % this.style.optionWrap();
-        return new IconRect((int) Math.round(sx + iconPad() + col * pitch), sy + 1 + line * pitch, iw);
+        int pad = Math.max(1, (int) Math.round(TreeLayout.OPTION_INSET * this.canvas.zoom()));
+        return new IconRect((int) Math.round(sx + pad + col * pitch), sy + pad + line * pitch, iw);
     }
 
     // ---------- 输入仲裁（画布转发：全屏坐标） ----------

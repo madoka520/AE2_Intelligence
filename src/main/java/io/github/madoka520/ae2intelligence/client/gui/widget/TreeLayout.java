@@ -24,6 +24,8 @@ final class TreeLayout<T> {
     static final double SIBLING_GAP = LEAF_W - NODE;
     /** 每层逻辑行高基值（绘制侧的屏幕级距会随缩放下限放大） */
     static final int LEVEL_H = 26;
+    /** 机器框（选项行）图标与外框的内边距：布局宽/高与绘制共用，图标不贴边 */
+    static final int OPTION_INSET = 2;
     /** 函数定义框的内边距（cluster inset）：布局保留带与绘制 drawFunctionBox 共用同一常量——
      *  框是布局的一等公民，不预留内边距就会被相邻子树/相邻根的框重叠 */
     static final int BOX_PAD = 5;
@@ -204,7 +206,8 @@ final class TreeLayout<T> {
             return 1;
         }
         int lines = (node.options.size() + this.optionWrap - 1) / this.optionWrap;
-        return 1 + (lines - 1) * (NODE + 2) / (double) LEVEL_H;
+        double height = (lines * (NODE + 2) + 2 * OPTION_INSET) / (double) LEVEL_H;
+        return Math.max(1, height);
     }
 
     /**
@@ -214,7 +217,7 @@ final class TreeLayout<T> {
     static int nodeContentWidth(TreeNode<?> node, int optionWrap, @Nullable Object expanded) {
         if (!node.options.isEmpty()) {
             int perLine = node.data == expanded ? Math.min(node.options.size(), optionWrap) : 1;
-            return perLine * (NODE + 2);
+            return perLine * (NODE + 2) + 2 * OPTION_INSET;
         }
         if (node.customPaint) {
             // 自绘节点按标准节点宽（text 只是展示层标记，不参与排版）
