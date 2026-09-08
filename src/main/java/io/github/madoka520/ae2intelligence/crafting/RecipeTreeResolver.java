@@ -451,8 +451,12 @@ public final class RecipeTreeResolver {
         var all = this.materialRecipes.getOrDefault(spec.kind(), Map.of()).get(spec.id());
         List<MaterialRecipeDef> recipes = new ArrayList<>();
         if (all != null) {
+            // 按内容哈希 id 去重：历史 equals 去重缺陷可能在暂存里留下重复条目
+            //（同内容同 id → 同一机器行画两遍）；合并端会压缩，这里兜底
+            var seenRecipeIds = new java.util.HashSet<ResourceLocation>();
             for (var recipe : all) {
-                if (!p.machineBlacklist.contains(chemicalRecipeId(recipe).toString())) {
+                var id = chemicalRecipeId(recipe);
+                if (!p.machineBlacklist.contains(id.toString()) && seenRecipeIds.add(id)) {
                     recipes.add(recipe);
                 }
             }

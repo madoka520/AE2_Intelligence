@@ -193,8 +193,20 @@ public final class SmartTreeHandlers {
             for (var def : payload.defs()) {
                 var byKind = part.materialRecipes.computeIfAbsent(def.kind(), k -> new java.util.LinkedHashMap<>());
                 var list = byKind.computeIfAbsent(def.chemicalKey(), k -> new ArrayList<>());
-                if (list.stream().noneMatch(e -> e.equals(def))) {
-                    list.add(def);
+                // 稳定键去重（含 ItemStack 的 record NEVER 用 equals——物品侧 externalKey 的
+                // 同一教训，化学品侧曾漏掉：同样的收割每轮都被当"新增"，树陷入
+                // 收割→重发→收割 的无限乒乓，客户端渲染线程被吃死）。
+                // 合并时顺带按稳定键压缩既有列表：清掉 equals 时代已积累的重复条目
+                String key = materialKey(def);
+                var unique = new java.util.LinkedHashMap<String, io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef>();
+                for (var existing : list) {
+                    unique.putIfAbsent(materialKey(existing), existing);
+                }
+                boolean known = unique.containsKey(key);
+                unique.put(key, def);
+                list.clear();
+                list.addAll(unique.values());
+                if (!known) {
                     added++;
                 }
             }
@@ -252,6 +264,20 @@ public final class SmartTreeHandlers {
         Collections.sort(inputs);
         return e.outputItemId() + ">" + e.outputCount() + ">" + e.category() + ">" + String.join("+", inputs)
                 + ">" + String.join("+", e.fluidInputs()) + ">" + String.join("+", e.chemicalInputs());
+    }
+
+    /** 材料配方的稳定键（与 externalKey 同理：含 ItemStack 的 record NEVER 用 equals 去重） */
+    private static String materialKey(io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef def) {
+        var inputs = new ArrayList<String>();
+        for (ItemStack stack : def.inputs()) {
+            if (!stack.isEmpty()) {
+                inputs.add(BuiltInRegistries.ITEM.getKey(stack.getItem()) + "x" + stack.getCount());
+            }
+        }
+        Collections.sort(inputs);
+        return def.kind() + ">" + def.chemicalKey() + ">" + def.outputAmount() + ">" + def.category()
+                + ">" + String.join("+", inputs)
+                + ">" + String.join("+", def.fluidInputs()) + ">" + String.join("+", def.chemicalInputs());
     }
 
     /** C2S 双击节点 → 打开处理样板编辑（定位/预填逻辑在部件实例侧 openPatternEditor） */
