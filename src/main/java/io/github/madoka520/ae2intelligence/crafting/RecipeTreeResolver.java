@@ -184,6 +184,11 @@ public final class RecipeTreeResolver {
     private final java.util.Set<Item> expandedOnce = new java.util.HashSet<>();
     private final java.util.Set<Item> refItems = new java.util.HashSet<>();
     private final java.util.Map<Item, Node> defNodes = new java.util.HashMap<>();
+    /** 函数折叠（材料通道，键 = 自描述材料键）：与物品通道完全对称——化学品链
+     *  （氢气/硫酸…）在多个父配方下重复出现时同样折叠为 定义框 + 引用节点 */
+    private final java.util.Set<String> expandedMaterials = new java.util.HashSet<>();
+    private final java.util.Set<String> refMaterials = new java.util.HashSet<>();
+    private final java.util.Map<String, Node> defMaterialNodes = new java.util.HashMap<>();
     /** 候选配方溯源（原版索引 + EMI 外部配方 + 机器/标签代表选择） */
     private RecipeSource source;
     /** 材料配方（客户端收割的"产出材料"的机器配方），键空间 → 材料键 → 配方列表；材料叶子上溯展开用 */
@@ -260,10 +265,16 @@ public final class RecipeTreeResolver {
         var params = new Params(truncations, materialTruncations, blacklist, machineBlacklist,
                 bannedMods, selections, materialSelections, multiRecipes);
         Node root = resolver.doResolve(params, target, null, 1, 0);
-        // 收尾：出现过引用的物品 → 定义节点标记 "d" 并从主树上摘下成为独立组
+        // 收尾：出现过引用的物品/材料 → 定义节点标记 "d" 并从主树上摘下成为独立组
         //（原位换成引用节点——同类型物品的全部出现都是引用，定义独立于主树，S-42）
         for (Item item : resolver.refItems) {
             Node def = resolver.defNodes.get(item);
+            if (def != null) {
+                def.fn = "d";
+            }
+        }
+        for (String key : resolver.refMaterials) {
+            Node def = resolver.defMaterialNodes.get(key);
             if (def != null) {
                 def.fn = "d";
             }
@@ -276,13 +287,21 @@ public final class RecipeTreeResolver {
     /**
      * 把 fn="d" 的定义节点从主树上摘下（搬进 definitions，原位换成引用节点）。
      * 嵌套定义先深入处理再摘外层——定义子树里的定义同样独立。
+     * 材料定义的引用节点保留材料形态（material 字段 + label=材料键），
+     * 客户端照常按化学品/流体渲染。
      */
     private void detachDefinitions(Node node, List<Node> definitions) {
         for (int i = 0; i < node.children.size(); i++) {
             Node child = node.children.get(i);
             this.detachDefinitions(child, definitions);
             if ("d".equals(child.fn)) {
-                Node ref = leaf(child.output, child.branchRecipe, child.amount, false, false, false);
+                Node ref;
+                if (child.material != null) {
+                    ref = labelled(ItemStack.EMPTY, null, null, child.material.id(), "");
+                    ref.material = child.material;
+                } else {
+                    ref = leaf(child.output, child.branchRecipe, child.amount, false, false, false);
+                }
                 ref.fn = "r";
                 node.children.set(i, ref);
                 definitions.add(child);
@@ -493,11 +512,21 @@ public final class RecipeTreeResolver {
             node.material = spec;
             return node;   // 终端叶子：配方还没收割到（TreeHarvest 下一轮会补）
         }
+        // 函数折叠（材料通道，S-42）：同一种材料的链只在首次出现处展开（定义框），
+        // 后续出现一律引用节点——与物品通道完全对称。祖先路径重复已在上方环守卫优先处理
+        if (this.expandedMaterials.contains(spec.truncationKey())) {
+            Node ref = labelled(ItemStack.EMPTY, null, null, spec.id(), "");
+            ref.material = spec;
+            ref.fn = "r";
+            this.refMaterials.add(spec.truncationKey());
+            return ref;
+        }
         p.visitingMaterials.add(spec.truncationKey());
         // 材料节点/机器行计入节点预算（爆炸修复：此前只数物品节点，纯化学品链
         // （材料→机器行→材料…不含物品）永远不触发预算，闭包收割一次性合并大量
         // 化学品配方后递归分支爆炸到 11 万行、客户端布局冻结）
         this.nodeCount++;
+        this.expandedMaterials.add(spec.truncationKey());
         try {
             // 配方选择（与物品选择同构）：选中某配方时只保留该分支，且节点携带该配方 id
             //（双击节点 = 编辑选中配方，同物品产物节点语义）；单一配方同理
@@ -506,6 +535,7 @@ public final class RecipeTreeResolver {
                     : recipes.size() == 1 ? chemicalRecipeId(recipes.get(0)) : null;
             Node node = labelled(ItemStack.EMPTY, nodeRecipeId, null, spec.id(), "");
             node.material = spec;
+            this.defMaterialNodes.put(spec.truncationKey(), node);
             for (var recipe : recipes) {
                 if (selected != null && !chemicalRecipeId(recipe).equals(selected)) {
                     continue;

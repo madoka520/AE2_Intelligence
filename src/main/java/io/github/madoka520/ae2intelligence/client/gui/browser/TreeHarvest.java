@@ -269,7 +269,8 @@ public final class TreeHarvest {
                         var next = i + 1 < rows.size() ? rows.get(i + 1) : null;
                         boolean hasMethodChild = next != null && next.depth() == row.depth() + 1
                                 && !next.label().isEmpty();
-                        if (!hasMethodChild) {
+                        // 函数引用节点（fn="r"）不算未展开：同类型材料在定义框处已上溯
+                        if (!hasMethodChild && row.fn().isEmpty()) {
                             unresolvedChemicals.add(spec.id());
                         }
                     }

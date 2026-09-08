@@ -110,7 +110,7 @@ final class NodeTooltip {
             case CYCLE -> lines.add(Component.literal("[环] 该材料在树上层已出现，此处不重复展开")
                     .withStyle(ChatFormatting.BLUE));
             case FUNCTION -> {
-                lines.add(Component.literal("[函数] 同类型物品的子树只在首次出现处展开")
+                lines.add(Component.literal("[函数] 同类型物品/材料的子树只在定义框展开")
                         .withStyle(ChatFormatting.LIGHT_PURPLE));
                 lines.add(Component.literal("[左键] 跳转到定义处").withStyle(ChatFormatting.GRAY));
             }
