@@ -29,14 +29,18 @@ final class NodeGestures {
      * 双击进样板编辑资格：任意物品节点（hub/样板覆盖态也行——配方由服务端按
      * "选择记忆 > 首条收割配方 > 原版兜底"解析）；带配方的材料节点与化学品配方机器行同享。
      * 机器图标、分支节点（label 节点）永远不构成双击。
+     * 例外：已知配方为<b>合成</b>的物品节点（recipeId 非空且非处理配方）不构成双击——
+     * 样板编辑一律拒绝合成配方（批量生成负责），有提示就是"点了没反应"（生物燃料案例）。
      */
     static boolean doubleClickCapable(SmartNodeData data) {
         if (data.kind() == NodeKind.FUNCTION) {
             return false;   // 引用节点左键 = 跳转定义，不进双击窗口（挂起会拖慢跳转 400ms）
         }
         boolean labelNode = !data.label().isEmpty();
-        return !labelNode
-                || (!data.material().isEmpty() && data.recipeId() != null)
+        if (!labelNode) {
+            return data.recipeId() == null || data.processingRecipe();
+        }
+        return (!data.material().isEmpty() && data.recipeId() != null)
                 || ChemRecipeIds.is(data.recipeId());
     }
 
