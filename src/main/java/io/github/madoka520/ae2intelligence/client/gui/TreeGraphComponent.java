@@ -25,7 +25,7 @@ public class TreeGraphComponent extends BaseComponent {
 
     /**
      * 配方节点里的一台可用机器（同材料组合的多台机器并列显示，点选决定用哪台）。
-     * 图标/名称来自 EMI 工作台位；selected = 玩家已选用（按机器选择记忆）；
+     * 图标/名称来自查看器（EMI/JEI）工作台位；selected = 玩家已选用（按机器选择记忆）；
      * key = 机器选择键（配方槽 = 配方 id，工作台位槽 = 机器物品 id）。
      */
     public record MachineSlot(ResourceLocation recipeId, String key, ItemStack icon, String name, boolean selected) {
@@ -38,16 +38,17 @@ public class TreeGraphComponent extends BaseComponent {
      * @param processingRecipe 本节点配方为非合成配方（熔炼/切石等）→ 双击可编辑处理样板
      * @param patternCovered   网络已有此物品的配方样板（右键展开/收起子树）
      * @param patternCollapsed 因样板覆盖而折叠：绿色显示、不展开子树（右键展开）
-     * @param label            非空 = 配方/方式节点（「工作台」「水晶装配器」…）或伪材料（「水」）：
-     *                         无物品图标，按文字渲染
+     * @param label            非空 = 配方/方式节点（「工作台」「水晶装配器」…）或材料叶子（流体/化学品）：
+     *                         无物品图标，按对应形态渲染
      * @param machines         此材料组合的全部可用机器（多机器并列渲染，点击图标选用）
+     * @param material         非空 = 非物品材料叶子（"键空间:id 数量"，见 MaterialSpec）
      */
     public record Entry(int depth, ItemStack stack,
                         @Nullable ResourceLocation branchRecipe, @Nullable ResourceLocation recipeId,
                         boolean truncated, boolean cycle, boolean blacklisted, String inputsSummary,
                         int amount, @Nullable String pickParentItemId, boolean selectionLocked,
                         boolean processingRecipe, boolean patternCovered, boolean patternCollapsed,
-                        String label, List<MachineSlot> machines) {
+                        String label, List<MachineSlot> machines, String material) {
     }
 
     private final List<Node> roots = new ArrayList<>();
@@ -368,7 +369,7 @@ public class TreeGraphComponent extends BaseComponent {
 
     /**
      * 画一个节点（绘制顺序有意为之，后画的盖住先画的）：
-     * 子树连线（转角被上层方框盖住更干净）→ 内容（机器行/水/文字/物品）→
+     * 子树连线（转角被上层方框盖住更干净）→ 内容（机器行/文字/物品）→
      * 状态色方框（半透明底 + 描边）→ 右下角数量角标 → 悬停高亮并记录悬停目标。
      */
     private void drawNode(OwoUIDrawContext context, Node node, int mouseX, int mouseY) {
@@ -384,10 +385,10 @@ public class TreeGraphComponent extends BaseComponent {
             this.drawNode(context, child, mouseX, mouseY);
         }
 
-        // 内容分发：机器行 / 水(流体) / 文字回退 / 物品图标
+        // 内容分发：机器行 / 非物品材料 / 文字回退 / 物品图标
         switch (contentOf(node)) {
             case MACHINES -> this.drawMachineRow(context, node, sx, sy, mouseX, mouseY);
-            case FLUID -> this.drawFluid(context, sx, sy, size);
+            case MATERIAL -> this.drawMaterial(context, node, sx, sy, size);
             case TEXT -> this.drawText(context, node, sx, sy, bw, size);
             case ITEM -> this.drawItem(context, node, sx, sy);
         }
@@ -400,7 +401,7 @@ public class TreeGraphComponent extends BaseComponent {
         context.fill(sx - 1, sy, sx, sy + size - 1, status);
         context.fill(sx + bw - 1, sy, sx + bw, sy + size - 1, status);
 
-        // 右下角产物数量（配方/水节点不显示数量）
+        // 右下角产物数量（配方/伪材料节点不显示数量）
         if (node.entry.label().isEmpty()) {
             var font = net.minecraft.client.Minecraft.getInstance().font;
             StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.entry.amount());
@@ -424,21 +425,87 @@ public class TreeGraphComponent extends BaseComponent {
         }
     }
 
-    /** 节点内容形态：机器行 / 水(流体) / 文字回退（图标缺失时）/ 物品图标 */
+    /** 节点内容形态：机器行 / 非物品材料叶子 / 文字回退（图标缺失）/ 物品图标 */
     private enum Content {
-        MACHINES, FLUID, TEXT, ITEM
+        MACHINES, MATERIAL, TEXT, ITEM
     }
 
-    /** 判定节点的内容形态（机器行优先，其次水，图标缺失的文字标签，默认物品图标） */
+    /** 判定节点的内容形态（机器行优先，其次带材料标记的叶子，图标缺失的文字标签，默认物品图标） */
     private static Content contentOf(Node node) {
         if (!node.entry.machines().isEmpty()) {
             return Content.MACHINES;
         }
-        if (!node.entry.label().isEmpty() && node.entry.stack().is(net.minecraft.world.item.Items.WATER_BUCKET)) {
-            return Content.FLUID;
+        if (!node.entry.material().isEmpty()) {
+            return Content.MATERIAL;
         }
         // 图标缺失（模组未装）才回退文字
         return !node.entry.label().isEmpty() && node.entry.stack().isEmpty() ? Content.TEXT : Content.ITEM;
+    }
+
+    /**
+     * 非物品材料叶子（{@link io.github.madoka520.ae2intelligence.crafting.MaterialSpec}）：
+     * 按<b>键空间</b>分派——流体 → 查看器流体渲染器，化学品 → 查看器化学品渲染器
+     * （EMI 的 EmiStack / JEI 的材料渲染器，16px 基准 + pose 缩放，观感与查看器界面一致）；
+     * 未就绪/索引未命中走手绘兜底（流体 tint 色块+静置贴图 / 化学品紫色块）。
+     * <p>
+     * 新增键空间只改两处：这里的 switch 加一支 + MaterialSpec.toGenericStack 加编码逻辑。
+     */
+    private void drawMaterial(OwoUIDrawContext context, Node node, int sx, int sy, int size) {
+        var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(node.entry.material());
+        if (spec == null) {
+            this.drawItem(context, node, sx, sy);
+            return;
+        }
+        var browsers = io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers.get();
+        var pose = context.pose();
+        pose.pushPose();
+        pose.translate(sx + iconPad(), sy + iconPad(), 0);
+        pose.scale((float) this.zoom, (float) this.zoom, 1);
+        boolean rendered = false;
+        switch (spec.kind()) {
+            case io.github.madoka520.ae2intelligence.crafting.MaterialSpec.FLUID -> {
+                var fluidId = net.minecraft.resources.ResourceLocation.tryParse(spec.id());
+                var fluid = fluidId == null ? null
+                        : net.minecraft.core.registries.BuiltInRegistries.FLUID.get(fluidId);
+                rendered = fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY
+                        && browsers.renderFluid(context, 0, 0, fluid, (int) Math.max(1, spec.amount()));
+            }
+            case io.github.madoka520.ae2intelligence.crafting.MaterialSpec.CHEMICAL ->
+                    rendered = browsers.renderChemical(context, 0, 0, spec.id(), spec.amount());
+            default -> {
+                // 未知键空间：直接走兜底色块
+            }
+        }
+        pose.popPose();
+        if (rendered) {
+            return;
+        }
+        // 手绘兜底：流体 = tint 色块 + 静置贴图（色块保证贴图万一被管线丢弃仍可辨识）；
+        // 化学品/未知键空间 = 紫色块（气体语义色）
+        int x = (int) Math.round(sx + iconPad());
+        int y = (int) Math.round(sy + iconPad());
+        int side = Math.max(1, size - 2);
+        if (io.github.madoka520.ae2intelligence.crafting.MaterialSpec.FLUID.equals(spec.kind())) {
+            var fluidId = net.minecraft.resources.ResourceLocation.tryParse(spec.id());
+            var fluid = fluidId == null ? null
+                    : net.minecraft.core.registries.BuiltInRegistries.FLUID.get(fluidId);
+            if (fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
+                var stack = new net.neoforged.neoforge.fluids.FluidStack(fluid,
+                        net.neoforged.neoforge.fluids.FluidType.BUCKET_VOLUME);
+                var ext = net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions.of(fluid);
+                var sprite = net.minecraft.client.Minecraft.getInstance()
+                        .getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)
+                        .apply(ext.getStillTexture(stack));
+                int tint = ext.getTintColor(stack);
+                float r = (tint >> 16 & 0xFF) / 255.0F;
+                float g = (tint >> 8 & 0xFF) / 255.0F;
+                float b = (tint & 0xFF) / 255.0F;
+                context.fill(x, y, x + side, y + side, 0xFF000000 | (tint & 0xFFFFFF));
+                context.blit(x, y, side, side, 0, sprite, r, g, b, 1.0F);
+                return;
+            }
+        }
+        context.fill(x, y, x + side, y + side, 0xFF9C6FD8);
     }
 
     /**
@@ -521,30 +588,6 @@ public class TreeGraphComponent extends BaseComponent {
             context.fill(x0 - 1, y0 - 1, x0 + iw, y0 + iw, UiStyle.HOVER_TINT);
             this.hoveredMachine = slot;
         }
-    }
-
-    /** 水节点：用 EMI 的堆渲染器（标准流体观感，样板里水是流体输入而非水桶物品）；EMI 未就绪退回手绘贴图 */
-    private void drawFluid(OwoUIDrawContext context, int sx, int sy, int size) {
-        var fluidStack = new net.neoforged.neoforge.fluids.FluidStack(
-                net.minecraft.world.level.material.Fluids.WATER, UiStyle.WATER_MB);
-        if (SmartTreeEmiPlugin.available()) {
-            var pose = context.pose();
-            pose.pushPose();
-            pose.translate(sx + iconPad(), sy + iconPad(), 0);
-            pose.scale((float) this.zoom, (float) this.zoom, 1);
-            // EmiStack 16px 基准渲染（EmiIngredient extends EmiRenderable），amount 单位 mB
-            dev.emi.emi.api.stack.EmiStack.of(
-                    net.minecraft.world.level.material.Fluids.WATER, UiStyle.WATER_MB).render(context, 0, 0, 0);
-            pose.popPose();
-            return;
-        }
-        int icon = Math.max(1, size - 2);
-        var fluidExt = net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions.of(
-                net.minecraft.world.level.material.Fluids.WATER);
-        var sprite = net.minecraft.client.Minecraft.getInstance()
-                .getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)
-                .apply(fluidExt.getStillTexture(fluidStack));
-        context.blit((int) Math.round(sx + iconPad()), (int) Math.round(sy + iconPad()), icon, icon, 0, sprite);
     }
 
     /** 文字回退节点：按文字渲染（owo drawText 自带缩放），在方框内居中 */

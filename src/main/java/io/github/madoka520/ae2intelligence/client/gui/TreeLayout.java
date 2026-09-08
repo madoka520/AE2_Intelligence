@@ -184,11 +184,15 @@ final class TreeLayout {
     /**
      * 节点内容宽（逻辑像素）：机器行默认一台宽（只显示选中/首台机器），
      * 展开中的机器行按全部机器占宽（把相邻节点推开，不用浮层遮挡）；
-     * 物品 = 16；无图标文字回退节点 = 文字宽 + 内边距
+     * 物品/非物品材料 = 16；无图标文字回退节点 = 文字宽 + 内边距
      */
     static int nodeContentWidth(Node node, @Nullable TreeGraphComponent.Entry expanded) {
         if (!node.entry.machines().isEmpty()) {
             return (node.entry == expanded ? node.entry.machines().size() : 1) * (NODE + 2);
+        }
+        if (!node.entry.material().isEmpty()) {
+            // 材料叶子按标准节点宽（label 只是"展示层"门控标记，不参与排版）
+            return NODE;
         }
         String label = node.entry.label();
         if (label.isEmpty() || !node.entry.stack().isEmpty()) {

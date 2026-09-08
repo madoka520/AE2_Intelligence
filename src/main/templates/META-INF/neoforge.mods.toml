@@ -47,12 +47,20 @@ config="ae2intelligence.mixins.json"
     ordering="AFTER"
     side="BOTH"
 
-# EMI：配方查看/收割（外部配方来源 + 配方节点机器名/图标），客户端必需。
-# EMI 是 AE2 官方支持的查看器（AE2 只内置 EMI/REI 集成）；side=CLIENT 让专用服务器不做此项检查。
-# （原 JEI 方案的历史实现见分支 backup/pre-emi-jei）
+# 配方查看器二选一：EMI（优先）或 JEI。NeoForge 依赖声明不支持"或"关系（多条之间只有 AND），
+# 故两条均为 optional，"必需二选一"由模组构造期强制检查兜底（都没装则拒绝加载，见 AE2Intelligence 构造器）；
+# 运行时按 EMI > JEI 分派实现（client/gui/browser/RecipeBrowsers）。
+# EMI 是 AE2 官方支持的查看器（都装时优先它）；side=CLIENT 让专用服务器不做此项检查。
 [[dependencies.${mod_id}]]
     modId="emi"
-    type="required"
+    type="optional"
     versionRange="[1.1.0,)"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="jei"
+    type="optional"
+    versionRange="[19,)"
     ordering="AFTER"
     side="CLIENT"

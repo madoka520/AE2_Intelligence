@@ -1,0 +1,100 @@
+package io.github.madoka520.ae2intelligence.compat;
+
+import appeng.api.stacks.GenericStack;
+import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.fml.ModList;
+
+/**
+ * Applied Mekanistics 联动桥（optional，未安装自动降级）：
+ * <p>
+ * AM（modid {@code appmek}，包名 me.ramidzkh.mekae2）把 Mekanism 化学品注册成 AE2 的
+ * 第三键空间（{@code MekanismKey extends AEKey}），样板因此可编码气体——树上的化学品
+ * 材料叶子（"数量|注册id" 规格）由此升级为可直接编码的样板输入。
+ * <p>
+ * 类加载隔离：Mekanism/AM 的类只在 {@link Holder} 内部被触碰，两个模组任一缺失时
+ * Holder 不会被加载（同 client/gui/browser 的 holder 手法），玩家侧无崩溃风险。
+ */
+public final class AmCompatibility {
+
+    /** 检测一次、终身使用（模组列表不会运行时变化） */
+    private static final boolean ENABLED = detect();
+
+    /** 工具类只放静态成员，禁止实例化 */
+    private AmCompatibility() {
+    }
+
+    /** AM 联动是否可用（mekanism + mekae2 都已安装且类可加载） */
+    public static boolean enabled() {
+        return ENABLED;
+    }
+
+    /** 检测：模组在场才触碰 Holder（类加载失败按降级处理，不挡主流程） */
+    private static boolean detect() {
+        try {
+            if (!ModList.get().isLoaded("mekanism") || !ModList.get().isLoaded("appmek")) {
+                return false;
+            }
+            return Holder.PROBE;
+        } catch (Throwable t) {
+            AE2Intelligence.LOGGER.warn("Applied Mekanistics 联动不可用，气体材料降级为标注-only", t);
+            return false;
+        }
+    }
+
+    /**
+     * JEI 材料值 → 化学品注册 id（非化学品或联动不可用返回 null）。
+     * 化学品键统一走注册 id（与 EMI 一致），JEI 显示名只在降级时作键。
+     */
+    public static ResourceLocation chemicalIdOf(Object ingredientValue) {
+        if (!ENABLED) {
+            return null;
+        }
+        try {
+            return Holder.chemicalIdOf(ingredientValue);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * 化学品注册 id + 数量 → AM 键的 {@link GenericStack}（可直接进处理样板输入格）。
+     * 联动不可用/注册表查不到（化学品未注册）返回 null，调用方按标注-only 降级。
+     */
+    public static GenericStack chemicalStack(ResourceLocation chemicalId, long amount) {
+        if (!ENABLED || amount <= 0) {
+            return null;
+        }
+        try {
+            return Holder.chemicalStack(chemicalId, amount);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** AM/Mekanism 类的隔离加载点：只在两个模组都已加载时被触碰 */
+    private static final class Holder {
+        static final boolean PROBE = true;
+
+        static ResourceLocation chemicalIdOf(Object value) {
+            // Mekanism 10.5+ 化学品类已去泛型（ChemicalStack 不再带类型参数）
+            if (value instanceof mekanism.api.chemical.ChemicalStack stack && !stack.isEmpty()) {
+                return stack.getTypeRegistryName();
+            }
+            return null;
+        }
+
+        static GenericStack chemicalStack(ResourceLocation id, long amount) {
+            var chemical = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.get(id);
+            if (chemical == null) {
+                return null;
+            }
+            var chemicalStack = new mekanism.api.chemical.ChemicalStack(chemical, amount);
+            if (chemicalStack.isEmpty()) {
+                return null;   // DefaultedRegistry 查空回默认空化学品
+            }
+            return new GenericStack(
+                    me.ramidzkh.mekae2.ae2.MekanismKey.of(chemicalStack), amount);
+        }
+    }
+}

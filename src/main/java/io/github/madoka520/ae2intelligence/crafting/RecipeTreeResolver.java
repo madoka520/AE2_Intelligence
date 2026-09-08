@@ -41,8 +41,14 @@ public final class RecipeTreeResolver {
     public record RecipeOption(ResourceLocation recipeId, String summary) {
     }
 
-    /** 外部配方（客户端经 EMI 收割的任意模组机器配方）；category = EMI 分类 uid（客户端查机器名/图标用） */
-    public record ExternalRecipe(String outputItemId, int outputCount, List<ItemStack> inputs, String category) {
+    /**
+     * 外部配方（客户端经查看器 EMI/JEI 收割的任意模组机器配方）；category = 查看器分类 uid
+     * （客户端查机器名/图标用）；fluidInputs = 流体输入（每条 "流体id 毫桶数"，AE2 一等流体材料，
+     * 树上挂流体叶子、处理样板可直接编码）；chemicalInputs = 气体等化学品输入（每条 "键 数量"，
+     * 键 = EMI 注册 id / JEI 显示名——树上挂化学品叶子作诚实标注，AE2 样板无法编码）
+     */
+    public record ExternalRecipe(String outputItemId, int outputCount, List<ItemStack> inputs, String category,
+                                 List<String> fluidInputs, List<String> chemicalInputs) {
     }
 
     /**
@@ -69,8 +75,10 @@ public final class RecipeTreeResolver {
         public final boolean patternCovered;
         /** 因网络已有样板而折叠（绿色，不展开子树）；covered 但被手动展开时为 false */
         public final boolean patternCollapsed;
-        /** 非空 = 配方/方式节点（「工作台」「水晶装配器」…）或伪材料叶子（「水」）：无物品图标，按文字渲染 */
+        /** 非空 = 配方/方式节点（「工作台」「水晶装配器」…）或材料叶子（流体/化学品）：无物品图标，按材料形态渲染 */
         public final String label;
+        /** 非空 = 非物品材料节点（流体/化学品，见 {@link MaterialSpec}）：按键空间渲染/编码/截断 */
+        public MaterialSpec material;
         /** 此配方可用的机器（材料完全一致的候选集合，"配方id@类型uid" 引用；玩家在节点内点选机器） */
         public final List<String> machines = new ArrayList<>();
         public final List<Node> children = new ArrayList<>();
@@ -109,6 +117,12 @@ public final class RecipeTreeResolver {
                 false, false, label, inputsSummary);
     }
 
+    /** 截断的非物品材料叶子（金色，label=键 门控展示层；material 字段由调用方补上） */
+    private static Node truncatedMaterial(String key) {
+        return new Node(ItemStack.EMPTY, null, null, 1, false, true, false, false,
+                false, false, key, "");
+    }
+
     /** 网络已有样板而折叠的绿色节点（不展开子树） */
     private static Node collapsed(ItemStack stack, ResourceLocation branchRecipe, int amount) {
         return new Node(stack, null, branchRecipe, amount, false, false, false, false,
@@ -128,19 +142,29 @@ public final class RecipeTreeResolver {
      */
     private static final class Params {
         final Set<Item> truncations;
+        /** 截断的化学品键（与物品截断同一语义：命中即金色叶子不展开；记忆里同一字符串集合） */
+        final Set<String> chemicalTruncations;
         final Set<Item> blacklist;
         final Set<String> bannedMods;
         final Map<Item, ResourceLocation> selections;
+        /** 材料的配方选择（材料 id → 选中配方；多配方材料收拢到选中分支，与物品选择同构） */
+        final Map<String, ResourceLocation> materialSelections;
         final Map<Item, List<RecipeOption>> multiRecipes;
         /** 递归路径上的物品（环检测；进入时加入、离开时移除） */
         final LinkedHashSet<Item> visiting = new LinkedHashSet<>();
+        /** 递归路径上的化学品键（化学品空间的环检测，如 自增殖化学品配方） */
+        final LinkedHashSet<String> visitingChemicals = new LinkedHashSet<>();
 
-        Params(Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
-               Map<Item, ResourceLocation> selections, Map<Item, List<RecipeOption>> multiRecipes) {
+        Params(Set<Item> truncations, Set<String> chemicalTruncations, Set<Item> blacklist,
+               Set<String> bannedMods, Map<Item, ResourceLocation> selections,
+               Map<String, ResourceLocation> materialSelections,
+               Map<Item, List<RecipeOption>> multiRecipes) {
             this.truncations = truncations;
+            this.chemicalTruncations = chemicalTruncations;
             this.blacklist = blacklist;
             this.bannedMods = bannedMods;
             this.selections = selections;
+            this.materialSelections = materialSelections;
             this.multiRecipes = multiRecipes;
         }
     }
@@ -148,6 +172,9 @@ public final class RecipeTreeResolver {
     private int nodeCount = 0;
     /** 候选配方溯源（原版索引 + EMI 外部配方 + 机器/标签代表选择） */
     private RecipeSource source;
+    /** 化学品配方（客户端收割的"产出化学品"的机器配方），化学品叶子上溯展开用 */
+    private Map<String, List<io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef>>
+            chemicalRecipes = Map.of();
     /** 网络样板状态：covered = 网络已有样板产出的物品；expanded = 用户手动展开的覆盖 */
     private PatternState patterns = PatternState.EMPTY;
 
@@ -175,31 +202,39 @@ public final class RecipeTreeResolver {
                                Map<Item, ResourceLocation> selections,
                                Map<Item, List<RecipeOption>> multiRecipes,
                                Map<Item, List<ExternalRecipe>> externalRecipes) {
-        return resolve(recipes, registryAccess, target, truncations, blacklist, bannedMods,
-                selections, multiRecipes, externalRecipes, PatternState.EMPTY);
+        return resolve(recipes, registryAccess, target, truncations, Set.of(), blacklist, bannedMods,
+                selections, Map.of(), multiRecipes, externalRecipes, Map.of(), PatternState.EMPTY);
     }
 
     /**
      * 完整入口：构建独立解析器（每次调用互不影响）并解析目标物品的合成树。
      *
-     * @param truncations     按物品的手动截断集合（命中即金色截断叶子）
-     * @param blacklist       物品黑名单（部件 + 全局配置合并后的生效集合）
-     * @param bannedMods      模组屏蔽集合（输入或产物属屏蔽模组的候选直接剔除）
-     * @param selections      物品 → 手动指定的配方（多配方物品收拢到该配方所在材料组）
-     * @param multiRecipes    传出：解析途中遇到的多配方物品及其全部候选（给客户端选择器）
-     * @param externalRecipes 客户端经 EMI 收割的外部机器配方（按产出物品分组）
-     * @param patterns        网络样板状态（covered 折叠为绿色节点 / expanded 手动展开）
+     * @param truncations          按物品的手动截断集合（命中即金色截断叶子）
+     * @param chemicalTruncations  按化学品键的手动截断集合（与物品截断同一记忆存储）
+     * @param blacklist            物品黑名单（部件 + 全局配置合并后的生效集合）
+     * @param bannedMods           模组屏蔽集合（输入或产物属屏蔽模组的候选直接剔除）
+     * @param selections           物品 → 手动指定的配方（多配方物品收拢到该配方所在材料组）
+     * @param materialSelections   材料 → 手动指定的配方（多配方材料收拢，与物品选择同构）
+     * @param multiRecipes         传出：解析途中遇到的多配方物品及其全部候选（给客户端选择器）
+     * @param externalRecipes      客户端经查看器收割的外部机器配方（按产出物品分组）
+     * @param chemicalRecipes      客户端收割的化学品配方（按化学品键分组，化学品叶子上溯展开用）
+     * @param patterns             网络样板状态（covered 折叠为绿色节点 / expanded 手动展开）
      */
     public static Node resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
-                               Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
+                               Set<Item> truncations, Set<String> chemicalTruncations,
+                               Set<Item> blacklist, Set<String> bannedMods,
                                Map<Item, ResourceLocation> selections,
+                               Map<String, ResourceLocation> materialSelections,
                                Map<Item, List<RecipeOption>> multiRecipes,
                                Map<Item, List<ExternalRecipe>> externalRecipes,
+                               Map<String, List<io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef>> chemicalRecipes,
                                PatternState patterns) {
         var resolver = new RecipeTreeResolver();
         resolver.source = new RecipeSource(recipes, registryAccess, externalRecipes);
+        resolver.chemicalRecipes = chemicalRecipes;
         resolver.patterns = patterns;
-        var params = new Params(truncations, blacklist, bannedMods, selections, multiRecipes);
+        var params = new Params(truncations, chemicalTruncations, blacklist, bannedMods,
+                selections, materialSelections, multiRecipes);
         return resolver.doResolve(params, target, null, 1, 0);
     }
 
@@ -308,7 +343,7 @@ public final class RecipeTreeResolver {
      * 一个节点代表一种材料组合；组内材料完全一致的多台机器（打粉机/磨粉机/粉碎机…）
      * 记入 {@link Node#machines}，由客户端并列渲染、玩家点选，不再拆成多条重复分支。
      * 节点图标/标签取 primary（首选机器，客户端会按 machines 逐个解析图标），
-     * 该组的全部材料挂在它下面；转化配方的流体环境（水）也作为叶子列出。
+     * 该组的全部材料挂在它下面；转化配方的流体环境作为 AE2 一等材料（流体本体叶子）列出。
      */
     private Node methodNode(Params p, List<Candidate> group, Candidate primary, int depth) {
         // 图标物品缺失（未安装对应模组）时保持 EMPTY，客户端回退为文字标签
@@ -332,11 +367,142 @@ public final class RecipeTreeResolver {
             method.machines.add(c.recipeId() + "@" + c.typeUid() + "@" + (c.methodIcon() == null ? "" : c.methodIcon()));
         }
         appendInputs(p, method, primary, depth);
-        if (primary.fluid()) {
-            method.children.add(labelled(new ItemStack(Items.WATER_BUCKET), null,
-                    primary.recipeId(), "水", ""));
+        // 非物品材料（流体/化学品，含转化配方的流体环境）：统一走 MaterialSpec 叶子，
+        // 渲染/编码/截断按键空间分派（见 MaterialSpec）；化学品有生产配方时上溯展开
+        var materialLeaves = new LinkedHashMap<String, MaterialSpec>();
+        if (primary.fluid() != null) {
+            // 转化配方的流体环境 = AE2 一等材料：AEKey 空间里物品与流体平级，处理样板
+            // 可直接编码（如 水×1000mB）。不做桶形态、不展开获取链——与水桶无关
+            String fluidId = net.minecraft.core.registries.BuiltInRegistries.FLUID
+                    .getKey(primary.fluid()).toString();
+            materialLeaves.put(MaterialSpec.FLUID + ":" + fluidId,
+                    new MaterialSpec(MaterialSpec.FLUID, fluidId, 0));
+        }
+        for (MaterialSpec spec : primary.materials()) {
+            materialLeaves.putIfAbsent(spec.kind() + ":" + spec.id(), spec);
+        }
+        for (MaterialSpec spec : materialLeaves.values()) {
+            method.children.add(this.materialNode(p, spec, depth + 1));
         }
         return method;
+    }
+
+    /**
+     * 非物品材料节点（流体/化学品，{@link MaterialSpec}）：无已知生产配方时为终端叶子
+     * （等收割补链）；化学品有配方（收割回的溶解室/洗矿机等）时上溯展开——材料节点 →
+     * 机器行 → 材料（物品材料走 {@link #doResolve} 正常递归：截断/样板折叠/环等语义全部
+     * 保留；流体/化学品材料按各自叶子规则）。材料环与深度/节点预算守卫同物品空间。
+     * 单一配方时节点携带配方 id（双击可进处理样板编辑，见 PartPatternEditor）。
+     */
+    private Node materialNode(Params p, MaterialSpec spec, int depth) {
+        // 手动截断（与物品截断同一语义：金色叶子不展开）
+        if (p.chemicalTruncations.contains(spec.truncationKey())) {
+            Node truncated = truncatedMaterial(spec.id());
+            truncated.material = spec;
+            return truncated;
+        }
+        // 环/深度/节点预算守卫（同物品空间）
+        if (p.visitingChemicals.contains(spec.truncationKey())
+                || depth >= MAX_DEPTH || this.nodeCount >= NODE_BUDGET) {
+            Node node = labelled(ItemStack.EMPTY, null, null, spec.id(), "");
+            node.material = spec;
+            return node;
+        }
+        // 链上溯只在化学品键空间（溶解室/洗矿机配方）；流体暂无生产配方源
+        var recipes = MaterialSpec.CHEMICAL.equals(spec.kind())
+                ? this.chemicalRecipes.get(spec.id()) : null;
+        if (recipes == null || recipes.isEmpty()) {
+            Node node = labelled(ItemStack.EMPTY, null, null, spec.id(), "");
+            node.material = spec;
+            return node;   // 终端叶子：配方还没收割到（TreeHarvest 下一轮会补）
+        }
+        p.visitingChemicals.add(spec.truncationKey());
+        try {
+            // 配方选择（与物品选择同构）：选中某配方时只保留该分支，且节点携带该配方 id
+            //（双击节点 = 编辑选中配方，同物品产物节点语义）；单一配方同理
+            var selected = p.materialSelections.get(spec.id());
+            ResourceLocation nodeRecipeId = selected != null ? selected
+                    : recipes.size() == 1 ? chemicalRecipeId(recipes.get(0)) : null;
+            Node node = labelled(ItemStack.EMPTY, nodeRecipeId, null, spec.id(), "");
+            node.material = spec;
+            for (var recipe : recipes) {
+                if (selected != null && !chemicalRecipeId(recipe).equals(selected)) {
+                    continue;
+                }
+                var recipeId = chemicalRecipeId(recipe);
+                Node method = labelled(ItemStack.EMPTY, recipeId, recipeId, "机器",
+                        chemicalSummary(recipe));
+                method.machines.add(recipeId + "@" + recipe.category() + "@minecraft:dispenser");
+                // 物品材料：与物品配方同语义的递归（环/截断/样板折叠都在 doResolve 内）
+                var counts = new LinkedHashMap<Item, Integer>();
+                for (ItemStack input : recipe.inputs()) {
+                    if (!input.isEmpty()) {
+                        counts.merge(input.getItem(), 1, Integer::sum);
+                    }
+                }
+                for (var entry : counts.entrySet()) {
+                    method.children.add(this.doResolve(p, entry.getKey(), recipeId,
+                            entry.getValue(), depth + 1));
+                }
+                // 流体/化学品材料叶子（同规则，去重）
+                var childMaterials = new LinkedHashMap<String, MaterialSpec>();
+                for (String fluidSpec : recipe.fluidInputs()) {
+                    String[] seg = fluidSpec.split(" ");
+                    childMaterials.putIfAbsent(MaterialSpec.FLUID + ":" + seg[0],
+                            new MaterialSpec(MaterialSpec.FLUID, seg[0], 0));
+                }
+                for (String childSpec : recipe.chemicalInputs()) {
+                    int bar = childSpec.indexOf('|');
+                    String key = bar >= 0 ? childSpec.substring(bar + 1) : childSpec;
+                    long amount = 0;
+                    if (bar > 0) {
+                        try {
+                            amount = Long.parseLong(childSpec.substring(0, bar));
+                        } catch (NumberFormatException ignored) {
+                            // 数量段异常：按未知处理
+                        }
+                    }
+                    childMaterials.putIfAbsent(MaterialSpec.CHEMICAL + ":" + key,
+                            new MaterialSpec(MaterialSpec.CHEMICAL, key, amount));
+                }
+                for (MaterialSpec child : childMaterials.values()) {
+                    method.children.add(this.materialNode(p, child, depth + 1));
+                }
+                node.children.add(method);
+            }
+            return node;
+        } finally {
+            p.visitingChemicals.remove(spec.truncationKey());
+        }
+    }
+
+    /** 化学品配方的确定性合成 id（客户端按类型 uid 查机器名/图标，双击按它反查定义） */
+    private static ResourceLocation chemicalRecipeId(
+            io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef recipe) {
+        return ResourceLocation.fromNamespaceAndPath("ae2intelligence",
+                "chem/" + Integer.toHexString(recipe.hashCode()));
+    }
+
+    /** 化学品配方的材料摘要（机器行 tooltip 提示）：物品名×数量 + 流体/化学品计数 */
+    private static String chemicalSummary(
+            io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.ChemicalRecipeDef recipe) {
+        var sb = new StringBuilder();
+        var counts = new LinkedHashMap<String, Integer>();
+        for (ItemStack input : recipe.inputs()) {
+            if (!input.isEmpty()) {
+                counts.merge(input.getHoverName().getString(), 1, Integer::sum);
+            }
+        }
+        for (var entry : counts.entrySet()) {
+            sb.append(entry.getKey()).append('×').append(entry.getValue()).append('+');
+        }
+        if (!recipe.fluidInputs().isEmpty()) {
+            sb.append("流体×").append(recipe.fluidInputs().size()).append('+');
+        }
+        if (!recipe.chemicalInputs().isEmpty()) {
+            sb.append("化学品×").append(recipe.chemicalInputs().size()).append('+');
+        }
+        return sb.isEmpty() ? "" : sb.substring(0, sb.length() - 1);
     }
 
     /**

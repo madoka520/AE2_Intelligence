@@ -56,6 +56,15 @@ public class AE2Intelligence {
 
     /** 模组入口：注册公共配置、物品与创造物品栏（NeoForge 构造注入 mod 事件总线） */
     public AE2Intelligence(IEventBus modEventBus, net.neoforged.fml.ModContainer modContainer) {
+        // 前置二选一强制检查：NeoForge 依赖声明不支持"或"关系（emi/jei 只能声明 optional），
+        // 都没装时在此拒绝加载——异常消息会显示在 NeoForge 加载错误屏上。
+        // 服务端不受限（side=CLIENT 的依赖，且收割/查询都是客户端能力）
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()
+                && !net.neoforged.fml.ModList.get().isLoaded("emi")
+                && !net.neoforged.fml.ModList.get().isLoaded("jei")) {
+            throw new IllegalStateException(
+                    "AE2 Intelligence 需要 EMI 或 JEI 其中之一作为客户端前置（都装时优先使用 EMI），请至少安装其中一个");
+        }
         modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, SmartTreeConfig.SPEC);
         ITEMS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);

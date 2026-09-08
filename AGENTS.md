@@ -5,19 +5,27 @@
 ## 项目与环境
 
 - AE2 附属：**智能样板编码终端**（可放线缆部件），右键开纯客户端合成树界面，展示目标物品全部配方分支。
-- NeoForge **1.21.1** / Java 21 / AE2 19.2.17 / owo-lib UI / **EMI 必装**（mods.toml required CLIENT）。
-- dev 运行时（localRuntime，不进产物）：Mekanism、ExtendedAE+Glodium、EMI。JEI 方案完整留档分支 `backup/pre-emi-jei`。
+- NeoForge **1.21.1** / Java 21 / AE2 19.2.17 / owo-lib UI / **配方查看器二选一：EMI（优先）或 JEI**（mods.toml 双 optional + 模组构造期强制检查报错——NeoForge 依赖声明无"或"语法，见 `AE2Intelligence` 构造器；都装走 EMI）。
+- dev 运行时（localRuntime，不进产物）：Mekanism、**Applied Mekanistics**、ExtendedAE+Glodium + 查看器（默认 EMI；`-PdevBrowser=jei` 换 JEI-only、`-PdevBrowser=none` 验证前置报错屏）。JEI 走 CurseMaven 文件 id（Modrinth maven 会解析到 Fabric 版）。Mekanism/AM 另有 compileOnly（联动 API 用）。
 - 命令：`./gradlew compileJava`（验证编译）；`runClient` 测游戏。**gradle 不转发 stdin**——无头验证用临时 ServerStartedEvent dump，用完删。
 
 ## 架构数据流（一屏）
 
 ```
-服务端: RecipeSource(候选溯源:原版索引缓存+EMI外部配方) → RecipeTreeResolver(递归展开)
-        → TreeData(14列分号行格式 + #bl/#sel头行) --S2C 分块30K--> 客户端
-客户端: SmartTreeScreenHooks(组装) → SmartTreeScreen(壳) → TreeEntries(行→条目+EMI增强)
+服务端: RecipeSource(候选溯源:原版索引缓存+查看器外部配方) → RecipeTreeResolver(递归展开)
+        → TreeData(16列分号行格式 + #bl/#sel头行) --S2C 分块30K--> 客户端
+客户端: SmartTreeScreenHooks(组装) → SmartTreeScreen(壳) → TreeEntries(行→条目+查看器增强)
         → TreeLayout(两遍保留带) → TreeGraphComponent(绘制/命中/折叠/动画)
 交互:   NodeClicks(点击语义) --C2S(部件pos定位)--> SmartTreeHandlers → 重解析重发
-收割:   树到达 → EmiRecipeHarvester(未解析物品→EMI byOutput索引) → ExternalRecipes → 服务端合并
+收割:   树到达 → TreeHarvest(未解析判定,查看器无关) → RecipeBrowsers(EMI byOutput索引
+        / JEI 全类目扫描+全量缓存) → ExternalRecipes(含 fluidInputs/chemicalInputs) → 服务端合并
+查看器: client/gui/browser/ = RecipeBrowser接口 + RecipeBrowsers分派(EMI>JEI>Noop,
+        holder内部类隔离类加载) + EmiBrowser/JeiBrowser/TreeHarvest；流体/化学品图标
+        渲染也走接口(renderFluid/renderChemical,查看器自家观感,手绘兜底)；
+        屏幕集成不走接口——SmartTreeEmiPlugin/SmartTreeJeiPlugin 各自注册，回调汇到
+        SmartTreeScreen 共用三方法(getGuiBounds/getTargetSlotBounds/setTargetFromBrowser)
+联动:   compat/AmCompatibility = Applied Mekanistics optional 桥(holder 隔离,
+        化学品id+数量 → MekanismKey 的 GenericStack 直接进样板输入格)
 ```
 
 ## 关键设计决定（血泪换来的不变量，勿轻易推翻）
@@ -28,19 +36,31 @@
 4. **全局记忆(SmartTreeMemory) = 唯一权威**；部件 NBT 字段只是处理器同步写入的镜像。**禁止恢复"播种"机制**（会把部件旧数据复活进记忆）。截断取消必须按记忆 toggle 结果整体设置两侧（防"取消要按两次"）。
 5. **视口**：换目标（根物品变化）→ 重置+整树适配；同树更新 → 携带旧视口；拖拽**完全自由不钳制**（用户要求）。
 6. 服务器配方索引全局缓存（按 RecipeManager/RegistryAccess 引用失效，数据包重载自动重建）。
+7. **查看器二选一分派（client/gui/browser）**：EMI > JEI > Noop；`RecipeBrowsers` 的 holder 内部类隔离类加载（缺谁不加载谁的类，防 NoClassDefFoundError）。收割编排 `TreeHarvest` 与查看器无关、两实现**共享一份判定**（备份分支旧版有"物品行无摘要误判"缺陷，勿复活）。JEI 侧无 byOutput 索引 → 首次收割全类目扫描建"产出→配方"全量缓存，由 `RecipesUpdatedEvent` 失效（进世界//reload 重建；JEI reload 不换 runtime 实例，按实例失效不够）。外部配方 id 前缀 `jei/` 是历史命名，EMI 实现也在用，**勿改协议**。
+8. **转化配方的流体环境 = AE2 一等流体材料（禁止水桶化）**：AEKey 空间里物品与流体平级，处理样板原生支持流体输入（GenericStack(AEFluidKey.of(fluid), 1000mB)，AE2 样板终端能直接显示/编码）。树协议第 15 列 `fluid` 标记该叶子（stack=空、label=流体id 仅作展示层门控），客户端按真实流体贴图+tint 渲染、tooltip 显示流体名；双击配方节点编码样板时 `PartPatternEditor` 追加流体输入槽。**水就是水流体，与水桶无关——任何"转桶形态/展开桶获取链"的方案都被用户明确否决过，勿再做**。收割的机器配方同样收流体输入（ExternalDef.fluidInputs "流体id 毫桶数"）→ 流体叶子 + 样板输入（如 Mek PRC 的 10mB 水）。
+9. **机器配方的材料三分 + MaterialSpec 统一**：非物品材料一律用材料键 `MaterialSpec("键空间:id 数量")` 贯穿全链路（树协议第15列 material/渲染/tooltip/截断/样板编码/收割），键空间目前 fluid/chem。**新增材料类型只改两处**：`MaterialSpec.toGenericStack()`（怎么进样板）+ `TreeGraphComponent.drawMaterial()` 的 switch（怎么画）——交互/协议/记忆零改动（这是"抽象类/接口"问题的最终答案：分派点即多态）。流体 → AEFluidKey；化学品需装 **Applied Mekanistics**（modid **`appmek`**，不是包名 mekae2）——它是 AE2 第三键空间（`MekanismKey extends AEKey`），`compat/AmCompatibility`（holder 隔离降级）构造 GenericStack。ATM10 气体进样板靠 AM，与查看器无关。
+10. **SmartTreeScreen 必须是容器屏**（`BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu>` + 空菜单）：EMI 1.1.24 NeoForge 的侧边栏初始化/渲染/输入全部硬编码只认 `AbstractContainerScreen`（ScreenMixin/ContainerScreenEvent/MouseMixin 都有 instanceof 检查，bounds provider 注册了也白搭——非容器屏 addWidgets 根本不会被调）。副作用注意：基类内部类 `SlotComponent` 会遮蔽同包的 ours，屏幕类内引用必须全限定。
+11. **化学品链上溯 + 材料选择同构**（用户验收"Mek 配方完美兼容"）：材料叶子不是终端——`TreeHarvest` 发现未展开的化学品叶子 → `RecipeBrowser.harvestChemicals`（EMI 经索引反查 EmiStack + getRecipesByOutput；**JEI 暂为空实现**）→ C2S `ChemicalRecipes` → `part.chemicalRecipes` 暂存 → 解析器 `materialNode` 展开为 材料节点+机器行+材料（物品走 doResolve 正常递归、材料递归带 visitingChemicals 环守卫）。铀链实例：铀晶体→结晶器→纯净浆液→洗矿机(水+脏浆液)→溶解室→铀矿石。材料节点/机器行与物品**同构**：右键截断（同一记忆集合）、左键选择收拢（`materialSelections`，#sel 同格式下发）、selectionLocked 点击解锁、单配方/已选节点带 recipeId 可双击编辑（输出=化学品 GenericStack，需 AM；配方行 id 前缀 `ae2intelligence:chem/<hash>`）。
 
 ## 已知坑（查过/踩过）
 
-- **Mekanism 配方 getIngredients() 提不出材料**（空材料方法行）→ 依赖收割判定覆盖"hub+空材料方法行"形态，EMI 收割回带材料的同款配方替换（hasReal 淘汰空候选）。改收割判定时**必须**保留此形态覆盖。
-- EMI 中文类别名反直觉：smelting=**烧炼**、blasting=**冶炼**。世界交互类别图标=草方块（`category.icon instanceof EmiStack` 兜底）。
+- **Mekanism 配方 getIngredients() 提不出材料**（空材料方法行）→ 收割判定覆盖三种形态：1) 无配方材料叶子；2) 方法行材料摘要为空；3) **仅以合成配方解析的物品**（机器配方被 hasReal 丢弃又被合成配方遮蔽——生物燃料/粉碎机案例；选择锁定的也收割，配方先进暂存）。改收割判定时必须保留三种形态。**hasReal 必须三类材料一起判**（物品/流体/化学品任一非空即"真"）：化学结晶器只有浆液输入零物品，只看物品会让原版空候选挤掉带浆液的外部候选。
+- **收割合并去重必须用稳定键**（`SmartTreeHandlers.externalKey`：物品id×数量排序+产出+类别+流体/化学品清单）：`ExternalRecipe` 是含 ItemStack 列表的 record，ItemStack 的 equals 不可靠——record 相等去重会把同样的收割每轮当新条目反复合并，树陷入"收割→重发→收割"级联空转（新增N条每轮）。同理任何含 ItemStack 的 record 都别用 equals 去重。
+- **选择锁定语义**：左键锁定节点 = 恢复全分支（物品/材料同构，材料键=材料 id）。用户曾被自己早前点击留下的"锁在合成配方"状态卡住（树只显示合成分支、以为粉碎机配方丢了）——排查"配方不显示"先想到 stale selection。
+- **双击编辑链路最终形态**：任何物品节点（hub/样板覆盖/根节点都行——未带配方 id 时服务端按"选择记忆 > 首条收割配方 > 原版非合成兜底"解析）；带配方的材料节点（化学品单配方/已选分支）；化学品配方机器行（recipeId 前缀 `ae2intelligence:chem/` 路由）。**合成配方一律拒绝**（样板由批量生成负责）——生物燃料双击没反应 = 它的唯一已选配方是合成台配方，不是 bug。
+- **"是物品还是树还是样板"先问清**：用户说"两个一样的物品分开了"实际指处理样板输入格未合并（同类物品合并数量叠加，`PartPatternEditor.fillFromExternalDef`）；"为什么不能截断"指树节点。排查前先确认用户看的是哪个界面。
+- EMI 中文类别名反直觉：smelting=**烧炼**、blasting=**冶炼**。世界交互类别图标=草方块（`category.icon instanceof EmiStack` 兜底，仅 EMI；JEI 分类图标是 IDrawable 提不出 ItemStack，icon=null 走静态兜底）。
+- **纯 JEI 生态限制与桥接补丁**：AE2 本体只带 EMI 插件 → 纯 JEI 环境其配方分类不可见。第三方桥 **AE2 JEI Integration**（modid `ae2jeiintegration`，JEI 作者 mezz 参与维护）补 AE2 本体；**FTB JEI Extras**（modid `ftbjeiextras`，ExtendedAE 作者指路的官方方案）补 ExtendedAE/AdvancedAE——两者分类 uid 都与 RECIPE_TYPE 同构，我们的树查询/收割直接点亮；两个都在 dev 联调的 jei 模式运行时里。都没装时由本模组 `Ae2JeiBridgePlugin`（client/gui）补压印/充电/水晶转化三类。关键点：(1) 分类 uid **必须**用 RECIPE_TYPE id 且走 `RecipeType.createFromVanilla`（equals 比 uid+recipeClass——与附属同构才能把催化剂跨插件挂到它的分类上）；(2) JEI 19 **不会**自动收集 Recipe 子类分类的配方，必须 `registerRecipes` 从客户端 RecipeManager 手动喂（主菜单 Connection 为空跳过，进世界 JEI reload 再回调）；(3) JEI reload 不换 runtime 实例 → JeiBrowser 收割缓存由 `RecipesUpdatedEvent`→`invalidateCaches()` 失效；(4) 无论谁提供分类，桥都把 **ExtendedAE 扩展压印器/充能器**（`extendedae:ex_inscriber/ex_charger`，注册表探测）挂为压印/充电类别工作台位——ExtendedAE 只有 EMI 插件，JEI 侧没人登记（EMI 模式下它登记为 AE2 工作台位）。图标丢失另有**通用兜底**：`Candidate.methodInfo` 的"类型 id 同名物品" + JeiBrowser 的 `CATEGORY_ICON_FALLBACK`（ae2:transform→充能水晶，对齐 EMI 类别图标行为）——改这几处时勿删兜底。
 - `ae2:inscriber` 配方 **middle 键必填**（top/bottom 可选）；mode "press" 消耗全部材料。
 - 树字符串 >32767 会踢连接 → `sendTreeData` 按 30000 分块，`SmartTreeScreenHooks` 组装。
 - 外部配方合成 id = `ae2intelligence:jei/<hash>`（`RecipeSource.EXTERNAL_NAMESPACE`）；与原版候选同材料的重复外部条目在 `candidates()` 去重（防机器行双份）。
-- Git Bash heredoc 里 `\\n` 会被吞成真换行 → 多行替换**用脚本文件**（Write 一个 .py 再执行），别 heredoc。
-- 调试方法论：加定点 LOGGER → 用户复现一次 → 读 `run/logs/latest.log`。存档状态直接 python 解析 `run/saves/*/data/ae2intelligence_smart_tree_memory.dat`（gzip NBT）。
+- Git Bash heredoc 里 `\\n` 会被吞成真换行 → 多行替换**用脚本文件**（Write 一个 .py 再执行），别 heredoc（本会话又踩：python replace MISS 无告警，看起来像"改了"其实没改）。
+- **Mekanism 10.5+ 化学品 API 已去泛型**（`ChemicalStack`/`Chemical` 不带类型参数，写 `<>` 编译报"不带有参数"）；统一注册表 `MekanismAPI.CHEMICAL_REGISTRY`（DefaultedRegistry，查空回空化学品，用 `stack.isEmpty()` 判）。
+- 流体/化学品图标的 vanilla `GuiGraphics.blit(sprite, tint)` 在 owo 管线内**不显示**（fill 正常）——所以流体/化学品渲染一律先走查看器渲染器（EmiStack.render / JEI 材料渲染器，pose push+scale 16px 基准），手绘只做兜底且必须先铺 tint 色块保底可见。
+- 调试方法论：加定点 LOGGER → 用户复现一次 → 读 `run/logs/latest.log`。存档状态直接 python 解析 `run/saves/*/data/ae2intelligence_smart_tree_memory.dat`（gzip NBT）。**用户规则：未经允许禁止截屏，画面情况只询问用户；不许用 sleep+轮询日志的方式干等（用户等不起）——要用户操作/要读日志就直接说，用户回话后立刻查**。
 
 ## 状态与下一步
 
-- **已完成**：树解析/序列化/网络分块、EMI 迁移全套（收割/查询/屏幕集成/流体）、机器分组+工作台位+选择记忆、收起按钮视图折叠、机器行折叠推让动画、收割判定修复、神经处理器（贴图+压印配方：上逻辑/中红石/下计算）+终端升级配方、索引缓存。
-- **待做**：阶段 C **批量编码样板**（核心下一块：从树生成样板；EMI BOM 的 `divisor` 批次数学 `ceil(amount/divisor)` 逐层传播可参考，催化剂不放大；可用 ME 存储清单做"网络已有量/缺口"进度）；配方书解锁 advancement（可选）。
-- 常见验收：`/reload` 后树反映新配方；跨终端选择/截断共享；EMI 未就绪时收割/查询/水渲染走兜底。
+- **已完成**：树解析/序列化/网络分块、机器分组+工作台位+选择记忆、收起按钮视图折叠、机器行折叠推让动画、收割判定修复、神经处理器（贴图+压印配方：上逻辑/中红石/下计算）+终端升级配方、索引缓存、**EMI/JEI 双查看器**（browser 抽象层 + JEI 复活 + 收割缓存 + 前置二选一强制检查）、**EMI 侧边栏**（容器屏迁移）、**流体材料全链路**、**化学品叶子 + Applied Mekanistics 联动 + 化学品链上溯**（铀晶体全链验收"Mek 配方完美兼容"）、**MaterialSpec 材料键抽象**（协议 15 列；新增材料类型两处分派点）、**材料选择/截断/双击与物品同构**（氢气多配方选择+化学品配方行双击编辑）、**crafting-only 物品收割**（生物燃料/粉碎机案例验收）+ **收割稳定键去重**（修级联空转）+ **样板填充同类合并数量叠加**。
+- **待做**：JEI 模式的 `harvestChemicals`（化学品链上溯暂为空实现）；`-PdevBrowser=none` 报错屏验证；阶段 C **批量编码样板**（核心下一块：从树生成样板——材料配方行也该能编码，AM 在场时化学品输出直接进样板；EMI BOM 的 `divisor` 批次数学可参考）；配方书解锁 advancement（可选）。
+- 常见验收：`/reload` 后树反映新配方（收割缓存随 RecipesUpdatedEvent 重建）；跨终端选择/截断共享；查看器未就绪时收割/查询走静态兜底；转化配方流体本体叶子 + 双击样板含流体输入；Mek 配方（基片/铀晶体/生物燃料）树含流体+化学品+机器全分支（crafting-only 物品的机器行在解锁选择后可见），装 AM 后双击样板含气体/浆液；**收割日志无"新增N条"反复重复合并**（稳定键去重后应每内容只新增一次）。

@@ -58,6 +58,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      * 会话级暂存不落盘：客户端每次打开/换目标时重新收割，JEI 缺席则自动退回原版数据。
      */
     final Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes = new LinkedHashMap<>();
+    /**
+     * 化学品配方（客户端收割的"产出化学品"的机器配方，如 溶解室/洗矿机），按化学品键分组。
+     * 会话级暂存不落盘：树上化学品叶子据此上溯展开成完整材料链（矿石→脏浆液→纯净浆液…）。
+     */
+    final Map<String, List<SmartTreeNetwork.ChemicalRecipeDef>> chemicalRecipes = new LinkedHashMap<>();
     /** AE2 部件框架要求的构造（PartItem 经反射/工厂创建部件实例时调用） */
     public PartSmartPatternEncodingTerminal(appeng.api.parts.IPartItem<?> partItem) {
         super(partItem);
@@ -160,11 +165,13 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         var resolved = this.resolveTree(level, new LinkedHashMap<>());
         // 机器选择（同配方下"用哪台机器"）直接读全局记忆，编码进 #sel 第 4 列
         var machines = SmartTreeMemory.get(level.getServer()).machinesView();
-        return TreeData.encode(resolved.root(), this.blacklist, resolved.selections(), machines);
+        return TreeData.encode(resolved.root(), this.blacklist, resolved.selections(),
+                resolved.materialSelections(), machines);
     }
 
-    /** 一次解析的结果：树 + 参与解析的生效配方选择（序列化 #sel 头行要用） */
-    private record ResolvedTree(RecipeTreeResolver.Node root, Map<Item, ResourceLocation> selections) {
+    /** 一次解析的结果：树 + 参与解析的生效配方选择（物品与材料两套，#sel 头行用） */
+    private record ResolvedTree(RecipeTreeResolver.Node root, Map<Item, ResourceLocation> selections,
+                                Map<String, ResourceLocation> materialSelections) {
     }
 
     /**
@@ -173,8 +180,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      */
     private ResolvedTree resolveTree(Level level, Map<Item, List<RecipeTreeResolver.RecipeOption>> multiRecipes) {
         var effectiveSelections = new LinkedHashMap<Item, ResourceLocation>();
+        var effectiveMaterialSelections = new LinkedHashMap<String, ResourceLocation>();
         var effectiveTruncations = new HashSet<Item>();
-        this.applyMemory(level, effectiveSelections, effectiveTruncations);
+        var effectiveChemicalTruncations = new HashSet<String>();
+        this.applyMemory(level, effectiveSelections, effectiveMaterialSelections,
+                effectiveTruncations, effectiveChemicalTruncations);
 
         // 生效集合 = 部件自身状态 ∪ 全局配置（模组屏蔽 / 物品黑名单）
         var effectiveMods = new HashSet<>(SmartTreeConfig.bannedModSet());
@@ -189,30 +199,44 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
         RecipeTreeResolver.Node root = RecipeTreeResolver.resolve(
                 level.getServer().getRecipeManager(), level.registryAccess(), this.target,
-                effectiveTruncations, effectiveItems, effectiveMods, effectiveSelections, multiRecipes,
-                this.externalRecipes, this.buildPatternState(level));
-        return new ResolvedTree(root, effectiveSelections);
+                effectiveTruncations, effectiveChemicalTruncations, effectiveItems, effectiveMods,
+                effectiveSelections, effectiveMaterialSelections, multiRecipes,
+                this.externalRecipes, this.chemicalRecipes, this.buildPatternState(level));
+        return new ResolvedTree(root, effectiveSelections, effectiveMaterialSelections);
     }
 
     /**
-     * 读取全局缓存记忆（配方选择/截断）到两个传出集合——记忆是唯一权威，
+     * 读取全局缓存记忆（配方选择/截断）到传出集合——记忆是唯一权威，
      * 部件字段只是处理器同步写入的镜像，不再参与解析（此前的"播种"会把部件
      * 旧数据反复写回记忆，清掉的状态会被复活）。
+     * 选择与截断都是字符串键集合：解析成注册物品的走物品通道，其余（材料 id——
+     * 流体/化学品）走材料通道（材料选择/截断与物品同构，见 Params）。
      */
     private void applyMemory(Level level, LinkedHashMap<Item, ResourceLocation> outSelections,
-                             HashSet<Item> outTruncations) {
+                             LinkedHashMap<String, ResourceLocation> outMaterialSelections,
+                             HashSet<Item> outTruncations, HashSet<String> outChemicalTruncations) {
         var memory = SmartTreeMemory.get(level.getServer());
         for (var entry : memory.selectionsView().entrySet()) {
             var itemId = ResourceLocation.tryParse(entry.getKey());
             var recipeId = ResourceLocation.tryParse(entry.getValue());
-            if (itemId != null && recipeId != null) {
-                outSelections.put(BuiltInRegistries.ITEM.get(itemId), recipeId);
+            if (itemId == null || recipeId == null) {
+                continue;
+            }
+            Item item = BuiltInRegistries.ITEM.get(itemId);
+            if (item == net.minecraft.world.item.Items.AIR) {
+                outMaterialSelections.put(entry.getKey(), recipeId);   // 材料选择（化学品 id 等）
+            } else {
+                outSelections.put(item, recipeId);
             }
         }
         for (String id : memory.truncationsView()) {
             var rl = ResourceLocation.tryParse(id);
-            if (rl != null) {
-                outTruncations.add(BuiltInRegistries.ITEM.get(rl));
+            var item = rl == null ? net.minecraft.world.item.Items.AIR
+                    : BuiltInRegistries.ITEM.get(rl);
+            if (item == net.minecraft.world.item.Items.AIR) {
+                outChemicalTruncations.add(id);   // 材料键（或未注册 id，按材料处理无害）
+            } else {
+                outTruncations.add(item);
             }
         }
     }
@@ -276,9 +300,9 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     /**
      * 双击节点 → 打开处理样板编辑（SmartTreeHandlers 的入口）：
-     * 预填/兜底逻辑见 {@link PartPatternEditor}。
+     * 预填/兜底逻辑见 {@link PartPatternEditor}；materialSpec 非空 = 材料节点路径（化学品配方）。
      */
-    public void openPatternEditor(ServerPlayer player, String itemId, String recipeId) {
-        PartPatternEditor.open(this, player, itemId, recipeId);
+    public void openPatternEditor(ServerPlayer player, String itemId, String recipeId, String materialSpec) {
+        PartPatternEditor.open(this, player, itemId, recipeId, materialSpec);
     }
 }

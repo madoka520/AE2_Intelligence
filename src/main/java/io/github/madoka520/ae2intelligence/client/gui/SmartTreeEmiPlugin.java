@@ -1,35 +1,23 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
-import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.EmiEntrypoint;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
-import dev.emi.emi.api.recipe.EmiRecipeManager;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.widget.Bounds;
+import io.github.madoka520.ae2intelligence.client.gui.browser.EmiBrowser;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * EMI 集成：让 EMI 物品面板避让本界面、支持从 EMI 拖拽物品设为合成树目标。
+ * EMI 集成入口（查看器二选一的 EMI 侧，见 client/gui/browser）：
+ * 让 EMI 物品面板避让本界面、支持从 EMI 拖拽物品设为合成树目标。
  * <p>
- * EMI 是 AE2 官方支持的配方查看器（AE2 只内置 EMI/REI 集成），收割/机器名查询
- * 也全部走 EMI 的烘焙索引（见 {@link EmiRecipeHarvester}/{@link EmiMethodLookup}），
- * 就绪检查的统一入口在本类 {@link #available}。
- * JEI 版本的完整实现见分支 backup/pre-emi-jei。
+ * 收割/分类查询/流体渲染在 {@link EmiBrowser}（就绪检查也在那）。
+ * EMI 通过 {@code @EmiEntrypoint} 注解扫描发现本类——未安装 EMI 时本类不会被加载。
  */
 @EmiEntrypoint
 public class SmartTreeEmiPlugin implements EmiPlugin {
-
-    /** EMI 是否就绪（配方索引已烘焙）——收割/机器名查询/流体渲染的统一入口检查 */
-    public static boolean available() {
-        try {
-            EmiRecipeManager manager = EmiApi.getRecipeManager();
-            return manager != null && !manager.getCategories().isEmpty();
-        } catch (Throwable t) {
-            return false;   // EMI 未初始化完成（客户端加载极早期）
-        }
-    }
 
     /** 注册界面集成：面板边界（EMI 面板避让）+ 目标格拖放 */
     @Override
@@ -58,7 +46,7 @@ public class SmartTreeEmiPlugin implements EmiPlugin {
         }
         if (x >= slot.getX() && x < slot.getX() + slot.getWidth()
                 && y >= slot.getY() && y < slot.getY() + slot.getHeight()) {
-            screen.setTargetFromEmi(stack);
+            screen.setTargetFromBrowser(stack);
             return true;
         }
         return false;

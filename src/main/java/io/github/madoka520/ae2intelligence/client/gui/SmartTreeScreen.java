@@ -1,8 +1,9 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.client.gui.browser.TreeHarvest;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
-import io.wispforest.owo.ui.base.BaseOwoScreen;
+import io.wispforest.owo.ui.base.BaseOwoHandledScreen;
 import io.wispforest.owo.ui.component.Components;
 import io.wispforest.owo.ui.component.TextBoxComponent;
 import io.wispforest.owo.ui.container.Containers;
@@ -35,7 +36,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 智能合成树界面（纯客户端屏幕，无容器菜单）。
+ * 智能合成树界面（纯客户端视图，挂空容器菜单 {@link SmartTreeDummyMenu}——
+ * EMI 在 NeoForge 上的侧边栏只认容器屏，见该类说明）。
  * <p>
  * 本类是界面的"壳"：数据回调（S2C 载荷到达）、owo 生命周期（build/resize/render）、
  * 各区块重建。具体职责已拆给同包协作类——
@@ -43,7 +45,7 @@ import java.util.Map;
  * {@link BlacklistPanel}，网格铺格见 {@link InventorySections}，树画布见
  * {@link TreeGraphComponent}（其数据流：行 → TreeEntries → TreeLayout → 绘制）。
  */
-public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
+public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu> {
 
     /** 9 列格子的宽度（18px × 9，网格与搜索行的统一宽度基准） */
     static final int GRID_W = 162;
@@ -70,9 +72,9 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     @Nullable
     FlowLayout playerInvFlow;
     @Nullable
-    SlotComponent targetItem;
+    io.github.madoka520.ae2intelligence.client.gui.SlotComponent targetItem;
     /** 空白样板格（阶段 C 批量编码的样板来源，不限数量） */
-    SlotComponent blankPatternSlot;
+    io.github.madoka520.ae2intelligence.client.gui.SlotComponent blankPatternSlot;
     /** 依次截断按钮的标签与热区（左键截断/右键展开，服务端为权威） */
     @Nullable
     io.wispforest.owo.ui.component.LabelComponent collapseLabel;
@@ -107,7 +109,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
 
     /** @param payload 服务端的打开指令（携带部件位置，后续 C2S 都定位回这个部件） */
     public SmartTreeScreen(SmartTreeNetwork.OpenScreen payload) {
-        super(Component.translatable("gui.ae2intelligence.smart_tree"));
+        super(new SmartTreeDummyMenu(), Minecraft.getInstance().player.getInventory(),
+                Component.translatable("gui.ae2intelligence.smart_tree"));
         this.pos = payload.pos();
         this.side = payload.side();
     }
@@ -181,9 +184,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.rebuildTree();
         // 黑名单变化时同步刷新弹窗条目
         this.blacklistPanel.rebuildRows();
-        // EMI 外部配方收割：树上出现"无配方/无材料"节点时，从 EMI（任意模组的机器配方）
-        // 收割补充发给服务端重解析，最多 3 轮直到收敛（树展开可能暴露新的未解析物品）
-        EmiRecipeHarvester.harvestAndSend(this.pos, this.side, this.rows);
+        // 查看器外部配方收割：树上出现"无配方/无材料"节点时，从当前查看器
+        // （EMI/JEI，任意模组的机器配方）收割补充发给服务端重解析，最多 3 轮直到收敛
+        // （树展开可能暴露新的未解析物品）
+        TreeHarvest.harvestAndSend(this.pos, this.side, this.rows, this.recipeSelections);
     }
 
     // ---------- owo UI ----------
@@ -286,8 +290,10 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
     }
 
     /** 造一个物品格子；itemId 非空时左键 = 把该物品设为合成树目标 */
-    SlotComponent slotItem(ItemStack stack, @Nullable String itemId) {
-        var comp = new SlotComponent(stack, UiStyle.RAW);
+    io.github.madoka520.ae2intelligence.client.gui.SlotComponent slotItem(ItemStack stack, @Nullable String itemId) {
+        // 注：基类 BaseOwoHandledScreen 有同名内部类 SlotComponent（菜单槽包装），
+        // 会遮蔽同包的本模组 SlotComponent——凡在屏幕类里引用一律全限定
+        var comp = new io.github.madoka520.ae2intelligence.client.gui.SlotComponent(stack, UiStyle.RAW);
         if (itemId != null) {
             comp.onLeftClick(() ->
                     PacketDistributor.sendToServer(new SmartTreeNetwork.SetTarget(this.pos, this.side, itemId)));
@@ -354,9 +360,9 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
         this.treeFlow.child(this.graph);
     }
 
-    // ---------- EMI 集成辅助 ----------
+    // ---------- 查看器集成辅助（EMI/JEI 共用，只含 MC 类型） ----------
 
-    /** 界面面板的边界（EMI 用此定位物品面板） */
+    /** 界面面板的边界（查看器用此定位物品面板） */
     public net.minecraft.client.renderer.Rect2i getGuiBounds() {
         // 用实际 panel 组件（不是 owo 全屏根容器）
         if (this.uiAdapter == null) {
@@ -372,7 +378,7 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 panel.x(), panel.y(), panel.width(), panel.height());
     }
 
-    /** 目标格的屏幕边界（EMI 拖放的投放目标） */
+    /** 目标格的屏幕边界（查看器拖放的投放目标） */
     public net.minecraft.client.renderer.Rect2i getTargetSlotBounds() {
         if (this.targetItem == null) {
             return null;
@@ -382,8 +388,8 @@ public class SmartTreeScreen extends BaseOwoScreen<FlowLayout> {
                 this.targetItem.width(), this.targetItem.height());
     }
 
-    /** EMI 拖拽物品设为目标 */
-    public void setTargetFromEmi(ItemStack stack) {
+    /** 查看器（EMI/JEI）拖拽物品设为目标 */
+    public void setTargetFromBrowser(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return;
         }

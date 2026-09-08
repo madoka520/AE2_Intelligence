@@ -14,11 +14,11 @@
  * {@link io.github.madoka520.ae2intelligence.client.gui.ScreenWidgets}、黑名单弹窗
  * {@link io.github.madoka520.ae2intelligence.client.gui.BlacklistPanel}。
  * <p>
- * EMI 协作：{@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeEmiPlugin}
- * 注册界面集成（面板避让/拖放）并提供就绪检查；
- * {@link io.github.madoka520.ae2intelligence.client.gui.EmiRecipeHarvester}
- * 从 EMI 的 byOutput 烘焙索引收割机器配方喂给服务端（JEI 版需逐条构建布局，已迁移）；
- * {@link io.github.madoka520.ae2intelligence.client.gui.EmiMethodLookup} 查分类标题/工作台位图标。
+ * 查看器（EMI/JEI 二选一，都装优先 EMI）协作：抽象层在
+ * {@link io.github.madoka520.ae2intelligence.client.gui.browser} 包（接口/分派/收割编排/实现）；
+ * {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeEmiPlugin} 与
+ * {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeJeiPlugin}
+ * 只负责各自查看器的界面集成注册（面板避让/拖放），回调汇到 SmartTreeScreen 的共用三方法。
  * {@link io.github.madoka520.ae2intelligence.client.gui.UiStyle} 是全部视觉常量的单一权威。
  */
 package io.github.madoka520.ae2intelligence.client.gui;

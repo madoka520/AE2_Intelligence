@@ -59,5 +59,4 @@ public final class UiStyle {
     /** 双击判定窗口（毫秒）：同节点连点间隔小于此值视为双击 */
     public static final long DOUBLE_CLICK_MS = 400;
     /** 水流体的展示数量（1 桶 = 1000mB，与 AE2 样板的流体标记一致） */
-    public static final int WATER_MB = 1000;
 }

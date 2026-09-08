@@ -19,6 +19,11 @@ repositories {
     mavenCentral()
     // Modrinth 的 maven 仓库：测试用第三方模组从这里拉
     maven { url = "https://api.modrinth.com/maven" }
+    // CurseMaven：JEI 按文件 id 精确拉 NeoForge 版（Modrinth maven 会解析到 Fabric 版）
+    maven {
+        url = "https://cursemaven.com"
+        content { includeGroup "curse.maven" }
+    }
 }
 
 neoForge {
@@ -88,17 +93,38 @@ dependencies {
     // Modrinth maven 坐标格式：maven.modrinth:<项目slug>:<版本号>
     // Mekanism：大型科技模组，测试配方收割对第三方机器配方的覆盖（只进开发运行时）
     localRuntime "maven.modrinth:mekanism:${mekanism_version}"
+    // 编译期要引用 Mekanism 的 API（化学品注册表/ChemicalStack——Applied Mekanistics 联动用，
+    // compat/AmCompatibility 内 holder 类加载隔离，玩家没装也不会碰到这些类）
+    compileOnly "maven.modrinth:mekanism:${mekanism_version}"
+    // Applied Mekanistics：把 Mekanism 化学品注册成 AE2 第三键空间（MekanismKey extends AEKey），
+    // 样板可编码气体；我们的联动编译期 API + 开发运行时联调（玩家侧 optional，见 compat/AmCompatibility）
+    compileOnly "maven.modrinth:applied-mekanistics:${applied_mekanistics_version}"
+    localRuntime "maven.modrinth:applied-mekanistics:${applied_mekanistics_version}"
     // ExtendedAE：验证神经处理器的 ae2:inscriber 配方在扩展压印器里可用
     // （版本号自带 -neoforge 后缀，Modrinth maven 不会解析到其它加载器的构建）
     localRuntime "maven.modrinth:extended-ae:${extendedae_version}"
     // Glodium：ExtendedAE 的必需前置（作者 GlodBlock 的工具库）
     localRuntime "maven.modrinth:glodium:${glodium_version}"
 
-    // （JEI 集成已整体迁移到 EMI：收割改走 byOutput 烘焙索引（免逐条构建布局），
-    //  屏幕集成/流体渲染改用 EMI API，前置依赖 jei→emi；JEI 版完整实现见分支 backup/pre-emi-jei）
-    // EMI：配方查看器（AE2 官方集成），编译 + 运行时都要
+    // 配方查看器二选一（EMI 优先 > JEI，运行时分派见 client/gui/browser/RecipeBrowsers）：
+    // 编译期两套 API 都要（compileOnly，运行时依赖由 mods.toml 声明为 optional）。
+    // JEI 走 CurseMaven 按文件 id 精确拉 NeoForge 版（Modrinth maven 的 jei 会解析到 Fabric 版）。
     compileOnly "maven.modrinth:emi:${emi_version}"
-    localRuntime "maven.modrinth:emi:${emi_version}"
+    compileOnly "curse.maven:jei-238222:${jei_file_id}"
+
+    // 开发运行时默认带 EMI；-PdevBrowser=jei 换成 JEI-only 验证 JEI 路径，
+    // -PdevBrowser=none 都不带验证"前置二选一"的加载报错。
+    // jei 模式同时带两个第三方桥（本模组的 Ae2JeiBridgePlugin 会相应让位）：
+    // AE2 JEI Integration（AE2 本体）+ FTB JEI Extras（ExtendedAE/AdvancedAE）
+    if (project.hasProperty("devBrowser") && project.property("devBrowser") == "jei") {
+        localRuntime "curse.maven:jei-238222:${jei_file_id}"
+        localRuntime "curse.maven:ae2-jei-integration-${ae2_jei_integration_project_id}:${ae2_jei_integration_file_id}"
+        localRuntime "curse.maven:ftb-jei-extras-${ftb_jei_extras_project_id}:${ftb_jei_extras_file_id}"
+    } else if (project.hasProperty("devBrowser") && project.property("devBrowser") == "none") {
+        // 不装任何查看器：验证模组构造期的前置强制检查（应进 NeoForge 错误屏）
+    } else {
+        localRuntime "maven.modrinth:emi:${emi_version}"
+    }
 }
 
 // 把 src/main/templates 里的 neoforge.mods.toml 做 ${属性} 替换后

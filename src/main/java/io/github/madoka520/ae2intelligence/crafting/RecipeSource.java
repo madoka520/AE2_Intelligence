@@ -6,12 +6,14 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -66,16 +68,22 @@ public final class RecipeSource {
         for (ExternalRecipe ext : this.external.getOrDefault(target, List.of())) {
             Item output = BuiltInRegistries.ITEM.get(ResourceLocation.parse(ext.outputItemId()));
             ItemStack outputStack = new ItemStack(output, Math.max(1, ext.outputCount()));
-            // JEI 收割的外部机器配方：分类 uid 记入候选，客户端据此查 JEI 拿机器名/催化剂图标
+            // JEI 收割的外部机器配方：分类 uid 记入候选，客户端据此查 JEI 拿机器名/催化剂图标；
+            // 非物品材料（流体 "id 毫桶数" / 化学品 "数量|键"）统一转成 MaterialSpec，
+            // 树叶/渲染/截断/样板编码全部按键空间分派（见 MaterialSpec）
             candidates.add(new Candidate(externalIdOf(ext), outputStack, ext.inputs(),
-                    false, modAffinityScore(outputStack, ext.inputs()), "机器", "minecraft:dispenser", false,
-                    ext.category() == null ? "" : ext.category()));
+                    false, modAffinityScore(outputStack, ext.inputs()), "机器", "minecraft:dispenser",
+                    null, materialsOf(ext), ext.category() == null ? "" : ext.category()));
         }
-        // 只要存在提得出材料的候选，就丢弃提不出材料的原版条目
-        // （不规范实现的模组配方 getIngredients 为空，留着只会成为树上的死分支）
-        boolean hasReal = candidates.stream().anyMatch(c -> !c.inputs().isEmpty());
+        // 只要存在提得出材料的候选（物品/流体/化学品任一），就丢弃全空的条目
+        // （不规范实现的模组配方 getIngredients 为空，留着只会成为树上的死分支）。
+        // 注意"有材料"必须三类一起判：化学结晶器这类配方只有浆液（化学品）输入、
+        // 一个物品都没有——只看物品会让原版空候选挤掉带浆液信息的外部候选
+        // （铀晶体树丢失纯净铀浆液、样板填不进浆液的根因）
+        boolean hasReal = candidates.stream().anyMatch(c -> !c.inputs().isEmpty()
+                || !c.materials().isEmpty());
         if (hasReal) {
-            candidates.removeIf(c -> c.inputs().isEmpty());
+            candidates.removeIf(c -> c.inputs().isEmpty() && c.materials().isEmpty());
         }
         // 外部配方只补缺口：与原版候选"材料+产物"完全一致的收割条目剔除——
         // 否则同一条配方会在机器行出现两个入口（真配方 id + 收割合成 id，
@@ -152,7 +160,8 @@ public final class RecipeSource {
         var typeId = BuiltInRegistries.RECIPE_TYPE.getKey(value.getType());
         return new Candidate(recipe.holder().id(), recipe.result(), inputs, value instanceof CraftingRecipe,
                 modAffinityScore(recipe.result(), inputs), method.label(), method.icon(),
-                Candidate.needsFluid(value), typeId == null ? "" : typeId.toString());
+                Candidate.fluidEnvironment(value), List.of(),
+                typeId == null ? "" : typeId.toString());
     }
 
     /**
@@ -240,6 +249,49 @@ public final class RecipeSource {
                 + candidate.output().getItem().builtInRegistryHolder().key().location()
                 + "x" + candidate.output().getCount();
     }
+
+    /** 外部配方的非物品材料 → 统一材料键列表 */
+    private static List<MaterialSpec> materialsOf(ExternalRecipe ext) {
+        return parseMaterials(ext.fluidInputs(), ext.chemicalInputs());
+    }
+
+    /**
+     * 非物品材料的收割格式 → 统一材料键列表（public：样板编辑等复用）：
+     * 流体 "id 毫桶数" / 化学品 "数量|键"
+     */
+    public static List<MaterialSpec> parseMaterials(List<String> fluidInputs, List<String> chemicalInputs) {
+        var result = new ArrayList<MaterialSpec>();
+        for (String spec : fluidInputs) {
+            String[] seg = spec.split(" ");
+            long amount = 0;
+            try {
+                amount = Long.parseLong(seg[seg.length - 1]);
+            } catch (NumberFormatException ignored) {
+                // 数量段异常：按未知（0）处理
+            }
+            result.add(new MaterialSpec(MaterialSpec.FLUID, seg[0], amount));
+        }
+        for (String spec : chemicalInputs) {
+            int bar = spec.indexOf('|');
+            String key = bar >= 0 ? spec.substring(bar + 1) : spec;
+            long amount = 0;
+            if (bar > 0) {
+                try {
+                    amount = Long.parseLong(spec.substring(0, bar));
+                } catch (NumberFormatException ignored) {
+                    // 数量段异常：按未知（0）处理
+                }
+            }
+            result.add(new MaterialSpec(MaterialSpec.CHEMICAL, key, amount));
+        }
+        return result;
+    }
+
+    /** 转化配方的流体环境（样板编辑用它把流体编码为处理样板输入，如 水×1000mB）；非流体环境返回 null */
+    @Nullable
+    public static net.minecraft.world.level.material.Fluid fluidEnvironmentOf(Recipe<?> recipe) {
+        return Candidate.fluidEnvironment(recipe);
+    }
 }
 
 /**
@@ -248,17 +300,20 @@ public final class RecipeSource {
  * 同材料的多个候选在解析器里合为一个配方节点（机器并列）。
  */
 record Candidate(ResourceLocation recipeId, ItemStack output, List<ItemStack> inputs,
-                 boolean crafting, int score, String method, String methodIcon, boolean fluid,
-                 String typeUid) {
+                 boolean crafting, int score, String method, String methodIcon,
+                 @Nullable net.minecraft.world.level.material.Fluid fluid,
+                 List<MaterialSpec> materials, String typeUid) {
 
     /** 配方方式：显示名（tooltip）+ 代表物品图标（配方节点用） */
     record Method(String label, String icon) {
     }
 
     /**
-     * 配方类型 → 通用兜底标签（"配方节点"用）：取类型 id 的路径部分（如 inscriber、smelting），无图标。
-     * 显示名/图标的正式来源是客户端 EMI 分类查询（EmiMethodLookup）——EMI 原生覆盖 AE2
-     * 全部分类，此前为 AE2 逐类写死的词条（压印器/充电器/水晶转化）已随之删除，零逐模组维护。
+     * 配方类型 → 通用兜底标签（"配方节点"用）：取类型 id 的路径部分（如 inscriber、smelting）。
+     * 显示名/图标的正式来源是客户端查看器分类查询（RecipeBrowsers/EMI/JEI）；
+     * 查不到分类时（典型：纯 JEI 环境，AE2 只带 EMI 插件）用"类型 id 同名物品"作兜底图标
+     * ——科技模组的机器方块普遍与配方类型同名（ae2:inscriber 既是类型也是方块物品），
+     * 通用启发式零逐模组维护，客户端再用该物品的本地化悬浮名当机器名。
      */
     static Method methodInfo(Recipe<?> recipe) {
         // 注意用"配方类型"注册表而非序列化器：工作台的序列器是 crafting_shaped/shapeless，
@@ -266,12 +321,28 @@ record Candidate(ResourceLocation recipeId, ItemStack output, List<ItemStack> in
         var typeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
         String key = typeId == null ? "" : typeId.toString();
         String path = key.contains(":") ? key.substring(key.indexOf(':') + 1) : key;
-        return new Method(path.isEmpty() ? "机器" : path, "");
+        String icon = "";
+        if (typeId != null && BuiltInRegistries.ITEM.get(typeId) != Items.AIR) {
+            icon = typeId.toString();
+        }
+        return new Method(path.isEmpty() ? "机器" : path, icon);
     }
 
-    /** 转化配方的流体环境（水）也算材料：作为配方节点下的叶子展示 */
-    static boolean needsFluid(Recipe<?> recipe) {
-        return recipe instanceof appeng.recipes.transform.TransformRecipe transform
-                && transform.getCircumstance().isFluid();
+    /**
+     * 转化配方的流体环境：不限定水——返回环境要求的代表流体（标签环境取首个）。
+     * 该流体是 AE2 一等材料（AEKey 空间物品/流体平级）：树上以流体本体叶子呈现，
+     * 样板编辑直接把它编码为处理样板输入（如 水×1000mB），不引入任何桶形态；非流体环境返回 null。
+     */
+    @Nullable
+    static net.minecraft.world.level.material.Fluid fluidEnvironment(Recipe<?> recipe) {
+        if (recipe instanceof appeng.recipes.transform.TransformRecipe transform
+                && transform.getCircumstance().isFluid()) {
+            for (var fluid : transform.getCircumstance().getFluidsForRendering()) {
+                if (fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
+                    return fluid;
+                }
+            }
+        }
+        return null;
     }
 }

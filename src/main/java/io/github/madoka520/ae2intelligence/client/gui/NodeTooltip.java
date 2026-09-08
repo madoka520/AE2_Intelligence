@@ -65,8 +65,43 @@ final class NodeTooltip {
             if (hovered.machines().size() > 1 && hovered.pickParentItemId() != null) {
                 lines.add(Component.literal("[左键] 点击机器图标选用").withStyle(ChatFormatting.YELLOW));
             }
+        } else if (!hovered.material().isEmpty()) {
+            // 非物品材料叶子（流体/化学品，MaterialSpec）：按键空间显示名字/数量/可编码性
+            var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(hovered.material());
+            if (spec == null) {
+                lines.add(Component.literal(hovered.label()));
+            } else if (io.github.madoka520.ae2intelligence.crafting.MaterialSpec.FLUID.equals(spec.kind())) {
+                var fluidId = net.minecraft.resources.ResourceLocation.tryParse(spec.id());
+                var fluid = fluidId == null ? null
+                        : net.minecraft.core.registries.BuiltInRegistries.FLUID.get(fluidId);
+                if (fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
+                    lines.add(new net.neoforged.neoforge.fluids.FluidStack(
+                            fluid, net.neoforged.neoforge.fluids.FluidType.BUCKET_VOLUME).getHoverName());
+                    if (spec.amount() > 0) {
+                        lines.add(Component.literal("需求 " + spec.amount() + "mB")
+                                .withStyle(ChatFormatting.GRAY));
+                    }
+                } else {
+                    lines.add(Component.literal(hovered.label()));
+                }
+            } else {
+                // 化学品/未来键空间：查看器名字 + 数量 + 可编码性（AM 联动）
+                var name = io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers.get()
+                        .chemicalName(spec.id());
+                lines.add(Component.literal(name != null ? name : spec.id()).withStyle(ChatFormatting.WHITE));
+                if (spec.amount() > 0) {
+                    lines.add(Component.literal("需求 " + spec.amount() + "mB").withStyle(ChatFormatting.GRAY));
+                }
+                if (io.github.madoka520.ae2intelligence.compat.AmCompatibility.enabled()) {
+                    lines.add(Component.literal("[可编码] Applied Mekanistics 联动，双击可自动填入样板")
+                            .withStyle(ChatFormatting.GREEN));
+                } else {
+                    lines.add(Component.literal("[气体] AE2 样板无法编码（装 Applied Mekanistics 可解）")
+                            .withStyle(ChatFormatting.DARK_GRAY));
+                }
+            }
         } else if (labelNode) {
-            // 「水」等伪材料：只显示文字标签
+            // 其它伪材料：只显示文字标签
             lines.add(Component.literal(hovered.label()));
         } else {
             lines.add(hovered.stack().getHoverName());

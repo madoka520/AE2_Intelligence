@@ -10,9 +10,11 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.function.Consumer;
 
 /**
@@ -61,9 +63,18 @@ public final class SmartTreeHandlers {
         });
     }
 
-    /** C2S 切换某物品的按物品手动截断（右键节点；与"依次截断"的深度机制相互独立） */
+    /** C2S 切换某物品/化学品的手动截断（右键材料节点；与"依次截断"的深度机制相互独立） */
     public static void handleToggleTruncation(ServerPlayer player, SmartTreeNetwork.ToggleTruncation payload) {
         withPart(player, payload.pos(), payload.side(), part -> {
+            // 化学品截断：权威状态同样在记忆（截断集合是字符串，化学品键直接共存），
+            // 无物品镜像（化学品没有 Item 对象）
+            if (payload.chemical()) {
+                if (player.getServer() != null) {
+                    SmartTreeMemory.get(player.getServer()).toggleTruncation(payload.itemId());
+                }
+                resendTree(player, part);
+                return;
+            }
             Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
             // 截断的权威状态在全局缓存记忆（跨终端共享），部件字段只是旧数据兜底镜像，
             // 必须按记忆的切换结果整体设置两侧。此前两侧各自独立 toggle：在"记忆有、
@@ -101,7 +112,21 @@ public final class SmartTreeHandlers {
     /** C2S 为多配方物品指定/清除配方（recipeId 空串 = 清除，恢复全部分支展开） */
     public static void handleSelectRecipe(ServerPlayer player, SmartTreeNetwork.SelectRecipe payload) {
         withPart(player, payload.pos(), payload.side(), part -> {
-            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
+            // 材料（化学品等）的配方选择：itemId 载荷承载材料 id（非注册物品时走材料通道）。
+            // 选择写入全局记忆（与物品同一 selections 存储，跨终端共享），无物品镜像
+            var id = ResourceLocation.tryParse(payload.itemId());
+            boolean isItem = id != null
+                    && BuiltInRegistries.ITEM.get(id) != net.minecraft.world.item.Items.AIR;
+            if (!isItem) {
+                if (player.getServer() != null) {
+                    var memory = SmartTreeMemory.get(player.getServer());
+                    memory.setSelection(payload.itemId(), payload.recipeId());
+                    memory.setMachine(payload.itemId(), payload.recipeId().isEmpty() ? "" : payload.machineId());
+                }
+                resendTree(player, part);
+                return;
+            }
+            Item item = BuiltInRegistries.ITEM.get(id);
             // 配方 + 机器选择写入全局缓存记忆（跨终端共享），部件字段同步保留作旧数据兜底；
             // 换配方/清除配方时同步清除机器选择（机器选择依附于当前配方）
             if (player.getServer() != null) {
@@ -142,9 +167,30 @@ public final class SmartTreeHandlers {
     }
 
     /**
+     * C2S 接收化学品配方收割结果（化学品链上溯）：按化学品键合并暂存，
+     * 只有合并到新条目才重发树（与 {@link #handleExternalRecipes} 同一防级联策略）。
+     */
+    public static void handleChemicalRecipes(ServerPlayer player, SmartTreeNetwork.ChemicalRecipes payload) {
+        withPart(player, payload.pos(), payload.side(), part -> {
+            int added = 0;
+            for (var def : payload.defs()) {
+                var list = part.chemicalRecipes.computeIfAbsent(def.chemicalKey(), k -> new ArrayList<>());
+                if (list.stream().noneMatch(e -> e.equals(def))) {
+                    list.add(def);
+                    added++;
+                }
+            }
+            if (added > 0) {
+                SmartTreeNetwork.sendTreeData(player, part.serializeTree());
+            }
+        });
+    }
+
+    /**
      * 按产出物品合并暂存收割结果（多轮收割累积），返回新增条数。
-     * 内容完全一致（含 EMI 分类）的收割结果跳过——收割最多跑 3 轮，
-     * 同一台机器的同一配方会被反复收割，不去重就会在机器列表里重复出现
+     * 去重用稳定键（物品id×数量排序 + 产出 + 类别 + 流体/化学品清单）——
+     * ExternalRecipe 是含 ItemStack 列表的 record，ItemStack 的 equals 不可靠
+     * （同样的收割每轮都会被当成新条目反复合并，树陷入"收割→重发→收割"空转）
      */
     private static int mergeExternalRecipes(PartSmartPatternEncodingTerminal part,
                                             SmartTreeNetwork.ExternalRecipes payload) {
@@ -156,9 +202,17 @@ public final class SmartTreeHandlers {
             }
             Item output = BuiltInRegistries.ITEM.get(id);
             var ext = new RecipeTreeResolver.ExternalRecipe(def.outputItemId(), def.outputCount(), def.inputs(),
-                    def.category());
+                    def.category(), def.fluidInputs(), def.chemicalInputs());
             var list = part.externalRecipes.computeIfAbsent(output, k -> new ArrayList<>());
-            if (list.stream().noneMatch(e -> e.equals(ext))) {
+            var key = externalKey(ext);
+            boolean known = false;
+            for (var existing : list) {
+                if (externalKey(existing).equals(key)) {
+                    known = true;
+                    break;
+                }
+            }
+            if (!known) {
                 list.add(ext);
                 added++;
             }
@@ -166,9 +220,22 @@ public final class SmartTreeHandlers {
         return added;
     }
 
+    /** 收割条目的稳定键：内容一致即同键（与 ItemStack.equals 的不可靠性无关） */
+    private static String externalKey(RecipeTreeResolver.ExternalRecipe e) {
+        var inputs = new ArrayList<String>();
+        for (ItemStack stack : e.inputs()) {
+            if (!stack.isEmpty()) {
+                inputs.add(BuiltInRegistries.ITEM.getKey(stack.getItem()) + "x" + stack.getCount());
+            }
+        }
+        Collections.sort(inputs);
+        return e.outputItemId() + ">" + e.outputCount() + ">" + e.category() + ">" + String.join("+", inputs)
+                + ">" + String.join("+", e.fluidInputs()) + ">" + String.join("+", e.chemicalInputs());
+    }
+
     /** C2S 双击节点 → 打开处理样板编辑（定位/预填逻辑在部件实例侧 openPatternEditor） */
     public static void handleOpenPatternEditor(ServerPlayer player, SmartTreeNetwork.OpenPatternEditor payload) {
         withPart(player, payload.pos(), payload.side(), part ->
-                part.openPatternEditor(player, payload.itemId(), payload.recipeId()));
+                part.openPatternEditor(player, payload.itemId(), payload.recipeId(), payload.materialSpec()));
     }
 }

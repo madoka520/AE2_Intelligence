@@ -132,12 +132,14 @@ public final class SmartTreeNetwork {
 
     // ---------- C2S：切换截断 ----------
 
-    public record ToggleTruncation(BlockPos pos, Direction side, String itemId) implements CustomPacketPayload {
+    /** 切换截断（物品或化学品材料节点；chemical=true 时 itemId 为化学品键） */
+    public record ToggleTruncation(BlockPos pos, Direction side, String itemId, boolean chemical) implements CustomPacketPayload {
         public static final Type<ToggleTruncation> TYPE = new Type<>(AE2Intelligence.id("smart_tree_toggle"));
         public static final StreamCodec<RegistryFriendlyByteBuf, ToggleTruncation> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, ToggleTruncation::pos,
                 Direction.STREAM_CODEC, ToggleTruncation::side,
                 ByteBufCodecs.STRING_UTF8, ToggleTruncation::itemId,
+                ByteBufCodecs.BOOL, ToggleTruncation::chemical,
                 ToggleTruncation::new);
 
         @Override
@@ -182,13 +184,16 @@ public final class SmartTreeNetwork {
 
     // ---------- C2S：双击节点 → 打开处理样板编辑（输入/输出按该节点已确定的配方预填） ----------
 
-    public record OpenPatternEditor(BlockPos pos, Direction side, String itemId, String recipeId) implements CustomPacketPayload {
+    /** 双击节点 → 打开处理样板编辑（itemId/recipeId 为物品路径；materialSpec 非空 = 材料节点路径，按化学品配方填充） */
+    public record OpenPatternEditor(BlockPos pos, Direction side, String itemId, String recipeId,
+                                    String materialSpec) implements CustomPacketPayload {
         public static final Type<OpenPatternEditor> TYPE = new Type<>(AE2Intelligence.id("smart_tree_open_editor"));
         public static final StreamCodec<RegistryFriendlyByteBuf, OpenPatternEditor> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, OpenPatternEditor::pos,
                 Direction.STREAM_CODEC, OpenPatternEditor::side,
                 ByteBufCodecs.STRING_UTF8, OpenPatternEditor::itemId,
                 ByteBufCodecs.STRING_UTF8, OpenPatternEditor::recipeId,
+                ByteBufCodecs.STRING_UTF8, OpenPatternEditor::materialSpec,
                 OpenPatternEditor::new);
 
         @Override
@@ -213,15 +218,23 @@ public final class SmartTreeNetwork {
         }
     }
 
-    // ---------- C2S：JEI 收割的外部配方（任意模组机器配方，客户端经各模组 JEI 插件提取） ----------
+    // ---------- C2S：查看器（EMI/JEI）收割的外部配方（任意模组机器配方，客户端经查看器索引/布局提取） ----------
 
-    /** 一条外部配方：产出物品 + 数量 + 输入材料 + JEI 分类 uid（客户端查机器名/图标用） */
-    public record ExternalDef(String outputItemId, int outputCount, List<ItemStack> inputs, String category) {
+    /**
+     * 一条外部配方：产出物品 + 数量 + 输入材料 + 查看器分类 uid（客户端查机器名/图标用）
+     * + 流体输入（每条 "流体id 毫桶数"——AE2 一等流体材料，树上挂流体叶子、样板可直接编码）
+     * + 化学品输入（气体等，每条 "键 数量"——AE2 样板无法编码，树上挂化学品叶子仅作标注；
+     * 键 = EMI 注册 id / JEI 显示名，只在同一客户端会话内用于渲染反查）
+     */
+    public record ExternalDef(String outputItemId, int outputCount, List<ItemStack> inputs, String category,
+                              List<String> fluidInputs, List<String> chemicalInputs) {
         public static final StreamCodec<RegistryFriendlyByteBuf, ExternalDef> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, ExternalDef::outputItemId,
                 ByteBufCodecs.VAR_INT, ExternalDef::outputCount,
                 ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(64)), ExternalDef::inputs,
                 ByteBufCodecs.STRING_UTF8, ExternalDef::category,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)), ExternalDef::fluidInputs,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)), ExternalDef::chemicalInputs,
                 ExternalDef::new);
     }
 
@@ -239,6 +252,37 @@ public final class SmartTreeNetwork {
         }
     }
 
+    /**
+     * 一条化学品配方（查看器收割的"产出化学品"的机器配方，如 溶解室：矿石→脏浆液、
+     * 洗矿机：脏浆液+水→纯净浆液）：化学品键 + 产出量 + 输入（物品/流体/化学品同
+     * {@link ExternalDef} 的格式）。树上的化学品叶子据此上溯展开成完整材料链。
+     */
+    public record ChemicalRecipeDef(String chemicalKey, int outputAmount, List<ItemStack> inputs,
+                                    String category, List<String> fluidInputs, List<String> chemicalInputs) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, ChemicalRecipeDef> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, ChemicalRecipeDef::chemicalKey,
+                ByteBufCodecs.VAR_INT, ChemicalRecipeDef::outputAmount,
+                ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(64)), ChemicalRecipeDef::inputs,
+                ByteBufCodecs.STRING_UTF8, ChemicalRecipeDef::category,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)), ChemicalRecipeDef::fluidInputs,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)), ChemicalRecipeDef::chemicalInputs,
+                ChemicalRecipeDef::new);
+    }
+
+    public record ChemicalRecipes(BlockPos pos, Direction side, List<ChemicalRecipeDef> defs) implements CustomPacketPayload {
+        public static final Type<ChemicalRecipes> TYPE = new Type<>(AE2Intelligence.id("smart_tree_chemical"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, ChemicalRecipes> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, ChemicalRecipes::pos,
+                Direction.STREAM_CODEC, ChemicalRecipes::side,
+                ChemicalRecipeDef.CODEC.apply(ByteBufCodecs.list(64)), ChemicalRecipes::defs,
+                ChemicalRecipes::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     // ---------- 注册 ----------
 
     /** C2S 处理器入口统一解包玩家（playToServer 的 player 必为服务端玩家） */
@@ -246,10 +290,10 @@ public final class SmartTreeNetwork {
         return ctx.player() instanceof ServerPlayer sp ? sp : null;
     }
 
-    /** 注册全部载荷与处理器（协议版本 "3"；C2S 侧统一经 serverPlayer 解包出服务端玩家） */
+    /** 注册全部载荷与处理器（协议版本 "6"：OpenPatternEditor 加 materialSpec；C2S 侧统一经 serverPlayer 解包出服务端玩家） */
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("4");
+        PayloadRegistrar registrar = event.registrar("6");
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeScreen.open(payload)));
         registrar.playToClient(StorageItems.TYPE, StorageItems.CODEC, (payload, ctx) ->
@@ -272,5 +316,7 @@ public final class SmartTreeNetwork {
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleOpenPatternEditor(serverPlayer(ctx), payload)));
         registrar.playToServer(ExternalRecipes.TYPE, ExternalRecipes.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleExternalRecipes(serverPlayer(ctx), payload)));
+        registrar.playToServer(ChemicalRecipes.TYPE, ChemicalRecipes.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleChemicalRecipes(serverPlayer(ctx), payload)));
     }
 }
