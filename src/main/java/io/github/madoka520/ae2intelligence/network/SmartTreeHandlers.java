@@ -173,7 +173,11 @@ public final class SmartTreeHandlers {
      */
     public static void handleExternalRecipes(ServerPlayer player, SmartTreeNetwork.ExternalRecipes payload) {
         withPart(player, payload.pos(), payload.side(), part -> {
-            if (mergeExternalRecipes(part, payload) > 0) {
+            int added = mergeExternalRecipes(part, payload);
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                    "[收割] 服务端合并外部配方: 新增 {}/{} 条{}",
+                    added, payload.defs().size(), added > 0 ? "，重发树" : "（全部已知，不重发）");
+            if (added > 0) {
                 SmartTreeNetwork.sendTreeData(player, part.serializeTree());
             }
         });
@@ -194,6 +198,9 @@ public final class SmartTreeHandlers {
                     added++;
                 }
             }
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                    "[收割] 服务端合并材料配方: 新增 {}/{} 条{}", added, payload.defs().size(),
+                    added > 0 ? "，重发树" : "（全部已知，不重发）");
             if (added > 0) {
                 SmartTreeNetwork.sendTreeData(player, part.serializeTree());
             }

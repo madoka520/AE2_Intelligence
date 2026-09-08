@@ -63,7 +63,12 @@ public final class TreeHarvest {
             lastHarvestRoot = rootId;
             harvestRounds = 0;
         }
-        if (harvestRounds >= MAX_ROUNDS || !RecipeBrowsers.available()) {
+        if (harvestRounds >= MAX_ROUNDS) {
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                    "[收割] 轮次已达上限({})，本棵树停止收割（若仍有空机器行属于收割不完整）", MAX_ROUNDS);
+            return false;
+        }
+        if (!RecipeBrowsers.available()) {
             return false;
         }
         // 收集未解析物品（判定必须看子行的结构，不能只看本行字段）：

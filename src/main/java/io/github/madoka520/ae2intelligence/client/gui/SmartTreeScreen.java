@@ -189,6 +189,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 跨更新保留会让材料行（深层）一直被过滤，看起来像数据丢了
         this.displayDepth = Integer.MAX_VALUE;
         var parsed = TreeData.parse(data);
+        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                "[树] 数据到达: {} 行", parsed.rows().size());
         this.rows.addAll(parsed.rows());
         this.blacklistItems.addAll(parsed.blacklist());
         this.machineBlacklistItems.addAll(parsed.machineBlacklist());
