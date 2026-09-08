@@ -110,6 +110,11 @@ public final class TreeEntries {
         String chosenMachine = pickParent != null ? machineChoices.get(pickParent) : null;
         // 唯一机器 = 默认选用（树本就按它展开），不需要玩家手动选择
         boolean onlyMachine = row.machines().size() == 1;
+        // 图标物品去重：同一条配方可能被查看器登记在多个分类下（收割的稳定键含 category，
+        // 分类不同→两条外部候选→两个机器引用），但它们解析出的工作台位图标相同——
+        // 对玩家就是同一台机器，重复槽只会造成"两个工作台"的困惑。保留首个引用，
+        // 若被并掉的引用才是选中态，则把保留槽翻成选中（同一台机器，选择不该丢）。
+        var slotByIcon = new java.util.HashMap<net.minecraft.world.item.Item, Integer>();
         // 本行涉及的全部查看器类别（同组可能跨类别：熔炼+高炉同材料成组），
         // 工作台位要按全部类别并查，不能只看首选配方那一个
         var categoryIds = new java.util.LinkedHashSet<ResourceLocation>();
@@ -145,6 +150,18 @@ public final class TreeEntries {
             boolean selected = machineId.toString().equals(chosenMachine)
                     || (chosenMachine == null
                         && (onlyMachine || machineId.toString().equals(selectedRecipe)));
+            if (!icon.isEmpty()) {
+                Integer existing = slotByIcon.get(icon.getItem());
+                if (existing != null) {
+                    if (selected) {
+                        var kept = slots.get(existing);
+                        slots.set(existing, new MachineSlot(kept.recipeId(), kept.key(),
+                                kept.icon(), kept.name(), true));
+                    }
+                    continue;
+                }
+                slotByIcon.put(icon.getItem(), slots.size());
+            }
             slots.add(new MachineSlot(machineId, machineId.toString(), icon, name, selected));
         }
         appendWorkstations(slots, row, categoryIds, chosenMachine, machineBlacklist);

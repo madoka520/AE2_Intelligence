@@ -22,7 +22,7 @@
         事件经 gui/tree/NodeClicks(Listener)注入
 交互:   树组件回调 → gui/tree/NodeClicks(点击语义, 全部用 SmartNodeData.key)
         --C2S(部件pos定位)--> network/SmartTreeHandlers(自描述键路由) → 重解析重发
-收割:   树到达 → TreeHarvest(未解析判定,查看器无关) → RecipeBrowsers(EMI byOutput索引
+收割:   树到达 → TreeHarvest(客户端闭包:未解析种子→收割→新材料继续,一次发送) → RecipeBrowsers(EMI byOutput索引
         / JEI 全类目扫描+全量缓存) → ExternalRecipes(含 fluidInputs/chemicalInputs) → 服务端合并
 查看器: client/gui/browser/ = RecipeBrowser接口 + RecipeBrowsers分派(EMI>JEI>Noop,
         holder内部类隔离类加载) + EmiBrowser/JeiBrowser/TreeHarvest/MaterialKinds(键空间
@@ -55,7 +55,8 @@
 
 - **Mekanism 配方 getIngredients() 提不出材料**（空材料方法行）→ 收割判定覆盖三种形态：1) 无配方材料叶子；2) 方法行材料摘要为空；3) **仅以合成配方解析的物品**（机器配方被 hasReal 丢弃又被合成配方遮蔽——生物燃料/粉碎机案例；选择锁定的也收割，配方先进暂存）。改收割判定时必须保留三种形态。**hasReal 必须三类材料一起判**（物品/流体/化学品任一非空即"真"）：化学结晶器只有浆液输入零物品，只看物品会让原版空候选挤掉带浆液的外部候选。
 - **收割合并去重必须用稳定键**（`SmartTreeHandlers.externalKey`：物品id×数量排序+产出+类别+流体/化学品清单）：`ExternalRecipe` 是含 ItemStack 列表的 record，ItemStack 的 equals 不可靠——record 相等去重会把同样的收割每轮当新条目反复合并，树陷入"收割→重发→收割"级联空转（新增N条每轮）。同理任何含 ItemStack 的 record 都别用 equals 去重。
-- **收割轮次上限必须显著大于树深/2（现为 16）**：每轮合并只让"当轮的空行"长出材料，下一棵树才暴露更深一层的空行（约每轮 +2 层）。上限 3 曾把铜链（深 15 层）掐死在第 4 棵树——碎屑层的空机器行永远等不到收割，用户看到的就是"机器行无材料"且重开树也不救（轮数按根物品记，不按开屏记）。另外**形态2 必须跳过化学品配方行**（`ChemRecipeIds.is`）：其输入是流体/化学品叶子不进物品摘要（空摘要是正常形态），父行又是材料节点，深度回溯会收割到无关物品白烧轮次。
+- **收割 = 客户端不动点闭包（勿恢复轮次级联）**：`TreeHarvest` 从树的未解析集合出发，收割 → 从收割结果发现新材料（输入物品/化学品输入）→ 继续收割，visited 去重 + 内容预算封顶（外部配方 240/物品 64/材料配方 60，对齐载荷列表上限），一次性发送、服务端一轮合并重发即收敛。历史教训：逐轮级联每轮只向下暴露 2 层（要等服务器重发树才"看见"下一层），轮次上限会把深树掐死在半路（铜链 15 层卡在第 4 棵树），且轮数按根物品记账会被选择/截断交互烧光——整个机制已删。另外**形态2 必须跳过化学品配方行**（`ChemRecipeIds.is`）：其输入是流体/化学品叶子不进物品摘要（空摘要是正常形态），父行又是材料节点，深度回溯会收割到无关物品。
+- **机器槽按图标物品去重**（`TreeEntries.machineSlots` 的 slotByIcon）：同一条配方被查看器登记在多个分类下时，收割稳定键含 category → 多条候选 → 多个机器引用，图标相同对玩家就是同一台机器（用户实锤"两个工作台"）。保留首个引用，被并掉的带选中态则转移。**禁止按配方内容在服务端去重外部候选**——熔炼+高炉同材料同产物是两台机器，内容去重会丢。
 - **选择锁定语义**：左键锁定节点 = 恢复全分支（物品/材料同构，材料键=自描述材料键）。用户曾被自己早前点击留下的"锁在合成配方"状态卡住（树只显示合成分支、以为粉碎机配方丢了）——排查"配方不显示"先想到 stale selection。
 - **双击编辑链路最终形态**：任何物品节点（hub/样板覆盖/根节点都行——未带配方 id 时服务端按"选择记忆 > 首条收割配方 > 原版非合成兜底"解析）；带配方的材料节点（化学品单配方/已选分支）；化学品配方机器行（`ChemRecipeIds.is` 路由）。**合成配方一律拒绝**（样板由批量生成负责）——生物燃料双击没反应 = 它的唯一已选配方是合成台配方，不是 bug。双击判定不限定按键（历史行为：快速连点两次任意键也触发）；双击资格 = `NodeGestures.doubleClickCapable`（tooltip 提示同一份）。
 - **StreamCodec.composite 最多 6 个字段**：7 字段的载荷（如 ChemicalRecipeDef）必须手写 StreamCodec（decode/encode 逐字段），别硬套 composite。
