@@ -77,9 +77,11 @@ public final class AmCompatibility {
         static final boolean PROBE = true;
 
         static ResourceLocation chemicalIdOf(Object value) {
-            // Mekanism 10.5+ 化学品类已去泛型（ChemicalStack 不再带类型参数）
+            // Mekanism 10.5+ 化学品类已去泛型（ChemicalStack 不再带类型参数）；
+            // 10.7.11+ 注册名取 Holder 的 ResourceKey（getTypeRegistryName 已弃用待移除）
             if (value instanceof mekanism.api.chemical.ChemicalStack stack && !stack.isEmpty()) {
-                return stack.getTypeRegistryName();
+                var key = stack.getChemicalHolder().getKey();
+                return key != null ? key.location() : null;
             }
             return null;
         }
@@ -89,7 +91,8 @@ public final class AmCompatibility {
             if (chemical == null) {
                 return null;
             }
-            var chemicalStack = new mekanism.api.chemical.ChemicalStack(chemical, amount);
+            // 10.7.11+ 构造走 Holder 形态（ChemicalStack(Chemical, long) 已弃用待移除）
+            var chemicalStack = new mekanism.api.chemical.ChemicalStack(chemical.getAsHolder(), amount);
             if (chemicalStack.isEmpty()) {
                 return null;   // DefaultedRegistry 查空回默认空化学品
             }
