@@ -24,6 +24,9 @@ final class TreeLayout<T> {
     static final double SIBLING_GAP = LEAF_W - NODE;
     /** 每层逻辑行高基值（绘制侧的屏幕级距会随缩放下限放大） */
     static final int LEVEL_H = 26;
+    /** 函数定义框的内边距（cluster inset）：布局保留带与绘制 drawFunctionBox 共用同一常量——
+     *  框是布局的一等公民，不预留内边距就会被相邻子树/相邻根的框重叠 */
+    static final int BOX_PAD = 5;
 
     final List<TreeNode<T>> roots = new ArrayList<>();
     final List<TreeNode<T>> flat = new ArrayList<>();
@@ -92,9 +95,11 @@ final class TreeLayout<T> {
         double maxRight = 0;
         double maxBottom = 0;
         for (TreeNode<T> node : this.flat) {
-            minLeft = Math.min(minLeft, node.x);
+            // boxed 节点的内容范围含两侧框内边距（框不被归一化裁到内容原点外）
+            double inset = node.boxed ? BOX_PAD : 0;
+            minLeft = Math.min(minLeft, node.x - inset);
             minTop = Math.min(minTop, node.y);
-            maxRight = Math.max(maxRight, node.x + widthOf(node));
+            maxRight = Math.max(maxRight, node.x + widthOf(node) + inset);
             maxBottom = Math.max(maxBottom, node.y + NODE);
         }
         if (minLeft == Double.MAX_VALUE) {
@@ -140,29 +145,32 @@ final class TreeLayout<T> {
         return w;
     }
 
-    /** 子树保留宽 = max(自身宽, 子节点跨度)：自身较宽（宽选项行少材料）时也预留整带 */
+    /** 子树保留宽 = max(自身宽, 子节点跨度)；boxed 节点（定义框）再预留两侧框内边距
+     *  （cluster inset：框在保留带内，邻居/相邻根的带互不侵入 → 框不可能重叠） */
     private double subtreeWidth(TreeNode<T> node) {
-        if (node.children.isEmpty()) {
-            return widthOf(node);
-        }
-        return Math.max(widthOf(node), this.childrenSpan(node));
+        double inner = node.children.isEmpty()
+                ? widthOf(node)
+                : Math.max(widthOf(node), this.childrenSpan(node));
+        return node.boxed ? inner + 2 * BOX_PAD : inner;
     }
 
     /**
      * 把 node 的子树摆进保留带 [x, x+subtreeWidth)，返回带右缘。
      * 子节点居中起摆，父盒也在带内居中——父永远压不到邻居，且中心与子节点自然对齐。
+     * boxed 节点的带比内容宽两侧各 BOX_PAD，内容整体右移一个 inset 起摆。
      */
     private double place(TreeNode<T> node, double x, int depth) {
         node.y = depth * LEVEL_H + 4;
         this.maxDepth = Math.max(this.maxDepth, depth);
         double own = widthOf(node);
-        if (node.children.isEmpty()) {
-            node.x = x;
-            return x + own;
-        }
         double total = this.subtreeWidth(node);
+        double pad = node.boxed ? BOX_PAD : 0;
+        if (node.children.isEmpty()) {
+            node.x = x + pad;
+            return x + total;
+        }
         double span = this.childrenSpan(node);
-        double cx = x + (total - span) / 2.0;
+        double cx = x + pad + (total - 2 * pad - span) / 2.0;
         TreeNode<T> prev = null;
         for (TreeNode<T> child : node.children) {
             if (prev != null) {
@@ -172,7 +180,7 @@ final class TreeLayout<T> {
             prev = child;
         }
         // 父盒在保留带内居中（子节点也居中于带 → 父子中心自动对齐，垂直连线笔直）
-        node.x = x + (total - own) / 2.0;
+        node.x = x + pad + (total - 2 * pad - own) / 2.0;
         return x + total;
     }
 

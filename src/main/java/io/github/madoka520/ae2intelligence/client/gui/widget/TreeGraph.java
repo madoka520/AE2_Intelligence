@@ -615,7 +615,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private void drawFunctionBox(OwoUIDrawContext context, TreeNode<T> node) {
         int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
         this.subtreeBounds(node, bounds);
-        int pad = 5;
+        // 内边距与布局保留带同一常量（TreeLayout.BOX_PAD）：框恰好落在自己的带内，
+        // 相邻带互不侵入 → 框不可能重叠
+        int pad = TreeLayout.BOX_PAD;
         int x0 = bounds[0] - pad;
         int y0 = bounds[1] - pad;
         int x1 = bounds[2] + pad;

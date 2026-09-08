@@ -53,6 +53,10 @@ tooltip 标题分派（`NodeTooltip.appendTitle`）MUST 与此同序（SPEC S-10
 - 引用节点不参与：父配方选择（pickParent 为空）、拉黑、双击、收割判定（同类型物品
   已在定义处解析）。定义组内节点行为与普通节点完全一致（截断/选择/样板折叠照旧）。
 - 只出现一次的物品不画框（无引用 = 无函数）。
+- 定义框是<b>布局的一等公民</b>（复合图 cluster inset 思路，Sugiyama–Misue 复合有向图
+  布局的通行做法）：`TreeLayout.subtreeWidth/place` 为 boxed 子树预留两侧
+  `BOX_PAD` 内边距，绘制侧 `drawFunctionBox` 用同一常量——框恰好落在自己的保留带内，
+  相邻带互不侵入，框 NEVER 重叠。
 
 ## 3. 树协议（S2C `TreeData`）
 
