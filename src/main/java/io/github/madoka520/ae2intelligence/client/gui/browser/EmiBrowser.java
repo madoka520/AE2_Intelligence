@@ -203,8 +203,20 @@ public class EmiBrowser implements RecipeBrowser {
         List<MaterialRecipeDef> result = new ArrayList<>();
         for (String key : chemicalKeys) {
             EmiStack target = chemicalIndex.get(key);
+            String kind = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.CHEMICAL;
             if (target == null) {
-                continue;   // 本会话没收割过该化学品：没有可反查的 EmiStack
+                // 流体键（收割索引只收化学品）：流体注册表反查建 EmiStack——
+                // 热力膨胀熔融体系等"有机器配方的流体"同样上溯
+                var fluidId = net.minecraft.resources.ResourceLocation.tryParse(key);
+                var fluid = fluidId == null ? null
+                        : net.minecraft.core.registries.BuiltInRegistries.FLUID.get(fluidId);
+                if (fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
+                    target = EmiStack.of(fluid, 1000);
+                    kind = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.FLUID;
+                }
+            }
+            if (target == null) {
+                continue;   // 既不在化学品索引也不是注册流体：没有可反查的 EmiStack
             }
             for (EmiRecipe recipe : manager.getRecipesByOutput(target)) {
                 if ("minecraft".equals(recipe.getId().getNamespace()) || !recipe.supportsRecipeTree()) {
@@ -227,8 +239,7 @@ public class EmiBrowser implements RecipeBrowser {
                 if (inputs.isEmpty() && fluidInputs.isEmpty() && chemicalInputs.isEmpty()) {
                     continue;
                 }
-                result.add(new MaterialRecipeDef(
-                        io.github.madoka520.ae2intelligence.crafting.MaterialSpec.CHEMICAL, key,
+                result.add(new MaterialRecipeDef(kind, key,
                         (int) Math.min(Integer.MAX_VALUE, outputAmount), inputs,
                         recipe.getCategory().id.toString(), fluidInputs, chemicalInputs));
             }

@@ -39,7 +39,8 @@ public final class MaterialKinds {
         /** 图标绘制：查看器渲染器（16px 逻辑基准 + pose 缩放）+ 手绘兜底 */
         void paint(OwoUIDrawContext context, MaterialSpec spec, int sx, int sy, int size, float zoom);
 
-        /** 是否有生产配方源可上溯收割（化学品 true：溶解室/洗矿机等；流体暂无） */
+        /** 是否有生产配方源可上溯收割（化学品：溶解室/洗矿机等；流体：热力膨胀熔融体系等
+         *  有机器配方的流体，经查看器产出索引反查；无配方源的流体自然保持终端叶子） */
         boolean harvestUpstream();
     }
 
@@ -119,7 +120,9 @@ public final class MaterialKinds {
 
         @Override
         public boolean harvestUpstream() {
-            return false;
+            // 流体也可能有机器配方（热力膨胀熔融末影等）：同样上溯收割 + 函数折叠；
+            // 查无配方的流体（纯环境水等）收割不到东西，自然保持终端叶子
+            return true;
         }
     }
 
