@@ -295,7 +295,9 @@ public final class TreeHarvest {
             var next = i + 1 < rows.size() ? rows.get(i + 1) : null;
             boolean hasMethodChild = next != null && next.depth() == row.depth() + 1 && !next.label().isEmpty();
             if (row.recipeId() == null) {
-                if (!row.truncated() && !row.cycle() && !row.blacklisted() && !hasMethodChild) {
+                // 函数引用节点（fn="r"）不算未解析：同类型物品在首次出现处（定义框）已展开
+                if (!row.truncated() && !row.cycle() && !row.blacklisted() && !hasMethodChild
+                        && row.fn().isEmpty()) {
                     unresolved.add(row.stack().getItem());
                 }
             } else if (hasMethodChild && next.inputsSummary().isEmpty()) {

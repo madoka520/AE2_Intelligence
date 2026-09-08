@@ -226,6 +226,10 @@ final class TreeNode<T> {
     final List<TreeGraph.NodeOption> options;
     /** 分组标记：相邻兄弟不同组时布局额外加间隙（如配方分支） */
     final Object branchGroup;
+    /** 分组定义框标记（Presenter.boxed 快照）：子树画在半透明框里 */
+    final boolean boxed;
+    /** 引用节点标记（Presenter.functionRef 快照）：框下标注引用文字 */
+    final boolean functionRef;
 
     double x;
     double targetX;
@@ -241,5 +245,7 @@ final class TreeNode<T> {
         this.customPaint = presenter.customPaint(this.data);
         this.options = presenter.options(this.data);
         this.branchGroup = presenter.branchGroup(this.data);
+        this.boxed = presenter.boxed(this.data);
+        this.functionRef = presenter.functionRef(this.data);
     }
 }

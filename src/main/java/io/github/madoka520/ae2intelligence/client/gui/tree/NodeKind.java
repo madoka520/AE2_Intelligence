@@ -17,6 +17,8 @@ enum NodeKind {
     PATTERN(UiStyle.PATTERN),
     /** 环（上层已出现）：蓝 */
     CYCLE(UiStyle.CYCLE),
+    /** 函数引用（同类型物品折叠，子树在首次出现处的定义框展开）：品红 */
+    FUNCTION(UiStyle.FUNCTION),
     /** 配方/方式节点（机器行）：蓝灰 */
     MACHINE(UiStyle.MACHINE),
     /** 已锁定配方：紫（主题色） */
@@ -53,6 +55,9 @@ enum NodeKind {
         }
         if (e.cycle()) {
             return CYCLE;
+        }
+        if ("r".equals(e.fn())) {
+            return FUNCTION;
         }
         if (!e.label().isEmpty() && e.recipeId() != null) {
             return MACHINE;

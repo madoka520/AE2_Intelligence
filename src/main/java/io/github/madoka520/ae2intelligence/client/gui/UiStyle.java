@@ -53,6 +53,8 @@ public final class UiStyle {
     public static final int CYCLE = 0xFF8282D9;
     /** 黑名单：深红（树上不会出现，仅语义完整） */
     public static final int BLACKLISTED = 0xFFAA0000;
+    /** 函数引用（同类型物品折叠为函数，指向首次出现处的定义框）：品红 */
+    public static final int FUNCTION = 0xFFE058C8;
 
     // ---------- 交互 ----------
 

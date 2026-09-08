@@ -55,6 +55,7 @@ public final class TreeEntries {
             // 材料父节点的机器行/配方行照常给点选标记——父键 = 父行身份键（选择记忆同构）
             String pickParent = null;
             if (row.branchRecipe() != null && parent != null
+                    && !"r".equals(row.fn())
                     && !parent.truncated() && !parent.cycle() && !parent.blacklisted()
                     && (parent.recipeId() == null || !row.machines().isEmpty())) {
                 pickParent = parentKey;
@@ -87,7 +88,7 @@ public final class TreeEntries {
                     locked, row.processing(),
                     row.patternCovered(), row.patternCollapsed(), entryLabel,
                     machineSlots(row, pickParent, recipeSelections, machineChoices, machineBlacklist),
-                    row.material(), key, kind)));
+                    row.material(), row.fn(), key, kind)));
             lastAtDepth.add(row);
             lastKeysAtDepth.add(key);
         }

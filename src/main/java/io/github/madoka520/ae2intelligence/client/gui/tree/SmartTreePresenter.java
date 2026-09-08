@@ -107,6 +107,18 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
                 : data.key();
     }
 
+    /** 函数定义框（S-42）：fn="d" 的节点，其子树画在定义框里（同类型物品只在此展开） */
+    @Override
+    public boolean boxed(SmartNodeData data) {
+        return "d".equals(data.fn());
+    }
+
+    /** 函数引用节点（fn="r"）：框下标注「函数」，左键跳转定义 */
+    @Override
+    public boolean functionRef(SmartNodeData data) {
+        return "r".equals(data.fn());
+    }
+
     // ---------- 辅助 ----------
 
     /** 图标在方框内沿的居中内边距（16px 图标 × zoom，内沿宽 = size-1） */

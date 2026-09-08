@@ -71,6 +71,11 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
      */
     @Override
     public boolean onNodeLeftClick(SmartNodeData hit, @Nullable TreeGraph.NodeOption option, boolean shift) {
+        // 函数引用节点：左键 = 跳转到同类型物品的定义框（纯视口操作，不发任何包）
+        if (hit.kind() == NodeKind.FUNCTION) {
+            this.screen.focusFunctionDefinition(hit.key());
+            return true;
+        }
         if (option != null) {
             // 机器图标点选：为父物品选用该机器（机器键 = 配方 id 或工作台位物品 id）
             var slot = (MachineSlot) option.tag();

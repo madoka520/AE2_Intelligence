@@ -38,21 +38,33 @@ tooltip 标题分派（`NodeTooltip.appendTitle`）MUST 与此同序（SPEC S-10
 
 ### 2.4 节点种类（NodeKind，状态色单一权威）
 
-判定优先级：截断 > 黑名单 > 样板覆盖 > 环 > 机器行 > 锁定 > hub > 配方/原料。
+判定优先级：截断 > 黑名单 > 样板覆盖 > 环 > <b>函数引用</b> > 机器行 > 锁定 > hub > 配方/原料。
 色板见 §7；判定与取色 MUST 只经 `NodeKind`，NEVER 两处各算。
+
+### 2.5 函数折叠（S-42）：同类型物品共享子树
+
+- 同类型物品的子树只在<b>首次出现处</b>完整展开（定义，fn="d"——客户端在其子树外画
+  半透明定义框）；后续出现一律<b>引用节点</b>（fn="r"，品红色、框下标注「函数」，
+  左键点击视口跳转到定义框，不发任何包）。
+- 服务端判定在 `RecipeTreeResolver.doResolve`：已展开过的物品再次出现 → 引用叶子；
+  祖先路径上的重复仍按<b>环</b>处理（visiting 优先于函数折叠）。
+- 引用节点不参与：父配方选择（pickParent 为空）、拉黑、双击、收割判定（同类型物品
+  已在定义处解析）。定义节点行为与普通节点完全一致（截断/选择/样板折叠照旧）。
+- 只出现一次的物品不画框（无引用 = 无函数）。
 
 ## 3. 树协议（S2C `TreeData`）
 
-### 3.1 行格式（15 列，分号分隔）
+### 3.1 行格式（16 列，分号分隔）
 
 ```
 depth;item;branchRecipe;recipeId;truncated;cycle;inputsSummary;blacklisted;
-amount;processing;patternCovered;patternCollapsed;label;machines;material
+amount;processing;patternCovered;patternCollapsed;label;machines;material;fn
 ```
 
 - 空值统一 `-`；label 内 `;`→`,`、换行→空格。
 - machines = 逗号列表，每条 `"配方id@类型uid@兜底图标id"`。
 - material = `"键空间:id 数量"`（`MaterialSpec.format()`）。
+- fn = 函数折叠标记（S-42）："r" 引用节点 / "d" 定义框 / `-` 无。
 - 加列只改 `TreeData`（两端共用），旧列 NEVER 重排。
 
 ### 3.2 头行
@@ -189,6 +201,7 @@ NodeKind 色板（UiStyle 单一权威）：截断=金 `TRUNCATED`、黑名单=�
 | S-35 | 机器行展开（§6.3） |
 | S-40 | 收割三形态 + 稳定键 |
 | S-41 | 收割客户端闭包 + 内容预算（240/64/60）；禁轮次级联 |
+| S-42 | 函数折叠：同类型物品只在首次出现处展开（定义框），后续为引用节点（左键跳转定义）；环优先于折叠 |
 | S-50 | 新增类型三步契约 |
 
 历史否决案（NEVER 复活）：服务端 viewDepth 截断；播种机制；水桶化/展开水桶获取链；

@@ -109,6 +109,11 @@ final class NodeTooltip {
             }
             case CYCLE -> lines.add(Component.literal("[环] 该材料在树上层已出现，此处不重复展开")
                     .withStyle(ChatFormatting.BLUE));
+            case FUNCTION -> {
+                lines.add(Component.literal("[函数] 同类型物品的子树只在首次出现处展开")
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
+                lines.add(Component.literal("[左键] 跳转到定义处").withStyle(ChatFormatting.GRAY));
+            }
             case HUB -> {
                 lines.add(Component.literal("[多配方] 已展开全部材料组").withStyle(ChatFormatting.YELLOW));
                 lines.add(Component.literal("点击配方节点/机器图标选用后收拢").withStyle(ChatFormatting.GRAY));

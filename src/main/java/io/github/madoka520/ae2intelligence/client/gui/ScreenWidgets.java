@@ -103,6 +103,7 @@ final class ScreenWidgets {
         legendPair(legendRow, UiStyle.PATTERN, "已有样板");
         legendPair(legendRow, UiStyle.FLUIX, "已锁定");
         legendPair(legendRow, UiStyle.CYCLE, "环");
+        legendPair(legendRow, UiStyle.FUNCTION, "函数");
         legendPair(legendRow, UiStyle.RAW, "原料");
         return legendRow;
     }

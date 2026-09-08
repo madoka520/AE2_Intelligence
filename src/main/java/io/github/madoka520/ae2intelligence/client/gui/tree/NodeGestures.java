@@ -19,9 +19,10 @@ final class NodeGestures {
         return !data.machines().isEmpty();
     }
 
-    /** 中键/Shift+左键拉黑资格：仅物品节点（配方/材料叶子是展示层，不参与拉黑） */
+    /** 中键/Shift+左键拉黑资格：仅物品节点（配方/材料叶子是展示层，不参与拉黑）；
+     *  函数引用节点除外——它指向共享定义，在引用处拉黑语义混乱 */
     static boolean blacklistable(SmartNodeData data) {
-        return data.label().isEmpty();
+        return data.label().isEmpty() && data.kind() != NodeKind.FUNCTION;
     }
 
     /**
@@ -30,6 +31,9 @@ final class NodeGestures {
      * 机器图标、分支节点（label 节点）永远不构成双击。
      */
     static boolean doubleClickCapable(SmartNodeData data) {
+        if (data.kind() == NodeKind.FUNCTION) {
+            return false;   // 引用节点左键 = 跳转定义，不进双击窗口（挂起会拖慢跳转 400ms）
+        }
         boolean labelNode = !data.label().isEmpty();
         return !labelNode
                 || (!data.material().isEmpty() && data.recipeId() != null)

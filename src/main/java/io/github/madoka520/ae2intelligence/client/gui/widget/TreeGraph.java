@@ -82,6 +82,16 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
         /** 点击身份（双击判定"同一节点"的比较键） */
         String nodeId(T data);
+
+        /** 分组框标记：true = 本节点的子树画在半透明定义框里（如同类型物品的函数定义）；默认无 */
+        default boolean boxed(T data) {
+            return false;
+        }
+
+        /** 引用节点标记：true = 在节点框下标注引用（如「函数」，指向 boxed 的定义处）；默认无 */
+        default boolean functionRef(T data) {
+            return false;
+        }
     }
 
     /** 节点事件：材料/物品节点四个手势 + 行内选项点选（并入左键，option 非空） */
@@ -101,8 +111,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         boolean onNodeDoubleClick(T data);
     }
 
-    /** 视觉常量注入（连线/悬停/状态底/选项选中描边），业务从自家色板取值 */
-    public record Style(int line, int hoverTint, int statusAlpha, int selectedTint) {
+    /** 视觉常量注入（连线/悬停/状态底/选项选中描边/分组定义框），业务从自家色板取值 */
+    public record Style(int line, int hoverTint, int statusAlpha, int selectedTint, int functionBox) {
     }
 
     /** 双击判定窗口（毫秒）：同身份连点间隔小于此值视为双击 */
@@ -494,6 +504,13 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             }
             this.layoutAnimating = !done;
         }
+        // 分组定义框（Presenter.boxed）：子树包围盒外的半透明底 + 描边，
+        // 先于全部节点/连线绘制（后画的盖在其上）；嵌套定义按 DFS 序外框先画、内框后画
+        for (TreeNode<T> node : this.flat) {
+            if (node.boxed) {
+                this.drawFunctionBox(context, node);
+            }
+        }
         for (TreeNode<T> root : this.roots) {
             this.drawNode(context, root, mouseX, mouseY);
         }
@@ -579,6 +596,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         var font = Minecraft.getInstance().font;
         StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.badge);
 
+        // 引用节点标注（Presenter.functionRef）：框下居中的引用文字（如「函数」）。
+        // 引用是叶子（无子行），标注落在自身行带内，不与下一层节点重叠
+        if (node.functionRef) {
+            String tag = "函数";
+            float tagScale = (float) Math.max(0.5, this.canvas.zoom());
+            float tagW = font.width(tag) * tagScale;
+            context.drawText(Component.literal(tag),
+                    (float) (sx + (bw - tagW) / 2.0), (float) (sy + size + 1), tagScale,
+                    node.color);
+        }
+
         // 选项行的活动区 = 收起框；展开后扩到整条展开带——鼠标从框移向展开的
         // 选项图标途中不能丢悬停，否则行立即收起、选项根本点不到
         int activeW = bw;
@@ -594,6 +622,59 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 this.expandedOptionNode = node;
             }
         }
+    }
+
+    /**
+     * 分组定义框：boxed 节点的子树包围盒（含少量内边距）画半透明底 + 1px 描边，
+     * 颜色由 Style.functionBox 注入。在所有节点/连线之前绘制
+     */
+    private void drawFunctionBox(OwoUIDrawContext context, TreeNode<T> node) {
+        int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        this.subtreeBounds(node, bounds);
+        int pad = 5;
+        int x0 = bounds[0] - pad;
+        int y0 = bounds[1] - pad;
+        int x1 = bounds[2] + pad;
+        int y1 = bounds[3] + pad;
+        int color = this.style.functionBox();
+        context.fill(x0, y0, x1, y1, (color & 0x00FFFFFF) | this.style.statusAlpha());
+        context.fill(x0 - 1, y0 - 1, x1 + 1, y0, color);
+        context.fill(x0 - 1, y1, x1 + 1, y1 + 1, color);
+        context.fill(x0 - 1, y0, x0, y1, color);
+        context.fill(x1, y0, x1 + 1, y1, color);
+    }
+
+    /** 递归收集子树的屏幕包围盒（bounds = [minX, minY, maxX, maxY]，含 2px 描边余量） */
+    private void subtreeBounds(TreeNode<T> node, int[] bounds) {
+        int sx = this.screenX(node);
+        int sy = this.screenY(node);
+        bounds[0] = Math.min(bounds[0], sx - 2);
+        bounds[1] = Math.min(bounds[1], sy - 2);
+        bounds[2] = Math.max(bounds[2], sx + this.boxWidth(node) + 1);
+        bounds[3] = Math.max(bounds[3], sy + this.frameSize() + 1);
+        for (TreeNode<T> child : node.children) {
+            this.subtreeBounds(child, bounds);
+        }
+    }
+
+    /**
+     * 把视口平移到指定身份的分组定义框（缩放保持不动；找不到返回 false）。
+     * 纵向与 screenY 同口径（层级 × 屏幕级距），横向与 toScreenX 同口径（布局 x × 缩放）
+     */
+    public boolean focusDefinition(String key) {
+        for (TreeNode<T> node : this.flat) {
+            if (node.boxed && key.equals(this.presenter.nodeId(node.data))) {
+                double cx = node.x + TreeLayout.nodeContentWidth(node, this.expandedForLayout) / 2.0;
+                double cy = node.depth * this.levelPitchScreen() + 4 * this.canvas.zoom() + this.frameSize() / 2.0;
+                int w = this.canvas.width() > 0 ? this.canvas.width() : this.canvas.viewWidth();
+                int h = this.canvas.height() > 0 ? this.canvas.height() : this.canvas.viewHeight();
+                this.canvas.setViewport(this.canvas.zoom(),
+                        (int) Math.round(w / 2.0 - this.canvas.originX() - cx * this.canvas.zoom()),
+                        (int) Math.round(h / 2.0 - this.canvas.originY() - cy));
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

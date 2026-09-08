@@ -61,7 +61,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     private static final int MAX_TREE_ROWS = 10000;
     /** 通用树组件的视觉常量注入（连线/悬停/状态底/选中描边，取自 UiStyle 色板） */
     private static final TreeGraph.Style TREE_STYLE = new TreeGraph.Style(
-            UiStyle.LINE, UiStyle.HOVER_TINT, UiStyle.STATUS_ALPHA, UiStyle.FLUIX);
+            UiStyle.LINE, UiStyle.HOVER_TINT, UiStyle.STATUS_ALPHA, UiStyle.FLUIX, UiStyle.FUNCTION);
     /** 空白样板的物品 id（样板格显示网络存量） */
     private static final String BLANK_PATTERN_ID = "ae2:blank_pattern";
     /** 面板内容宽（屏幕宽的 55%，下限 240），build 时计算 */
@@ -364,6 +364,13 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 重建玩家背包网格（36 格 = 9 列 × 4 行） */
     private void rebuildPlayerInv() {
         InventorySections.rebuildPlayerInventory(this.playerInvFlow, this::slotItem);
+    }
+
+    /** 左键点函数引用节点 → 视口平移到该物品的定义框（缩放不变；找不到静默） */
+    public void focusFunctionDefinition(String key) {
+        if (this.tree != null) {
+            this.tree.focusDefinition(key);
+        }
     }
 
     /**
