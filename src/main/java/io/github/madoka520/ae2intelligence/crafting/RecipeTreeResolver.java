@@ -529,8 +529,18 @@ public final class RecipeTreeResolver {
         this.expandedMaterials.add(spec.truncationKey());
         try {
             // 配方选择（与物品选择同构）：选中某配方时只保留该分支，且节点携带该配方 id
-            //（双击节点 = 编辑选中配方，同物品产物节点语义）；单一配方同理
-            var selected = p.materialSelections.get(spec.truncationKey());
+            //（双击节点 = 编辑选中配方，同物品产物节点语义）；单一配方同理。
+            // 失配自愈：选择的 id 在当前配方里找不到（旧哈希方案的存量记忆/配方内容已变）
+            // 时按未选择处理（全展开可重选），不收拢成空分支（那会看起来像配方丢了）
+            var stored = p.materialSelections.get(spec.truncationKey());
+            boolean staleSelection = stored != null
+                    && recipes.stream().noneMatch(recipe -> chemicalRecipeId(recipe).equals(stored));
+            if (staleSelection) {
+                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                        "[材料] 配方选择 id 失配（旧数据/配方已变），按未选择全展开: {} 的 {}",
+                        spec.truncationKey(), stored);
+            }
+            var selected = staleSelection ? null : stored;
             ResourceLocation nodeRecipeId = selected != null ? selected
                     : recipes.size() == 1 ? chemicalRecipeId(recipes.get(0)) : null;
             Node node = labelled(ItemStack.EMPTY, nodeRecipeId, null, spec.id(), "");
@@ -576,10 +586,10 @@ public final class RecipeTreeResolver {
     }
 
     /** 化学品配方的确定性合成 id（客户端按类型 uid 查机器名/图标，双击按它反查定义）——
-     *  命名方案单一权威见 {@link ChemRecipeIds} */
+     *  命名方案单一权威见 {@link ChemRecipeIds}；稳定键哈希，跨会话恒等 */
     private static ResourceLocation chemicalRecipeId(
             MaterialRecipeDef recipe) {
-        return ChemRecipeIds.of(recipe.hashCode());
+        return ChemRecipeIds.of(recipe);
     }
 
     /** 化学品配方的材料摘要（机器行 tooltip 提示）：物品名×数量 + 流体/化学品计数 */

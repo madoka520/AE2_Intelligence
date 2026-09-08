@@ -266,23 +266,20 @@ public final class SmartTreeHandlers {
                 + ">" + String.join("+", e.fluidInputs()) + ">" + String.join("+", e.chemicalInputs());
     }
 
-    /** 材料配方的稳定键（与 externalKey 同理：含 ItemStack 的 record NEVER 用 equals 去重） */
+    /** 材料配方的稳定键（与 externalKey 同理：含 ItemStack 的 record NEVER 用 equals 去重）；
+     *  逻辑已下沉为 {@link io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef#stableKey}
+     *  （化学品合成 id 同源，保持一致） */
     private static String materialKey(io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef def) {
-        var inputs = new ArrayList<String>();
-        for (ItemStack stack : def.inputs()) {
-            if (!stack.isEmpty()) {
-                inputs.add(BuiltInRegistries.ITEM.getKey(stack.getItem()) + "x" + stack.getCount());
-            }
-        }
-        Collections.sort(inputs);
-        return def.kind() + ">" + def.chemicalKey() + ">" + def.outputAmount() + ">" + def.category()
-                + ">" + String.join("+", inputs)
-                + ">" + String.join("+", def.fluidInputs()) + ">" + String.join("+", def.chemicalInputs());
+        return def.stableKey();
     }
 
     /** C2S 双击节点 → 打开处理样板编辑（定位/预填逻辑在部件实例侧 openPatternEditor） */
     public static void handleOpenPatternEditor(ServerPlayer player, SmartTreeNetwork.OpenPatternEditor payload) {
-        withPart(player, payload.pos(), payload.side(), part ->
-                part.openPatternEditor(player, payload.itemId(), payload.recipeId(), payload.materialSpec()));
+        withPart(player, payload.pos(), payload.side(), part -> {
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                    "[双击] 服务端收到: itemId='{}' recipeId='{}' material='{}'",
+                    payload.itemId(), payload.recipeId(), payload.materialSpec());
+            part.openPatternEditor(player, payload.itemId(), payload.recipeId(), payload.materialSpec());
+        });
     }
 }

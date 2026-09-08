@@ -46,4 +46,24 @@ public record MaterialRecipeDef(String kind, String chemicalKey, int outputAmoun
                     ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)).encode(buf, def.chemicalInputs());
                 }
             };
+
+    /**
+     * 内容稳定键（跨实例/跨会话恒等）：与 ExternalRecipeDef 的收割去重键同理——
+     * 含 ItemStack 的 record <b>禁止</b>用 equals/hashCode（ItemStack 不覆写实例
+     * hashCode，身份哈希参与 record 哈希，部件 NBT 重载/重启后实例全换）。
+     * 化学品配方的合成 id（{@link ChemRecipeIds}）与服务端收割去重都以本键为源。
+     */
+    public String stableKey() {
+        var inputs = new java.util.ArrayList<String>();
+        for (ItemStack stack : this.inputs) {
+            if (!stack.isEmpty()) {
+                inputs.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())
+                        + "x" + stack.getCount());
+            }
+        }
+        java.util.Collections.sort(inputs);
+        return this.kind + ">" + this.chemicalKey + ">" + this.outputAmount + ">" + this.category
+                + ">" + String.join("+", inputs)
+                + ">" + String.join("+", this.fluidInputs) + ">" + String.join("+", this.chemicalInputs);
+    }
 }

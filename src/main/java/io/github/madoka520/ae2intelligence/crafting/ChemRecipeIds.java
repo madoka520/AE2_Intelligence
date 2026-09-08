@@ -16,6 +16,14 @@ public final class ChemRecipeIds {
     private ChemRecipeIds() {
     }
 
+    /** 由配方定义构建合成 id：稳定键哈希（跨实例/跨会话恒等）。
+     *  <b>禁止</b>用 {@code def.hashCode()}——record 哈希混入 ItemStack 身份哈希
+     *  （ItemStack 不覆写实例 hashCode），部件 NBT 重载/重启后实例全换、id 全变，
+     *  记忆里存的配方选择/机器黑名单会集体失配（收拢成空分支 + 双击查不到配方） */
+    public static ResourceLocation of(MaterialRecipeDef def) {
+        return of(def.stableKey().hashCode());
+    }
+
     /** 由配方定义的内容哈希构建合成 id */
     public static ResourceLocation of(int contentHash) {
         return ResourceLocation.fromNamespaceAndPath("ae2intelligence",

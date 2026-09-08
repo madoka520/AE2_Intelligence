@@ -235,10 +235,23 @@ final class PartPatternEditor {
                                                appeng.parts.encoding.PatternEncodingLogic logic,
                                                String recipeId) {
         var def = findChemicalRecipe(part, recipeId);
-        var output = def == null ? null
-                : new io.github.madoka520.ae2intelligence.crafting.MaterialSpec(
-                        def.kind(), def.chemicalKey(), def.outputAmount()).toGenericStack();
-        if (def == null || output == null) {
+        if (def == null) {
+            int total = 0;
+            for (var byKey : part.materialRecipes.values()) {
+                for (var defs : byKey.values()) {
+                    total += defs.size();
+                }
+            }
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                    "[双击] 化学配方未命中: 期望 {}，暂存共 {} 条", recipeId, total);
+            return;
+        }
+        var output = new io.github.madoka520.ae2intelligence.crafting.MaterialSpec(
+                def.kind(), def.chemicalKey(), def.outputAmount()).toGenericStack();
+        if (output == null) {
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                    "[双击] 材料输出无法编码（联动缺失/化学品查不到）: {}:{}",
+                    def.kind(), def.chemicalKey());
             return;
         }
         var inputs = logic.getEncodedInputInv();
@@ -275,7 +288,7 @@ final class PartPatternEditor {
         for (var byKey : part.materialRecipes.values()) {
             for (var defs : byKey.values()) {
                 for (var def : defs) {
-                    if (io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds.of(def.hashCode())
+                    if (io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds.of(def)
                             .toString().equals(recipeId)) {
                         return def;
                     }
