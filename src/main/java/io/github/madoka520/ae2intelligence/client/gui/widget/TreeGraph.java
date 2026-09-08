@@ -164,12 +164,15 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.listener = listener;
     }
 
-    /** 新树数据：按种子重建节点与布局，初始视口 = 顶级节点居中（SPEC S-30） */
+    /**
+     * 新树数据：按种子重建节点与布局。<b>不在此时定位视口</b>——
+     * 定位由业务经 {@link #requestCenterRoot()} 请求、推迟到首帧 draw 执行
+     * （SPEC S-30：等渲染布局完成、画布拿到实际指派尺寸后再定位）。
+     */
     public void setData(List<Seed<T>> seeds) {
         this.seeds.clear();
         this.seeds.addAll(seeds);
         this.relayout(false);
-        this.centerRoot();
     }
 
     /**
@@ -217,12 +220,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return (int) Math.round(this.maxDepth * this.levelPitchScreen() + (4 + NODE + 6) * this.canvas.zoom());
     }
 
-    /**
-     * 顶级节点（首个根）居中于视口，缩放复位 100%。
-     * 首次加载 / 切换目标用（SPEC S-30）：整树包围盒居中会把深树的根顶到画面上部，
-     * 用户视线锚点是根，不是包围盒。
-     */
-    public void centerRoot() {
+    /** 待定位标记：置位后下一帧 draw（画布已完成布局）执行顶级节点居中 */
+    private boolean pendingCenterRoot;
+
+    /** 请求顶级节点居中（首载/换目标/收割级联期间，SPEC S-30）；实际定位在下一帧渲染后执行 */
+    public void requestCenterRoot() {
+        this.pendingCenterRoot = true;
+    }
+
+    /** 顶级节点（首个根）居中于视口，缩放复位 100%（首载/换目标，SPEC S-30：
+     *  视线锚点是根，不是整树包围盒——包围盒居中会把深树的根顶到画面上部） */
+    private void centerRoot() {
         if (this.roots.isEmpty()) {
             return;
         }
@@ -230,9 +238,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         double cx = root.x + TreeLayout.nodeContentWidth(root, this.expandedForLayout) / 2.0;
         // 根在层级 0：内容坐标 y = 0*LEVEL_H + 4（TreeLayout.place），框中心 = 4 + NODE/2
         double cy = 4 + TreeLayout.NODE / 2.0;
+        // 画布实际指派尺寸优先（draw 时布局已完成；尺寸异常时回退构造尺寸）
+        int w = this.canvas.width() > 0 ? this.canvas.width() : this.canvas.viewWidth();
+        int h = this.canvas.height() > 0 ? this.canvas.height() : this.canvas.viewHeight();
         this.canvas.setViewport(1.0,
-                (int) Math.round(this.canvas.viewWidth() / 2.0 - cx),
-                (int) Math.round(this.canvas.viewHeight() / 2.0 - cy));
+                (int) Math.round(w / 2.0 - cx),
+                (int) Math.round(h / 2.0 - cy));
     }
 
     /**
@@ -241,6 +252,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      * 每次点击的变化根本看不见（"点了没反应"的真正原因）
      */
     public void fitVertically() {
+        this.pendingCenterRoot = false;   // 整树适配与顶级居中互斥：fit 即最终视口
         double logicalHeight = this.maxDepth * LEVEL_H + NODE + 10;
         double zoom = Math.max(0.5, Math.min(1.0, this.canvas.viewHeight() / Math.max(1, logicalHeight)));
         this.canvas.setViewport(zoom, 0, 0);
@@ -460,6 +472,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /** 每帧绘制入口：挂起单击结算 → 推让动画 → 递归画树（顺带收集悬停目标）→ tooltip */
     @Override
     public void draw(OwoUIDrawContext context, CanvasComponent canvas, int mouseX, int mouseY) {
+        // 顶级节点居中的定位点：渲染布局已完成（画布拿到实际尺寸），SPEC S-30
+        if (this.pendingCenterRoot) {
+            this.pendingCenterRoot = false;
+            this.centerRoot();
+        }
         this.flushPendingClick();
         this.hoveredNode = null;
         this.hoveredOption = null;

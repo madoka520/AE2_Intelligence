@@ -50,9 +50,13 @@ public final class TreeHarvest {
     private static int harvestRounds = 0;
     private static String lastHarvestRoot = "";
 
-    /** 树数据到达后调用：按需收割外部配方并发给服务端重解析（见类注释） */
-    public static void harvestAndSend(BlockPos pos, Direction side, List<TreeData.Row> rows,
-                                      java.util.Map<String, String> recipeSelections) {
+    /**
+     * 树数据到达后调用：按需收割外部配方并发给服务端重解析（见类注释）。
+     *
+     * @return 是否派发了收割（true = 服务端还会因合并重发一次树，收割级联进行中）
+     */
+    public static boolean harvestAndSend(BlockPos pos, Direction side, List<TreeData.Row> rows,
+                                         java.util.Map<String, String> recipeSelections) {
         String rootId = rows.isEmpty() ? ""
                 : BuiltInRegistries.ITEM.getKey(rows.get(0).stack().getItem()).toString();
         if (!rootId.equals(lastHarvestRoot)) {
@@ -60,7 +64,7 @@ public final class TreeHarvest {
             harvestRounds = 0;
         }
         if (harvestRounds >= MAX_ROUNDS || !RecipeBrowsers.available()) {
-            return;
+            return false;
         }
         // 收集未解析物品（判定必须看子行的结构，不能只看本行字段）：
         // 1) 原料叶子：无配方、无任何子行（截断/环/黑名单/多配方 hub 除外——hub 有配方节点子行）；
@@ -137,7 +141,9 @@ public final class TreeHarvest {
                     harvestRounds++;
                 }
                 PacketDistributor.sendToServer(new SmartTreeNetwork.ChemicalRecipes(pos, side, chemicalDefs));
+                sent = true;
             }
         }
+        return sent;
     }
 }

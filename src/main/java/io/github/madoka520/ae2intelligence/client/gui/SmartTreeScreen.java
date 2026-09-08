@@ -123,6 +123,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     boolean pendingViewportReset = false;
     /** "收"按钮触发的树更新：重建时整树纵向适配（层数变化一目了然） */
     boolean pendingViewportFit = false;
+    /** 收割级联进行中（上次树更新派发了收割，服务端还会重发）：期间保持顶级节点居中（SPEC S-30） */
+    private boolean harvestCascade = false;
 
     /** @param payload 服务端的打开指令（携带部件位置，后续 C2S 都定位回这个部件） */
     public SmartTreeScreen(SmartTreeNetwork.OpenScreen payload) {
@@ -203,10 +205,15 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.rebuildTree();
         // 黑名单变化时同步刷新弹窗条目
         this.blacklistPanel.rebuildRows();
+        // 收割级联期间的同目标更新：携带旧视口重建后再把顶级节点拉回中心
+        // （级联每轮树都在变宽，根的布局坐标会漂移；SPEC S-30）
+        if (this.harvestCascade && this.tree != null) {
+            this.tree.requestCenterRoot();
+        }
         // 查看器外部配方收割：树上出现"无配方/无材料"节点时，从当前查看器
         // （EMI/JEI，任意模组的机器配方）收割补充发给服务端重解析，最多 3 轮直到收敛
-        // （树展开可能暴露新的未解析物品）
-        TreeHarvest.harvestAndSend(this.pos, this.side, this.rows, this.recipeSelections);
+        // （树展开可能暴露新的未解析物品）。派发了收割 = 级联进行中（下一次更新继续居中）
+        this.harvestCascade = TreeHarvest.harvestAndSend(this.pos, this.side, this.rows, this.recipeSelections);
     }
 
     // ---------- owo UI ----------
@@ -383,8 +390,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             this.canvas.applyViewState(prevView);
         } else if (fitReset) {
             this.tree.fitVertically();
+        } else {
+            // 首载/换目标：顶级节点居中——定位推迟到首帧渲染后执行（SPEC S-30）
+            this.tree.requestCenterRoot();
         }
-        // 其余（首载/换目标）：setData 已把顶级节点居中（100% 缩放，SPEC S-30）
         this.treeFlow.child(this.canvas);
     }
 
