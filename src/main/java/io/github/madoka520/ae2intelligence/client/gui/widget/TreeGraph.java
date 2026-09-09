@@ -687,12 +687,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.expandedForLayout = expandedNow;
             this.relayout(true);
         }
-        // 右下角 HUD：定位按钮（十字准星图标：顶级节点居中 + 缩放回 100%）+ 缩放百分比（纯数字）
+        // 右下角 HUD：定位按钮（顶级节点居中 + 缩放回 100%）+ 缩放百分比（纯数字）
         var font = Minecraft.getInstance().font;
-        int hh = 14;
-        int bw = 14;
+        int hh = 18;
+        int bw = 18;
         int btnX = this.canvas.originX() + this.canvas.width() - 6 - bw;
-        int btnY = this.canvas.originY() + this.canvas.height() - 5 - hh;
+        int btnY = this.canvas.originY() + this.canvas.height() - 6 - hh;
         boolean btnHover = mouseX >= btnX && mouseX < btnX + bw && mouseY >= btnY && mouseY < btnY + hh;
         this.locateBtn = new int[]{btnX, btnY, bw, hh};
         context.fill(btnX, btnY, btnX + bw - 1, btnY + hh - 1, btnHover ? 0xFF3D4759 : 0xFF262B36);
@@ -700,9 +700,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.fill(btnX - 1, btnY + hh - 1, btnX + bw, btnY + hh, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         context.fill(btnX - 1, btnY, btnX, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         context.fill(btnX + bw - 1, btnY, btnX + bw, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
-        // MDI crosshairs-gps 定位图标（Material Design Icons，Apache-2.0；
-        // 16×16 材质 blit 铺按钮内沿——手绘十字在缩放下会歪，图标以字体渲染烘焙，几何恒正）
-        context.blit(LOCATE_ICON, btnX + 1, btnY + 1, bw - 2, hh - 2,
+        // MDI target 定位图标（Material Design Icons，Apache-2.0）。纹理 16×16 按
+        // 16×16 GUI 像素 1:1 绘制——任意 GUI 缩放下每个纹理像素都是整数倍放大，
+        // NEVER 画到非整尺寸（12px 时代 2.25× 采样把圆环抹成不规则粗细，实锤）
+        context.blit(LOCATE_ICON, btnX + 1, btnY + 1, 16, 16,
                 0, 0, 16, 16, 16, 16);
         String zoomText = Math.round(this.canvas.zoom() * 100) + "%";
         float hs = 0.75f;
