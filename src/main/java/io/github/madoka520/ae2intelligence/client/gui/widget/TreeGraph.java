@@ -974,12 +974,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      *  用户实测后报值定档 */
     static final double MIN_ICON_ZOOM = 0.6;
 
-    /** 图标/方框的实际渲染缩放（带下限），<b>并取整到 1/16 步进</b>——
-     *  16×缩放为整数时贴图四边落在整像素上，和 100% 档同一几何（0.5 对齐 + 整数尺寸）；
-     *  非整档（67%/83% 等）贴图边缘卡半像素、采样丢弃右/下碎片段 = 用户实锤的
-     *  "有些尺寸也有缝"，取整后任意档位消失 */
+    /** 图标/方框的实际渲染缩放（带下限） */
     private double iconZoom() {
-        double z = Math.max(this.canvas.zoom(), MIN_ICON_ZOOM);
-        return Math.round(z * 16) / 16.0;
+        return Math.max(this.canvas.zoom(), MIN_ICON_ZOOM);
     }
 }
