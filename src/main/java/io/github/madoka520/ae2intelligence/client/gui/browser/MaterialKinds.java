@@ -101,15 +101,24 @@ public final class MaterialKinds {
         @Override
         public void paint(OwoUIDrawContext context, MaterialSpec spec, int sx, int sy, int size, float zoom) {
             var fluid = fluidOf(spec.id());
+            // 查看器渲染器：translate 到图标内沿后按 16px 逻辑基准缩放（观感与查看器界面一致）
+            var pose = context.pose();
+            pose.pushPose();
+            pose.translate(sx + iconPad(size, zoom), sy + iconPad(size, zoom), 0);
+            pose.scale(zoom, zoom, 1);
+            boolean rendered = fluid != null && RecipeBrowsers.get().renderFluid(
+                    context, 0, 0, fluid, (int) Math.max(1, spec.amount()));
+            pose.popPose();
+            if (rendered) {
+                return;
+            }
+            // 手绘兜底：tint 色块 + 静置贴图（色块保证贴图万一被 owo 管线丢弃仍可辨识）
             if (fluid == null) {
                 return;
             }
-            // 树内图标一律手绘（tint 色块 + 静置贴图 blit）：像素级精确填满方框内沿——
-            // 查看器（EMI）流体渲染器有自己的绘制习惯（内缩/半像素边缘），分数缩放下
-            // 右/下露缝（用户实锤的流体节点缝隙），小图标下观感差异也不可见
             int x = (int) Math.round(sx + iconPad(size, zoom));
             int y = (int) Math.round(sy + iconPad(size, zoom));
-            int side = Math.max(1, size - 1);   // 填满方框内沿（零边距；fill/blit 右下 exclusive，size-1 恰好覆盖）
+            int side = Math.max(1, size - 2);
             var stack = new FluidStack(fluid, FluidType.BUCKET_VOLUME);
             var ext = IClientFluidTypeExtensions.of(fluid);
             var sprite = net.minecraft.client.Minecraft.getInstance()
