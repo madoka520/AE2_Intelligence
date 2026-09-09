@@ -913,9 +913,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int y0 = icon.y();
         int iw = icon.size();
         if (!slot.icon().isEmpty()) {
+            float nudge = this.canvas.zoom() < 0.99 ? RASTER_NUDGE : 0;   // 同 drawItem：低倍率光栅化丢边补偿
             var pose = context.pose();
             pose.pushPose();
-            pose.translate(x0, y0, 0);
+            pose.translate(x0 + nudge, y0 + nudge, 0);
             pose.scale((float) this.canvas.zoom(), (float) this.canvas.zoom(), 1);
             context.renderItem(slot.icon(), 0, 0);
             pose.popPose();
