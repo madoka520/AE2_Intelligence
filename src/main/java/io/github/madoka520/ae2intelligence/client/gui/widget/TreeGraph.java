@@ -929,7 +929,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.drawOptionSlot(context, node, shown, 0, mouseX, mouseY);
     }
 
-    /** 画一个选项：slotIndex 决定图标与选中态，rectIndex 决定几何位置（收起态两者可不同） */
+    /** 画一个选项：slotIndex 决定图标与选中态，rectIndex 决定几何位置（收起态两者可不同）。
+     *  收起态（只显示选中/首台）不画图标的选中描边与悬停环——节点外框已有状态色
+     *  与悬停底色，内环+外框双层边框观感差（用户要求：收起时只用外层节点框） */
     private void drawOptionSlot(OwoUIDrawContext context, TreeNode<T> node, int slotIndex, int rectIndex,
                                 int mouseX, int mouseY) {
         NodeOption slot = node.options.get(slotIndex);
@@ -940,14 +942,16 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         if (!slot.icon().isEmpty()) {
             this.renderIcon(context, slot.icon(), x0, y0, iw);
         }
-        // 已选用的选项：注入描边色标出；悬停的选项：高亮
-        if (slot.selected()) {
+        boolean expanded = node == this.expandedOptionNode;
+        // 已选用的选项：注入描边色标出（仅展开态——收起态显示的就是选中者，无需标）
+        if (expanded && slot.selected()) {
             context.fill(x0 - 1, y0 - 1, x0 + iw, y0, this.style.selectedTint);
             context.fill(x0 - 1, y0 + iw - 1, x0 + iw, y0 + iw, this.style.selectedTint);
             context.fill(x0 - 1, y0, x0, y0 + iw - 1, this.style.selectedTint);
             context.fill(x0 + iw - 1, y0, x0 + iw, y0 + iw - 1, this.style.selectedTint);
         }
-        if (icon.contains(mouseX, mouseY)) {
+        // 悬停的选项高亮（仅展开态——收起态悬停由节点级悬停底色承担，tooltip 走机器列表）
+        if (expanded && icon.contains(mouseX, mouseY)) {
             context.fill(x0 - 1, y0 - 1, x0 + iw, y0 + iw, this.style.hoverTint);
             this.hoveredOption = slot;
         }
