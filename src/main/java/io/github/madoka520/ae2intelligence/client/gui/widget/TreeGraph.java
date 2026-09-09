@@ -933,21 +933,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int y0 = icon.y();
         int iw = icon.size();
         if (!slot.icon().isEmpty()) {
-            // 图标在自己格子内缩 1~2px：方块模型渲染填满 16×16 并下移外溢，
-            // 紧贴格子边缘的悬浮高亮环会被压线（用户实锤的"机器超出"就是这里）——
-            // 缩一格让环与图标之间恒有空气；格子矩形（命中/高亮）不变
-            int inset = Math.max(1, iw / 8);
-            // 裁剪到图标矩形（窗口坐标 = 绘制坐标 + pose 平移，见 drawItem）
-            int[] o = this.poseOffset(context);
-            context.enableScissor(o[0] + x0, o[1] + y0, o[0] + x0 + iw, o[1] + y0 + iw);
-            var pose = context.pose();
-            pose.pushPose();
-            pose.translate(x0 + inset, y0 + inset, 0);
-            float s = (iw - 2 * inset) / (float) NODE;
-            pose.scale(s, s, 1);
-            context.renderItem(slot.icon(), 0, 0);
-            pose.popPose();
-            context.disableScissor();
+            this.renderIcon(context, slot.icon(), x0, y0, iw);
         }
         // 已选用的选项：注入描边色标出；悬停的选项：高亮
         if (slot.selected()) {
@@ -973,23 +959,36 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
     }
 
-    /** 物品图标：量化缩放渲染（整数尺寸 + 整数内边距）+ 裁剪到方框内沿。
-     *  方块类物品的 GUI 模型渲染本身可超出 16×16 四边形（原版不裁剪模型几何，
-     *  缩小视图实锤压线）——量化只保证四边形贴齐，模型超出只能靠 GL 裁剪兜底。
-     *  <b>scissor 必须用窗口坐标</b>：fill 走组件层 pose（叠加了组件屏幕平移），
-     *  直接拿 fill 坐标裁剪会裁到屏幕另一处、毫无效果（实锤）——先取 pose 平移补上 */
+    /** 物品图标：走统一图标渲染（与机器图标同一函数——大小/居中口径一致） */
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
         int iw = this.iconPx();
         int pad = Math.round((this.frameSize() - iw) / 2.0f);   // 帧外沿内居中（两侧对称内缩）
+        this.renderIcon(context, node.icon, sx + pad, sy + pad, iw);
+    }
+
+    /**
+     * 统一图标渲染（物品节点与机器行共用，保证两者贴图大小/位置口径一致）：
+     * <ul>
+     * <li>在 iw×iw 的格子内四周内缩（模型外溢/取整噪声落进内缩，不压格子边缘的高亮环）；</li>
+     * <li>方块（3D 模型）统一上提补偿——原版 GUI 变换自带 +2 模型px 下移，
+     *     不补偿方块在格子里永远偏下（用户实锤"偏右下不在中心"）；</li>
+     * <li>硬件裁剪到格子矩形（scissor 用窗口坐标 = 绘制坐标 + pose 平移）。</li>
+     * </ul>
+     */
+    private void renderIcon(OwoUIDrawContext context, ItemStack stack, int x, int y, int iw) {
+        int inset = Math.max(1, Math.round(iw / 10.0f));
         int[] o = this.poseOffset(context);
-        // 裁剪到内沿（fill 区）：描边在裁剪区外，物品永远碰不到边框线
-        context.enableScissor(o[0] + sx + 1, o[1] + sy + 1,
-                o[0] + sx + this.boxWidth(node) - 2, o[1] + sy + this.boxHeight(node) - 2);
+        context.enableScissor(o[0] + x, o[1] + y, o[0] + x + iw, o[1] + y + iw);
         var pose = context.pose();
         pose.pushPose();
-        pose.translate(sx + pad, sy + pad, 0);
-        pose.scale(this.iconScale(), this.iconScale(), 1);
-        context.renderItem(node.icon, 0, 0);
+        pose.translate(x + inset, y + inset, 0);
+        float s = (iw - 2 * inset) / (float) NODE;
+        pose.scale(s, s, 1);
+        var model = Minecraft.getInstance().getItemRenderer().getModel(stack, null, null, 0);
+        if (model.isGui3d()) {
+            pose.translate(0, -1.5f / s, 0);   // 模型空间上提：屏幕效果 ≈ -1.5 GUI px
+        }
+        context.renderItem(stack, 0, 0);
         pose.popPose();
         context.disableScissor();
     }
