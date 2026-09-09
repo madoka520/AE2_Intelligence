@@ -90,11 +90,27 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
 
     @Override
     protected void build(FlowLayout root) {
-        root.surface(Surface.PANEL).padding(Insets.of(6));
-        root.child(Components.label(this.getTitle()).color(Color.ofRgb(0xFFFFFFFF)));
-        root.child(Components.label(Component.literal("样板产物按模组分区展开合成树（只读总览）"))
+        int guiHeight = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        int guiWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        int contentW = Math.max(240, (int) (guiWidth * 0.55));
+
+        root.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
+        root.verticalAlignment(io.wispforest.owo.ui.core.VerticalAlignment.CENTER);
+
+        // 与编码终端同款面板：同尺寸/同底色描边/同标题样式（用户要求两个 GUI 一致）
+        FlowLayout panel = Containers.verticalFlow(
+                Sizing.fixed(contentW + 12), Sizing.fixed(Math.max(200, guiHeight - 4)));
+        panel.gap(2);
+        panel.surface(Surface.flat(UiStyle.PANEL_BG).and(Surface.outline(UiStyle.PANEL_BORDER)));
+        panel.padding(Insets.of(8));
+
+        panel.child(Components.label(this.title.copy()
+                        .withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE))
+                .color(Color.ofRgb(UiStyle.FLUIX)));
+        panel.child(Components.label(Component.literal("样板产物按模组分区，只显示有样板的物品（只读）"))
                 .color(Color.ofRgb(0xFFA8A8B8)));
-        this.canvas = new CanvasComponent(195, 150);
+
+        this.canvas = new CanvasComponent(contentW + 2, Math.max(36, guiHeight - 4 - 66));
         this.tree = new TreeGraph<>(this.canvas, SmartTreePresenter.INSTANCE, SmartTreeScreen.TREE_STYLE);
         // 只读总览：手势全部空实现（tooltip 由 presenter 提供；选择/截断/编辑属于编码终端域）
         this.tree.setListener(new TreeGraph.Listener<>() {
@@ -116,13 +132,31 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 return false;
             }
         });
-        root.child(this.canvas);
+        panel.child(this.canvas);
+        panel.child(ScreenWidgets.legendRow());
+
+        root.child(panel);
+
         // 兜底拉一次（部件打开时已推过；屏幕重建/丢包场景由此补齐）
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                 new SmartTreeNetwork.RequestPatternList(this.pos, this.side));
         if (!this.rows.isEmpty()) {
             this.rebuild();
         }
+    }
+
+    // ---------- 渲染帧 ----------
+
+    @Override
+    public void render(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        // 世界背景压暗（与编码终端同一观感）
+        guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
+    }
+
+    /** 关掉原版容器标签（标题/物品栏）：面板内已有自己的标题行（用户实锤多余文字） */
+    @Override
+    protected void renderLabels(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY) {
     }
 
     /** 分块接收：末块触发解析重建 */
