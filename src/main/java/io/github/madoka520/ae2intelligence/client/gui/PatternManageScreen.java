@@ -107,8 +107,6 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         panel.child(Components.label(this.title.copy()
                         .withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE))
                 .color(Color.ofRgb(UiStyle.FLUIX)));
-        panel.child(Components.label(Component.literal("样板产物按模组分区，只显示有样板的物品（只读）"))
-                .color(Color.ofRgb(0xFFA8A8B8)));
 
         this.canvas = new CanvasComponent(contentW + 2, Math.max(36, guiHeight - 4 - 66));
         this.tree = new TreeGraph<>(this.canvas, SmartTreePresenter.INSTANCE, SmartTreeScreen.TREE_STYLE);
@@ -157,6 +155,40 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     /** 关掉原版容器标签（标题/物品栏）：面板内已有自己的标题行（用户实锤多余文字） */
     @Override
     protected void renderLabels(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    }
+
+    // ---------- 输入路由（树视口：拖拽/缩放/悬停，屏幕层直连画布） ----------
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (this.canvas != null && this.canvas.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.canvas != null && this.canvas.mouseDragged(mouseX, mouseY)) {
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (this.canvas != null) {
+            this.canvas.mouseReleased();
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (this.canvas != null && this.canvas.mouseScrolled(mouseX, mouseY, scrollY)) {
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     /** 分块接收：末块触发解析重建 */
