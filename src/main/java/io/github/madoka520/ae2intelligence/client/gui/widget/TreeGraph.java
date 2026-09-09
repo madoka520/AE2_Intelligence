@@ -960,19 +960,20 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /**
-     * 统一图标渲染（物品节点与机器行共用）：<b>浮点缩放</b>（最初的贴边口径——
-     * 图标按 16×zoom 连续缩放，永远撑满格子；整数化 floor 会在非整倍缩放下
-     * 砍小图标留出空隙，即用户一直看到的"边距"，勿再量化）。
-     * 外溢防护只靠硬件裁剪：scissor 到格子矩形（窗口坐标 = 绘制坐标 + pose 平移）。
+     * 统一图标渲染（物品节点与机器行共用），<b>覆盖式（cover）</b>：
+     * 贴图按 16×zoom <b>+1px 过盈</b>缩放并居中——物品贴图最外圈像素多为暗色/透明，
+     * 原尺寸渲染时这圈边缘读成"边框与贴图之间的边距"（用户实锤：不能有一点边距）；
+     * 过盈后贴图内容顶满格子，外圈 1px 被硬件裁剪裁掉（scissor 窗口坐标 =
+     * 绘制坐标 + pose 平移），出格像素物理上不存在。
      */
     private void renderIcon(OwoUIDrawContext context, ItemStack stack, int x, int y, int cell) {
-        float s = (float) this.canvas.zoom();
-        float pad = (cell - 1 - NODE * s) / 2.0f;
+        float s = (float) ((NODE * this.canvas.zoom() + 1) / (double) NODE);
+        float over = (cell - NODE * s) / 2.0f;   // <0：过盈量，居中后两侧均分
         int[] o = this.poseOffset(context);
         context.enableScissor(o[0] + x, o[1] + y, o[0] + x + cell, o[1] + y + cell);
         var pose = context.pose();
         pose.pushPose();
-        pose.translate(x + Math.max(0, pad), y + Math.max(0, pad), 0);
+        pose.translate(x + Math.max(0, over), y + Math.max(0, over), 0);
         pose.scale(s, s, 1);
         context.renderItem(stack, 0, 0);
         pose.popPose();
