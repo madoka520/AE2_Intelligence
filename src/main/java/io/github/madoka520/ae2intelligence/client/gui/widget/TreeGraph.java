@@ -386,9 +386,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return (int) (NODE * this.canvas.zoom()) + 2 * this.frameInset();
     }
 
-    /** 帧内缩量（GUI px/侧）：随缩放反向增大——zoom≥1.8 为 1（旧观感），0.5 时为 3 */
+    /** 帧内缩量（GUI px/侧）：随缩放反向增大——100% 时 2（略宽松），缩到 0.5 时 5
+     *  （帧 = 图标 8 + 10 = 18 GUI px，边框肉眼显著大于图标；用户要求"缩小时把边框扩大"） */
     private int frameInset() {
-        return Math.max(1, Math.min(4, (int) (1.8 / this.canvas.zoom())));
+        return Math.max(1, Math.min(8, (int) (2.5 / this.canvas.zoom())));
     }
 
     /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器框（收起一台宽/展开折行宽）/
