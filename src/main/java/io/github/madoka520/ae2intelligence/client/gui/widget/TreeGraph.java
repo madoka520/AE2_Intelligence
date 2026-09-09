@@ -492,6 +492,14 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      */
     @Override
     public boolean onMouseClicked(double gx, double gy, int button) {
+        // 右下角"定位"按钮：顶级节点居中 + 缩放回 100%（优先于节点/拖拽）
+        if (button == 0 && this.locateBtn != null) {
+            int[] r = this.locateBtn;
+            if (gx >= r[0] && gx < r[0] + r[2] && gy >= r[1] && gy < r[1] + r[3]) {
+                this.requestCenterRoot();
+                return true;
+            }
+        }
         if (button == 0) {
             var option = this.hitOption(gx, gy);
             if (option != null) {
@@ -672,21 +680,34 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.expandedForLayout = expandedNow;
             this.relayout(true);
         }
-        // 缩放读数（画布右下角）：用户对照报"缩小到什么程度"的基准；
-        // 低于贴图下限时标注实际生效值
-        String zoomText = this.canvas.zoom() < MIN_ICON_ZOOM - 0.001
-                ? String.format("缩放 %d%%（贴图下限 %d%%）",
-                        Math.round(this.canvas.zoom() * 100), Math.round(MIN_ICON_ZOOM * 100))
-                : String.format("缩放 %d%%", Math.round(this.canvas.zoom() * 100));
+        // 右下角 HUD：定位按钮（顶级节点居中 + 缩放回 100%）+ 缩放百分比（只留数字）
         var font = Minecraft.getInstance().font;
-        float zoomTextW = font.width(zoomText) * 0.75f;
-        context.drawText(Component.literal(zoomText),
-                this.canvas.originX() + this.canvas.width() - zoomTextW - 6,
-                this.canvas.originY() + this.canvas.height() - 11, 0.75f, 0xFFA8A8B8);
+        float hs = 0.75f;
+        int hh = 12;
+        String btnText = "定位";
+        int bw = (int) Math.ceil(font.width(btnText) * hs) + 8;
+        int btnX = this.canvas.originX() + this.canvas.width() - 6 - bw;
+        int btnY = this.canvas.originY() + this.canvas.height() - 5 - hh;
+        boolean btnHover = mouseX >= btnX && mouseX < btnX + bw && mouseY >= btnY && mouseY < btnY + hh;
+        this.locateBtn = new int[]{btnX, btnY, bw, hh};
+        context.fill(btnX, btnY, btnX + bw - 1, btnY + hh - 1, btnHover ? 0xFF3D4759 : 0xFF262B36);
+        context.fill(btnX - 1, btnY - 1, btnX + bw, btnY, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
+        context.fill(btnX - 1, btnY + hh - 1, btnX + bw, btnY + hh, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
+        context.fill(btnX - 1, btnY, btnX, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
+        context.fill(btnX + bw - 1, btnY, btnX + bw, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
+        float textY = btnY + (hh - 8 * hs) / 2.0f;
+        context.drawText(Component.literal(btnText), btnX + 4, textY, hs, 0xFFE6E6F0);
+        String zoomText = String.format("缩放 %d%%", Math.round(this.canvas.zoom() * 100));
+        float zw = font.width(zoomText) * hs;
+        context.drawText(Component.literal(zoomText), btnX - 8 - zw, textY, hs, 0xFFA8A8B8);
         this.canvas.setTooltip(this.hoveredNode != null
                 ? this.presenter.tooltip(this.hoveredNode.data, this.hoveredOption)
                 : List.<Component>of());
     }
+
+    /** 右下角"定位"按钮的屏幕矩形（draw 时更新；null = 本帧未画） */
+    @Nullable
+    private int[] locateBtn;
 
     /** 节点内容形态：选项行 / 自绘节点 / 文字回退（图标缺失）/ 物品图标 */
     private enum Content {
