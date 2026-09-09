@@ -146,8 +146,6 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         var node = TreeData.patternNode(target, false);
         path.add(target);
         var seenChildren = new java.util.LinkedHashSet<Item>();
-        // 诊断：样板图的输入构成（定位"多出来的节点"是哪条样板的哪个输入）
-        var diagInputs = new ArrayList<String>();
         for (var details : patterns.get(target)) {
             for (var input : details.getInputs()) {
                 var possible = input.getPossibleInputs();
@@ -163,14 +161,10 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
                     node.children.add(TreeData.patternNode(inputItem, true));   // 环叶子
                     continue;
                 }
-                diagInputs.add(BuiltInRegistries.ITEM.getKey(inputItem).toString());
                 node.children.add(this.buildPatternTree(inputItem, patterns, path));
             }
         }
         path.remove(target);
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                "[样板管理] {} 的样板图子节点: {}",
-                BuiltInRegistries.ITEM.getKey(target), diagInputs);
         return node;
     }
 
