@@ -73,6 +73,11 @@ public final class TreeData {
     public static String encodeForest(List<ForestGroup> groups) {
         StringBuilder sb = new StringBuilder();
         for (ForestGroup group : groups) {
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                    "[样板管理] encodeForest: 分区 {} 根 {} 子数 {} 定义数 {}",
+                    group.title(),
+                    BuiltInRegistries.ITEM.getKey(group.tree().output.getItem()),
+                    group.tree().children.size(), group.definitions().size());
             appendRow(sb, group.header(), 0);
             // 目标树根(1) + 定义组作为根的子树(2, fn="d" 定义框) + 真实子分支(2)——
             // 定义组挂在树内而非平铺独立树：分区顶层只出现"有样板的物品"的树
@@ -147,6 +152,9 @@ public final class TreeData {
 
     /** 只编码一个节点自身的行（森林装配需要自定义子序，见 {@link #encodeForest}） */
     private static void emitRow(StringBuilder sb, RecipeTreeResolver.Node node, int depth) {
+        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                "[样板管理] emitRow d{} {}", depth,
+                node.label.isEmpty() ? BuiltInRegistries.ITEM.getKey(node.output.getItem()) : node.label);
         sb.append(depth)
                 .append(';')
                 .append(BuiltInRegistries.ITEM.getKey(node.output.getItem()))
