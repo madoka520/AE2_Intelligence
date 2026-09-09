@@ -689,8 +689,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
         // 右下角 HUD：定位按钮（顶级节点居中 + 缩放回 100%）+ 缩放百分比（纯数字）
         var font = Minecraft.getInstance().font;
-        int hh = 20;
-        int bw = 20;
+        int hh = 16;
+        int bw = 16;
         int btnX = this.canvas.originX() + this.canvas.width() - 6 - bw;
         int btnY = this.canvas.originY() + this.canvas.height() - 6 - hh;
         boolean btnHover = mouseX >= btnX && mouseX < btnX + bw && mouseY >= btnY && mouseY < btnY + hh;
@@ -702,9 +702,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.fill(btnX + bw - 1, btnY, btnX + bw, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         // 定位图标：脚本生成的像素画（圆环+四向刻度+中心点，构造对称、硬边缘）——
         // 字体烘焙方案在 16~20px 观感不稳（笔画过细/降采样糊），自绘一步到位；
-        // 纹理 18×18 按 18×18 GUI 像素 1:1 绘制，任意 GUI 缩放下整数倍放大不糊
-        context.blit(LOCATE_ICON, btnX + 1, btnY + 1, 18, 18,
-                0, 0, 18, 18, 18, 18);
+        // 纹理 14×14 按 14×14 GUI 像素 1:1 绘制（比 MC 物品图标还小一档），任意 GUI 缩放下整数倍放大不糊
+        context.blit(LOCATE_ICON, btnX + 1, btnY + 1, 14, 14,
+                0, 0, 14, 14, 14, 14);
         String zoomText = Math.round(this.canvas.zoom() * 100) + "%";
         float hs = 0.75f;
         float zw = font.width(zoomText) * hs;
