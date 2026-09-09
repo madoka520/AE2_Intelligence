@@ -920,9 +920,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int y0 = icon.y();
         int iw = icon.size();
         if (!slot.icon().isEmpty()) {
-            // 裁剪到图标矩形：方块类物品的 GUI 模型渲染可超出 16×16 四边形
-            //（原版不裁剪模型几何），不裁会压到机器框边框/相邻图标
-            context.enableScissor(x0, y0, x0 + iw, y0 + iw);
+            // 裁剪到图标矩形（窗口坐标 = 绘制坐标 + pose 平移，见 drawItem）：
+            // 方块类物品的 GUI 模型渲染可超出 16×16 四边形（原版不裁剪模型几何）
+            int[] o = this.poseOffset(context);
+            context.enableScissor(o[0] + x0, o[1] + y0, o[0] + x0 + iw, o[1] + y0 + iw);
             var pose = context.pose();
             pose.pushPose();
             // 整数原点 + 量化缩放：图标落在整数像素边界上，不外溢压到边框
@@ -958,11 +959,16 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
     /** 物品图标：量化缩放渲染（整数尺寸 + 整数内边距）+ 裁剪到方框内沿。
      *  方块类物品的 GUI 模型渲染本身可超出 16×16 四边形（原版不裁剪模型几何，
-     *  缩小视图实锤压线）——量化只保证四边形贴齐，模型超出只能靠裁剪兜底 */
+     *  缩小视图实锤压线）——量化只保证四边形贴齐，模型超出只能靠 GL 裁剪兜底。
+     *  <b>scissor 必须用窗口坐标</b>：fill 走组件层 pose（叠加了组件屏幕平移），
+     *  直接拿 fill 坐标裁剪会裁到屏幕另一处、毫无效果（实锤）——先取 pose 平移补上 */
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
         int iw = this.iconPx();
         int pad = Math.round((this.frameSize() - iw) / 2.0f);   // 帧外沿内居中（两侧对称内缩）
-        context.enableScissor(sx, sy, sx + this.boxWidth(node) - 1, sy + this.boxHeight(node) - 1);
+        int[] o = this.poseOffset(context);
+        // 裁剪到内沿（fill 区）：描边在裁剪区外，物品永远碰不到边框线
+        context.enableScissor(o[0] + sx + 1, o[1] + sy + 1,
+                o[0] + sx + this.boxWidth(node) - 2, o[1] + sy + this.boxHeight(node) - 2);
         var pose = context.pose();
         pose.pushPose();
         pose.translate(sx + pad, sy + pad, 0);
@@ -970,5 +976,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.renderItem(node.icon, 0, 0);
         pose.popPose();
         context.disableScissor();
+    }
+
+    /** 当前姿态的屏幕平移（owo 组件层叠加在 pose 上的 translation 分量）——
+     *  scissor 窗口坐标 = 本组件绘制坐标 + 此平移 */
+    private int[] poseOffset(OwoUIDrawContext context) {
+        var m = context.pose().last().pose();
+        return new int[]{(int) Math.round(m.m03()), (int) Math.round(m.m13())};
     }
 }
