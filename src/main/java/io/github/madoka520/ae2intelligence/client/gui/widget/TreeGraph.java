@@ -162,11 +162,32 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     @Nullable
     private TreeNode<T> highlightNode;
     private long highlightUntil;
-    /** 跳转平移动画：起/终点 pan + 动画期间的缩放 + 上一帧写入值（外部改视口即中止） */
-    private boolean panAnimating;
+    /** 跳转/定位平移动画的目标/进度字段（ease-out cubic，见 draw 头部）：
+     *  平移与缩放同时插值（定位按钮一路回 100%），panAnimZoom 记录最后应用的
+     *  缩放值供外部改动（拖拽/滚轮）的取消检测 */
     private double panAnimZoom;
+    private double panZoomFrom, panZoomTo;
+    private long panAnimMs = PAN_ANIM_MS;
     private int panFromX, panFromY, panToX, panToY, panLastX, panLastY;
     private long panStartMs;
+    private boolean panAnimating;
+
+    /** 从当前视口平滑飞到目标视口（平移 + 缩放同时插值，ease-out cubic）；
+     *  用户中途拖拽/缩放立即让位（见 draw 头部的取消检测） */
+    private void animateViewportTo(double targetZoom, int targetPanX, int targetPanY, long durationMs) {
+        this.panFromX = this.canvas.panX();
+        this.panFromY = this.canvas.panY();
+        this.panToX = targetPanX;
+        this.panToY = targetPanY;
+        this.panZoomFrom = this.canvas.zoom();
+        this.panZoomTo = targetZoom;
+        this.panLastX = this.panFromX;
+        this.panLastY = this.panFromY;
+        this.panAnimZoom = this.panZoomFrom;
+        this.panAnimMs = durationMs;
+        this.panStartMs = System.currentTimeMillis();
+        this.panAnimating = true;
+    }
 
     /** 双击检测：上次点击的节点身份与时间戳 */
     @Nullable
@@ -327,8 +348,18 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /** 顶级节点（首个根）居中于视口，缩放复位 100%（首载/换目标，SPEC S-30：
      *  视线锚点是根，不是整树包围盒——包围盒居中会把深树的根顶到画面上部） */
     private void centerRoot() {
+        int[] target = this.rootCenterTarget();
+        if (target != null) {
+            this.canvas.setViewport(1.0, target[0], target[1]);
+        }
+    }
+
+    /** 顶级节点居中 + 100% 的目标视口 [panX, panY]（zoom=1 时 pan 即逻辑坐标偏移）；
+     *  无根/画布未布局返回 null。定位按钮与首载居中共用同一目标算法 */
+    @Nullable
+    private int[] rootCenterTarget() {
         if (this.roots.isEmpty()) {
-            return;
+            return null;
         }
         TreeNode<T> root = this.roots.get(0);
         double cx = root.x + TreeLayout.nodeContentWidth(root, this.style.optionWrap(), this.expandedForLayout) / 2.0;
@@ -337,9 +368,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         // 画布实际指派尺寸优先（draw 时布局已完成；尺寸异常时回退构造尺寸）
         int w = this.canvas.width() > 0 ? this.canvas.width() : this.canvas.viewWidth();
         int h = this.canvas.height() > 0 ? this.canvas.height() : this.canvas.viewHeight();
-        this.canvas.setViewport(1.0,
-                (int) Math.round(w / 2.0 - cx),
-                (int) Math.round(h / 2.0 - cy));
+        return new int[]{(int) Math.round(w / 2.0 - cx), (int) Math.round(h / 2.0 - cy)};
     }
 
     /**
@@ -499,11 +528,14 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      */
     @Override
     public boolean onMouseClicked(double gx, double gy, int button) {
-        // 右下角"定位"按钮：顶级节点居中 + 缩放回 100%（优先于节点/拖拽）
+        // 右下角"定位"按钮：平滑飞回（顶级节点居中 + 缩放回 100%，平移缩放同时插值）
         if (button == 0 && this.locateBtn != null) {
             int[] r = this.locateBtn;
             if (gx >= r[0] && gx < r[0] + r[2] && gy >= r[1] && gy < r[1] + r[3]) {
-                this.requestCenterRoot();
+                int[] target = this.rootCenterTarget();
+                if (target != null) {
+                    this.animateViewportTo(1.0, target[0], target[1], 450);
+                }
                 return true;
             }
         }
@@ -608,19 +640,22 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.centerRoot();
         }
         this.flushPendingClick();
-        // 跳转平移动画：发现外部改了视口（拖拽/缩放）立即中止，用户主导
+        // 跳转/定位飞行动画：平移与缩放同时 ease-out 插值；
+        // 发现外部改了视口（拖拽/滚轮）立即中止，用户主导
         if (this.panAnimating) {
             if (this.canvas.panX() != this.panLastX || this.canvas.panY() != this.panLastY
                     || this.canvas.zoom() != this.panAnimZoom) {
                 this.panAnimating = false;
             } else {
-                double t = Math.min(1.0, (System.currentTimeMillis() - this.panStartMs) / (double) PAN_ANIM_MS);
+                double t = Math.min(1.0, (System.currentTimeMillis() - this.panStartMs) / (double) this.panAnimMs);
                 double eased = 1.0 - Math.pow(1.0 - t, 3);
                 int px = (int) Math.round(this.panFromX + (this.panToX - this.panFromX) * eased);
                 int py = (int) Math.round(this.panFromY + (this.panToY - this.panFromY) * eased);
-                this.canvas.setViewport(this.panAnimZoom, px, py);
+                double z = this.panZoomFrom + (this.panZoomTo - this.panZoomFrom) * eased;
+                this.canvas.setViewport(z, px, py);
                 this.panLastX = px;
                 this.panLastY = py;
+                this.panAnimZoom = z;
                 if (t >= 1.0) {
                     this.panAnimating = false;
                 }
@@ -846,17 +881,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 // 漏掉原点会让框落在中心偏左上正好一个画布局偏移的位置）
                 int vcx = this.canvas.originX() + w / 2;
                 int vcy = this.canvas.originY() + h / 2;
-                // 平移动画飞过去（ease-out）：从当前 pan 滑到目标 pan；
+                // 平移动画飞过去（缩放不变）：从当前 pan 滑到目标 pan；
                 // 用户中途拖拽/缩放会让位（见 draw 头部的中止检测）
-                this.panFromX = this.canvas.panX();
-                this.panFromY = this.canvas.panY();
-                this.panToX = this.panFromX - (bcx - vcx);
-                this.panToY = this.panFromY - (bcy - vcy);
-                this.panLastX = this.panFromX;
-                this.panLastY = this.panFromY;
-                this.panAnimZoom = this.canvas.zoom();
-                this.panStartMs = System.currentTimeMillis();
-                this.panAnimating = true;
+                this.animateViewportTo(this.canvas.zoom(),
+                        this.canvas.panX() - (bcx - vcx),
+                        this.canvas.panY() - (bcy - vcy), PAN_ANIM_MS);
                 // 呼吸灯高亮该定义框，几秒后自动消失
                 this.highlightNode = node;
                 this.highlightUntil = System.currentTimeMillis() + HIGHLIGHT_MS;
