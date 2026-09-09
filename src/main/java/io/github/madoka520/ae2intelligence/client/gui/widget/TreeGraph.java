@@ -946,12 +946,18 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
     }
 
-    /** 物品图标：缩放渲染，方框内沿绝对居中（最初实现，浮点缩放不裁剪） */
+    /** 物品图标：缩放渲染，方框内沿绝对居中（最初实现，浮点缩放不裁剪）。
+     *  缩小（zoom<1）时朝右下补 RASTER_NUDGE——方块 3D 模型在分数缩放下
+     *  光栅化会丢右/下边缘片段（内容整体朝左上缩、右下露底 = 用户实锤的缝），
+     *  平移半像素抵消；值可按实测微调（过冲就减半/取负） */
+    private static final float RASTER_NUDGE = 0.5f;
+
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
         float pad = (float) ((this.frameSize() - 1 - NODE * this.canvas.zoom()) / 2.0);
+        float nudge = this.canvas.zoom() < 0.99 ? RASTER_NUDGE : 0;
         var pose = context.pose();
         pose.pushPose();
-        pose.translate(sx + pad, sy + pad, 0);
+        pose.translate(sx + pad + nudge, sy + pad + nudge, 0);
         pose.scale((float) this.canvas.zoom(), (float) this.canvas.zoom(), 1);
         context.renderItem(node.icon, 0, 0);
         pose.popPose();
