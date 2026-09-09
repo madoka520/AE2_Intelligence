@@ -385,14 +385,19 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器框（收起一台宽/展开折行宽）/
-     *  文字回退节点 = 内容缩放宽（不小于方形尺寸）——与布局同一口径（expandedForLayout） */
+     *  文字回退节点 = 内容缩放宽（不小于方形尺寸）——与布局同一口径（expandedForLayout）。
+     *  机器框展开态在内容之外再留 2×machinePad 的边框内边距（边框扩大，用户要求） */
     private int boxWidth(TreeNode<T> node) {
         if (node.options.isEmpty() && node.text.isEmpty()) {
             return this.frameSize();
         }
         if (!node.options.isEmpty() || node.icon.isEmpty()) {
-            return Math.max(this.frameSize(), (int) Math.round(
-                    TreeLayout.nodeContentWidth(node, this.style.optionWrap(), this.expandedForLayout) * this.canvas.zoom()));
+            int content = (int) Math.round(
+                    TreeLayout.nodeContentWidth(node, this.style.optionWrap(), this.expandedForLayout) * this.canvas.zoom());
+            if (!node.options.isEmpty() && node.data == this.expandedForLayout) {
+                content += 2 * this.machinePad();   // 展开的机器框：边框离网格更远
+            }
+            return Math.max(this.frameSize(), content);
         }
         return this.frameSize();
     }
@@ -407,7 +412,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
         int lines = (node.options.size() + this.style.optionWrap() - 1) / this.style.optionWrap();
         return Math.max(this.frameSize(), (int) Math.round(
-                (lines * (NODE + 2) - 2 + 2 * TreeLayout.OPTION_INSET) * this.canvas.zoom()) + 2);
+                (lines * (NODE + 2) - 2 + 2 * TreeLayout.OPTION_INSET) * this.canvas.zoom())
+                + 2 + 2 * this.machinePad());   // 展开机器框：纵向同样留边框内边距
     }
 
     /** 方框命中判断（含 1px 描边余量；点击命中与悬停高亮共用同一几何） */
@@ -469,6 +475,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return Math.max(1, (int) (NODE * this.canvas.zoom()));
     }
 
+    /** 机器框（选项行）图标网格与边框的内边距（GUI px）：floor 2（低倍率不塌到 1px）——
+     *  机器框展开态的宽高走折行网格公式、不吃 frameSize，边框扩大要在这里加 */
+    private int machinePad() {
+        return Math.max(2, (int) Math.round(TreeLayout.OPTION_INSET * this.canvas.zoom()));
+    }
+
     /** 图标渲染缩放 = 量化尺寸 / 16px 基准（整数像素对齐的自绘/查看器渲染同用） */
     private float iconScale() {
         return this.iconPx() / (float) NODE;
@@ -485,7 +497,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                     (int) Math.round(sy + (this.boxHeight(node) - iw) / 2.0), iw);
         }
         int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.canvas.zoom()));
-        int pad = Math.max(1, (int) Math.round(TreeLayout.OPTION_INSET * this.canvas.zoom()));
+        int pad = this.machinePad();
         int line = index / this.style.optionWrap();
         int col = index % this.style.optionWrap();
         return new IconRect((int) Math.round(sx + pad + col * pitch), sy + pad + line * pitch, iw);
