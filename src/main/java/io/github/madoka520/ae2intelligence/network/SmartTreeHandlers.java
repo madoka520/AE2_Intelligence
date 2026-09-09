@@ -43,6 +43,17 @@ public final class SmartTreeHandlers {
         }
     }
 
+    /** C2S 请求重发样板管理终端的样板列表（打开时/刷新） */
+    public static void handleRequestPatternList(ServerPlayer player, SmartTreeNetwork.RequestPatternList payload) {
+        if (player == null) {
+            return;
+        }
+        if (player.level().getBlockEntity(payload.pos()) instanceof CableBusBlockEntity bus
+                && bus.getPart(payload.side()) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
+            part.sendPatternList(player, payload.pos(), payload.side());
+        }
+    }
+
     /** 部件状态变更后的统一回推：标记存档 + 重发整棵树 */
     private static void resendTree(ServerPlayer player, PartSmartPatternEncodingTerminal part) {
         part.getHost().markForSave();

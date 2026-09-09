@@ -42,6 +42,14 @@ public class AE2Intelligence {
             ITEMS.registerItem("smart_pattern_encoding_terminal",
                     props -> new PartItem<>(props, PartSmartPatternEncodingTerminal.class, PartSmartPatternEncodingTerminal::new));
 
+    // 智能样板管理终端：继承原版样板管理终端（模型/联动同款），右键打开本模组的
+    // 按模组分组样板总览（树画布，只读分组；取出/放回与编辑为后续阶段）
+    public static final DeferredItem<PartItem<io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal>>
+            SMART_PATTERN_ACCESS_TERMINAL =
+            ITEMS.registerItem("smart_pattern_access_terminal",
+                    props -> new PartItem<>(props, io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal.class,
+                            io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal::new));
+
     // 本模组专属的创造物品栏：以后新增物品都在 displayItems 里登记一行
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN_TAB =
             CREATIVE_MODE_TABS.register("main", () -> CreativeModeTab.builder()
@@ -51,6 +59,7 @@ public class AE2Intelligence {
                     .displayItems((parameters, output) -> {
                         output.accept(NEURAL_PROCESSOR.get());
                         output.accept(SMART_PATTERN_ENCODING_TERMINAL.get());
+                        output.accept(SMART_PATTERN_ACCESS_TERMINAL.get());
                     })
                     .build());
 

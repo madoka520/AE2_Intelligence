@@ -3,5 +3,7 @@
   "item.ae2intelligence.neural_processor": "Neural Processor",
   "item.ae2intelligence.smart_pattern_encoding_terminal": "Smart Pattern Encoding Terminal",
   "gui.ae2intelligence.smart_tree": "Smart Pattern Encoding Terminal",
-  "gui.ae2intelligence.search": "Search..."
+  "gui.ae2intelligence.search": "Search...",
+  "item.ae2intelligence.smart_pattern_access_terminal": "Smart Pattern Access Terminal",
+  "gui.ae2intelligence.pattern_manager": "Pattern Manager"
 }

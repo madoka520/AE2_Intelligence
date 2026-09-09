@@ -241,6 +241,65 @@ public final class SmartTreeNetwork {
         }
     }
 
+    // ---------- 样板管理终端：打开 / 样板列表（分块） / 刷新请求 ----------
+
+    /** S2C 打开智能样板管理界面（部件位置随行，后续 C2S 定位回部件） */
+    public record OpenPatternManager(BlockPos pos, Direction side) implements CustomPacketPayload {
+        public static final Type<OpenPatternManager> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_open"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenPatternManager> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, OpenPatternManager::pos,
+                Direction.STREAM_CODEC, OpenPatternManager::side,
+                OpenPatternManager::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** 一条样板概要（列表行）：样板物品 id + 主产物 id/数量 + 输入摘要（tooltip 用）。
+     *  按模组分组由客户端按主产物命名空间自行完成（模组显示名客户端解析，不进协议） */
+    public record PatternRowDef(String patternItemId, String outputItemId, int outputCount,
+                                 String inputsSummary) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, PatternRowDef> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, PatternRowDef::patternItemId,
+                ByteBufCodecs.STRING_UTF8, PatternRowDef::outputItemId,
+                ByteBufCodecs.VAR_INT, PatternRowDef::outputCount,
+                ByteBufCodecs.STRING_UTF8, PatternRowDef::inputsSummary,
+                PatternRowDef::new);
+    }
+
+    /** S2C 样板列表分块（last = 末块；客户端累积到 last 再重建视图）。单包行数上限 240 */
+    public record PatternList(BlockPos pos, Direction side, boolean last,
+                               java.util.List<PatternRowDef> rows) implements CustomPacketPayload {
+        public static final Type<PatternList> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_list"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, PatternList> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, PatternList::pos,
+                Direction.STREAM_CODEC, PatternList::side,
+                ByteBufCodecs.BOOL, PatternList::last,
+                PatternRowDef.CODEC.apply(ByteBufCodecs.list(240)), PatternList::rows,
+                PatternList::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** C2S 请求（重发）样板列表 */
+    public record RequestPatternList(BlockPos pos, Direction side) implements CustomPacketPayload {
+        public static final Type<RequestPatternList> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_request"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RequestPatternList> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, RequestPatternList::pos,
+                Direction.STREAM_CODEC, RequestPatternList::side,
+                RequestPatternList::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     // ---------- C2S：查看器（EMI/JEI）收割的外部配方（任意模组机器配方，客户端经查看器索引/布局提取） ----------
     // 定义记录在 crafting 包（域）：ExternalRecipeDef / MaterialRecipeDef；本类只负责运输与注册。
 
@@ -312,5 +371,12 @@ public final class SmartTreeNetwork {
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleExternalRecipes(serverPlayer(ctx), payload)));
         registrar.playToServer(ChemicalRecipes.TYPE, ChemicalRecipes.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleChemicalRecipes(serverPlayer(ctx), payload)));
+        // 样板管理终端
+        registrar.playToClient(OpenPatternManager.TYPE, OpenPatternManager.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.open(payload)));
+        registrar.playToClient(PatternList.TYPE, PatternList.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.onPatternList(payload)));
+        registrar.playToServer(RequestPatternList.TYPE, RequestPatternList.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestPatternList(serverPlayer(ctx), payload)));
     }
 }
