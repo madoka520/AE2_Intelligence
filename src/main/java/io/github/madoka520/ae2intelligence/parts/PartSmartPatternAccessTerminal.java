@@ -152,6 +152,15 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
                 groups.add(new TreeData.ForestGroup(title, root, List.of()));
             }
         }
+        for (var group : groups) {
+            var childIds = new ArrayList<String>();
+            for (var child : group.tree().children) {
+                childIds.add(BuiltInRegistries.ITEM.getKey(child.output.getItem()).toString());
+            }
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                    "[样板管理] 分区 {} 顶级 {} 子节点 {}",
+                    group.title(), BuiltInRegistries.ITEM.getKey(group.tree().output.getItem()), childIds);
+        }
         return TreeData.encodeForest(groups);
     }
 

@@ -206,6 +206,15 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         }
         this.rows.clear();
         this.rows.addAll(parsed.rows());
+        // 诊断：客户端实际收到的森林行（定位渲染层还是数据层的问题）
+        var dump = new ArrayList<String>();
+        for (int i = 0; i < parsed.rows().size() && i < 12; i++) {
+            var row = parsed.rows().get(i);
+            dump.add(row.depth() + ":" + (row.label().isEmpty()
+                    ? net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(row.stack().getItem()) : row.label()));
+        }
+        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                "[样板管理] 客户端森林 {} 行: {}", parsed.rows().size(), dump);
         this.recipeSelections.clear();
         this.recipeSelections.putAll(parsed.selections());
         this.machineChoices.clear();
