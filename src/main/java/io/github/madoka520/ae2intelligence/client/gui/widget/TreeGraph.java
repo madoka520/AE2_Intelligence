@@ -680,12 +680,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.expandedForLayout = expandedNow;
             this.relayout(true);
         }
-        // 右下角 HUD：定位按钮（顶级节点居中 + 缩放回 100%）+ 缩放百分比（只留数字）
+        // 右下角 HUD：定位按钮（十字准星图标：顶级节点居中 + 缩放回 100%）+ 缩放百分比（纯数字）
         var font = Minecraft.getInstance().font;
-        float hs = 0.75f;
-        int hh = 12;
-        String btnText = "定位";
-        int bw = (int) Math.ceil(font.width(btnText) * hs) + 8;
+        int hh = 14;
+        int bw = 14;
         int btnX = this.canvas.originX() + this.canvas.width() - 6 - bw;
         int btnY = this.canvas.originY() + this.canvas.height() - 5 - hh;
         boolean btnHover = mouseX >= btnX && mouseX < btnX + bw && mouseY >= btnY && mouseY < btnY + hh;
@@ -695,11 +693,19 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.fill(btnX - 1, btnY + hh - 1, btnX + bw, btnY + hh, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         context.fill(btnX - 1, btnY, btnX, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         context.fill(btnX + bw - 1, btnY, btnX + bw, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
-        float textY = btnY + (hh - 8 * hs) / 2.0f;
-        context.drawText(Component.literal(btnText), btnX + 4, textY, hs, 0xFFE6E6F0);
-        String zoomText = String.format("缩放 %d%%", Math.round(this.canvas.zoom() * 100));
+        // 十字准星图标（居中，1px 线 + 中心 3px 点；悬停提亮）
+        int iconColor = btnHover ? 0xFFD9E4F5 : 0xFFA8B2C4;
+        int cx = btnX + bw / 2;
+        int cy = btnY + hh / 2;
+        context.fill(cx, btnY + 3, cx + 1, cy - 1, iconColor);            // 上
+        context.fill(cx, cy + 2, cx + 1, btnY + hh - 3, iconColor);       // 下
+        context.fill(btnX + 3, cy, cx - 1, cy + 1, iconColor);            // 左
+        context.fill(cx + 2, cy, btnX + bw - 3, cy + 1, iconColor);       // 右
+        context.fill(cx - 1, cy - 1, cx + 2, cy + 2, iconColor);          // 中心点
+        String zoomText = Math.round(this.canvas.zoom() * 100) + "%";
+        float hs = 0.75f;
         float zw = font.width(zoomText) * hs;
-        context.drawText(Component.literal(zoomText), btnX - 8 - zw, textY, hs, 0xFFA8A8B8);
+        context.drawText(Component.literal(zoomText), btnX - 8 - zw, btnY + (hh - 8 * hs) / 2.0f, hs, 0xFFA8A8B8);
         this.canvas.setTooltip(this.hoveredNode != null
                 ? this.presenter.tooltip(this.hoveredNode.data, this.hoveredOption)
                 : List.<Component>of());
