@@ -954,27 +954,25 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
     }
 
-    /** 物品图标：走统一图标渲染（与机器图标同一函数——大小/居中口径一致）；
-     *  内边距按最初的贴边口径（帧内沿宽 = frameSize-1） */
+    /** 物品图标：走统一图标渲染（与机器图标同一函数——大小/居中口径一致） */
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
-        int iw = this.iconPx();
-        int pad = Math.max(0, (this.frameSize() - 1 - iw) / 2);
-        this.renderIcon(context, node.icon, sx + pad, sy + pad, iw);
+        this.renderIcon(context, node.icon, sx, sy, this.frameSize());
     }
 
     /**
-     * 统一图标渲染（物品节点与机器行共用）：满格 16×zoom 居中——与材料自绘
-     * （customPaint 走 16px 基准 × zoom）同一尺寸口径，三者并排大小一致。
-     * 硬件裁剪到格子矩形（scissor 用窗口坐标 = 绘制坐标 + pose 平移），
-     * 模型外溢落进机器框内边距里。
+     * 统一图标渲染（物品节点与机器行共用）：<b>浮点缩放</b>（最初的贴边口径——
+     * 图标按 16×zoom 连续缩放，永远撑满格子；整数化 floor 会在非整倍缩放下
+     * 砍小图标留出空隙，即用户一直看到的"边距"，勿再量化）。
+     * 外溢防护只靠硬件裁剪：scissor 到格子矩形（窗口坐标 = 绘制坐标 + pose 平移）。
      */
-    private void renderIcon(OwoUIDrawContext context, ItemStack stack, int x, int y, int iw) {
+    private void renderIcon(OwoUIDrawContext context, ItemStack stack, int x, int y, int cell) {
+        float s = (float) this.canvas.zoom();
+        float pad = (cell - 1 - NODE * s) / 2.0f;
         int[] o = this.poseOffset(context);
-        context.enableScissor(o[0] + x, o[1] + y, o[0] + x + iw, o[1] + y + iw);
+        context.enableScissor(o[0] + x, o[1] + y, o[0] + x + cell, o[1] + y + cell);
         var pose = context.pose();
         pose.pushPose();
-        pose.translate(x, y, 0);
-        float s = iw / (float) NODE;
+        pose.translate(x + Math.max(0, pad), y + Math.max(0, pad), 0);
         pose.scale(s, s, 1);
         context.renderItem(stack, 0, 0);
         pose.popPose();
