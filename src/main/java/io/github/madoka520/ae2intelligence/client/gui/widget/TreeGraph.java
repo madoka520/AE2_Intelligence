@@ -300,9 +300,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
     }
 
-    /** 树内容缩放后的像素宽（graphWidth × zoom） */
+    /** 树内容缩放后的像素宽（graphWidth × 横向屏幕间距，与 screenX 同口径） */
     private int contentWidth() {
-        return (int) (this.graphWidth * this.canvas.zoom());
+        return (int) (this.graphWidth * this.pitchX());
     }
 
     /** 树内容缩放后的像素高：按屏幕级距公式计算，与 screenY 保持一致 */
@@ -351,9 +351,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.canvas.centerContent(this.contentWidth(), this.contentHeight());
     }
 
-    /** 节点方框左上角的屏幕 X：布局坐标 × 缩放 + 平移 + 画布原点 */
+    /** 节点方框左上角的屏幕 X：布局坐标 × 横向屏幕间距 + 平移 + 画布原点。
+     *  横向不直接用 zoom——低倍率下帧相对变大（frameSize 反向补偿），列带
+     *  （LEAF_W=24 逻辑）×zoom 会装不下长大的帧，间距下限兜住相邻帧不重叠
+     *  （与纵向 levelPitchScreen 的下限思想对称） */
     private int screenX(TreeNode<T> node) {
-        return this.canvas.toScreenX(node.x);
+        return this.canvas.originX() + (int) Math.round(node.x * this.pitchX()) + this.canvas.panX();
+    }
+
+    /** 横向屏幕间距：max(zoom, 帧宽/LEAF_W) —— 帧在低倍率下长大时横向跟着展开 */
+    private double pitchX() {
+        return Math.max(this.canvas.zoom(), this.frameSize() / (double) TreeLayout.LEAF_W);
     }
 
     /** 节点方框左上角的屏幕 Y：行偏移 × 屏幕级距（不直接缩放布局 Y，见方法体内说明）。
@@ -370,11 +378,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return (int) Math.max(LEVEL_H * this.canvas.zoom(), this.frameSize() + 12.0);
     }
 
-    /** 节点方框外沿的屏幕尺寸。+3 = 边框内边距（用户要求）：帧内沿比图标宽
-     *  4px（两侧各 2px），图标与描边之间恒有空气——方块模型渲染外溢/取整噪声
-     *  全部落进内边距，不会顶着边框读成"溢出" */
+    /** 节点方框外沿的屏幕尺寸。低倍率补偿（用户要求"缩小时边框变大一点"）：
+     *  内缩量 inset = clamp(floor(1.8/zoom), 1, 4)——100% 及以上与旧观感一致（+2），
+     *  缩到 0.5 时帧比图标大 6px（两侧各 3px），图标与描边之间恒有空气，
+     *  方块模型渲染外溢/取整噪声落进内缩空间，不顶着边框 */
     private int frameSize() {
-        return (int) (NODE * this.canvas.zoom()) + 3;
+        return (int) (NODE * this.canvas.zoom()) + 2 * this.frameInset();
+    }
+
+    /** 帧内缩量（GUI px/侧）：随缩放反向增大——zoom≥1.8 为 1（旧观感），0.5 时为 3 */
+    private int frameInset() {
+        return Math.max(1, Math.min(4, (int) (1.8 / this.canvas.zoom())));
     }
 
     /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器框（收起一台宽/展开折行宽）/
@@ -457,9 +471,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /** 图标的屏幕像素尺寸（量化：floor 而非 round——分数缩放下贴图采样外溢
-     *  会压到边框；再缩 2px = 边框内边距，见 {@link #frameSize}） */
+     *  会压到边框；图标保持满尺寸，缩小视图时靠 frameSize 长大腾出空间） */
     private int iconPx() {
-        return Math.max(1, (int) (NODE * this.canvas.zoom()) - 2);
+        return Math.max(1, (int) (NODE * this.canvas.zoom()));
     }
 
     /** 图标渲染缩放 = 量化尺寸 / 16px 基准（整数像素对齐的自绘/查看器渲染同用） */
@@ -784,7 +798,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
     /**
      * 把视口平移到指定身份的分组定义框（缩放保持不动；找不到返回 false）。
-     * 纵向与 screenY 同口径（层级 × 屏幕级距），横向与 toScreenX 同口径（布局 x × 缩放）
+     * 纵向与 screenY 同口径（层级 × 屏幕级距），横向与 screenX 同口径（布局 x × 横向间距）
      */
     public boolean focusDefinition(String key) {
         for (TreeNode<T> node : this.flat) {
@@ -947,7 +961,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      *  缩小视图实锤压线）——量化只保证四边形贴齐，模型超出只能靠裁剪兜底 */
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
         int iw = this.iconPx();
-        int pad = Math.max(0, (this.frameSize() - 1 - iw) / 2);   // 帧内沿宽 frameSize-1
+        int pad = Math.round((this.frameSize() - iw) / 2.0f);   // 帧外沿内居中（两侧对称内缩）
         context.enableScissor(sx, sy, sx + this.boxWidth(node) - 1, sy + this.boxHeight(node) - 1);
         var pose = context.pose();
         pose.pushPose();
