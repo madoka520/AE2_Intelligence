@@ -58,6 +58,21 @@ public final class AmCompatibility {
     }
 
     /**
+     * JEI 材料值 → 化学品数量（非化学品/联动不可用返回 0 = 未知，调用方按 1 兜底）。
+     * 化学品链上溯收割的输出量提取用。
+     */
+    public static long chemicalAmountOf(Object ingredientValue) {
+        if (!ENABLED) {
+            return 0;
+        }
+        try {
+            return Holder.chemicalAmountOf(ingredientValue);
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    /**
      * 化学品注册 id + 数量 → AM 键的 {@link GenericStack}（可直接进处理样板输入格）。
      * 联动不可用/注册表查不到（化学品未注册）返回 null，调用方按标注-only 降级。
      */
@@ -84,6 +99,13 @@ public final class AmCompatibility {
                 return key != null ? key.location() : null;
             }
             return null;
+        }
+
+        static long chemicalAmountOf(Object value) {
+            if (value instanceof mekanism.api.chemical.ChemicalStack stack && !stack.isEmpty()) {
+                return stack.getAmount();
+            }
+            return 0;
         }
 
         static GenericStack chemicalStack(ResourceLocation id, long amount) {
