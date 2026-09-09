@@ -122,6 +122,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private static final long PULSE_MS = 1200;
     /** 跳转平移动画时长（毫秒，ease-out cubic） */
     private static final long PAN_ANIM_MS = 300;
+    /** 右下角定位按钮的图标材质（MDI crosshairs-gps 烘焙，16×16，Apache-2.0） */
+    private static final net.minecraft.resources.ResourceLocation LOCATE_ICON =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                    "ae2intelligence", "textures/gui/locate.png");
 
     private final CanvasComponent canvas;
     private final Presenter<T> presenter;
@@ -696,15 +700,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.fill(btnX - 1, btnY + hh - 1, btnX + bw, btnY + hh, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         context.fill(btnX - 1, btnY, btnX, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         context.fill(btnX + bw - 1, btnY, btnX + bw, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
-        // 十字准星图标（居中，1px 线 + 中心 3px 点；悬停提亮）
-        int iconColor = btnHover ? 0xFFD9E4F5 : 0xFFA8B2C4;
-        int cx = btnX + bw / 2;
-        int cy = btnY + hh / 2;
-        context.fill(cx, btnY + 3, cx + 1, cy - 1, iconColor);            // 上
-        context.fill(cx, cy + 2, cx + 1, btnY + hh - 3, iconColor);       // 下
-        context.fill(btnX + 3, cy, cx - 1, cy + 1, iconColor);            // 左
-        context.fill(cx + 2, cy, btnX + bw - 3, cy + 1, iconColor);       // 右
-        context.fill(cx - 1, cy - 1, cx + 2, cy + 2, iconColor);          // 中心点
+        // MDI crosshairs-gps 定位图标（Material Design Icons，Apache-2.0；
+        // 16×16 材质 blit 铺按钮内沿——手绘十字在缩放下会歪，图标以字体渲染烘焙，几何恒正）
+        context.blit(LOCATE_ICON, btnX + 1, btnY + 1, bw - 2, hh - 2,
+                0, 0, 16, 16, 16, 16);
         String zoomText = Math.round(this.canvas.zoom() * 100) + "%";
         float hs = 0.75f;
         float zw = font.width(zoomText) * hs;
