@@ -700,9 +700,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.fill(btnX - 1, btnY + hh - 1, btnX + bw, btnY + hh, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         context.fill(btnX - 1, btnY, btnX, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         context.fill(btnX + bw - 1, btnY, btnX + bw, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
-        // MDI crosshairs-gps 定位图标（Material Design Icons，Apache-2.0，18px 字号直渲）。
-        // 纹理 18×18 按 18×18 GUI 像素 1:1 绘制——任意 GUI 缩放下整数倍放大不糊；
-        // 16px 字号该字形笔画过细会糊（实锤），18px 是清晰的下限
+        // 定位图标：脚本生成的像素画（圆环+四向刻度+中心点，构造对称、硬边缘）——
+        // 字体烘焙方案在 16~20px 观感不稳（笔画过细/降采样糊），自绘一步到位；
+        // 纹理 18×18 按 18×18 GUI 像素 1:1 绘制，任意 GUI 缩放下整数倍放大不糊
         context.blit(LOCATE_ICON, btnX + 1, btnY + 1, 18, 18,
                 0, 0, 18, 18, 18, 18);
         String zoomText = Math.round(this.canvas.zoom() * 100) + "%";
