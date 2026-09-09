@@ -378,9 +378,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return (int) Math.max(LEVEL_H * this.canvas.zoom(), this.frameSize() + 12.0);
     }
 
-    /** 节点方框外沿的屏幕尺寸（方框比图标四周各大 1px，无额外内边距——用户要求恢复） */
+    /** 节点方框外沿的屏幕尺寸（方框比图标四周各大 1px；随 iconZoom 带缩停下限） */
     private int frameSize() {
-        return (int) (NODE * this.canvas.zoom()) + 2;
+        return (int) (NODE * this.iconZoom()) + 2;
     }
 
     /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器框（收起一台宽/展开折行宽）/
@@ -465,15 +465,15 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /** 机器框里第 index 个图标的屏幕矩形（绘制与命中共用同一几何）：
      *  收起态 = 单图标在方框内居中（与物品节点同观感）；展开态 = 每 optionWrap 个一行折行网格 */
     private IconRect optionIconRect(TreeNode<T> node, int index) {
-        int iw = Math.max(1, (int) Math.round(NODE * this.canvas.zoom()));
+        int iw = Math.max(1, (int) Math.round(NODE * this.iconZoom()));
         int sx = this.screenX(node);
         int sy = this.screenY(node);
         if (node.data != this.expandedForLayout) {
             return new IconRect((int) Math.round(sx + (this.boxWidth(node) - iw) / 2.0),
                     (int) Math.round(sy + (this.boxHeight(node) - iw) / 2.0), iw);
         }
-        int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.canvas.zoom()));
-        int pad = Math.max(1, (int) Math.round(TreeLayout.OPTION_INSET * this.canvas.zoom()));
+        int pitch = Math.max(1, (int) Math.round((NODE + 2) * this.iconZoom()));
+        int pad = Math.max(1, (int) Math.round(TreeLayout.OPTION_INSET * this.iconZoom()));
         int line = index / this.style.optionWrap();
         int col = index % this.style.optionWrap();
         return new IconRect((int) Math.round(sx + pad + col * pitch), sy + pad + line * pitch, iw);
@@ -667,6 +667,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.expandedForLayout = expandedNow;
             this.relayout(true);
         }
+        // 缩放读数（画布右下角）：用户对照报"缩小到什么程度"的基准；
+        // 低于贴图下限时标注实际生效值
+        String zoomText = this.canvas.zoom() < MIN_ICON_ZOOM - 0.001
+                ? String.format("缩放 %d%%（贴图下限 %d%%）",
+                        Math.round(this.canvas.zoom() * 100), Math.round(MIN_ICON_ZOOM * 100))
+                : String.format("缩放 %d%%", Math.round(this.canvas.zoom() * 100));
+        var font = Minecraft.getInstance().font;
+        float zoomTextW = font.width(zoomText) * 0.75f;
+        context.drawText(Component.literal(zoomText),
+                this.canvas.originX() + this.canvas.width() - zoomTextW - 6,
+                this.canvas.originY() + this.canvas.height() - 11, 0.75f, 0xFFA8A8B8);
         this.canvas.setTooltip(this.hoveredNode != null
                 ? this.presenter.tooltip(this.hoveredNode.data, this.hoveredOption)
                 : List.<Component>of());
@@ -707,10 +718,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.drawNode(context, child, mouseX, mouseY);
         }
 
-        // 内容分发：选项行 / 自绘节点 / 文字回退 / 物品图标（材料自绘传原始 zoom，16px 基准）
+        // 内容分发：选项行 / 自绘节点 / 文字回退 / 物品图标
+        //（材料自绘 16px 基准 × iconZoom——流体/化学品贴图同样吃缩停下限，低倍率缝隙的根源）
         switch (contentOf(node)) {
             case OPTIONS -> this.drawOptionsRow(context, node, sx, sy, mouseX, mouseY);
-            case CUSTOM -> this.presenter.paint(context, node.data, sx, sy, size, (float) this.canvas.zoom());
+            case CUSTOM -> this.presenter.paint(context, node.data, sx, sy, size, (float) this.iconZoom());
             case TEXT -> this.drawText(context, node, sx, sy, bw, size);
             case ITEM -> this.drawItem(context, node, sx, sy);
         }
@@ -913,11 +925,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int y0 = icon.y();
         int iw = icon.size();
         if (!slot.icon().isEmpty()) {
-            float nudge = this.canvas.zoom() < 0.99 ? RASTER_NUDGE : 0;   // 同 drawItem：低倍率光栅化丢边补偿
             var pose = context.pose();
             pose.pushPose();
-            pose.translate(x0 + nudge, y0 + nudge, 0);
-            pose.scale((float) this.canvas.zoom(), (float) this.canvas.zoom(), 1);
+            pose.translate(x0, y0, 0);
+            pose.scale((float) this.iconZoom(), (float) this.iconZoom(), 1);
             context.renderItem(slot.icon(), 0, 0);
             pose.popPose();
         }
@@ -947,20 +958,24 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
     }
 
-    /** 物品图标：缩放渲染，方框内沿绝对居中（最初实现，浮点缩放不裁剪）。
-     *  缩小（zoom<1）时朝右下补 RASTER_NUDGE——方块 3D 模型在分数缩放下
-     *  光栅化会丢右/下边缘片段（内容整体朝左上缩、右下露底 = 用户实锤的缝），
-     *  平移半像素抵消；值可按实测微调（过冲就减半/取负） */
-    private static final float RASTER_NUDGE = 0.5f;
-
+    /** 物品图标：缩放渲染，方框内沿绝对居中（最初实现，浮点缩放不裁剪） */
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
-        float pad = (float) ((this.frameSize() - 1 - NODE * this.canvas.zoom()) / 2.0);
-        float nudge = this.canvas.zoom() < 0.99 ? RASTER_NUDGE : 0;
+        float pad = (float) ((this.frameSize() - 1 - NODE * this.iconZoom()) / 2.0);
         var pose = context.pose();
         pose.pushPose();
-        pose.translate(sx + pad + nudge, sy + pad + nudge, 0);
-        pose.scale((float) this.canvas.zoom(), (float) this.canvas.zoom(), 1);
+        pose.translate(sx + pad, sy + pad, 0);
+        pose.scale((float) this.iconZoom(), (float) this.iconZoom(), 1);
         context.renderItem(node.icon, 0, 0);
         pose.popPose();
+    }
+
+    /** 贴图缩停下限：zoom 低于此值时物品/机器/流体图标与方框不再缩小（间距继续缩，
+     *  横纵级距的下限公式自适应放大的帧）。暂定 0.6——UI 右下角有缩放读数，
+     *  用户实测后报值定档 */
+    static final double MIN_ICON_ZOOM = 0.6;
+
+    /** 图标/方框的实际渲染缩放（带下限） */
+    private double iconZoom() {
+        return Math.max(this.canvas.zoom(), MIN_ICON_ZOOM);
     }
 }
