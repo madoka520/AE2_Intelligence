@@ -462,15 +462,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
     }
 
-    /** 图标的屏幕像素尺寸（量化：floor 而非 round——分数缩放下贴图采样外溢会压到边框） */
-    private int iconPx() {
-        return Math.max(1, (int) (NODE * this.canvas.zoom()));
-    }
-
     /** 机器框里第 index 个图标的屏幕矩形（绘制与命中共用同一几何）：
      *  收起态 = 单图标在方框内居中（与物品节点同观感）；展开态 = 每 optionWrap 个一行折行网格 */
     private IconRect optionIconRect(TreeNode<T> node, int index) {
-        int iw = this.iconPx();
+        int iw = Math.max(1, (int) Math.round(NODE * this.canvas.zoom()));
         int sx = this.screenX(node);
         int sy = this.screenY(node);
         if (node.data != this.expandedForLayout) {
@@ -712,18 +707,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.drawNode(context, child, mouseX, mouseY);
         }
 
-        // 内容分发：选项行 / 自绘节点 / 文字回退 / 物品图标
-        //（材料自绘传原始 zoom（用户要求贴图大小保持原样），16px 基准 × zoom 与物品/机器同口径；
-        //  自绘罩硬件裁剪——查看器渲染器可能画出 16px 之外）
+        // 内容分发：选项行 / 自绘节点 / 文字回退 / 物品图标（材料自绘传原始 zoom，16px 基准）
         switch (contentOf(node)) {
             case OPTIONS -> this.drawOptionsRow(context, node, sx, sy, mouseX, mouseY);
-            case CUSTOM -> {
-                int[] o = this.poseOffset(context);
-                context.enableScissor(o[0] + sx + 1, o[1] + sy + 1,
-                        o[0] + sx + bw - 2, o[1] + sy + size - 2);
-                this.presenter.paint(context, node.data, sx, sy, size, (float) this.canvas.zoom());
-                context.disableScissor();
-            }
+            case CUSTOM -> this.presenter.paint(context, node.data, sx, sy, size, (float) this.canvas.zoom());
             case TEXT -> this.drawText(context, node, sx, sy, bw, size);
             case ITEM -> this.drawItem(context, node, sx, sy);
         }
@@ -926,7 +913,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int y0 = icon.y();
         int iw = icon.size();
         if (!slot.icon().isEmpty()) {
-            this.renderIcon(context, slot.icon(), x0, y0, iw);
+            var pose = context.pose();
+            pose.pushPose();
+            pose.translate(x0, y0, 0);
+            pose.scale((float) this.canvas.zoom(), (float) this.canvas.zoom(), 1);
+            context.renderItem(slot.icon(), 0, 0);
+            pose.popPose();
         }
         boolean expanded = node == this.expandedOptionNode;
         // 已选用的选项：注入描边色标出（仅展开态——收起态显示的就是选中者，无需标）
@@ -954,36 +946,14 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
     }
 
-    /** 物品图标：走统一图标渲染（与机器图标同一函数——大小/居中口径一致） */
+    /** 物品图标：缩放渲染，方框内沿绝对居中（最初实现，浮点缩放不裁剪） */
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
-        this.renderIcon(context, node.icon, sx, sy, this.frameSize());
-    }
-
-    /**
-     * 统一图标渲染（物品节点与机器行共用），<b>覆盖式（cover）</b>：
-     * 贴图按 16×zoom <b>+1px 过盈</b>缩放并居中——物品贴图最外圈像素多为暗色/透明，
-     * 原尺寸渲染时这圈边缘读成"边框与贴图之间的边距"（用户实锤：不能有一点边距）；
-     * 过盈后贴图内容顶满格子，外圈 1px 被硬件裁剪裁掉（scissor 窗口坐标 =
-     * 绘制坐标 + pose 平移），出格像素物理上不存在。
-     */
-    private void renderIcon(OwoUIDrawContext context, ItemStack stack, int x, int y, int cell) {
-        float s = (float) ((NODE * this.canvas.zoom() + 1) / (double) NODE);
-        float over = (cell - NODE * s) / 2.0f;   // <0：过盈量，居中后两侧均分
-        int[] o = this.poseOffset(context);
-        context.enableScissor(o[0] + x, o[1] + y, o[0] + x + cell, o[1] + y + cell);
+        float pad = (float) ((this.frameSize() - 1 - NODE * this.canvas.zoom()) / 2.0);
         var pose = context.pose();
         pose.pushPose();
-        pose.translate(x + Math.max(0, over), y + Math.max(0, over), 0);
-        pose.scale(s, s, 1);
-        context.renderItem(stack, 0, 0);
+        pose.translate(sx + pad, sy + pad, 0);
+        pose.scale((float) this.canvas.zoom(), (float) this.canvas.zoom(), 1);
+        context.renderItem(node.icon, 0, 0);
         pose.popPose();
-        context.disableScissor();
-    }
-
-    /** 当前姿态的屏幕平移（owo 组件层叠加在 pose 上的 translation 分量）——
-     *  scissor 窗口坐标 = 本组件绘制坐标 + 此平移 */
-    private int[] poseOffset(OwoUIDrawContext context) {
-        var m = context.pose().last().pose();
-        return new int[]{(int) Math.round(m.m03()), (int) Math.round(m.m13())};
     }
 }
