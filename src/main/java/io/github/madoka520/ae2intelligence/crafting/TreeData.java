@@ -68,9 +68,15 @@ public final class TreeData {
         StringBuilder sb = new StringBuilder();
         for (ForestGroup group : groups) {
             appendRow(sb, group.header(), 0);
-            appendRow(sb, group.tree(), 1);
+            // 目标树根(1) + 定义组作为根的子树(2, fn="d" 定义框) + 真实子分支(2)——
+            // 定义组挂在树内而非平铺独立树：分区顶层只出现"有样板的物品"的树
+            //（用户实锤：独立平铺时无样板的材料定义组也占了一棵树）
+            emitRow(sb, group.tree(), 1);
             for (RecipeTreeResolver.Node definition : group.definitions()) {
-                appendRow(sb, definition, 1);
+                appendRow(sb, definition, 2);
+            }
+            for (RecipeTreeResolver.Node child : group.tree().children) {
+                appendRow(sb, child, 2);
             }
         }
         return sb.toString();
@@ -127,6 +133,14 @@ public final class TreeData {
      * 各列的空值统一写 "-"（recipeId 为空、无材料摘要、无机器等），解码端据此还原。
      */
     private static void appendRow(StringBuilder sb, RecipeTreeResolver.Node node, int depth) {
+        emitRow(sb, node, depth);
+        for (RecipeTreeResolver.Node child : node.children) {
+            appendRow(sb, child, depth + 1);
+        }
+    }
+
+    /** 只编码一个节点自身的行（森林装配需要自定义子序，见 {@link #encodeForest}） */
+    private static void emitRow(StringBuilder sb, RecipeTreeResolver.Node node, int depth) {
         sb.append(depth)
                 .append(';')
                 .append(BuiltInRegistries.ITEM.getKey(node.output.getItem()))
