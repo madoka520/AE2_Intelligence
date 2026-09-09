@@ -719,9 +719,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             case ITEM -> this.drawItem(context, node, sx, sy);
         }
 
-        // 状态色方框（半透明底 + 四边描边，外沿宽 = bw）
+        // 状态色方框：底色与 1px 描边之间留 1px 空隙——同色底贴着描边会读成
+        // 双层粗边框（高 GUI 缩放下尤其明显，用户要求细边框）
         int status = node.color;
-        context.fill(sx, sy, sx + bw - 1, sy + size - 1, (status & 0x00FFFFFF) | this.style.statusAlpha);
+        context.fill(sx + 1, sy + 1, sx + bw - 2, sy + size - 2, (status & 0x00FFFFFF) | this.style.statusAlpha());
         context.fill(sx - 1, sy - 1, sx + bw, sy, status);
         context.fill(sx - 1, sy + size - 1, sx + bw, sy + size, status);
         context.fill(sx - 1, sy, sx, sy + size - 1, status);
@@ -834,11 +835,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         float phase = (now % PULSE_MS) / (float) PULSE_MS;
         int alpha = (int) Math.round(80 + 90 * Math.sin(phase * Math.PI * 2));
         int color = (this.style.functionBox() & 0x00FFFFFF) | (alpha << 24);
-        // 2px 呼吸描边（四边）
-        context.fill(x0 - 2, y0 - 2, x1 + 2, y0, color);
-        context.fill(x0 - 2, y1, x1 + 2, y1 + 2, color);
-        context.fill(x0 - 2, y0, x0, y1, color);
-        context.fill(x1, y0, x1 + 2, y1, color);
+        // 1px 呼吸描边（四边）
+        context.fill(x0 - 1, y0 - 1, x1 + 1, y0, color);
+        context.fill(x0 - 1, y1, x1 + 1, y1 + 1, color);
+        context.fill(x0 - 1, y0, x0, y1, color);
+        context.fill(x1, y0, x1 + 1, y1, color);
     }
 
     /**
@@ -846,7 +847,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      * <p>
      * 单子节点（或中心对齐 ±1px）画整段竖直直线——布局上单链本来就是中心对齐，
      * 实际偏差只来自缩放取整（1~2px），画肘形会留一个几乎不可见却破坏笔直感的小折角；
-     * 多子节点且中心错开时画肘形三段（2px 粗，互相重叠 1px 保证连续）。
+     * 多子节点且中心错开时画肘形三段（1px 细线，段间重叠 1px 保证连续）。
      */
     private void drawConnector(OwoUIDrawContext context, int sx, int sy, int bw, int size,
                                TreeNode<T> child, boolean onlyChild) {
@@ -859,16 +860,16 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int childTopY = csy - 1;                // 子方框顶边（外沿行）
         if (onlyChild || Math.abs(parentBottomX - childTopX) <= 1) {
             int straightX = Math.min(parentBottomX, childTopX);
-            context.fill(straightX, parentBottomY, straightX + 2, childTopY + 1, this.style.line);
+            context.fill(straightX, parentBottomY, straightX + 1, childTopY + 1, this.style.line);
             return;
         }
         int midY = (parentBottomY + childTopY) / 2;
-        // 肘形三段（2px 粗，互相重叠 1px 保证连续）
-        context.fill(parentBottomX, parentBottomY, parentBottomX + 2, midY + 2, this.style.line);
+        // 肘形三段（1px 细线，段间重叠 1px 保证连续）
+        context.fill(parentBottomX, parentBottomY, parentBottomX + 1, midY + 1, this.style.line);
         int left = Math.min(parentBottomX, childTopX);
         int right = Math.max(parentBottomX, childTopX);
-        context.fill(left, midY, right + 1, midY + 2, this.style.line);
-        context.fill(childTopX, midY, childTopX + 2, childTopY + 1, this.style.line);
+        context.fill(left, midY, right + 1, midY + 1, this.style.line);
+        context.fill(childTopX, midY, childTopX + 1, childTopY + 1, this.style.line);
     }
 
     /**
