@@ -378,18 +378,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return (int) Math.max(LEVEL_H * this.canvas.zoom(), this.frameSize() + 12.0);
     }
 
-    /** 节点方框外沿的屏幕尺寸。低倍率补偿（用户要求"缩小时边框变大一点"）：
-     *  内缩量 inset = clamp(floor(1.8/zoom), 1, 4)——100% 及以上与旧观感一致（+2），
-     *  缩到 0.5 时帧比图标大 6px（两侧各 3px），图标与描边之间恒有空气，
-     *  方块模型渲染外溢/取整噪声落进内缩空间，不顶着边框 */
+    /** 节点方框外沿的屏幕尺寸：物品边框 ×1.3（用户明确要求）——
+     *  round(16 × zoom × 1.3) + 2（+2 为描边本身），任意缩放下都比原来大 30% */
     private int frameSize() {
-        return (int) (NODE * this.canvas.zoom()) + 2 * this.frameInset();
-    }
-
-    /** 帧内缩量（GUI px/侧）：随缩放反向增大——100% 时 2（略宽松），缩到 0.5 时 5
-     *  （帧 = 图标 8 + 10 = 18 GUI px，边框肉眼显著大于图标；用户要求"缩小时把边框扩大"） */
-    private int frameInset() {
-        return Math.max(1, Math.min(8, (int) (2.5 / this.canvas.zoom())));
+        return (int) Math.round(NODE * this.canvas.zoom() * 1.3) + 2;
     }
 
     /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器框（收起一台宽/展开折行宽）/
@@ -728,10 +720,18 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
 
         // 内容分发：选项行 / 自绘节点 / 文字回退 / 物品图标
-        //（自绘传量化缩放 iconScale：查看器渲染器按 16px 基准缩放，量化后整数像素对齐）
+        //（自绘传量化缩放 iconScale：查看器渲染器按 16px 基准缩放，量化后整数像素对齐；
+        //  自绘同样罩硬件裁剪——查看器渲染器（EMI/JEI 的流体/化学品）有自己的绘制习惯，
+        //  可能画出 16px 之外，化学品（棕色浆液类）压线走的就是这条路，实锤）
         switch (contentOf(node)) {
             case OPTIONS -> this.drawOptionsRow(context, node, sx, sy, mouseX, mouseY);
-            case CUSTOM -> this.presenter.paint(context, node.data, sx, sy, size, this.iconScale());
+            case CUSTOM -> {
+                int[] o = this.poseOffset(context);
+                context.enableScissor(o[0] + sx + 1, o[1] + sy + 1,
+                        o[0] + sx + bw - 2, o[1] + sy + size - 2);
+                this.presenter.paint(context, node.data, sx, sy, size, this.iconScale());
+                context.disableScissor();
+            }
             case TEXT -> this.drawText(context, node, sx, sy, bw, size);
             case ITEM -> this.drawItem(context, node, sx, sy);
         }
