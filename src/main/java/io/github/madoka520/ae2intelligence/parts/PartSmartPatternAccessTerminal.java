@@ -161,7 +161,10 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
                     "[样板管理] 分区 {} 顶级 {} 子节点 {}",
                     group.title(), BuiltInRegistries.ITEM.getKey(group.tree().output.getItem()), childIds);
         }
-        return TreeData.encodeForest(groups);
+        var forest = TreeData.encodeForest(groups);
+        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                "[样板管理] 森林原文: {}", forest.replace(String.valueOf((char) 10), "|"));
+        return forest;
     }
 
     /**

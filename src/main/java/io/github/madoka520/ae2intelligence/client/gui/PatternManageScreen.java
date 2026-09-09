@@ -197,7 +197,10 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         if (!payload.last()) {
             return;
         }
-        var parsed = TreeData.parse(this.pendingForest.toString());
+        var assembled = this.pendingForest.toString();
+        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                "[样板管理] 客户端组装原文: {}", assembled.replace(String.valueOf((char) 10), "|"));
+        var parsed = TreeData.parse(assembled);
         this.pendingForest.setLength(0);
         if (parsed.rows().size() > MAX_FOREST_ROWS) {
             io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.error(
