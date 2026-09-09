@@ -903,6 +903,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int y0 = icon.y();
         int iw = icon.size();
         if (!slot.icon().isEmpty()) {
+            // 裁剪到图标矩形：方块类物品的 GUI 模型渲染可超出 16×16 四边形
+            //（原版不裁剪模型几何），不裁会压到机器框边框/相邻图标
+            context.enableScissor(x0, y0, x0 + iw, y0 + iw);
             var pose = context.pose();
             pose.pushPose();
             // 整数原点 + 量化缩放：图标落在整数像素边界上，不外溢压到边框
@@ -910,6 +913,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             pose.scale(this.iconScale(), this.iconScale(), 1);
             context.renderItem(slot.icon(), 0, 0);
             pose.popPose();
+            context.disableScissor();
         }
         // 已选用的选项：注入描边色标出；悬停的选项：高亮
         if (slot.selected()) {
@@ -935,16 +939,19 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
     }
 
-    /** 物品图标：量化缩放渲染（整数尺寸 + 整数内边距），方框内沿居中——
-     *  分数缩放下浮点 pose 的贴图采样会外溢 1px 压到边框描边（缩小视图实锤） */
+    /** 物品图标：量化缩放渲染（整数尺寸 + 整数内边距）+ 裁剪到方框内沿。
+     *  方块类物品的 GUI 模型渲染本身可超出 16×16 四边形（原版不裁剪模型几何，
+     *  缩小视图实锤压线）——量化只保证四边形贴齐，模型超出只能靠裁剪兜底 */
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
         int iw = this.iconPx();
-        int pad = (this.frameSize() - 1 - iw) / 2;   // 帧内沿宽 frameSize-1，floor 后两侧恒留余量
+        int pad = Math.max(0, (this.frameSize() - 1 - iw) / 2);   // 帧内沿宽 frameSize-1
+        context.enableScissor(sx, sy, sx + this.boxWidth(node) - 1, sy + this.boxHeight(node) - 1);
         var pose = context.pose();
         pose.pushPose();
-        pose.translate(sx + Math.max(0, pad), sy + Math.max(0, pad), 0);
+        pose.translate(sx + pad, sy + pad, 0);
         pose.scale(this.iconScale(), this.iconScale(), 1);
         context.renderItem(node.icon, 0, 0);
         pose.popPose();
+        context.disableScissor();
     }
 }
