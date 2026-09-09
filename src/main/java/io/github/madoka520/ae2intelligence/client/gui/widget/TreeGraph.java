@@ -388,14 +388,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器框（收起一台宽/展开折行宽）/
-     *  文字回退节点 = 内容缩放宽（不小于方形尺寸）——与布局同一口径（expandedForLayout） */
+     *  文字回退节点 = 内容缩放宽（不小于方形尺寸）——与布局同一口径（expandedForLayout）。
+     *  机器框内容按 iconZoom（带下限）缩放——图标网格用同一缩放，框用原始 zoom 会在
+     *  低于下限时继续变小、图标停住 → 图标溢出框（用户实锤：缩放过程中机器溢出） */
     private int boxWidth(TreeNode<T> node) {
         if (node.options.isEmpty() && node.text.isEmpty()) {
             return this.frameSize();
         }
         if (!node.options.isEmpty() || node.icon.isEmpty()) {
+            double z = !node.options.isEmpty() ? this.iconZoom() : this.canvas.zoom();
             return Math.max(this.frameSize(), (int) Math.round(
-                    TreeLayout.nodeContentWidth(node, this.style.optionWrap(), this.expandedForLayout) * this.canvas.zoom()));
+                    TreeLayout.nodeContentWidth(node, this.style.optionWrap(), this.expandedForLayout) * z));
         }
         return this.frameSize();
     }
@@ -410,7 +413,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
         int lines = (node.options.size() + this.style.optionWrap() - 1) / this.style.optionWrap();
         return Math.max(this.frameSize(), (int) Math.round(
-                (lines * (NODE + 2) - 2 + 2 * TreeLayout.OPTION_INSET) * this.canvas.zoom()) + 2);
+                (lines * (NODE + 2) - 2 + 2 * TreeLayout.OPTION_INSET) * this.iconZoom()) + 2);
     }
 
     /** 方框命中判断（含 1px 描边余量；点击命中与悬停高亮共用同一几何） */
