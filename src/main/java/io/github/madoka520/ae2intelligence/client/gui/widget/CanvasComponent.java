@@ -166,18 +166,10 @@ public class CanvasComponent extends BaseComponent {
         this.panY += (int) deltaY;
     }
 
-    /** 缩放以视口中心为锚点。档位取整到 1/8 步进（12.5%：100/87.5/75/…/50）——
-     *  这些档位 16×zoom 恒为整数，贴图/查看器渲染器拿到的都是整像素尺寸，
-     *  非整档的半像素采样丢边（右/下露缝）从源头消失（用户方案：禁止乱档） */
+    /** 缩放以视口中心为锚点（平滑连续缩放，档位不锁定） */
     public void zoomBy(double scrollDelta) {
         double oldZoom = this.zoom;
-        double raw = this.zoom * (scrollDelta > 0 ? 1.1 : 0.9);
-        // 朝滚动方向停靠到下一个 1/8 档（连续滚动逐档走，不跳档）
-        double step = 1.0 / 8.0;
-        double snapped = scrollDelta > 0
-                ? Math.ceil((raw - 1e-9) / step) * step
-                : Math.floor((raw + 1e-9) / step) * step;
-        this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(snapped * 8) / 8.0));
+        this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, this.zoom * (scrollDelta > 0 ? 1.1 : 0.9)));
         if (this.zoom == oldZoom) {
             return;
         }
@@ -188,10 +180,9 @@ public class CanvasComponent extends BaseComponent {
         this.panY = (int) (this.viewHeight / 2.0 - centerContentY * this.zoom);
     }
 
-    /** 直接设置视口（缩放钳制到上下限内，并停靠到 1/8 档——与滚轮同 ladder；
-     *  fit 类调用向下取整，保证"恰好放进视口"不被向上取整撑爆） */
+    /** 直接设置视口（缩放钳制到上下限内） */
     public void setViewport(double zoom, int panX, int panY) {
-        this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.floor(zoom * 8) / 8.0));
+        this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom));
         this.panX = panX;
         this.panY = panY;
     }

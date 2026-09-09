@@ -378,9 +378,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return (int) Math.max(LEVEL_H * this.canvas.zoom(), this.frameSize() + 12.0);
     }
 
-    /** 节点方框外沿的屏幕尺寸（方框比图标四周各大 1px；随 iconZoom 带缩停下限） */
+    /** 节点方框外沿的屏幕尺寸：图标整像素尺寸 + 1（底色内沿恰好 = 图标四边形，
+     *  贴图左右上下全部贴满，任意缩放档零边距；随 iconZoom 带缩停下限） */
     private int frameSize() {
-        return (int) (NODE * this.iconZoom()) + 2;
+        return this.iconPx() + 1;
     }
 
     /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器框（收起一台宽/展开折行宽）/
@@ -719,10 +720,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
 
         // 内容分发：选项行 / 自绘节点 / 文字回退 / 物品图标
-        //（材料自绘 16px 基准 × iconZoom——流体/化学品贴图同样吃缩停下限，低倍率缝隙的根源）
+        //（材料自绘传量化缩放 iconScale——整像素尺寸交给查看器渲染器，减少半像素边）
         switch (contentOf(node)) {
             case OPTIONS -> this.drawOptionsRow(context, node, sx, sy, mouseX, mouseY);
-            case CUSTOM -> this.presenter.paint(context, node.data, sx, sy, size, (float) this.iconZoom());
+            case CUSTOM -> this.presenter.paint(context, node.data, sx, sy, size, this.iconScale());
             case TEXT -> this.drawText(context, node, sx, sy, bw, size);
             case ITEM -> this.drawItem(context, node, sx, sy);
         }
@@ -927,8 +928,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         if (!slot.icon().isEmpty()) {
             var pose = context.pose();
             pose.pushPose();
-            pose.translate(x0, y0, 0);
-            pose.scale((float) this.iconZoom(), (float) this.iconZoom(), 1);
+            pose.translate(x0, y0, 0);   // 整数原点 + 量化尺寸（同 drawItem，边缘不丢）
+            pose.scale(this.iconScale(), this.iconScale(), 1);
             context.renderItem(slot.icon(), 0, 0);
             pose.popPose();
         }
@@ -958,13 +959,13 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
     }
 
-    /** 物品图标：缩放渲染，方框内沿绝对居中（最初实现，浮点缩放不裁剪） */
+    /** 物品图标：整数像素原点 + 量化尺寸渲染——四边形恰好铺满方框内沿（零边距，
+     *  任意档位左右上下贴满；半像素原点在整倍档会丢最右/最下采样，见 iconPx） */
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
-        float pad = (float) ((this.frameSize() - 1 - NODE * this.iconZoom()) / 2.0);
         var pose = context.pose();
         pose.pushPose();
-        pose.translate(sx + pad, sy + pad, 0);
-        pose.scale((float) this.iconZoom(), (float) this.iconZoom(), 1);
+        pose.translate(sx, sy, 0);
+        pose.scale(this.iconScale(), this.iconScale(), 1);
         context.renderItem(node.icon, 0, 0);
         pose.popPose();
     }
@@ -977,5 +978,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /** 图标/方框的实际渲染缩放（带下限） */
     private double iconZoom() {
         return Math.max(this.canvas.zoom(), MIN_ICON_ZOOM);
+    }
+
+    /** 图标的屏幕像素尺寸：round(16×zoom)——贴图四边形恒为整像素；
+     *  <b>整数倍缩放（16 的倍数档）+ 半像素原点会让 NEAREST 采样恰好丢掉
+     *  最右/最下一排像素（用户实锤：整倍档必有右下缝），所以原点也必须整像素对齐 */
+    private int iconPx() {
+        return Math.max(1, (int) Math.round(NODE * this.iconZoom()));
+    }
+
+    /** 图标渲染缩放 = 整数量化尺寸 / 16px 基准（原点整像素 + 尺寸整像素 = 边缘不丢） */
+    private float iconScale() {
+        return this.iconPx() / (float) NODE;
     }
 }
