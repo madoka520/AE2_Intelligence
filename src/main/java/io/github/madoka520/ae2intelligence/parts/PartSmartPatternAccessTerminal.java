@@ -110,9 +110,29 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         if (patterns.isEmpty()) {
             return "";
         }
+        // 顶层目标 = 没有被任何样板引用为输入的物品（被引用者已出现在引用链内，
+        // 再单独成树会重复出现——"两个工作台"实锤：工作台既是终端样板输入又有自己的样板）。
+        // 全部互相引用（纯环）时退化为全部成树，环叶子防无限递归
+        var referencedInputs = new java.util.HashSet<Item>();
+        for (var detailsList : patterns.values()) {
+            for (var details : detailsList) {
+                for (var input : details.getInputs()) {
+                    var possible = input.getPossibleInputs();
+                    if (possible.length > 0 && possible[0].what() instanceof appeng.api.stacks.AEItemKey inputKey
+                            && patterns.containsKey(inputKey.getItem())) {
+                        referencedInputs.add(inputKey.getItem());
+                    }
+                }
+            }
+        }
+        var topTargets = new java.util.LinkedHashSet<Item>(patterns.keySet());
+        topTargets.removeAll(referencedInputs);
+        if (topTargets.isEmpty()) {
+            topTargets.addAll(patterns.keySet());   // 纯环：全部成树（环叶子兜底）
+        }
         // 按模组分区聚合目标（TreeMap：分区按 mod id 排序，稳定输出）
         Map<String, List<Item>> byMod = new TreeMap<>();
-        for (Item target : patterns.keySet()) {
+        for (Item target : topTargets) {
             byMod.computeIfAbsent(BuiltInRegistries.ITEM.getKey(target).getNamespace(),
                     k -> new ArrayList<>()).add(target);
         }
