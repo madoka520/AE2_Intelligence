@@ -96,42 +96,23 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
     }
 
     /**
-     * 枚举网络全部样板容器的样板产物（去重为物品集合），按产物命名空间分组成
-     * {@link TreeData.ForestGroup}，每个目标物品用与编码终端同一解析管线展开成树。
-     * 全局记忆的配方选择参与解析（玩家在编码终端选过的分支在森林里同样生效）；
-     * 截断/黑名单不叠加（总览视图按完整树展示）。总行数超限截断。
+     * 构建<b>样板关系森林</b>：每个有样板的产物物品一棵树，子节点 = 其样板的输入中
+     * <b>同样有样板</b>的物品（没有样板的材料一律不显示，用户定稿），逐层递归；
+     * 祖先路径上的重复按环处理（蓝色叶子）。分区按产物模组，目标数与行数超限截断。
      */
     private String serializeForest() {
         var level = this.getLevel();
-        if (level == null || level.isClientSide() || level.getServer() == null) {
+        if (level == null || level.isClientSide()) {
             return "";
         }
-        Set<Item> targets = collectPatternTargets(this.getMainNode().getNode(), level);
-        if (targets.isEmpty()) {
+        Map<Item, List<appeng.api.crafting.IPatternDetails>> patterns =
+                collectPatterns(this.getMainNode().getNode(), level);
+        if (patterns.isEmpty()) {
             return "";
-        }
-        // 全局记忆的配方选择（与编码终端同源）；机器黑名单沿用全局
-        var effectiveSelections = new LinkedHashMap<Item, ResourceLocation>();
-        var effectiveMaterialSelections = new LinkedHashMap<String, ResourceLocation>();
-        var memory = SmartTreeMemory.get(level.getServer());
-        for (var entry : memory.selectionsView().entrySet()) {
-            var recipeId = ResourceLocation.tryParse(entry.getValue());
-            if (recipeId == null) {
-                continue;
-            }
-            if (io.github.madoka520.ae2intelligence.crafting.MaterialSpec.isMaterialKey(entry.getKey())) {
-                effectiveMaterialSelections.put(entry.getKey(), recipeId);
-                continue;
-            }
-            var itemId = ResourceLocation.tryParse(entry.getKey());
-            Item item = itemId == null ? null : BuiltInRegistries.ITEM.get(itemId);
-            if (item != null && item != net.minecraft.world.item.Items.AIR) {
-                effectiveSelections.put(item, recipeId);
-            }
         }
         // 按模组分区聚合目标（TreeMap：分区按 mod id 排序，稳定输出）
         Map<String, List<Item>> byMod = new TreeMap<>();
-        for (Item target : targets) {
+        for (Item target : patterns.keySet()) {
             byMod.computeIfAbsent(BuiltInRegistries.ITEM.getKey(target).getNamespace(),
                     k -> new ArrayList<>()).add(target);
         }
@@ -144,40 +125,60 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
                             "[样板管理] 森林超过上限（目标 {} / 行 {}），截断", MAX_TARGETS, MAX_FOREST_ROWS);
                     return TreeData.encodeForest(groups);
                 }
-                // multiRecipes 必须可变：resolver 递归中会 putIfAbsent 写缓存
-                //（Map.of() 不可变 → 首个多配方物品即 UnsupportedOperationException，实锤空白）；
-                // 逐目标隔离异常：单个坏目标跳过不拖垮整片森林
-                RecipeTreeResolver.Result resolved;
-                try {
-                    resolved = RecipeTreeResolver.resolve(
-                            level.getServer().getRecipeManager(), level.registryAccess(), target,
-                            Set.of(), Set.of(), Set.of(), memory.machineBlacklistView(), Set.of(),
-                            effectiveSelections, effectiveMaterialSelections, new LinkedHashMap<>(),
-                            this.externalRecipes, this.materialRecipes, RecipeTreeResolver.PatternState.EMPTY);
-                } catch (Throwable t) {
-                    io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.warn(
-                            "[样板管理] 目标 {} 的树解析失败，跳过: {}",
-                            BuiltInRegistries.ITEM.getKey(target), t.toString());
-                    continue;
-                }
-                rows += countNodes(resolved.root()) + resolved.definitions().stream()
-                        .mapToInt(this::countNodes).sum();
+                var root = buildPatternTree(target, patterns, new java.util.LinkedHashSet<>());
+                rows += countNodes(root);
                 String title = ModList.get().getModContainerById(entry.getKey())
                         .map(c -> c.getModInfo().getDisplayName()).orElse(entry.getKey());
-                groups.add(new TreeData.ForestGroup(title, resolved.root(), resolved.definitions()));
+                groups.add(new TreeData.ForestGroup(title, root, List.of()));
             }
         }
         return TreeData.encodeForest(groups);
     }
 
     /**
-     * 枚举网格全部样板容器（与原版样板管理终端同口径：可见性过滤），
-     * 解码每条样板的主产物并去重为物品集合。
+     * 递归构建样板关系树：节点 = 有样板的物品（绿色样板节点）；子节点 = 该物品全部
+     * 样板的物品输入中同样有样板的（去重、跳过自身与无样板材料）；祖先路径上的
+     * 重复输出为环叶子（防 A→B→A 无限递归）。
      */
-    private static Set<Item> collectPatternTargets(IGridNode node, net.minecraft.world.level.Level level) {
-        var targets = new LinkedHashSet<Item>();
+    private RecipeTreeResolver.Node buildPatternTree(Item target,
+                                                     Map<Item, List<appeng.api.crafting.IPatternDetails>> patterns,
+                                                     java.util.Set<Item> path) {
+        var node = TreeData.patternNode(target, false);
+        path.add(target);
+        var seenChildren = new java.util.LinkedHashSet<Item>();
+        for (var details : patterns.get(target)) {
+            for (var input : details.getInputs()) {
+                var possible = input.getPossibleInputs();
+                if (possible.length == 0 || !(possible[0].what() instanceof appeng.api.stacks.AEItemKey inputKey)) {
+                    continue;   // 流体/化学品等非物品输入不进样板图
+                }
+                Item inputItem = inputKey.getItem();
+                // 没有样板的材料一律不显示（用户定稿）；自身与同层重复子节点去重
+                if (inputItem == target || !patterns.containsKey(inputItem) || !seenChildren.add(inputItem)) {
+                    continue;
+                }
+                if (path.contains(inputItem)) {
+                    node.children.add(TreeData.patternNode(inputItem, true));   // 环叶子
+                    continue;
+                }
+                node.children.add(this.buildPatternTree(inputItem, patterns, path));
+            }
+        }
+        path.remove(target);
+        return node;
+    }
+
+    /**
+     * 枚举网格全部样板容器（与原版样板管理终端同口径：可见性过滤），解码每条样板
+     * 按<b>主产物物品</b>分组（同产物多样板合并为一个目标的输入并集）。
+     */
+    private static Map<Item, List<appeng.api.crafting.IPatternDetails>> collectPatterns(
+            IGridNode node, net.minecraft.world.level.Level level) {
+        // 按物品 id 排序的 TreeMap：森林内目标顺序稳定
+        Map<Item, List<appeng.api.crafting.IPatternDetails>> patterns = new TreeMap<>(
+                (a, b) -> BuiltInRegistries.ITEM.getKey(a).compareTo(BuiltInRegistries.ITEM.getKey(b)));
         if (node == null || node.getGrid() == null) {
-            return targets;
+            return patterns;
         }
         var grid = node.getGrid();
         for (Class<?> machineClass : grid.getMachineClasses()) {
@@ -197,12 +198,12 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
                     }
                     var output = details.getPrimaryOutput();
                     if (output.what() instanceof appeng.api.stacks.AEItemKey itemKey && output.amount() > 0) {
-                        targets.add(itemKey.getItem());
+                        patterns.computeIfAbsent(itemKey.getItem(), k -> new ArrayList<>()).add(details);
                     }
                 }
             }
         }
-        return targets;
+        return patterns;
     }
 
     /** 子树节点数（含自身；森林行数预算用） */

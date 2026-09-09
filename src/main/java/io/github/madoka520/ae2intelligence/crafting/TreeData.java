@@ -59,6 +59,12 @@ public final class TreeData {
         }
     }
 
+    /** 样板图节点工厂（样板管理终端）：带样板标记的绿色节点；cycle=true 为环叶子 */
+    public static RecipeTreeResolver.Node patternNode(net.minecraft.world.item.Item item, boolean cycle) {
+        return new RecipeTreeResolver.Node(new ItemStack(item), null, null, 1,
+                false, false, cycle, false, true, false, "", "");
+    }
+
     /**
      * 森林编码（样板管理终端）：每个分区 = 模组头行（depth 0，label=模组名）+
      * 该分区合成树（depth 1 起，子树自然 +1）+ 函数定义组（同为 depth 1 起的独立根）。
