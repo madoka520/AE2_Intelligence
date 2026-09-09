@@ -205,7 +205,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 跨更新保留会让材料行（深层）一直被过滤，看起来像数据丢了
         this.displayDepth = Integer.MAX_VALUE;
         io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                "[树] 数据到达: {} 行（引擎 2026-09-09.c：细线/低倍率边框扩大/硬件裁剪）", parsed.rows().size());
+                "[树] 数据到达: {} 行（引擎 2026-09-09.d：机器框边距+图标格内缩+硬件裁剪）", parsed.rows().size());
         for (var row : parsed.rows()) {
             if (!row.label().isEmpty() && row.inputsSummary().isEmpty() && row.recipeId() != null
                     && !io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds.is(row.recipeId())) {

@@ -933,15 +933,18 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int y0 = icon.y();
         int iw = icon.size();
         if (!slot.icon().isEmpty()) {
-            // 裁剪到图标矩形（窗口坐标 = 绘制坐标 + pose 平移，见 drawItem）：
-            // 方块类物品的 GUI 模型渲染可超出 16×16 四边形（原版不裁剪模型几何）
+            // 图标在自己格子内缩 1~2px：方块模型渲染填满 16×16 并下移外溢，
+            // 紧贴格子边缘的悬浮高亮环会被压线（用户实锤的"机器超出"就是这里）——
+            // 缩一格让环与图标之间恒有空气；格子矩形（命中/高亮）不变
+            int inset = Math.max(1, iw / 8);
+            // 裁剪到图标矩形（窗口坐标 = 绘制坐标 + pose 平移，见 drawItem）
             int[] o = this.poseOffset(context);
             context.enableScissor(o[0] + x0, o[1] + y0, o[0] + x0 + iw, o[1] + y0 + iw);
             var pose = context.pose();
             pose.pushPose();
-            // 整数原点 + 量化缩放：图标落在整数像素边界上，不外溢压到边框
-            pose.translate(x0, y0, 0);
-            pose.scale(this.iconScale(), this.iconScale(), 1);
+            pose.translate(x0 + inset, y0 + inset, 0);
+            float s = (iw - 2 * inset) / (float) NODE;
+            pose.scale(s, s, 1);
             context.renderItem(slot.icon(), 0, 0);
             pose.popPose();
             context.disableScissor();
