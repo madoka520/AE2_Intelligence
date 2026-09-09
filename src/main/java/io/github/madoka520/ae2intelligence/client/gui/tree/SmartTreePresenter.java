@@ -118,8 +118,10 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
 
     // ---------- 辅助 ----------
 
-    /** 图标在方框内沿的居中内边距（16px 图标 × zoom，内沿宽 = size-1） */
+    /** 图标在方框内沿的居中内边距（16px 图标 × zoom，内沿宽 = size-1）。
+     *  floor 取整：zoom 已量化（16×zoom = 整数像素），原点也落整数像素，
+     *  分数原点会让贴图采样外溢 1px 压到边框描边 */
     private static float iconPad(int size, float zoom) {
-        return (float) ((size - 1 - 16 * zoom) / 2.0);
+        return (int) ((size - 1 - 16 * zoom) / 2.0);
     }
 }
