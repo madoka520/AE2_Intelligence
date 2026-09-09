@@ -153,13 +153,10 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
             }
         }
         for (var group : groups) {
-            var childIds = new ArrayList<String>();
-            for (var child : group.tree().children) {
-                childIds.add(BuiltInRegistries.ITEM.getKey(child.output.getItem()).toString());
-            }
             io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                    "[样板管理] 分区 {} 顶级 {} 子节点 {}",
-                    group.title(), BuiltInRegistries.ITEM.getKey(group.tree().output.getItem()), childIds);
+                    "[样板管理] 分区 {} 顶级 {} 树结构 {}",
+                    group.title(), BuiltInRegistries.ITEM.getKey(group.tree().output.getItem()),
+                    dumpTree(group.tree()));
         }
         var forest = TreeData.encodeForest(groups);
         io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
@@ -235,7 +232,34 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
                 }
             }
         }
+        for (var entry : patterns.entrySet()) {
+            var rawInputs = new ArrayList<String>();
+            for (var details : entry.getValue()) {
+                for (var input : details.getInputs()) {
+                    var possible = input.getPossibleInputs();
+                    rawInputs.add(possible.length > 0 && possible[0].what() instanceof appeng.api.stacks.AEItemKey k
+                            ? BuiltInRegistries.ITEM.getKey(k.getItem()).toString() : "?");
+                }
+            }
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                    "[样板管理] 样板数据 {} 共{}条 原始输入 {}",
+                    BuiltInRegistries.ITEM.getKey(entry.getKey()), entry.getValue().size(), rawInputs);
+        }
         return patterns;
+    }
+
+    /** 递归转储树结构（诊断）：item[子...] 嵌套字符串 */
+    private static String dumpTree(RecipeTreeResolver.Node node) {
+        if (node.children.isEmpty()) {
+            return BuiltInRegistries.ITEM.getKey(node.output.getItem()).toString();
+        }
+        var sb = new StringBuilder(BuiltInRegistries.ITEM.getKey(node.output.getItem()).toString());
+        sb.append('[');
+        for (var child : node.children) {
+            sb.append(dumpTree(child)).append(',');
+        }
+        sb.append(']');
+        return sb.toString();
     }
 
     /** 子树节点数（含自身；森林行数预算用） */
