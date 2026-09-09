@@ -359,9 +359,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return this.canvas.originX() + (int) Math.round(node.x * this.pitchX()) + this.canvas.panX();
     }
 
-    /** 横向屏幕间距：max(zoom, 帧宽/LEAF_W) —— 帧在低倍率下长大时横向跟着展开 */
+    /** 横向屏幕间距：max(zoom, (帧宽+间隙)/LEAF_W) —— 帧在低倍率下长大/钳制时
+     *  横向跟着展开，并保证相邻帧之间恒有 ≥3px 间隙（曾只有帧宽下限 → 贴在一起） */
     private double pitchX() {
-        return Math.max(this.canvas.zoom(), this.frameSize() / (double) TreeLayout.LEAF_W);
+        return Math.max(this.canvas.zoom(), (this.frameSize() + 3) / (double) TreeLayout.LEAF_W);
     }
 
     /** 节点方框左上角的屏幕 Y：行偏移 × 屏幕级距（不直接缩放布局 Y，见方法体内说明）。
@@ -378,14 +379,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return (int) Math.max(LEVEL_H * this.canvas.zoom(), this.frameSize() + 12.0);
     }
 
-    /** 节点方框外沿的屏幕尺寸：材料自绘（流体/化学品）= 图标 +1（紧框贴满，实测无瑕）；
-     *  物品/机器 = 图标 +3——方块 3D 模型渲染可超出自身四边形 1~2px，紧框会溢出，
-     *  两侧各留 1px 余量容纳（图标整数原点居中，保持采样不丢边） */
-    private int frameSize(TreeNode<T> node) {
-        return this.iconPx() + (contentOf(node) == Content.CUSTOM ? 1 : 3);
-    }
-
-    /** 宽松帧（无节点上下文的调用方：级距/横距下限等） */
+    /** 节点方框外沿的屏幕尺寸：统一 = 图标整像素尺寸 + 3（图标整数居中，两侧各 1px
+     *  余量——方块 3D 模型的 GUI 渲染可超出自身四边形 1~2px；材料自绘经 iconPad
+     *  同样整数居中，所有类型节点外框同尺寸，NEVER 再分紧/宽两档——曾致流体节点
+     *  比物品"小一圈"，用户实锤） */
     private int frameSize() {
         return this.iconPx() + 3;
     }
@@ -394,25 +391,25 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      *  文字回退节点 = 内容缩放宽（不小于方形尺寸）——与布局同一口径（expandedForLayout） */
     private int boxWidth(TreeNode<T> node) {
         if (node.options.isEmpty() && node.text.isEmpty()) {
-            return this.frameSize(node);
+            return this.frameSize();
         }
         if (!node.options.isEmpty() || node.icon.isEmpty()) {
-            return Math.max(this.frameSize(node), (int) Math.round(
+            return Math.max(this.frameSize(), (int) Math.round(
                     TreeLayout.nodeContentWidth(node, this.style.optionWrap(), this.expandedForLayout) * this.canvas.zoom()));
         }
-        return this.frameSize(node);
+        return this.frameSize();
     }
 
     /** 方框外沿的屏幕高度：机器框收起态一行高、展开态按折行行数增高，其余 = 方形尺寸 */
     private int boxHeight(TreeNode<T> node) {
         if (node.options.isEmpty()) {
-            return this.frameSize(node);
+            return this.frameSize();
         }
         if (node.data != this.expandedForLayout) {
-            return this.frameSize(node);
+            return this.frameSize();
         }
         int lines = (node.options.size() + this.style.optionWrap() - 1) / this.style.optionWrap();
-        return Math.max(this.frameSize(node), (int) Math.round(
+        return Math.max(this.frameSize(), (int) Math.round(
                 (lines * (NODE + 2) - 2 + 2 * TreeLayout.OPTION_INSET) * this.canvas.zoom()) + 2);
     }
 
@@ -969,7 +966,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /** 物品图标：整数像素原点 + 量化尺寸渲染——在宽松帧（图标+3）内整数居中
      *  （两侧各 1px 余量容纳方块 3D 模型的四边形外溢；紧框方案实测会让物品/机器溢出） */
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
-        int pad = Math.max(0, (this.frameSize(node) - this.iconPx()) / 2);
+        int pad = Math.max(0, (this.frameSize() - this.iconPx()) / 2);
         var pose = context.pose();
         pose.pushPose();
         pose.translate(sx + pad, sy + pad, 0);
