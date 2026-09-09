@@ -728,10 +728,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             case ITEM -> this.drawItem(context, node, sx, sy);
         }
 
-        // 状态色方框：底色与 1px 描边之间留 1px 空隙——同色底贴着描边会读成
-        // 双层粗边框（高 GUI 缩放下尤其明显，用户要求细边框）
+        // 状态色方框（半透明底贴满内沿 + 1px 描边——最初的无缝观感，
+        // 底色与描边之间不留空隙，用户要求恢复）
         int status = node.color;
-        context.fill(sx + 1, sy + 1, sx + bw - 2, sy + size - 2, (status & 0x00FFFFFF) | this.style.statusAlpha());
+        context.fill(sx, sy, sx + bw - 1, sy + size - 1, (status & 0x00FFFFFF) | this.style.statusAlpha());
         context.fill(sx - 1, sy - 1, sx + bw, sy, status);
         context.fill(sx - 1, sy + size - 1, sx + bw, sy + size, status);
         context.fill(sx - 1, sy, sx, sy + size - 1, status);
@@ -954,10 +954,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
     }
 
-    /** 物品图标：走统一图标渲染（与机器图标同一函数——大小/居中口径一致） */
+    /** 物品图标：走统一图标渲染（与机器图标同一函数——大小/居中口径一致）；
+     *  内边距按最初的贴边口径（帧内沿宽 = frameSize-1） */
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
         int iw = this.iconPx();
-        int pad = Math.round((this.frameSize() - iw) / 2.0f);   // 帧外沿内居中（两侧对称内缩）
+        int pad = Math.max(0, (this.frameSize() - 1 - iw) / 2);
         this.renderIcon(context, node.icon, sx + pad, sy + pad, iw);
     }
 
