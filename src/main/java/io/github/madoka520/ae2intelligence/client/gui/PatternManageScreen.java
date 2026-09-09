@@ -1,6 +1,5 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
-import io.github.madoka520.ae2intelligence.client.gui.browser.TreeHarvest;
 import io.github.madoka520.ae2intelligence.client.gui.tree.SmartNodeData;
 import io.github.madoka520.ae2intelligence.client.gui.tree.SmartTreePresenter;
 import io.github.madoka520.ae2intelligence.client.gui.tree.TreeEntries;
@@ -148,9 +147,6 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         this.machineBlacklist.clear();
         this.machineBlacklist.addAll(parsed.machineBlacklist());
         this.rebuild();
-        // 收割闭包：树里未解析/已解析物品全覆盖收割（与编码终端共用管线），
-        // 合并进管理部件后服务端重发整片森林
-        TreeHarvest.harvestAndSend(this.pos, this.side, this.rows, this.recipeSelections);
     }
 
     /** 行 → 树组件（模组分区头是普通 label 行，TreeEntries 自然按文字节点渲染） */
