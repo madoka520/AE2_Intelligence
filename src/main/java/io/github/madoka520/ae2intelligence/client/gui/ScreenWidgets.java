@@ -49,6 +49,9 @@ final class ScreenWidgets {
         blButton.verticalAlignment(VerticalAlignment.CENTER);
         blButton.child(Components.label(Component.literal("禁")).color(Color.ofRgb(0xFFCC5555)));
         blButton.tooltip(Component.literal("黑名单管理"));
+        // 悬停特效：红色调底（与"禁"字同色系），移开恢复透明
+        blButton.mouseEnter().subscribe(() -> blButton.surface(Surface.flat(0x30CC5555)));
+        blButton.mouseLeave().subscribe(() -> blButton.surface(Surface.flat(0x00000000)));
         blButton.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0) {
                 if (screen.blacklistPanel.isOpen()) {
@@ -80,6 +83,15 @@ final class ScreenWidgets {
         collapseBtn.child(screen.collapseLabel);
         collapseBtn.positioning(Positioning.absolute(2, 2));
         collapseBtn.tooltip(Component.literal("左键：收起一层（机器行连同材料） / 右键：展开一层（仅视图折叠，不影响右键节点的截断标记）"));
+        // 悬停特效：亮底 + 主题紫描边 + 文字提亮（与选中机器的高亮色呼应），移开还原
+        collapseBtn.mouseEnter().subscribe(() -> {
+            collapseBtn.surface(Surface.flat(0xFF3D4759).and(Surface.outline(UiStyle.FLUIX)));
+            screen.collapseLabel.color(Color.ofRgb(0xFFE6E6F0));
+        });
+        collapseBtn.mouseLeave().subscribe(() -> {
+            collapseBtn.surface(Surface.flat(UiStyle.PANEL_BG).and(Surface.outline(UiStyle.PANEL_BORDER)));
+            screen.collapseLabel.color(Color.ofRgb(UiStyle.PANEL_BORDER));
+        });
         collapseBtn.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0 || btn == 1) {
                 screen.foldTree(btn == 0 ? -1 : 1);   // 纯本地视图折叠：即时生效，不发包
