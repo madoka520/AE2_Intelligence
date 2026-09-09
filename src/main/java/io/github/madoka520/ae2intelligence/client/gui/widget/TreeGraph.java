@@ -852,7 +852,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return false;
     }
 
-    /** 呼吸灯：定义框边框透明度正弦脉动（叠加在普通定义框之上，画在节点后可见） */
+    /** 呼吸灯：定义框边框透明度正弦脉动（叠加在普通定义框之上，画在节点后可见）。
+     *  2px 粗 + 高亮度下限（1px 时代几乎与定义框描边融为一体，用户实锤"看不见"） */
     private void drawHighlightPulse(OwoUIDrawContext context, TreeNode<T> node, long now) {
         int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
         this.subtreeBounds(node, bounds);
@@ -862,14 +863,24 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int x1 = bounds[2] + pad;
         int y1 = bounds[3] + pad;
         float phase = (now % PULSE_MS) / (float) PULSE_MS;
-        int alpha = (int) Math.round(80 + 90 * Math.sin(phase * Math.PI * 2));
+        int alpha = (int) Math.round(120 + 110 * Math.sin(phase * Math.PI * 2));
+        alpha = Math.max(40, Math.min(230, alpha));
         int color = (this.style.functionBox() & 0x00FFFFFF) | (alpha << 24);
-        // 1px 呼吸描边（四边）
-        context.fill(x0 - 1, y0 - 1, x1 + 1, y0, color);
-        context.fill(x0 - 1, y1, x1 + 1, y1 + 1, color);
-        context.fill(x0 - 1, y0, x0, y1, color);
-        context.fill(x1, y0, x1 + 1, y1, color);
+        // 2px 呼吸描边（四边）
+        context.fill(x0 - 2, y0 - 2, x1 + 2, y0, color);
+        context.fill(x0 - 2, y1, x1 + 2, y1 + 2, color);
+        context.fill(x0 - 2, y0, x0, y1, color);
+        context.fill(x1, y0, x1 + 2, y1, color);
+        if (!this.pulseLogged) {
+            this.pulseLogged = true;
+            org.slf4j.LoggerFactory.getLogger("ae2intelligence")
+                    .info("[脉冲] 呼吸灯绘制: bounds=({},{})-({},{}) pad={} zoom={}",
+                            x0, y0, x1, y1, pad, this.canvas.zoom());
+        }
     }
+
+    /** 呼吸灯绘制日志只打一次（诊断：确认绘制路径存活） */
+    private boolean pulseLogged;
 
     /**
      * 连线：父底边中点 → 子顶边中点。
