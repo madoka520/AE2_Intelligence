@@ -32,6 +32,12 @@ final class TreeLayout<T> {
     /** 布局侧实际预留的框内边距 = 绘制 pad + 2：覆盖 1px 框线与低倍率下的取整噪声
      *  （绘制 pad 随缩放换算成屏幕像素，低倍率下变小；固定余量保证任意缩放不重叠） */
     static final int BOX_RESERVE = BOX_PAD + 2;
+    /** 相邻定义框（独立分量）间的水平间隙：比兄弟间隙宽，分量间视觉可分 */
+    static final double DEF_GAP = 16;
+    /** 定义带与主树、定义带各行之间隔的空行数（行单位；1.0 = 一个 LEAF 级距） */
+    static final double COMPONENT_GAP_ROWS = 1.0;
+    /** 定义带行宽下限（逻辑像素）：主树很窄时也按此宽度折行，避免定义挤成一条长线 */
+    static final double DEF_STRIP_MIN_WIDTH = 240;
 
     final List<TreeNode<T>> roots = new ArrayList<>();
     final List<TreeNode<T>> flat = new ArrayList<>();
@@ -77,25 +83,30 @@ final class TreeLayout<T> {
         this.layout();
     }
 
-    /** 布局主体：保留带摆放（place）→ 根节点水平居中 → 归一化使内容左上角 = (0, 0) */
+    /** 布局主体：首根（主树）在上；其余根（函数定义分量）在下方打包成脚注带
+     *  （graphviz packmode=array 式分量打包：各分量独立保留带，逐个装行，行宽对齐
+     *  主树宽、超宽折到下一行——不再与主树同排挤在一角）→ 归一化 + 内容整体居中 */
     private void layout() {
-        double cursor = 8;
         this.maxRow = 0;
-        for (TreeNode<T> root : this.roots) {
-            cursor = this.place(root, cursor, 0) + SIBLING_GAP;
-        }
-
+        double left = 8;
+        double mainRight = left;
         if (!this.roots.isEmpty()) {
-            // 根节点水平居中（按中心而非左边沿，与 place() 的中心对齐一致）
-            double rootCenter = 0;
-            for (TreeNode<T> root : this.roots) {
-                rootCenter += root.x + widthOf(root) / 2.0;
-            }
-            rootCenter /= this.roots.size();
-            double graphW = Math.max(cursor + 10, viewWidth);
-            double shift = graphW / 2.0 - rootCenter;
-            for (TreeNode<T> node : this.flat) {
-                node.x += shift;
+            mainRight = this.place(this.roots.get(0), left, 0);
+        }
+        if (this.roots.size() > 1) {
+            double limit = Math.max(mainRight - left, DEF_STRIP_MIN_WIDTH);
+            double cursor = left;
+            double row = this.maxRow + COMPONENT_GAP_ROWS;
+            for (int i = 1; i < this.roots.size(); i++) {
+                TreeNode<T> def = this.roots.get(i);
+                double width = this.subtreeWidth(def);
+                // 装不下且本行已有分量 → 折行：从当前最深底缘的下一空行起
+                //（this.maxRow 已含本行最高分量；整分量不可拆，单个超宽分量独占一行）
+                if (cursor > left && cursor + width - left > limit) {
+                    row = this.maxRow + COMPONENT_GAP_ROWS;
+                    cursor = left;
+                }
+                cursor = this.place(def, cursor, row) + DEF_GAP;
             }
         }
 
@@ -123,7 +134,15 @@ final class TreeLayout<T> {
             node.x -= minLeft;
             node.y -= minTop;
         }
-        this.graphWidth = (int) (maxRight - minLeft + 10);
+        // 内容整体在画布逻辑宽内居中：主树在上、定义带在下，作为一块收尾对齐
+        //（取代旧"多根中心均值"——同排多根时它会把主树推离画布中心）
+        double contentWidth = maxRight - minLeft;
+        double totalWidth = Math.max(contentWidth + 20, viewWidth);
+        double centerShift = (totalWidth - contentWidth) / 2;
+        for (TreeNode<T> node : this.flat) {
+            node.x += centerShift;
+        }
+        this.graphWidth = (int) totalWidth;
         // 布局终值即动画目标（组件侧会用旧位置覆盖 x/行偏移作动画起点）
         for (TreeNode<T> node : this.flat) {
             node.targetX = node.x;
