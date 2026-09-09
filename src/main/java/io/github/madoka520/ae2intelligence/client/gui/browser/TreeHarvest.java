@@ -1,6 +1,5 @@
 package io.github.madoka520.ae2intelligence.client.gui.browser;
 
-import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
 import io.github.madoka520.ae2intelligence.crafting.ExternalRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
@@ -40,11 +39,25 @@ public final class TreeHarvest {
      * 载荷列表上限 256，留余量）、材料配方条数上限、物品数上限、单批收割物品数。
      * 预算<b>逐条</b>检查——一批收割可能带回几十条配方（一个化学品由多台机器生产），
      * 只在批次间检查会瞬间冲破载荷上限，编码失败直接踢连接（123>64 的实锤案例）。
+     * 物品预算 200：种子是全树物品节点（见 {@link #collectUnresolved}），深树靠
+     * 已知集合跨多次树更新渐进覆盖（预算截断的物品下次树到达继续）。
      */
     private static final int DEF_BUDGET = 240;
-    private static final int ITEM_BUDGET = 64;
+    private static final int ITEM_BUDGET = 200;
     private static final int CHEM_DEF_BUDGET = 200;
     private static final int BATCH = 16;
+
+    /**
+     * 本客户端会话<b>已收割发送</b>的物品（跨树更新去重）：种子扩成全树物品后，
+     * 不去重会让每次点选/截断交互都整树重发一遍收割载荷（服务端虽会全量去重不重发，
+     * 上行流量白烧）。物品在批次出队时标记；配方数据更新（RecipesUpdatedEvent）清空重收。
+     */
+    private static final Set<Item> KNOWN_ITEMS = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+
+    /** 配方数据更新（进世界 / /reload）后清空已知集合：内容可能已变，全部重收 */
+    public static void clearKnownItems() {
+        KNOWN_ITEMS.clear();
+    }
 
     /**
      * 单包字节上限（C2S custom_payload 协议硬限 32767，与 sendTreeData 同思路留余量）。
@@ -58,24 +71,6 @@ public final class TreeHarvest {
     private TreeHarvest() {
     }
 
-    /** 按<b>深度回溯</b>找方法行的直接父物品行（深度 d-1 的最近前置非 label 行；DFS 保证即父行） */
-    @Nullable
-    private static Item parentItemRow(List<TreeData.Row> rows, int index, int depth) {
-        if (depth <= 0) {
-            return null;
-        }
-        for (int j = index - 1; j >= 0; j--) {
-            var back = rows.get(j);
-            if (back.depth() < depth - 1) {
-                return null;   // 越过父层仍未找到：结构异常，放弃
-            }
-            if (back.depth() == depth - 1 && back.label().isEmpty()) {
-                return back.stack().getItem();
-            }
-        }
-        return null;
-    }
-
     /**
      * 树数据到达后调用：按未解析集合做客户端闭包收割，一次性发给服务端重解析（见类注释）。
      *
@@ -87,10 +82,12 @@ public final class TreeHarvest {
         if (!RecipeBrowsers.available()) {
             return false;
         }
-        // 种子：当前树的未解析集合（三形态 + 材料上溯）
+        // 种子：全树物品节点（全覆盖收割）+ 未展开的材料叶子（化学品上溯）
         var seedItems = new LinkedHashSet<Item>();
         var seedChemicals = new LinkedHashSet<String>();
         collectUnresolved(rows, seedItems, seedChemicals);
+        // 已知集合过滤：本会话已收割发送过的物品不再重发（服务端稳定键也会去重，这里省上行流量）
+        seedItems.removeAll(KNOWN_ITEMS);
         if (seedItems.isEmpty() && seedChemicals.isEmpty()) {
             return false;
         }
@@ -113,6 +110,7 @@ public final class TreeHarvest {
                     batch.add(itemQueue.poll());
                 }
                 visitedItems.addAll(batch);
+                KNOWN_ITEMS.addAll(batch);   // 出队即标记：预算截断时未出队的物品下次树到达继续
                 for (var def : RecipeBrowsers.harvest(batch)) {
                     if (defs.size() >= DEF_BUDGET) {
                         break;
@@ -254,6 +252,15 @@ public final class TreeHarvest {
      *    提不出材料被丢弃，合成配方有材料又让上面的收割判定不触发——主动收割，
      *    机器行与合成分支并列进树。
      */
+    /**
+     * 收集收割种子：<b>物品侧全覆盖</b>——树上每个物品节点（stack 非空的行）都进种子。
+     * 历史"三形态"判定（无配方叶子/方法行空材料/crafting-only）只覆盖未解析物品，
+     * <b>已由原版机器配方解析的物品永远不触发收割</b>——EMI 里的替代机器进不来
+     * （实锤：AE2 印刷电路板有压印配方所以"已解析"，ExtendedAE 电路切片器的配方
+     * 收割不到，机器行里找不到切片器）。全覆盖后重复内容由服务端稳定键 +
+     * candidates() 同材料去重挡住（机器行不会双份），客户端已知集合防重发。
+     * 化学品侧维持原判定：只有未展开的材料叶子（无机器行子行）才上溯收割。
+     */
     private static void collectUnresolved(List<TreeData.Row> rows, Set<Item> unresolved,
                                           Set<String> unresolvedChemicals) {
         for (int i = 0; i < rows.size(); i++) {
@@ -274,41 +281,14 @@ public final class TreeHarvest {
                             unresolvedChemicals.add(spec.id());
                         }
                     }
-                    continue;
                 }
-                // 方法行材料摘要为空 → 其父物品需要收割补材料。
-                // 典型场景：Mekanism 机器配方在原版索引里提不出材料（getIngredients 空），
-                // 解析出"有机器无材料"的方法行——查看器里的同款配方带真实材料，
-                // 收割回来即被采用（hasReal 淘汰空材料候选）。
-                // 父物品 = 按<b>深度回溯</b>的直接父行（DFS 序上一行在 hub 多组形态下
-                // 是前一组的最后一个材料/机器图标——历史缺陷，第 2+ 组永远收不到链）
-                if (row.recipeId() != null && row.inputsSummary().isEmpty()
-                        && !ChemRecipeIds.is(row.recipeId())) {
-                    var parent = parentItemRow(rows, i, row.depth());
-                    if (parent != null) {
-                        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                                "[收割] 形态2: {} 的机器行无材料，收割其配方", parent.getDefaultInstance().getHoverName().getString());
-                        unresolved.add(parent);
-                    }
-                }
+                // 方法行（label="机器"）不再单独判定：其父物品必然是物品行，
+                // 已被物品侧全覆盖收进种子（原形态2 的"空材料→收割父物品"并入）
                 continue;
             }
-            var next = i + 1 < rows.size() ? rows.get(i + 1) : null;
-            boolean hasMethodChild = next != null && next.depth() == row.depth() + 1 && !next.label().isEmpty();
-            if (row.recipeId() == null) {
-                // 函数引用节点（fn="r"）不算未解析：同类型物品在首次出现处（定义框）已展开
-                if (!row.truncated() && !row.cycle() && !row.blacklisted() && !hasMethodChild
-                        && row.fn().isEmpty()) {
-                    unresolved.add(row.stack().getItem());
-                }
-            } else if (hasMethodChild && next.inputsSummary().isEmpty()) {
-                unresolved.add(row.stack().getItem());
-            } else if (!row.processing() && !row.truncated() && !row.cycle() && !row.blacklisted()) {
-                // 3) 仅以合成配方解析的物品：机器配方（粉碎机/熔炼…）在查看器里存在但
-                // 原版索引提不出材料被丢弃，合成配方有材料又让上面的收割判定不触发——
-                // 主动收割，机器行与合成分支并列进树（Mekanism 家族物品的典型形态）。
-                // 选择锁定的物品也收割（配方先进暂存，玩家解锁选择时分支即刻可用）；
-                // 重复收割由服务端稳定键去重挡住（新增 0 条不重发，无级联）
+            // 物品节点：stack 非空 = 物品行（机器行/文字行 stack 为空自然跳过）。
+            // 截断/环/黑名单/引用行也一并收割——内容先暂存，状态放开时即刻可用
+            if (!row.stack().isEmpty()) {
                 unresolved.add(row.stack().getItem());
             }
         }

@@ -28,10 +28,12 @@ public final class ClientSetup {
     }
 
     /** 服务端配方同步（进世界 / /reload）后失效查看器侧缓存——JEI 收割全量缓存必须重建
-     * （JEI reload 不更换 runtime 实例，按实例失效不够；EMI 无缓存，默认空操作） */
+     * （JEI reload 不更换 runtime 实例，按实例失效不够；EMI 无缓存，默认空操作）；
+     * 收割已知物品集合一并清空（内容可能已变，全量重收） */
     @SubscribeEvent
     public static void onRecipesUpdated(RecipesUpdatedEvent event) {
         RecipeBrowsers.invalidateCaches();
+        io.github.madoka520.ae2intelligence.client.gui.browser.TreeHarvest.clearKnownItems();
     }
 
 }
