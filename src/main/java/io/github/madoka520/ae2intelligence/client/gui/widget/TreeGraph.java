@@ -370,9 +370,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return (int) Math.max(LEVEL_H * this.canvas.zoom(), this.frameSize() + 12.0);
     }
 
-    /** 节点方框外沿的屏幕尺寸（方框比图标四周各大 1px） */
+    /** 节点方框外沿的屏幕尺寸。+3 = 边框内边距（用户要求）：帧内沿比图标宽
+     *  4px（两侧各 2px），图标与描边之间恒有空气——方块模型渲染外溢/取整噪声
+     *  全部落进内边距，不会顶着边框读成"溢出" */
     private int frameSize() {
-        return (int) (NODE * this.canvas.zoom()) + 2;
+        return (int) (NODE * this.canvas.zoom()) + 3;
     }
 
     /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器框（收起一台宽/展开折行宽）/
@@ -454,10 +456,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
     }
 
-    /** 图标的屏幕像素尺寸（量化：floor 而非 round——分数缩放下贴图采样外溢会
-     *  压到 1px 边框描边上，"缩小后图标超出边框"；floor 保证任意缩放留 ≥1px 余量） */
+    /** 图标的屏幕像素尺寸（量化：floor 而非 round——分数缩放下贴图采样外溢
+     *  会压到边框；再缩 2px = 边框内边距，见 {@link #frameSize}） */
     private int iconPx() {
-        return Math.max(1, (int) (NODE * this.canvas.zoom()));
+        return Math.max(1, (int) (NODE * this.canvas.zoom()) - 2);
     }
 
     /** 图标渲染缩放 = 量化尺寸 / 16px 基准（整数像素对齐的自绘/查看器渲染同用） */
