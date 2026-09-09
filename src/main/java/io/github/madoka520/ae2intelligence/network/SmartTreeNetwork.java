@@ -257,32 +257,27 @@ public final class SmartTreeNetwork {
         }
     }
 
-    /** 一条样板概要（列表行）：样板物品 id + 主产物 id/数量 + 输入摘要（tooltip 用）。
-     *  按模组分组由客户端按主产物命名空间自行完成（模组显示名客户端解析，不进协议） */
-    public record PatternRowDef(String patternItemId, String outputItemId, int outputCount,
-                                 String inputsSummary) {
-        public static final StreamCodec<RegistryFriendlyByteBuf, PatternRowDef> CODEC = StreamCodec.composite(
-                ByteBufCodecs.STRING_UTF8, PatternRowDef::patternItemId,
-                ByteBufCodecs.STRING_UTF8, PatternRowDef::outputItemId,
-                ByteBufCodecs.VAR_INT, PatternRowDef::outputCount,
-                ByteBufCodecs.STRING_UTF8, PatternRowDef::inputsSummary,
-                PatternRowDef::new);
-    }
-
-    /** S2C 样板列表分块（last = 末块；客户端累积到 last 再重建视图）。单包行数上限 240 */
-    public record PatternList(BlockPos pos, Direction side, boolean last,
-                               java.util.List<PatternRowDef> rows) implements CustomPacketPayload {
+    /** S2C 样板森林分块（树行格式与 TreeData 同；last = 末块，客户端累积到 last 再重建） */
+    public record PatternList(BlockPos pos, Direction side, String data, boolean last) implements CustomPacketPayload {
         public static final Type<PatternList> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_list"));
         public static final StreamCodec<RegistryFriendlyByteBuf, PatternList> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, PatternList::pos,
                 Direction.STREAM_CODEC, PatternList::side,
+                ByteBufCodecs.STRING_UTF8, PatternList::data,
                 ByteBufCodecs.BOOL, PatternList::last,
-                PatternRowDef.CODEC.apply(ByteBufCodecs.list(240)), PatternList::rows,
                 PatternList::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
             return TYPE;
+        }
+    }
+
+    /** 样板森林按 30000 字节分块推送（与 {@link #sendTreeData} 同一防踢策略） */
+    public static void sendPatternForest(ServerPlayer player, BlockPos pos, Direction side, String forest) {
+        for (int from = 0; from < forest.length(); from += 30000) {
+            String chunk = forest.substring(from, Math.min(forest.length(), from + 30000));
+            PacketDistributor.sendToPlayer(player, new PatternList(pos, side, chunk, from + 30000 >= forest.length()));
         }
     }
 

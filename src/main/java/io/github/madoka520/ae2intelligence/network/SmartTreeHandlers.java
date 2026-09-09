@@ -43,14 +43,26 @@ public final class SmartTreeHandlers {
         }
     }
 
-    /** C2S 请求重发样板管理终端的样板列表（打开时/刷新） */
+    /** 按载荷携带的位置定位智能树宿主部件（编码/管理终端皆可）并执行动作 */
+    private static void withHost(ServerPlayer player, BlockPos pos, Direction side,
+                                 Consumer<io.github.madoka520.ae2intelligence.parts.SmartTreeHost> action) {
+        if (player == null) {
+            return;
+        }
+        if (player.level().getBlockEntity(pos) instanceof CableBusBlockEntity bus
+                && bus.getPart(side) instanceof io.github.madoka520.ae2intelligence.parts.SmartTreeHost host) {
+            action.accept(host);
+        }
+    }
+
+    /** C2S 请求重发样板管理终端的样板森林（打开时/收割合并后刷新） */
     public static void handleRequestPatternList(ServerPlayer player, SmartTreeNetwork.RequestPatternList payload) {
         if (player == null) {
             return;
         }
         if (player.level().getBlockEntity(payload.pos()) instanceof CableBusBlockEntity bus
                 && bus.getPart(payload.side()) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
-            part.sendPatternList(player, payload.pos(), payload.side());
+            part.sendPatternForest(player);
         }
     }
 
@@ -183,13 +195,13 @@ public final class SmartTreeHandlers {
      * "收割→重发→收割"的级联重建，严重影响点选机器等连续操作。
      */
     public static void handleExternalRecipes(ServerPlayer player, SmartTreeNetwork.ExternalRecipes payload) {
-        withPart(player, payload.pos(), payload.side(), part -> {
-            int added = mergeExternalRecipes(part, payload);
+        withHost(player, payload.pos(), payload.side(), host -> {
+            int added = mergeExternalRecipes(host, payload);
             io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
                     "[收割] 服务端合并外部配方: 新增 {}/{} 条{}",
                     added, payload.defs().size(), added > 0 ? "，重发树" : "（全部已知，不重发）");
             if (added > 0) {
-                SmartTreeNetwork.sendTreeData(player, part.serializeTree());
+                host.resendTree(player);
             }
         });
     }
@@ -199,10 +211,10 @@ public final class SmartTreeHandlers {
      * 只有合并到新条目才重发树（与 {@link #handleExternalRecipes} 同一防级联策略）。
      */
     public static void handleChemicalRecipes(ServerPlayer player, SmartTreeNetwork.ChemicalRecipes payload) {
-        withPart(player, payload.pos(), payload.side(), part -> {
+        withHost(player, payload.pos(), payload.side(), host -> {
             int added = 0;
             for (var def : payload.defs()) {
-                var byKind = part.materialRecipes.computeIfAbsent(def.kind(), k -> new java.util.LinkedHashMap<>());
+                var byKind = host.materialRecipes().computeIfAbsent(def.kind(), k -> new java.util.LinkedHashMap<>());
                 var list = byKind.computeIfAbsent(def.chemicalKey(), k -> new ArrayList<>());
                 // 稳定键去重（含 ItemStack 的 record NEVER 用 equals——物品侧 externalKey 的
                 // 同一教训，化学品侧曾漏掉：同样的收割每轮都被当"新增"，树陷入
@@ -225,7 +237,7 @@ public final class SmartTreeHandlers {
                     "[收割] 服务端合并材料配方: 新增 {}/{} 条{}", added, payload.defs().size(),
                     added > 0 ? "，重发树" : "（全部已知，不重发）");
             if (added > 0) {
-                SmartTreeNetwork.sendTreeData(player, part.serializeTree());
+                host.resendTree(player);
             }
         });
     }
@@ -236,7 +248,7 @@ public final class SmartTreeHandlers {
      * ExternalRecipe 是含 ItemStack 列表的 record，ItemStack 的 equals 不可靠
      * （同样的收割每轮都会被当成新条目反复合并，树陷入"收割→重发→收割"空转）
      */
-    private static int mergeExternalRecipes(PartSmartPatternEncodingTerminal part,
+    private static int mergeExternalRecipes(io.github.madoka520.ae2intelligence.parts.SmartTreeHost part,
                                             SmartTreeNetwork.ExternalRecipes payload) {
         int added = 0;
         for (var def : payload.defs()) {
@@ -247,7 +259,7 @@ public final class SmartTreeHandlers {
             Item output = BuiltInRegistries.ITEM.get(id);
             var ext = new RecipeTreeResolver.ExternalRecipe(def.outputItemId(), def.outputCount(), def.inputs(),
                     def.category(), def.fluidInputs(), def.chemicalInputs());
-            var list = part.externalRecipes.computeIfAbsent(output, k -> new ArrayList<>());
+            var list = part.externalRecipes().computeIfAbsent(output, k -> new ArrayList<>());
             var key = externalKey(ext);
             boolean known = false;
             for (var existing : list) {

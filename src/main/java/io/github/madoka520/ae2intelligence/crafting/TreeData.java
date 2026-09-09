@@ -47,6 +47,36 @@ public final class TreeData {
     }
 
     /**
+     * 样板管理终端森林的一个分区：模组标题 + 一棵样板目标合成树（及其函数定义组）。
+     * 树的解析逻辑与编码终端完全一致（同一 resolver/记忆/收割暂存），仅顶层多了分区头。
+     */
+    public record ForestGroup(String title, RecipeTreeResolver.Node tree,
+                              List<RecipeTreeResolver.Node> definitions) {
+        /** 分区头节点（label 行：客户端按文字节点渲染模组名） */
+        RecipeTreeResolver.Node header() {
+            return new RecipeTreeResolver.Node(ItemStack.EMPTY, null, null, 1,
+                    false, false, false, false, false, false, title, "");
+        }
+    }
+
+    /**
+     * 森林编码（样板管理终端）：每个分区 = 模组头行（depth 0，label=模组名）+
+     * 该分区合成树（depth 1 起，子树自然 +1）+ 函数定义组（同为 depth 1 起的独立根）。
+     * 无黑名单/选择头行（只读总览，交互记忆属于编码终端）。
+     */
+    public static String encodeForest(List<ForestGroup> groups) {
+        StringBuilder sb = new StringBuilder();
+        for (ForestGroup group : groups) {
+            appendRow(sb, group.header(), 0);
+            appendRow(sb, group.tree(), 1);
+            for (RecipeTreeResolver.Node definition : group.definitions()) {
+                appendRow(sb, definition, 1);
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
      * 服务端编码（无函数定义组）：黑名单/选择头行 + 主树全部行。
      */
     public static String encode(RecipeTreeResolver.Node root,

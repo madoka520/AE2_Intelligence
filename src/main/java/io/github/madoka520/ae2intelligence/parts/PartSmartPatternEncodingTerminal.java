@@ -40,7 +40,7 @@ import java.util.Set;
  * 右键打开客户端智能合成树界面（纯屏幕 + 网络载荷，无容器菜单）。
  * 目标物品与截断集合持久化在部件 NBT 中，重开界面不丢失。
  */
-public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPart {
+public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPart implements SmartTreeHost {
 
     private static final String TAG_TARGET = "smart_target";
     private static final String TAG_TRUNCATIONS = "smart_truncations";
@@ -170,6 +170,23 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         return TreeData.encode(resolved.root(), resolved.definitions(), this.blacklist,
                 memory.machineBlacklistView(),
                 resolved.selections(), resolved.materialSelections(), machines);
+    }
+
+    // ---------- SmartTreeHost：收割合并处理器经此重发本部件的树视图 ----------
+
+    @Override
+    public Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes() {
+        return this.externalRecipes;
+    }
+
+    @Override
+    public Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes() {
+        return this.materialRecipes;
+    }
+
+    @Override
+    public void resendTree(ServerPlayer player) {
+        SmartTreeNetwork.sendTreeData(player, this.serializeTree());
     }
 
     /** 一次解析的结果：树 + 独立函数定义组 + 参与解析的生效配方选择（物品与材料两套，#sel 头行用） */

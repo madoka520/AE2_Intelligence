@@ -60,7 +60,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 客户端树行数保险丝：超过即拒绝重建（服务端节点预算失效时的最后防线，防布局冻结） */
     private static final int MAX_TREE_ROWS = 10000;
     /** 通用树组件的视觉常量注入（连线/悬停/状态底/选中描边，取自 UiStyle 色板） */
-    private static final TreeGraph.Style TREE_STYLE = new TreeGraph.Style(
+    static final TreeGraph.Style TREE_STYLE = new TreeGraph.Style(
             UiStyle.LINE, UiStyle.HOVER_TINT, UiStyle.STATUS_ALPHA, UiStyle.FLUIX, UiStyle.FUNCTION, 3);
     /** 空白样板的物品 id（样板格显示网络存量） */
     private static final String BLANK_PATTERN_ID = "ae2:blank_pattern";
