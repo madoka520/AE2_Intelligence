@@ -144,11 +144,22 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
                             "[样板管理] 森林超过上限（目标 {} / 行 {}），截断", MAX_TARGETS, MAX_FOREST_ROWS);
                     return TreeData.encodeForest(groups);
                 }
-                var resolved = RecipeTreeResolver.resolve(
-                        level.getServer().getRecipeManager(), level.registryAccess(), target,
-                        Set.of(), Set.of(), Set.of(), memory.machineBlacklistView(), Set.of(),
-                        effectiveSelections, effectiveMaterialSelections, Map.of(),
-                        this.externalRecipes, this.materialRecipes, RecipeTreeResolver.PatternState.EMPTY);
+                // multiRecipes 必须可变：resolver 递归中会 putIfAbsent 写缓存
+                //（Map.of() 不可变 → 首个多配方物品即 UnsupportedOperationException，实锤空白）；
+                // 逐目标隔离异常：单个坏目标跳过不拖垮整片森林
+                RecipeTreeResolver.Result resolved;
+                try {
+                    resolved = RecipeTreeResolver.resolve(
+                            level.getServer().getRecipeManager(), level.registryAccess(), target,
+                            Set.of(), Set.of(), Set.of(), memory.machineBlacklistView(), Set.of(),
+                            effectiveSelections, effectiveMaterialSelections, new LinkedHashMap<>(),
+                            this.externalRecipes, this.materialRecipes, RecipeTreeResolver.PatternState.EMPTY);
+                } catch (Throwable t) {
+                    io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.warn(
+                            "[样板管理] 目标 {} 的树解析失败，跳过: {}",
+                            BuiltInRegistries.ITEM.getKey(target), t.toString());
+                    continue;
+                }
                 rows += countNodes(resolved.root()) + resolved.definitions().stream()
                         .mapToInt(this::countNodes).sum();
                 String title = ModList.get().getModContainerById(entry.getKey())
