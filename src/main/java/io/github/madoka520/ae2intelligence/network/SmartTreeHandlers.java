@@ -62,7 +62,7 @@ public final class SmartTreeHandlers {
         }
         if (player.level().getBlockEntity(payload.pos()) instanceof CableBusBlockEntity bus
                 && bus.getPart(payload.side()) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
-            part.sendPatternForest(player);
+            part.sendPatternGraph(player);
         }
     }
 

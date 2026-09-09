@@ -257,27 +257,30 @@ public final class SmartTreeNetwork {
         }
     }
 
-    /** S2C 样板森林分块（树行格式与 TreeData 同；last = 末块，客户端累积到 last 再重建） */
-    public record PatternList(BlockPos pos, Direction side, String data, boolean last) implements CustomPacketPayload {
-        public static final Type<PatternList> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_list"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, PatternList> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, PatternList::pos,
-                Direction.STREAM_CODEC, PatternList::side,
-                ByteBufCodecs.STRING_UTF8, PatternList::data,
-                ByteBufCodecs.BOOL, PatternList::last,
-                PatternList::new);
+    /** 样板关系边：父（样板产物）→ 子（其输入中有样板的物品）。模组 = 父产物命名空间 */
+    public record PatternEdge(String modId, String parentItemId, String childItemId) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, PatternEdge> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, PatternEdge::modId,
+                ByteBufCodecs.STRING_UTF8, PatternEdge::parentItemId,
+                ByteBufCodecs.STRING_UTF8, PatternEdge::childItemId,
+                PatternEdge::new);
+    }
+
+    /** S2C 样板关系图分块（边列表；last = 末块，客户端累积到末块自建视图）。
+     *  不复用合成树的行协议——样板图只是"把有样板的物品连起来"，边即全部信息 */
+    public record PatternGraph(BlockPos pos, Direction side, boolean last,
+                               java.util.List<PatternEdge> edges) implements CustomPacketPayload {
+        public static final Type<PatternGraph> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_list"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, PatternGraph> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, PatternGraph::pos,
+                Direction.STREAM_CODEC, PatternGraph::side,
+                ByteBufCodecs.BOOL, PatternGraph::last,
+                PatternEdge.CODEC.apply(ByteBufCodecs.list(500)), PatternGraph::edges,
+                PatternGraph::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
             return TYPE;
-        }
-    }
-
-    /** 样板森林按 30000 字节分块推送（与 {@link #sendTreeData} 同一防踢策略） */
-    public static void sendPatternForest(ServerPlayer player, BlockPos pos, Direction side, String forest) {
-        for (int from = 0; from < forest.length(); from += 30000) {
-            String chunk = forest.substring(from, Math.min(forest.length(), from + 30000));
-            PacketDistributor.sendToPlayer(player, new PatternList(pos, side, chunk, from + 30000 >= forest.length()));
         }
     }
 
@@ -369,8 +372,8 @@ public final class SmartTreeNetwork {
         // 样板管理终端
         registrar.playToClient(OpenPatternManager.TYPE, OpenPatternManager.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.open(payload)));
-        registrar.playToClient(PatternList.TYPE, PatternList.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.onPatternList(payload)));
+        registrar.playToClient(PatternGraph.TYPE, PatternGraph.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.onPatternGraph(payload)));
         registrar.playToServer(RequestPatternList.TYPE, RequestPatternList.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestPatternList(serverPlayer(ctx), payload)));
     }
