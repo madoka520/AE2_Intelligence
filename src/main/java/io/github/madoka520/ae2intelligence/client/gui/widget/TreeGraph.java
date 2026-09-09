@@ -689,8 +689,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
         // 右下角 HUD：定位按钮（顶级节点居中 + 缩放回 100%）+ 缩放百分比（纯数字）
         var font = Minecraft.getInstance().font;
-        int hh = 26;
-        int bw = 26;
+        int hh = 20;
+        int bw = 20;
         int btnX = this.canvas.originX() + this.canvas.width() - 6 - bw;
         int btnY = this.canvas.originY() + this.canvas.height() - 6 - hh;
         boolean btnHover = mouseX >= btnX && mouseX < btnX + bw && mouseY >= btnY && mouseY < btnY + hh;
@@ -700,11 +700,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.fill(btnX - 1, btnY + hh - 1, btnX + bw, btnY + hh, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         context.fill(btnX - 1, btnY, btnX, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         context.fill(btnX + bw - 1, btnY, btnX + bw, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
-        // MDI crosshairs-gps 定位图标（Material Design Icons，Apache-2.0，24px 字号直渲）。
-        // 纹理 24×24 按 24×24 GUI 像素 1:1 绘制——任意 GUI 缩放下每个纹理像素都是
-        // 整数倍放大；16px 字号下该字形笔画过细会糊（实锤），24px 圆环/四刻度/中心点清晰
-        context.blit(LOCATE_ICON, btnX + 1, btnY + 1, 24, 24,
-                0, 0, 24, 24, 24, 24);
+        // MDI crosshairs-gps 定位图标（Material Design Icons，Apache-2.0，18px 字号直渲）。
+        // 纹理 18×18 按 18×18 GUI 像素 1:1 绘制——任意 GUI 缩放下整数倍放大不糊；
+        // 16px 字号该字形笔画过细会糊（实锤），18px 是清晰的下限
+        context.blit(LOCATE_ICON, btnX + 1, btnY + 1, 18, 18,
+                0, 0, 18, 18, 18, 18);
         String zoomText = Math.round(this.canvas.zoom() * 100) + "%";
         float hs = 0.75f;
         float zw = font.width(zoomText) * hs;
