@@ -481,11 +481,6 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return Math.max(2, (int) Math.round(TreeLayout.OPTION_INSET * this.canvas.zoom()));
     }
 
-    /** 图标渲染缩放 = 量化尺寸 / 16px 基准（整数像素对齐的自绘/查看器渲染同用） */
-    private float iconScale() {
-        return this.iconPx() / (float) NODE;
-    }
-
     /** 机器框里第 index 个图标的屏幕矩形（绘制与命中共用同一几何）：
      *  收起态 = 单图标在方框内居中（与物品节点同观感）；展开态 = 每 optionWrap 个一行折行网格 */
     private IconRect optionIconRect(TreeNode<T> node, int index) {
@@ -732,16 +727,15 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
 
         // 内容分发：选项行 / 自绘节点 / 文字回退 / 物品图标
-        //（自绘传量化缩放 iconScale：查看器渲染器按 16px 基准缩放，量化后整数像素对齐；
-        //  自绘同样罩硬件裁剪——查看器渲染器（EMI/JEI 的流体/化学品）有自己的绘制习惯，
-        //  可能画出 16px 之外，化学品（棕色浆液类）压线走的就是这条路，实锤）
+        //（材料自绘传原始 zoom（用户要求贴图大小保持原样），16px 基准 × zoom 与物品/机器同口径；
+        //  自绘罩硬件裁剪——查看器渲染器可能画出 16px 之外）
         switch (contentOf(node)) {
             case OPTIONS -> this.drawOptionsRow(context, node, sx, sy, mouseX, mouseY);
             case CUSTOM -> {
                 int[] o = this.poseOffset(context);
                 context.enableScissor(o[0] + sx + 1, o[1] + sy + 1,
                         o[0] + sx + bw - 2, o[1] + sy + size - 2);
-                this.presenter.paint(context, node.data, sx, sy, size, this.iconScale());
+                this.presenter.paint(context, node.data, sx, sy, size, (float) this.canvas.zoom());
                 context.disableScissor();
             }
             case TEXT -> this.drawText(context, node, sx, sy, bw, size);
@@ -978,27 +972,19 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /**
-     * 统一图标渲染（物品节点与机器行共用，保证两者贴图大小/位置口径一致）：
-     * <ul>
-     * <li>在 iw×iw 的格子内四周内缩（模型外溢/取整噪声落进内缩，不压格子边缘的高亮环）；</li>
-     * <li>方块（3D 模型）统一上提补偿——原版 GUI 变换自带 +2 模型px 下移，
-     *     不补偿方块在格子里永远偏下（用户实锤"偏右下不在中心"）；</li>
-     * <li>硬件裁剪到格子矩形（scissor 用窗口坐标 = 绘制坐标 + pose 平移）。</li>
-     * </ul>
+     * 统一图标渲染（物品节点与机器行共用）：满格 16×zoom 居中——与材料自绘
+     * （customPaint 走 16px 基准 × zoom）同一尺寸口径，三者并排大小一致。
+     * 硬件裁剪到格子矩形（scissor 用窗口坐标 = 绘制坐标 + pose 平移），
+     * 模型外溢落进机器框内边距里。
      */
     private void renderIcon(OwoUIDrawContext context, ItemStack stack, int x, int y, int iw) {
-        int inset = Math.max(1, Math.round(iw / 10.0f));
         int[] o = this.poseOffset(context);
         context.enableScissor(o[0] + x, o[1] + y, o[0] + x + iw, o[1] + y + iw);
         var pose = context.pose();
         pose.pushPose();
-        pose.translate(x + inset, y + inset, 0);
-        float s = (iw - 2 * inset) / (float) NODE;
+        pose.translate(x, y, 0);
+        float s = iw / (float) NODE;
         pose.scale(s, s, 1);
-        var model = Minecraft.getInstance().getItemRenderer().getModel(stack, null, null, 0);
-        if (model.isGui3d()) {
-            pose.translate(0, -1.5f / s, 0);   // 模型空间上提：屏幕效果 ≈ -1.5 GUI px
-        }
         context.renderItem(stack, 0, 0);
         pose.popPose();
         context.disableScissor();
