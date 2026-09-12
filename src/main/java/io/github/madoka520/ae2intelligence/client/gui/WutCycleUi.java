@@ -42,7 +42,8 @@ public final class WutCycleUi {
         var item = BuiltInRegistries.ITEM.get(
                 ResourceLocation.parse("ae2wtlib:wireless_universal_terminal"));
         ItemStack icon = item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
-        var button = new ItemSlot(icon, UiStyle.HUB);
+        var button = new ItemSlot(icon, UiStyle.HUB)
+                .noStackTooltip();   // 按钮不走物品 tooltip 通道（JEI 会追加"按住Ctrl"行）；名称已在 tooltipLines 里
         button.tooltip(tooltipLines(icon));
         button.onLeftClick(() -> PacketDistributor.sendToServer(new CycleWutTerminal(false)));
         button.mouseDown().subscribe((x, y, btn) -> {
