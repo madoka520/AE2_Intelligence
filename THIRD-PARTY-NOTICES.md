@@ -5,9 +5,10 @@
 
 ## Applied Energistics 2（MIT）
 
-- `assets/ae2intelligence/textures/item/wireless_smart_pattern_encoding_terminal.png`
-  像素级衍生自 AE2 的 `wireless_crafting_terminal.png`
-  （机身/天线/屏幕边框保留原像素，屏显图案重绘）。
+- `assets/ae2intelligence/textures/item/wireless_smart_pattern_encoding_terminal.png`、
+  `assets/ae2intelligence/textures/item/wireless_smart_pattern_access_terminal.png`
+  像素级衍生自 AE2 的 `wireless_crafting_terminal.png`（机身/天线/屏幕布局保留原像素，
+  做通道乘法混色：编码终端偏紫、管理终端偏绿，与本模组终端染色身份一致）。
 - 终端部件模型引用 AE2 的 `item/part_base` 与部件贴图（运行时引用，不分发修改）。
 
 原许可声明（MIT）：

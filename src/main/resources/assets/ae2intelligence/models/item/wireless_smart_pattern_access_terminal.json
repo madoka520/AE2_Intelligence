@@ -1,3 +1,6 @@
 {
-  "parent": "ae2wtlib:item/wireless_pattern_access_terminal"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ae2intelligence:item/wireless_smart_pattern_access_terminal"
+  }
 }
