@@ -21,16 +21,23 @@ public final class ClientSetup {
     // 样板编码/管理终端的发光蒙版分层 tint（display_base 模型，tintindex 1-4）。
     // 参照 AE2 的做法（InitItemColors 给每个 PartItem 注册 StaticItemColor——
     // 终端图标的 bright/medium/dark 分层是灰白底、必须乘色才不是白色；
-    // 管理终端物品此前漏注册，图标一直纯白，2026-09-12 实锤补上）：
-    // 用 AE2 API 的 AEColor.Fluix（AEColor.TRANSPARENT）按索引取色阶，不硬编码数值；
-    // 补上不透明 alpha（AE2 侧等价于 makeOpaque）。
+    // 管理终端物品此前漏注册，图标一直纯白，2026-09-12 实锤补上）。
+    // 染色家族与原版区分（2026-09-12 用户定稿"不要完全一样"）：AE2 全部 PartItem
+    // 都是 fluix/TRANSPARENT 染色——同染同贴图 = 完全同貌；我们按界面身份色各染
+    // 各的：编码终端=紫（树屏主题紫）、管理终端=绿（界面"已有样板"绿），仍走
+    // AEColor 色阶变体保证明暗分层，补不透明 alpha（AE2 侧等价 makeOpaque）。
     @SubscribeEvent
     public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
-        event.register((stack, tintIndex) -> {
-            int color = AEColor.TRANSPARENT.getVariantByTintIndex(tintIndex);
-            return color == -1 ? -1 : 0xFF000000 | color;
-        }, AE2Intelligence.SMART_PATTERN_ENCODING_TERMINAL.get(),
-                AE2Intelligence.SMART_PATTERN_ACCESS_TERMINAL.get());
+        event.register(tinted(AEColor.PURPLE), AE2Intelligence.SMART_PATTERN_ENCODING_TERMINAL.get());
+        event.register(tinted(AEColor.GREEN), AE2Intelligence.SMART_PATTERN_ACCESS_TERMINAL.get());
+    }
+
+    /** AEColor 色阶 → 不透明 ItemColor（tintIndex 无对应层返回 -1 = 不染） */
+    private static net.minecraft.client.color.item.ItemColor tinted(AEColor color) {
+        return (stack, tintIndex) -> {
+            int variant = color.getVariantByTintIndex(tintIndex);
+            return variant == -1 ? -1 : 0xFF000000 | variant;
+        };
     }
 
     /** 样板缓存空间的容器屏幕（菜单类型在主类注册；打开入口在智能样板管理终端界面）；
