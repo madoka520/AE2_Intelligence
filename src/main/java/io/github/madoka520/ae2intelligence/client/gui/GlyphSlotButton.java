@@ -70,12 +70,14 @@ public class GlyphSlotButton extends BaseComponent {
         context.fill(x, y + SIZE - 1, x + SIZE, y + SIZE, outline);
         context.fill(x, y, x + 1, y + SIZE, outline);
         context.fill(x + SIZE - 1, y, x + SIZE, y + SIZE, outline);
-        // 居中单字：水平按实测字宽取中（CJK 单字 9px → 边距 4），垂直按行高 9 取中；
-        // 字体阴影 +1 向右下，4px 顶距正好把视觉质量拉回按钮中心
+        // 居中单字：按字格宽取中后 +1 墨迹补偿——CJK 字符的墨迹在 9px 字格里
+        // 贴左上角（截图像素实测：GUI 缩放 3 下墨迹在 54px 框内 左13/右19/上13/下17，
+        // 即整体偏左上 ~1 逻辑像素；纯字格取中且向下取整会永远落在同一偏移位——
+        // "怎么改都不居中"的根因）。补偿后墨迹中心与按钮中心偏差 <0.2px
         var font = Minecraft.getInstance().font;
         int textW = font.width(this.rawText);
-        int tx = x + (SIZE - textW) / 2;
-        int ty = y + (SIZE - font.lineHeight) / 2;
+        int tx = x + (SIZE - textW + 1) / 2;
+        int ty = y + (SIZE - font.lineHeight + 1) / 2;
         context.drawText(this.glyph, tx, ty, 1.0f,
                 this.hovering ? this.hoverGlyphColor : this.glyphColor);
     }
