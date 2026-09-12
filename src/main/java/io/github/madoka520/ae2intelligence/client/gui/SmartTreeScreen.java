@@ -280,7 +280,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         root.horizontalAlignment(HorizontalAlignment.CENTER);
         root.verticalAlignment(VerticalAlignment.CENTER);
 
-        int fixedBudget = 200;
+        // 树视口以外的固定竖向开销（标题行18+搜索行18+搜索下边距6+存储滚动54+图例9+
+        // 背包72+面板内边距16+子块间隙8 ≈ 201，留 9px 余量）。标题行从纯文字(9px)改成
+        // 18px 定高行（加切换终端按钮）后曾漏加这 9px——内容溢出面板底缘、背包格子
+        // 撞进 EMI 底部搜索条（2026-09-12 实锤"底部UI错乱"），改布局必须同步此预算
+        int fixedBudget = 210;
         int treeH = Math.max(36, guiHeight - 4 - fixedBudget);
         this.treeViewportH = treeH;
 
