@@ -50,12 +50,32 @@ public class ItemSlot extends ItemComponent {
         return this;
     }
 
-    /** 关闭"物品堆 tooltip"通道（按钮类格子用）：完整物品 tooltip 会经过 NeoForge
-     *  TooltipEvent，被 JEI/EMI 追加"按住 Ctrl 查看配方"等提示行——按钮只想要
-     *  自定义提示（物品名+功能行）时调用本方法，tooltip 全交给 {@link #tooltip} */
-    public ItemSlot noStackTooltip() {
-        this.setTooltipFromStack(false);
-        return this;
+    /** 物品 tooltip 组装（覆写 owo 默认通道）：走完整物品 tooltip，但<b>过滤掉
+     *  按键提示行</b>——AE2 指南"按住 [G] 打开物品介绍"、AE2"按住 [Shift] 完整列表"、
+     *  Mekanism"按住 %s 查看描述"等都是跟随各自界面的功能提示，在本模组界面里
+     *  按键全部无效（用户实锤"按 G 没有反应"），显示出来只会误导（2026-09-13） */
+    @Override
+    protected void updateTooltipForStack() {
+        if (!this.setTooltipFromStack) {
+            return;
+        }
+        var minecraft = Minecraft.getInstance();
+        if (this.stack.isEmpty()) {
+            this.tooltip((java.util.List<net.minecraft.network.chat.Component>) null);
+            return;
+        }
+        var lines = this.stack.getTooltipLines(
+                net.minecraft.world.item.Item.TooltipContext.of(minecraft.level),
+                minecraft.player, null);
+        this.tooltip(lines.stream().filter(c -> !isDeadKeyHint(c)).toList());
+    }
+
+    /** 是否为"按键提示"行：按住 [键]/Hold [key] 类文案——这些按键在本模组界面无效 */
+    private static boolean isDeadKeyHint(net.minecraft.network.chat.Component line) {
+        String text = line.getString();
+        return (text.contains("按住") && text.contains("["))
+                || text.startsWith("Hold ") || text.startsWith("hold ")
+                || text.startsWith("按住");
     }
 
     /** 设置左键回调（流式设值） */

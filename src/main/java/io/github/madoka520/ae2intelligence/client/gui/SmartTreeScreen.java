@@ -314,12 +314,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             var switchIcon = new ItemStack(BuiltInRegistries.ITEM.get(
                     ResourceLocation.parse("ae2:pattern_encoding_terminal")));
             var switchButton = new ItemSlot(switchIcon, UiStyle.HUB)
-                    .noStackTooltip()   // 按钮类格子：不走物品 tooltip 通道（其事件链会被
-                    // 外部模组追加"按住[键]查看描述"等行——按键在按钮场景也无效）
                     .onLeftClick(() -> PacketDistributor.sendToServer(
                             new SwitchEncodingTerminal(this.pos, this.side)));
             switchButton.tooltip(List.of(
-                    switchIcon.getHoverName(),
                     Component.translatable("gui.ae2intelligence.switch_terminal")
                             .withStyle(ChatFormatting.YELLOW),
                     switchIcon.getHoverName().copy().withStyle(ChatFormatting.GRAY)));

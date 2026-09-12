@@ -258,13 +258,12 @@
 
 ## 已知坑（查过/踩过）
 
-- **按钮类 ItemSlot 禁走物品 tooltip 通道（2026-09-13 实锤定稿）**：物品 tooltip 事件链
-  （ItemStack.getTooltipLines→ItemTooltipEvent）会被动态追加按键提示行——实证是 <b>AE2 自家的
-  指南书提示</b>（`key.ae2.guide`"打开物品介绍"，默认键 **G**，AE2 系物品 tooltip 追加"按住[G]
-  打开指南"，用户两次纠正：非 JEI Ctrl、非 Mekanism——**连续两猜两错，归因必须先查 jar 再开口**）；
-  该提示只该出现在真实物品 tooltip 场景，出现在 GUI 按钮上是死按键（本模组界面按 G 无效）。
-  `ItemSlot.noStackTooltip()` 关通道，tooltip 行完全自给（物品名 getHoverName + 原有功能行，
-  **内容勿擅自增删改序**——用户实锤"谁让你改按钮了"）。
+- **物品格 tooltip 过滤"死按键提示"行（2026-09-13 定稿）**：出问题的位置是树屏的网络存储
+  物品栏（用户第三次纠正才定位对——**先问清/看准是哪个界面的哪个元素再动手**，按钮改了三轮
+  全是白改）。物品 tooltip 里的"按住 [G]/[Shift] 打开指南·完整列表"等按键提示行（AE2 指南/
+  AE2 Shift 展开/Mekanism 描述等，随物品 tooltip 组装进来）在本模组界面里按键全部无效——
+  ItemSlot 覆写 updateTooltipForStack 组装时过滤（isDeadKeyHint：含"按住"+[ 或 Hold 开头）。
+  **按钮 tooltip 保持原样勿动**（noStackTooltip 方案已整体撤销）。
 - **查看器底部预留（2026-09-12 响应式定稿）**：EMI 的搜索条贴屏幕底部渲染，两个终端面板做满窗口高
   会把底部内容顶进它（"底部UI错乱"实锤）——`ScreenWidgets.viewerBottomReserve()`：EMI 在场=24px、
   JEI/无查看器=0（JEI 搜索在自家右侧栏不占共享空间）；面板高=guiHeight-4-预留，树视口/画布从面板高
