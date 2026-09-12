@@ -85,6 +85,17 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     /** 分块累积中的连线（只随末块到达） */
     private final List<PatternLink> pendingLinks = new ArrayList<>();
 
+    /** 最近一份完整清单（全序列）+ 连线：搜索过滤是纯视图层，文本变化即时重筛 */
+    private List<PatternDef> lastDefs = List.of();
+    private List<PatternLink> lastLinks = List.of();
+    /** 搜索词（小写；空 = 不过滤） */
+    private String searchQuery = "";
+    /** 物品 id → 小写显示名（搜索匹配缓存，跨轮询复用） */
+    private final Map<String, String> nameCache = new LinkedHashMap<>();
+    /** 搜索框（标题行右侧；空 = 未构建） */
+    @Nullable
+    private io.wispforest.owo.ui.component.TextBoxComponent searchBox;
+
     /** 模组 id → 分组框标题/图标（rebuild 时解析一次；paintGroupHeader 消费） */
     private final Map<String, GroupDisplay> modDisplays = new LinkedHashMap<>();
     /** 类型 id → 本地化类型名（节点 tooltip 用，懒解析缓存） */
@@ -154,20 +165,33 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         panel.surface(Surface.flat(UiStyle.PANEL_BG).and(Surface.outline(UiStyle.PANEL_BORDER)));
         panel.padding(Insets.of(8));
 
-        // 标题行：标题定宽占满左侧余量 + 两枚 18px 图标按钮顺序排到行右缘。
+        // 标题行：标题定宽占满左侧余量 + 搜索框 + 18px 图标按钮顺序排到行右缘。
         // 全定宽确定性布局——不用 Sizing.fill() 弹簧（ScreenWidgets.spacer 注释的
         // 实测教训：fill 子件在本环境曾让后续按钮被推出面板外消失，成因未定，
-        // 2026-09-12）。切换按钮图标 = 下一个切换目标的终端物品（清单恒含内置
+        // 2026-09-12）。搜索在按钮组左侧＝AE2 终端"搜索在右上"的惯例位（2026-09-12
+        // 用户定稿加搜索）；切换按钮图标 = 下一个切换目标的终端物品（清单恒含内置
         // 原版终端，按钮常驻）；缓存按钮图标 = 空白样板
         int innerW = contentW - 4;
+        int searchW = 110;   // 搜索框本体，外层裁剪容器 +2（EditBox 边框各溢出 1px）
         int buttonCount = (this.switchable.isEmpty() ? 0 : 1) + 1;   // 切换(可选) + 缓存
-        int labelW = innerW - buttonCount * (ItemSlot.SIZE + 4);     // 每按钮 = 18 + 左侧 gap
+        int labelW = innerW - (searchW + 2 + 4) - buttonCount * (ItemSlot.SIZE + 4);
         var titleRow = this.titleRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18));
         titleRow.gap(4);
         titleRow.verticalAlignment(VerticalAlignment.CENTER);
         titleRow.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
                 .color(Color.ofRgb(UiStyle.FLUIX))
                 .horizontalSizing(Sizing.fixed(labelW)));
+        // 搜索框：与树屏同款做法——vanilla EditBox 边框向四周溢出 1px，外包 18px 高
+        // 裁剪容器居中放置，视觉高度与按钮严格一致；文本变化即时重筛（纯客户端）
+        this.searchBox = Components.textBox(Sizing.fixed(searchW));
+        this.searchBox.setHint(Component.translatable("gui.ae2intelligence.search"));
+        ((io.wispforest.owo.ui.core.Component) (Object) this.searchBox).verticalSizing(Sizing.fixed(16));
+        this.searchBox.onChanged().subscribe(this::onSearchChanged);
+        var searchClip = Containers.horizontalFlow(Sizing.fixed(searchW + 2), Sizing.fixed(18));
+        searchClip.horizontalAlignment(HorizontalAlignment.CENTER);
+        searchClip.verticalAlignment(VerticalAlignment.CENTER);
+        searchClip.child((io.wispforest.owo.ui.core.Component) (Object) this.searchBox);
+        titleRow.child(searchClip);
         if (!this.switchable.isEmpty()) {
             // 轮换切换：图标与发包目标都是"下一个"终端（多终端连点逐个轮过去）
             String next = this.switchable.get(this.fusedCursor % this.switchable.size());
@@ -306,6 +330,17 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     }
 
     @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // 搜索框输入中 E 不关界面（树屏同款守卫）：E 走原版物品栏键会直接关屏
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_E
+                && !(this.getFocused() instanceof net.minecraft.client.gui.components.EditBox)) {
+            this.onClose();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (this.wutBtnRef == null || !this.wutBtnRef.isInBoundingBox(mouseX, mouseY)) {
             if (this.canvas != null && this.canvas.mouseClicked(mouseX, mouseY, button)) {
@@ -350,19 +385,82 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
             return;
         }
         this.pendingLinks.addAll(payload.links());
-        this.rebuild(new ArrayList<>(this.pendingDefs.values()), this.pendingLinks);
+        this.lastDefs = new ArrayList<>(this.pendingDefs.values());
+        this.lastLinks = new ArrayList<>(this.pendingLinks);
         this.pendingDefs.clear();
         this.pendingLinks.clear();
+        this.rebuildFromStore();
+    }
+
+    /** 按当前搜索词重筛重建（轮询刷新与文本变化共用入口）：过滤是<b>纯视图层</b>——
+     *  defs 恒为全序列（样板下标/节点身份键不变，编辑/取出载荷与补位动画不受影响），
+     *  连线只保留两端都可见的；空词 = 全量 */
+    private void rebuildFromStore() {
+        if (this.tree == null) {
+            return;
+        }
+        Set<Integer> visible = null;
+        List<PatternLink> links = this.lastLinks;
+        if (!this.searchQuery.isEmpty()) {
+            visible = new LinkedHashSet<>();
+            for (int i = 0; i < this.lastDefs.size(); i++) {
+                if (this.matchesQuery(this.lastDefs.get(i))) {
+                    visible.add(i);
+                }
+            }
+            Set<Integer> vis = visible;
+            links = links.stream()
+                    .filter(l -> vis.contains(l.from()) && vis.contains(l.to()))
+                    .toList();
+        }
+        this.rebuild(this.lastDefs, links, visible);
+    }
+
+    /** 搜索框文本变化：小写归一 → 重筛 → 结果拉回视野中心（搜索的目的是"找到"，视口留在别处没有意义） */
+    private void onSearchChanged(String query) {
+        this.searchQuery = query == null ? "" : query.toLowerCase();
+        this.rebuildFromStore();
+        if (this.tree != null) {
+            this.tree.requestCenterRoot();
+        }
+    }
+
+    /** 样板是否命中搜索词：产物或任一输入的显示名/物品 id（不区分大小写） */
+    private boolean matchesQuery(PatternDef def) {
+        if (this.nameOf(def.outputItemId()).contains(this.searchQuery)) {
+            return true;
+        }
+        for (String id : def.inputs()) {
+            if (this.nameOf(id).contains(this.searchQuery)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 物品 id → "显示名 + 原始 id"的小写串（匹配缓存；查不到注册表回落 id 本身） */
+    private String nameOf(String itemId) {
+        return this.nameCache.computeIfAbsent(itemId, id -> {
+            var loc = ResourceLocation.tryParse(id);
+            var item = loc != null ? BuiltInRegistries.ITEM.get(loc) : Items.AIR;
+            String name = item != Items.AIR ? new ItemStack(item).getHoverName().getString() : id;
+            return (name + " " + id).toLowerCase();
+        });
     }
 
     /** 样板清单 + 连线 → 深度序列：按产物模组分组（框），组内"未被引用的样板"为根、
-     *  连线挂子链（同模组才连，服务端已过滤）；全被引用时退取首个防丢显示 */
-    private void rebuild(List<PatternDef> defs, List<PatternLink> links) {
+     *  连线挂子链（同模组才连，服务端已过滤）；全被引用时退取首个防丢显示。
+     *  {@code visible} = 搜索命中的全序列下标集合（null = 不过滤）——defs/ordinals 恒为
+     *  全序列（身份稳定），只在此处跳过不可见的下标 */
+    private void rebuild(List<PatternDef> defs, List<PatternLink> links, @Nullable Set<Integer> visible) {
         if (this.tree == null) {
             return;
         }
         Map<String, List<Integer>> byMod = new TreeMap<>();
         for (int i = 0; i < defs.size(); i++) {
+            if (visible != null && !visible.contains(i)) {
+                continue;
+            }
             var loc = ResourceLocation.tryParse(defs.get(i).outputItemId());
             byMod.computeIfAbsent(loc != null ? loc.getNamespace() : "unknown", k -> new ArrayList<>()).add(i);
         }
