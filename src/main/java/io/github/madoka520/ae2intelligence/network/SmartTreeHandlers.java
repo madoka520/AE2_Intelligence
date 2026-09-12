@@ -100,6 +100,21 @@ public final class SmartTreeHandlers {
         }
     }
 
+    /** C2S 切换到原版样板编码终端界面（部件继承原版编码终端，以本部件为宿主代开菜单） */
+    public static void handleSwitchEncodingTerminal(ServerPlayer player, SwitchEncodingTerminal payload) {
+        withPart(player, payload.pos(), payload.side(), part -> part.switchToVanillaEncoding(player));
+    }
+
+    /** C2S 返回智能合成树：原版编码界面的"返回"按钮——关当前容器后重走开树三连（部件仍在才回） */
+    public static void handleReturnToTree(ServerPlayer player, ReturnToTree payload) {
+        if (player == null) {
+            return;
+        }
+        player.closeContainer();
+        io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.reopenTree(
+                player, payload.pos(), payload.side());
+    }
+
     /**
      * C2S 打开样板缓存空间：定位管理终端部件后服务端 openMenu（真实容器链路——
      * 光标拿放/Shift 快移/拖拽分组走原版逻辑，缓存格数据在全局 PatternCacheData）。

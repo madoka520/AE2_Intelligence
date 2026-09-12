@@ -106,5 +106,9 @@ public final class SmartTreeNetwork {
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleReturnToManager(serverPlayer(ctx), payload)));
         registrar.playToServer(CycleWutTerminal.TYPE, CycleWutTerminal.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleCycleWutTerminal(serverPlayer(ctx), payload)));
+        registrar.playToServer(SwitchEncodingTerminal.TYPE, SwitchEncodingTerminal.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleSwitchEncodingTerminal(serverPlayer(ctx), payload)));
+        registrar.playToServer(ReturnToTree.TYPE, ReturnToTree.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleReturnToTree(serverPlayer(ctx), payload)));
     }
 }

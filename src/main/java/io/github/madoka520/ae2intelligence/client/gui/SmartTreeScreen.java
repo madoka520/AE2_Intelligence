@@ -45,6 +45,7 @@ import io.github.madoka520.ae2intelligence.network.OpenScreen;
 import io.github.madoka520.ae2intelligence.network.StorageItems;
 import io.github.madoka520.ae2intelligence.network.RequestStorage;
 import io.github.madoka520.ae2intelligence.network.SetTarget;
+import io.github.madoka520.ae2intelligence.network.SwitchEncodingTerminal;
 /**
  * 智能合成树界面（纯客户端视图，挂空容器菜单 {@link SmartTreeDummyMenu}——
  * EMI 在 NeoForge 上的侧边栏只认容器屏，见该类说明）。
@@ -302,7 +303,31 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 .and(Surface.outline(UiStyle.PANEL_BORDER)));
         panel.padding(Insets.of(8));
 
-        panel.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX)));
+        // 标题行：标题定宽占满左侧余量 + "切换终端"按钮贴行右缘（与管理终端标题行同款
+        // 观感/布局，2026-09-12 用户定稿"参考管理终端的切换"）——固定单一目标：
+        // AE2 原版样板编码终端界面（本部件继承原版编码终端，代开即原生工作；手动
+        // 自由挑输入做自定义样板的缺口由原版界面补齐）。返回 = 原版界面里的返回
+        // 按钮（TerminalBackButtonHook 注入）或关掉重右键本部件
+        {
+            int innerW = this.contentW - 4;
+            var titleRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18));
+            titleRow.gap(4);
+            titleRow.verticalAlignment(VerticalAlignment.CENTER);
+            titleRow.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
+                    .color(Color.ofRgb(UiStyle.FLUIX))
+                    .horizontalSizing(Sizing.fixed(innerW - ItemSlot.SIZE - 4)));
+            var switchIcon = new ItemStack(BuiltInRegistries.ITEM.get(
+                    ResourceLocation.parse("ae2:pattern_encoding_terminal")));
+            var switchButton = new ItemSlot(switchIcon, UiStyle.HUB)
+                    .onLeftClick(() -> PacketDistributor.sendToServer(
+                            new SwitchEncodingTerminal(this.pos, this.side)));
+            switchButton.tooltip(List.of(
+                    Component.translatable("gui.ae2intelligence.switch_terminal")
+                            .withStyle(ChatFormatting.YELLOW),
+                    switchIcon.getHoverName().copy().withStyle(ChatFormatting.GRAY)));
+            titleRow.child(switchButton);
+            panel.child(titleRow);
+        }
 
         // 搜索行（搜索框 + 目标格 + 样板格 + 黑名单按钮），构建细节见 ScreenWidgets
         var searchCenter = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());

@@ -4,6 +4,7 @@ import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.IconButton;
 import appeng.menu.AEBaseMenu;
 import io.github.madoka520.ae2intelligence.network.ReturnToManager;
+import io.github.madoka520.ae2intelligence.network.ReturnToTree;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -28,10 +29,12 @@ import java.util.List;
  * <p>
  * <b>识别"由本部件代开的界面"</b>：菜单是 {@link AEBaseMenu} 且其私有 {@code part}
  * 字段（AE2 无公共宿主访问器，反射读取；客户端菜单持有客户端侧部件实例）是本模组的
- * 智能样板管理终端——AE2 原版部件/别家终端正常打开时不会出现按钮。按钮定位优先
- * 贴着对方界面自有的头部图标按钮排（同一行、排其左侧），找不到则面板右上角。
- * 点击发 C2S {@link ReturnToManager}（关当前界面 + 重开管理总览）。样板缓存屏的
- * 返回按钮复用同一工厂（{@link #backButton}）。
+ * 智能样板管理终端（返回总览）或智能样板编码终端（返回合成树）——AE2 原版部件/别家
+ * 终端正常打开时不会出现按钮。<b>自家样板编辑菜单除外</b>（SmartPatternEditMenu 的
+ * 宿主同样可能是智能编码终端，但它有自己的会话/回切语义，注入会劫持编辑流程）。
+ * 按钮定位优先贴着对方界面自有的头部图标按钮排（同一行、排其左侧），找不到则面板右上角。
+ * 点击发 C2S {@link ReturnToManager}（管理终端）/{@link ReturnToTree}（编码终端），
+ * 关当前界面重开总览/树屏。样板缓存屏的返回按钮复用同一工厂（{@link #backButton}）。
  */
 public final class TerminalBackButtonHook {
 
@@ -44,6 +47,9 @@ public final class TerminalBackButtonHook {
                 || !(screen.getMenu() instanceof AEBaseMenu menu)) {
             return;
         }
+        if (menu instanceof io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu) {
+            return;   // 自家编辑菜单：宿主同为智能编码终端，但有专属会话/回切语义
+        }
         var part = hostPart(menu);
         if (part == null) {
             return;
@@ -54,7 +60,14 @@ public final class TerminalBackButtonHook {
         }
         BlockPos pos = tile.getBlockPos();
         Direction side = part.getSide();
-        var button = backButton(() -> PacketDistributor.sendToServer(new ReturnToManager(pos, side)));
+        boolean manager = part instanceof PartSmartPatternAccessTerminal;
+        var button = backButton(
+                manager
+                        ? (Runnable) () -> PacketDistributor.sendToServer(new ReturnToManager(pos, side))
+                        : () -> PacketDistributor.sendToServer(new ReturnToTree(pos, side)),
+                Component.translatable(manager
+                        ? "gui.ae2intelligence.back_manager"
+                        : "gui.ae2intelligence.back_tree"));
         // 定位：贴着对方界面头部图标按钮排的左侧同行；找不到则面板右上角内
         var header = findHeaderRow(screen);
         if (header != null) {
@@ -68,13 +81,20 @@ public final class TerminalBackButtonHook {
     }
 
     /** AEBaseMenu 的私有 part 字段反射读取——客户端侧就是宿主部件的客户端实例；
-     *  非本模组管理终端宿主（AE2 原版部件/物品宿主）返回 null */
+     *  非本模组终端宿主（AE2 原版部件/物品宿主）返回 null。返回两型部件之一
+     *  （管理终端=回总览 / 编码终端=回合成树），由调用方按类型分派 */
     @Nullable
-    private static PartSmartPatternAccessTerminal hostPart(AEBaseMenu menu) {
+    private static appeng.parts.AEBasePart hostPart(AEBaseMenu menu) {
         try {
             var field = AEBaseMenu.class.getDeclaredField("part");
             field.setAccessible(true);
-            return field.get(menu) instanceof PartSmartPatternAccessTerminal part ? part : null;
+            if (field.get(menu) instanceof PartSmartPatternAccessTerminal access) {
+                return access;
+            }
+            if (field.get(menu) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal encoding) {
+                return encoding;
+            }
+            return null;
         } catch (ReflectiveOperationException e) {
             return null;
         }
@@ -105,9 +125,14 @@ public final class TerminalBackButtonHook {
         return minX == Integer.MAX_VALUE ? null : new int[]{minX, y};
     }
 
-    /** AE2 风格图标返回按钮（Icon.BACK，16×16，悬停"返回样板管理总览"）——
+    /** AE2 风格图标返回按钮（Icon.BACK，16×16，默认提示"返回样板管理总览"）——
      *  注入按钮与样板缓存屏共用同一工厂保证观感一致 */
     public static IconButton backButton(Runnable action) {
+        return backButton(action, Component.translatable("gui.ae2intelligence.back_manager"));
+    }
+
+    /** 同上，自定义悬停提示（编码终端侧返回合成树） */
+    public static IconButton backButton(Runnable action, Component tooltip) {
         return new IconButton(btn -> action.run()) {
             @Override
             protected Icon getIcon() {
@@ -116,7 +141,7 @@ public final class TerminalBackButtonHook {
 
             @Override
             public List<Component> getTooltipMessage() {
-                return List.of(Component.translatable("gui.ae2intelligence.back_manager"));
+                return List.of(tooltip);
             }
         };
     }

@@ -12,5 +12,6 @@
   "gui.ae2intelligence.pattern_cache.hint": "Store encoded patterns you are not using right now; shared by all smart pattern manager terminals on the network",
   "item.ae2intelligence.wireless_smart_pattern_encoding_terminal": "Wireless Smart Pattern Encoding Terminal",
   "item.ae2intelligence.wireless_smart_pattern_access_terminal": "Wireless Smart Pattern Access Terminal",
-  "gui.ae2intelligence.switch_terminal": "Switch Terminal"
+  "gui.ae2intelligence.switch_terminal": "Switch Terminal",
+  "gui.ae2intelligence.back_tree": "Back to Crafting Tree"
 }

@@ -66,6 +66,8 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      * 键空间 → 材料键两级分组。会话级暂存不落盘：树上材料叶子据此上溯展开成完整材料链。
      */
     public final Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes = new LinkedHashMap<>();
+    /** 当前处于"经万能终端打开"会话的玩家（WUT 切换按钮可见性；非 WUT 打开即移除） */
+    private final java.util.Set<java.util.UUID> viaWutViewers = new java.util.HashSet<>();
     /** AE2 部件框架要求的构造（PartItem 经反射/工厂创建部件实例时调用） */
     public PartSmartPatternEncodingTerminal(appeng.api.parts.IPartItem<?> partItem) {
         super(partItem);
@@ -84,13 +86,49 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      * 打开合成树（服务端统一入口，连发三连载荷——打开界面/网络存储清单/当前树）：
      * {@code viaWut} = 经万能终端分派打开（无线物品 open() 以"定位器指向 WUT"判定）
      * ——界面只在该会话显示 WUT 切换按钮（2026-09-12 用户定稿"普通终端不应有"）。
+     * 会话标记按玩家记忆，供返回按钮等重开链路保持一致；非 WUT 打开即清除
+     * （与管理终端同款）。
      */
     public void openTree(ServerPlayer serverPlayer, boolean viaWut) {
+        if (viaWut) {
+            this.viaWutViewers.add(serverPlayer.getUUID());
+        } else {
+            this.viaWutViewers.remove(serverPlayer.getUUID());
+        }
         var tile = this.getHost().getBlockEntity();
         PacketDistributor.sendToPlayer(serverPlayer, new OpenScreen(
                 tile.getBlockPos(), this.getSide(), viaWut));
         PacketDistributor.sendToPlayer(serverPlayer, new StorageItems(collectStorage()));
         SmartTreeNetwork.sendTreeData(serverPlayer, this.serializeTree());
+    }
+
+    /** 该玩家当前是否处于"经万能终端打开"的会话（重开链路沿用同一按钮可见性） */
+    public boolean isViaWutSession(java.util.UUID player) {
+        return this.viaWutViewers.contains(player);
+    }
+
+    /**
+     * 切换到原版样板编码终端界面（2026-09-12 用户定稿，参考管理终端切换）：本部件
+     * 继承 AE2 原版编码终端部件（宿主契约天然满足），以<b>本部件为宿主</b>代开原版
+     * {@code PatternEncodingTermMenu}——原版界面原生工作（样板槽/已编码槽/空白存量），
+     * 补齐"手动自由挑输入做自定义样板"的缺口。切回 = 关掉原版界面重新右键本部件
+     * （或注入的返回按钮，见 TerminalBackButtonHook）。
+     */
+    public void switchToVanillaEncoding(ServerPlayer player) {
+        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                "[智能编码] 切换终端: 原版样板编码终端");
+        appeng.menu.MenuOpener.open(
+                appeng.menu.me.items.PatternEncodingTermMenu.TYPE, player,
+                appeng.menu.locator.MenuLocators.forPart(this));
+    }
+
+    /** 重开合成树（原版编码界面的返回按钮用；锚点部件仍在才回，WUT 会话标记沿用
+     *  部件记忆保持切换按钮可见性一致） */
+    public static void reopenTree(ServerPlayer player, BlockPos pos, Direction side) {
+        if (player.level().getBlockEntity(pos) instanceof appeng.blockentity.networking.CableBusBlockEntity bus
+                && bus.getPart(side) instanceof PartSmartPatternEncodingTerminal part) {
+            part.openTree(player, part.isViaWutSession(player.getUUID()));
+        }
     }
 
     /** 从部件 NBT 恢复全部状态（目标/截断/黑名单/配方选择/可见深度），并把旧格式数据迁移进全局记忆与配置 */
