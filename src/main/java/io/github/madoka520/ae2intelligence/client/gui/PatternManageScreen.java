@@ -237,15 +237,16 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
             }
         });
         // 画布外包一层（承载悬浮按钮）；WUT 切换按钮仅经 WUT 打开的会话显示，悬浮在
-        // 画布左上角——与智能编码终端树屏同款位置（2026-09-12 用户定稿"都放到左边"）；
-        // 外包 18×18 tooltip 容器（ItemSlot 自带 tooltip 在画布悬浮位不显示，实锤教训）
+        // 画布右上角——与 ae2wtlib 自家无线终端的切换按钮位置对齐（2026-09-12 用户指图
+        // 定稿；更早的标题行右侧/画布左上角均已否决）；外包 18×18 tooltip 容器
+        //（ItemSlot 自带 tooltip 在画布悬浮位不显示，实锤教训）
         var treeArea = Containers.horizontalFlow(
                 Sizing.fixed(contentW + 2), Sizing.fixed(Math.max(36, guiHeight - 4 - 40)));
         treeArea.child(this.canvas);
         if (this.viaWut) {
             var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
             wutHolder.child(WutCycleUi.button());
-            wutHolder.positioning(Positioning.absolute(2, 2));
+            wutHolder.positioning(Positioning.absolute(contentW + 2 - 22, 2));
             wutHolder.tooltip(WutCycleUi.tooltipLines(WutCycleUi.wutIcon()));
             treeArea.child(wutHolder);
             this.wutBtnRef = wutHolder;

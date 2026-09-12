@@ -80,12 +80,13 @@
         tooltip 镜像 ae2wtlib 文案=物品名+gui.ae2wtlib.cycle_terminal.desc"打开 %s"+desc1"单击右键打开 %s"
         [%s=WUTHandler.nextTerminal(stack,反向).formattedName(),客户端本地算,Names holder 隔离];
         左键下一个/右键上一个,载荷带 backward),
-        接入树屏=悬浮在树视口"收"按钮正下方(Positioning.absolute(2,24)——收按钮已改 18px 槽位样式,
-        2026-09-12 用户定稿"和切换按钮一样":HUB 底+描边同 ItemSlot,保留"收"字与悬停高亮,同收按钮挂载方式——曾塞进
+        接入树屏=悬浮在树视口**右上角**(contentW+2-22,2——与 ae2wtlib 自家无线终端的切换按钮位置对齐,
+        2026-09-12 用户指图定稿;更早的搜索行尾[溢出]/"收"按钮下方[左侧]均已否决;收按钮本身已改 18px 槽位样式
+        [HUB 底+描边同 ItemSlot,保留"收"字与悬停高亮]——曾塞进
         搜索行把行挤溢出面板,同日实锤后挪画布角;**ItemSlot 自带 tooltip 在画布悬浮位不显示**——外包
         18×18 tooltip 容器(收按钮同款容器带 tooltip 模式)才出提示,同日实锤;输入让位守卫
-        NodeClicks.insideCollapseButton 一并覆盖 wutBtnRef)+管理总览=悬浮在树视口左上角(2,2)外包 tooltip 容器
-        (2026-09-12 用户定稿"和智能编码的一样放左边",原在标题行右侧;manager 侧点击路由让位守卫=
+        NodeClicks.insideCollapseButton 一并覆盖 wutBtnRef)+管理总览=悬浮在树视口右上角(contentW+2-22,2,与树屏同位;更早的标题行右侧/画布左上角均已否决)
+        外包 tooltip 容器(manager 侧点击路由让位守卫=
         PatternManageScreen.mouseClicked 判 wutBtnRef 包围盒,画布不吞该区域)。**循环只遍历"已装进 WUT"的终端**(nextTerminal 检查物品组件 Unit——注册≠装配,只注册会被
         循环跳过,"切得出去切不回来"根因,2026-09-12 实锤):经 WUT 分派打开本模组终端时
         WutCycling.ensureInstalled 自动补装组件(等价 ae2wtlib:upgrade 升级配方结果,幂等,灰字提示)。

@@ -148,9 +148,11 @@ final class ScreenWidgets {
     }
 
     /**
-     * 万能终端切换悬浮按钮（仅经 WUT 打开的会话显示——普通终端不应有，2026-09-12
-     * 用户定稿）：绝对定位在"收"按钮正下方，不占流式空间（搜索行曾因塞入此按钮
-     * 溢出面板，同日实锤后移到画布角悬浮——与"收"按钮同挂载方式）。
+     * 无线通用终端切换悬浮按钮（仅经 WUT 打开的会话显示——普通终端不应有，2026-09-12
+     * 用户定稿）：绝对定位在树视口<b>右上角</b>——与 ae2wtlib 自家无线终端的切换按钮
+     * 位置对齐（同日用户指图定稿"别的无线终端的按钮是在这里的"；更早曾放"收"按钮下方、
+     * 更早塞搜索行溢出，均已否决）。外包 18×18 tooltip 容器（ItemSlot 自带 tooltip 在
+     * 画布悬浮位不显示，容器层 tooltip 已验证可用）。
      */
     @Nullable
     static io.wispforest.owo.ui.core.Component wutCycleButton(SmartTreeScreen screen) {
@@ -161,11 +163,10 @@ final class ScreenWidgets {
         if (button == null) {
             return null;
         }
-        // 外包 18×18 tooltip 容器（与"收"按钮同款模式：ItemSlot 自带 tooltip 在画布
-        // 悬浮位不显示，容器层 tooltip 在同位置已验证可用）；ItemSlot 本体也留同一份
         var holder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
         holder.child(button);
-        holder.positioning(Positioning.absolute(2, 2 + 18 + 4));   // "收"按钮(2,2,18px)正下方
+        // 右上角：树视口宽 = contentW + 2（treeArea 同宽），按钮贴右缘留 4px、顶留 2px
+        holder.positioning(Positioning.absolute(screen.contentW + 2 - 22, 2));
         holder.tooltip(WutCycleUi.tooltipLines(WutCycleUi.wutIcon()));
         screen.wutBtnRef = holder;
         return holder;

@@ -70,7 +70,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 空白样板的物品 id（样板格显示网络存量） */
     private static final String BLANK_PATTERN_ID = "ae2:blank_pattern";
     /** 面板内容宽（屏幕宽的 55%，下限 240），build 时计算 */
-    private int contentW = 280;
+    int contentW = 280;   // 包内可见：ScreenWidgets.wutCycleButton 算右上角悬浮位用
 
     public final BlockPos pos;
     public final Direction side;
