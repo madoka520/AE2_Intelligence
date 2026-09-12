@@ -50,6 +50,14 @@ public class ItemSlot extends ItemComponent {
         return this;
     }
 
+    /** 关闭"物品堆 tooltip"通道（按钮类格子用）：完整物品 tooltip 会经过 NeoForge
+     *  TooltipEvent，被 JEI/EMI 追加"按住 Ctrl 查看配方"等提示行——按钮只想要
+     *  自定义提示（物品名+功能行）时调用本方法，tooltip 全交给 {@link #tooltip} */
+    public ItemSlot noStackTooltip() {
+        this.setTooltipFromStack(false);
+        return this;
+    }
+
     /** 设置左键回调（流式设值） */
     public ItemSlot onLeftClick(Runnable action) {
         this.onLeftClick = action;

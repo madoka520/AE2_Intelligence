@@ -208,19 +208,26 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
             }
             var switchButton = new ItemSlot(nextEntry == null ? ItemStack.EMPTY : nextEntry.icon(),
                     UiStyle.HUB)
+                    .noStackTooltip()   // 按钮类格子：不走物品 tooltip（JEI 会追加"按住Ctrl"行）
                     .onLeftClick(() -> {
                         this.fusedCursor++;
                         PacketDistributor.sendToServer(new SwitchPatternTerminal(
                                 this.pos, this.side, next));
                     });
+            if (nextEntry != null) {
+                switchTips.add(0, nextEntry.icon().getHoverName());   // 物品名（原 stack 通道改自给）
+            }
             switchButton.tooltip(switchTips);
             titleRow.child(switchButton);
         }
-        var cacheButton = new ItemSlot(new ItemStack(BuiltInRegistries.ITEM.get(
-                ResourceLocation.parse("ae2:blank_pattern"))), UiStyle.PATTERN)
+        var cacheIcon = new ItemStack(BuiltInRegistries.ITEM.get(
+                ResourceLocation.parse("ae2:blank_pattern")));
+        var cacheButton = new ItemSlot(cacheIcon, UiStyle.PATTERN)
+                .noStackTooltip()   // 同上：按钮不走物品 tooltip 通道
                 .onLeftClick(() -> PacketDistributor.sendToServer(
                         new OpenPatternCache(this.pos, this.side)));
         cacheButton.tooltip(List.of(
+                cacheIcon.getHoverName(),
                 Component.translatable("gui.ae2intelligence.pattern_cache")
                         .withStyle(ChatFormatting.YELLOW),
                 Component.translatable("gui.ae2intelligence.pattern_cache.hint")
