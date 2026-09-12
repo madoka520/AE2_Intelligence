@@ -30,6 +30,9 @@ public class SmartTreeEmiPlugin implements EmiPlugin {
     @Override
     public void register(EmiRegistry registry) {
         registry.addScreenBoundsProvider(SmartTreeScreen.class, SmartTreeEmiPlugin::screenBounds);
+        registry.addScreenBoundsProvider(
+                io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.class,
+                SmartTreeEmiPlugin::managerBounds);
         registry.addDragDropHandler(SmartTreeScreen.class, SmartTreeEmiPlugin::dropStack);
 
         // 终端融合（特殊配方）展示：原版「合成」类别的无序合成观感——类别/工作台位
@@ -45,6 +48,15 @@ public class SmartTreeEmiPlugin implements EmiPlugin {
 
     /** 界面面板的实际边界（EMI 用此定位物品面板，等价 JEI 版的 IGuiProperties） */
     private static Bounds screenBounds(SmartTreeScreen screen) {
+        Rect2i bounds = screen.getGuiBounds();
+        return bounds == null
+                ? new Bounds(0, 0, 0, 0)
+                : new Bounds(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
+    }
+
+    /** 样板管理总览的面板边界（EMI 侧栏避让，与树屏同款） */
+    private static Bounds managerBounds(
+            io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen screen) {
         Rect2i bounds = screen.getGuiBounds();
         return bounds == null
                 ? new Bounds(0, 0, 0, 0)

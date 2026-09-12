@@ -152,9 +152,11 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         root.horizontalAlignment(HorizontalAlignment.CENTER);
         root.verticalAlignment(VerticalAlignment.CENTER);
 
-        // 与编码终端同款面板：同尺寸/底色描边/标题样式
+        // 与编码终端同款面板：同尺寸/底色描边/标题样式；高度扣掉查看器底部预留
+        //（EMI 搜索条避让，见 ScreenWidgets.viewerBottomReserve——JEI/无查看器不预留）
+        int panelH = Math.max(200, guiHeight - 4 - ScreenWidgets.viewerBottomReserve());
         FlowLayout panel = Containers.verticalFlow(
-                Sizing.fixed(contentW + 12), Sizing.fixed(Math.max(200, guiHeight - 4)));
+                Sizing.fixed(contentW + 12), Sizing.fixed(panelH));
         panel.gap(2);
         panel.surface(Surface.flat(UiStyle.PANEL_BG).and(Surface.outline(UiStyle.PANEL_BORDER)));
         panel.padding(Insets.of(8));
@@ -226,7 +228,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         titleRow.child(cacheButton);
         panel.child(titleRow);
 
-        this.canvas = new CanvasComponent(contentW + 2, Math.max(36, guiHeight - 4 - 40));
+        this.canvas = new CanvasComponent(contentW + 2, Math.max(36, panelH - 40));
         this.tree = new TreeGraph<>(this.canvas, new Presenter(),
                 new TreeGraph.Style(0xFF6B7686, 0x30FFFFFF, 0x40000000, 0xFF9F6BFF, 0xFFE058C8,
                         UiStyle.HUB, 3));
@@ -265,7 +267,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         // 按钮一样放左边"；早前误读截图放过右侧，已否决）；外包 tooltip 容器
         // （画布悬浮位 ItemSlot 自带 tooltip 不显示，实锤教训）
         var treeArea = Containers.horizontalFlow(
-                Sizing.fixed(contentW + 2), Sizing.fixed(Math.max(36, guiHeight - 4 - 40)));
+                Sizing.fixed(contentW + 2), Sizing.fixed(Math.max(36, panelH - 40)));
         treeArea.child(this.canvas);
         if (this.viaWut) {
             var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
@@ -293,6 +295,20 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         this.lastPollMs = now;
         PacketDistributor.sendToServer(
                 new RequestPatternList(this.pos, this.side, true));
+    }
+
+    /** 界面面板边界（EMI 面板避让/侧栏定位用；树屏同款实现） */
+    public net.minecraft.client.renderer.Rect2i getGuiBounds() {
+        if (this.uiAdapter == null) {
+            return null;
+        }
+        var root = this.uiAdapter.rootComponent;
+        if (root == null || root.children().isEmpty()) {
+            return null;
+        }
+        var panel = root.children().get(0);
+        return new net.minecraft.client.renderer.Rect2i(
+                panel.x(), panel.y(), panel.width(), panel.height());
     }
 
     // ---------- 渲染帧与输入路由（树视口：拖拽/缩放/悬停） ----------

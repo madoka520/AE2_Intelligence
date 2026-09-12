@@ -258,6 +258,10 @@
 
 ## 已知坑（查过/踩过）
 
+- **查看器底部预留（2026-09-12 响应式定稿）**：EMI 的搜索条贴屏幕底部渲染，两个终端面板做满窗口高
+  会把底部内容顶进它（"底部UI错乱"实锤）——`ScreenWidgets.viewerBottomReserve()`：EMI 在场=24px、
+  JEI/无查看器=0（JEI 搜索在自家右侧栏不占共享空间）；面板高=guiHeight-4-预留，树视口/画布从面板高
+  推导自动吸收。EMI 侧栏贴真面板靠 addScreenBoundsProvider（树屏+管理总览都注册了 getGuiBounds）。
 - **GUI 行内对齐：流式 + 全定宽，NEVER 手工 Positioning.absolute 算坐标、NEVER 用
   Sizing.fill() 弹簧占位**：owo FlowLayout 本就是 flexbox（行/列+gap+对齐），但
   `ScreenWidgets.spacer()`（fill 宽空容器做 space-between）2026-09-12 实锤翻车——

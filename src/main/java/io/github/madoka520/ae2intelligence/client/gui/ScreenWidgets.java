@@ -31,6 +31,17 @@ final class ScreenWidgets {
     }
 
     /**
+     * 查看器底部预留（两个终端界面共用，2026-09-12 响应式定稿）：EMI 的搜索条贴
+     * 屏幕底部渲染，面板做满窗口高会把底部内容（背包/图例）顶进它的区域（实锤
+     * "底部UI错乱"）——EMI 在场时面板给底部让出 24px；JEI 的搜索在自家右侧栏、
+     * 不占共享空间，无查看器同理，两者不预留（UI 与此前完全一致）。树视口/画布
+     * 高度从面板高推导，预留自动由树区吸收
+     */
+    static int viewerBottomReserve() {
+        return net.neoforged.fml.ModList.get().isLoaded("emi") ? 24 : 0;
+    }
+
+    /**
      * 弹性占位（flex spacer）：水平流里吸收剩余宽度——"标题居左 + 按钮组靠右"的
      * space-between 惯用法（owo 的 FlowLayout 本就是 flexbox，缺的只是占位件）。
      * 行内对齐<b>NEVER</b>再手工 {@code Positioning.absolute} 算坐标
