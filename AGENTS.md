@@ -74,7 +74,7 @@
         修复=compat/SmartTerminalMenuHost(WTMenuHost 最小子类,只为堆定位/组件同步,无菜单生命周期)ae2wtlib 自带的 CycleTerminalPacket 服务端要求
         当前菜单=AE2菜单且宿主=WUT物品——本模组两个自研界面是空壳菜单,在其 GUI 里切换会静默失效
         (用户实锤"没法切换成别的终端");自有链路=C2S CycleWutTerminal→compat/WutCycling(holder隔离,
-        扫背包定位 ItemWUT→MenuLocators.forInventorySlot(i)→WUTHandler.cycle[切换+客户端物品同步]
+        扫背包定位 ItemWUT(**优先"当前终端=本模组两台之一"的那台**——切换按钮只在经它打开的会话出现,直接取第一台会在多 WUT 背包里切错对象,2026-09-12 实锤"切到没合成过的终端":旧测试 WUT 装满全家桶排前面被误切;客户端 tooltip 的下一/上一名同口径)→MenuLocators.forInventorySlot(i)→WUTHandler.cycle[切换+客户端物品同步]
         +WUTHandler.open[经 containerOpener.tryOpen 分派,对我们即各自 open()]);客户端按钮=
         client/gui/WutCycleUi(构造路径零 ae2wtlib 类引用,图标按注册表字符串取 ae2wtlib:wireless_universal_terminal;
         tooltip 镜像 ae2wtlib 文案=物品名+gui.ae2wtlib.cycle_terminal.desc"打开 %s"+desc1"单击右键打开 %s"

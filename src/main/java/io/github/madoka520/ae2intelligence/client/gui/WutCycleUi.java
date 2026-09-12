@@ -79,15 +79,29 @@ public final class WutCycleUi {
             var player = Minecraft.getInstance().player;
             if (player != null) {
                 var inv = player.getInventory();
+                ItemStack wut = null;
                 for (int i = 0; i < inv.getContainerSize(); i++) {
                     ItemStack stack = inv.getItem(i);
                     if (stack.getItem() instanceof de.mari_023.ae2wtlib.api.terminal.ItemWUT) {
-                        next = de.mari_023.ae2wtlib.api.terminal.WUTHandler
-                                .nextTerminal(stack, false).formattedName();
-                        prev = de.mari_023.ae2wtlib.api.terminal.WUTHandler
-                                .nextTerminal(stack, true).formattedName();
-                        break;
+                        if (wut == null) {
+                            wut = stack;   // 回退：第一台
+                        }
+                        // 优先"当前终端是本模组"的那台——按钮只在经它打开的会话出现，
+                        // 背包多台 WUT 时第一台可能是别人家的（与服务端 cycle 同口径）
+                        var current = stack.get(
+                                de.mari_023.ae2wtlib.api.AE2wtlibComponents.CURRENT_TERMINAL);
+                        if (current != null && ("smart_pattern_encoding".equals(current.terminalName())
+                                || "smart_pattern_access".equals(current.terminalName()))) {
+                            wut = stack;
+                            break;
+                        }
                     }
+                }
+                if (wut != null) {
+                    next = de.mari_023.ae2wtlib.api.terminal.WUTHandler
+                            .nextTerminal(wut, false).formattedName();
+                    prev = de.mari_023.ae2wtlib.api.terminal.WUTHandler
+                            .nextTerminal(wut, true).formattedName();
                 }
             }
             return List.of(

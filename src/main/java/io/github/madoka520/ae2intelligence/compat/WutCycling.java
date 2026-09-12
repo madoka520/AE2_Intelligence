@@ -47,17 +47,42 @@ public final class WutCycling {
 
         private static void cycle(ServerPlayer player, boolean backward) {
             var inv = player.getInventory();
+            // 定位要切的 WUT：优先"当前终端是本模组两台之一"的那台——切换按钮只在经
+            // WUT 打开的本模组界面里出现，那台 WUT 的当前终端必然是本模组的；直接取
+            // 背包第一台会切错（玩家包里有多台 WUT 时实锤：切到别人家的终端上，
+            // 2026-09-12"可以切换到没合成过的终端"的根因）。找不到再回退第一台
+            ItemStack wut = null;
+            int wutSlot = -1;
             for (int i = 0; i < inv.getContainerSize(); i++) {
                 ItemStack stack = inv.getItem(i);
                 if (stack.getItem() instanceof de.mari_023.ae2wtlib.api.terminal.ItemWUT) {
-                    var locator = appeng.menu.locator.MenuLocators.forInventorySlot(i);
-                    de.mari_023.ae2wtlib.api.terminal.WUTHandler.cycle(player, locator, stack, backward);
-                    de.mari_023.ae2wtlib.api.terminal.WUTHandler.open(player, locator, false);
-                    return;
+                    if (wut == null) {
+                        wut = stack;
+                        wutSlot = i;
+                    }
+                    var current = stack.get(
+                            de.mari_023.ae2wtlib.api.AE2wtlibComponents.CURRENT_TERMINAL);
+                    if (current != null && isOurs(current.terminalName())) {
+                        wut = stack;
+                        wutSlot = i;
+                        break;
+                    }
                 }
             }
-            player.sendSystemMessage(Component.literal("[终端] 背包里没有无线通用终端，无法切换")
-                    .withStyle(ChatFormatting.GRAY));
+            if (wut == null) {
+                player.sendSystemMessage(Component.literal("[终端] 背包里没有无线通用终端，无法切换")
+                        .withStyle(ChatFormatting.GRAY));
+                return;
+            }
+            var locator = appeng.menu.locator.MenuLocators.forInventorySlot(wutSlot);
+            de.mari_023.ae2wtlib.api.terminal.WUTHandler.cycle(player, locator, wut, backward);
+            de.mari_023.ae2wtlib.api.terminal.WUTHandler.open(player, locator, false);
+        }
+
+        /** 终端名是否属于本模组的两台无线智能终端 */
+        private static boolean isOurs(String terminalName) {
+            return "smart_pattern_encoding".equals(terminalName)
+                    || "smart_pattern_access".equals(terminalName);
         }
 
         /** 缺组件则装配（幂等）：装上后循环切换/热键都能到达本模组的终端 */
