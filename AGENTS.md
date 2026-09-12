@@ -54,7 +54,9 @@
         管理=PartSmartPatternAccessTerminal)→复刻其右键(getMenuType/getMenuHost 恒空,菜单路径不可达;
         WUT 分派走 tryOpen 同样进 open)。**common 代码判别无线管理终端一律走 item/WirelessSmartAccessTerminals
         (零 ItemWT 类型引用——只经注册表/DeferredItem+isLoaded 守卫,未绑 Holder NEVER 触碰)**。
-        依赖:modmaven.dev de.mari_023:ae2wtlib(_api) **19.5.1**(1.21.1 线最新稳定,compileOnly+localRuntime)。
+        依赖:modmaven.dev de.mari_023:ae2wtlib(_api) **19.2.6**(1.21.1 线,compileOnly+localRuntime——勿擅自升级:
+        曾误升 19.5.1,ExtendedAE 崩溃照旧(那是 ExtendedAE 宿主侧的锅,两版皆崩),反而引入行为变化
+        [终端切换按钮从"直接切下一台"变成"弹选择列表",用户实锤],已回退 19.2.6)。
         **已知第三方死案(升 19.5.1 也没修,2.2.35 已是 ExtendedAE 最新)**:WUT 切到 ExtendedAE 的
         **无线**扩展样板管理终端(ContainerWirelessExPAT)即崩——AE2 19.2.17 的 PatternAccessTermMenu.
         broadcastChanges 每tick向**宿主**要 show_pattern_providers 设置,ExtendedAE 的 HostWirelessExPAT
