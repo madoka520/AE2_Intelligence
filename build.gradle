@@ -115,8 +115,9 @@ dependencies {
     localRuntime "maven.modrinth:glodium:${glodium_version}"
     // AdvancedAE：兼容性联调（融合自动检测认它的终端？树收割/批量编码吃它的机器配方？）
     localRuntime "maven.modrinth:advancedae:${advancedae_version}"
-    // GeckoLib：AdvancedAE 的必需前置
-    localRuntime "maven.modrinth:geckolib:${geckolib_version}"
+    // GeckoLib：AdvancedAE 的必需前置（CurseMaven 按 NeoForge 文件 id 精确拉，
+    // 理由同 JEI：Modrinth maven 跨加载器撞号解析到 Fabric 构建）
+    localRuntime "curse.maven:geckolib-388172:${geckolib_file_id}"
 
     // 配方查看器二选一（EMI 优先 > JEI，运行时分派见 client/gui/browser/RecipeBrowsers）：
     // 编译期两套 API 都要（compileOnly，运行时依赖由 mods.toml 声明为 optional）。
