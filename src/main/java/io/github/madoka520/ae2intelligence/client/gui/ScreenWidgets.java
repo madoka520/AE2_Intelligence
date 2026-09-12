@@ -67,13 +67,16 @@ final class ScreenWidgets {
         screen.blankPatternSlot.frameColor(UiStyle.FLUIX);
         searchRow.child(screen.blankPatternSlot);
         // 黑名单按钮：与"收"/WUT 切换按钮同款 18×18 槽位观感（2026-09-12 用户定稿
-        //"样式改成一样的"）；悬停保持红色系身份（红底+红描边+文字提亮）
+        //"样式改成一样的"）；悬停保持红色系身份（红底+红描边+文字提亮）。
+        // 文字居中 NEVER 靠容器 alignment（实锤渲染偏到右下角）：label 自身定 18×18
+        // 与按钮等大、经 horizontal/verticalTextAlignment 居中画字，摆放位置无关紧要
         var blButton = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
         blButton.surface(Surface.flat((UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA)
                 .and(Surface.outline(UiStyle.HUB)));
-        blButton.horizontalAlignment(HorizontalAlignment.CENTER);
-        blButton.verticalAlignment(VerticalAlignment.CENTER);
         var blLabel = Components.label(Component.literal("禁")).color(Color.ofRgb(0xFFCC5555));
+        blLabel.horizontalTextAlignment(HorizontalAlignment.CENTER);
+        blLabel.verticalTextAlignment(VerticalAlignment.CENTER);
+        blLabel.sizing(Sizing.fixed(18), Sizing.fixed(18));
         blButton.child(blLabel);
         blButton.tooltip(Component.literal("黑名单管理"));
         // 悬停特效：红调底+红描边+文字提亮（与"禁"字同色系），移开恢复槽位底色
@@ -125,15 +128,18 @@ final class ScreenWidgets {
      * 右键 = 展开一层；纯客户端视图折叠（foldTree），不影响数据与截断标记。
      */
     static io.wispforest.owo.ui.core.Component collapseButton(SmartTreeScreen screen) {
-        screen.collapseLabel = Components.label(Component.literal("收"))
-                .color(Color.ofRgb(UiStyle.PANEL_BORDER));
         // 与 WUT 切换按钮（ItemSlot）同款槽位观感：18×18、HUB 状态色底+描边
-        //（2026-09-12 用户定稿"样式改成和切换按钮的一样"；保留"收"字与悬停高亮）
+        //（2026-09-12 用户定稿"样式改成和切换按钮的一样"；保留"收"字与悬停高亮）。
+        // 文字居中 NEVER 靠容器 alignment（实锤渲染偏到右下角）：label 自身定 18×18
+        // 与按钮等大、经 horizontal/verticalTextAlignment 居中画字，摆放位置无关紧要
         var collapseBtn = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
         collapseBtn.surface(Surface.flat((UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA)
                 .and(Surface.outline(UiStyle.HUB)));
-        collapseBtn.horizontalAlignment(HorizontalAlignment.CENTER);
-        collapseBtn.verticalAlignment(VerticalAlignment.CENTER);
+        screen.collapseLabel = Components.label(Component.literal("收"))
+                .color(Color.ofRgb(UiStyle.PANEL_BORDER));
+        screen.collapseLabel.horizontalTextAlignment(HorizontalAlignment.CENTER);
+        screen.collapseLabel.verticalTextAlignment(VerticalAlignment.CENTER);
+        screen.collapseLabel.sizing(Sizing.fixed(18), Sizing.fixed(18));
         collapseBtn.child(screen.collapseLabel);
         collapseBtn.positioning(Positioning.absolute(2, 2));
         collapseBtn.tooltip(Component.literal("左键：收起一层（机器行连同材料） / 右键：展开一层（仅视图折叠，不影响右键节点的截断标记）"));
@@ -156,31 +162,6 @@ final class ScreenWidgets {
         });
         screen.collapseBtnRef = collapseBtn;
         return collapseBtn;
-    }
-
-    /**
-     * 无线通用终端切换悬浮按钮（仅经 WUT 打开的会话显示——普通终端不应有，2026-09-12
-     * 用户定稿）：绝对定位在树视口<b>右上角</b>——与 ae2wtlib 自家无线终端的切换按钮
-     * 位置对齐（同日用户指图定稿"别的无线终端的按钮是在这里的"；更早曾放"收"按钮下方、
-     * 更早塞搜索行溢出，均已否决）。外包 18×18 tooltip 容器（ItemSlot 自带 tooltip 在
-     * 画布悬浮位不显示，容器层 tooltip 已验证可用）。
-     */
-    @Nullable
-    static io.wispforest.owo.ui.core.Component wutCycleButton(SmartTreeScreen screen) {
-        if (!screen.viaWut) {
-            return null;
-        }
-        var button = WutCycleUi.button();
-        if (button == null) {
-            return null;
-        }
-        var holder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
-        holder.child(button);
-        // 右上角：树视口宽 = contentW + 2（treeArea 同宽），按钮贴右缘留 4px、顶留 2px
-        holder.positioning(Positioning.absolute(screen.contentW + 2 - 22, 2));
-        holder.tooltip(WutCycleUi.tooltipLines(WutCycleUi.wutIcon()));
-        screen.wutBtnRef = holder;
-        return holder;
     }
 
     /**

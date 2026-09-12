@@ -70,7 +70,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 空白样板的物品 id（样板格显示网络存量） */
     private static final String BLANK_PATTERN_ID = "ae2:blank_pattern";
     /** 面板内容宽（屏幕宽的 55%，下限 240），build 时计算 */
-    int contentW = 280;   // 包内可见：ScreenWidgets.wutCycleButton 算右上角悬浮位用
+    int contentW = 280;
 
     public final BlockPos pos;
     public final Direction side;
@@ -100,9 +100,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     io.wispforest.owo.ui.component.LabelComponent collapseLabel;
     @Nullable
     public io.wispforest.owo.ui.core.Component collapseBtnRef;
-    /** 万能终端切换悬浮按钮引用（仅 WUT 会话非空；输入让位守卫同"收"按钮） */
-    @Nullable
-    public io.wispforest.owo.ui.core.Component wutBtnRef;
 
     /** 服务端推来的部件黑名单（onTreeData 整体替换；BlacklistPanel 读取渲染条目） */
     final List<String> blacklistItems = new ArrayList<>();
@@ -301,7 +298,24 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 .and(Surface.outline(UiStyle.PANEL_BORDER)));
         panel.padding(Insets.of(8));
 
-        panel.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX)));
+        // 标题行：普通会话 = 纯标题文字；WUT 会话 = 标题定宽占满左侧余量 + 切换按钮
+        // 贴行右缘——与 ae2wtlib 自家无线终端的切换按钮位置对齐（顶部行右端，2026-09-12
+        // 用户指图定稿；更早塞搜索行溢出/悬浮画布角落成阶梯均已否决）
+        var wutButton = this.viaWut ? WutCycleUi.button() : null;
+        var titleLabel = Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
+                .color(Color.ofRgb(UiStyle.FLUIX));
+        if (wutButton != null) {
+            int innerW = this.contentW - 4;
+            var titleRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18));
+            titleRow.gap(4);
+            titleRow.verticalAlignment(VerticalAlignment.CENTER);
+            titleLabel.horizontalSizing(Sizing.fixed(innerW - ItemSlot.SIZE - 4));
+            titleRow.child(titleLabel);
+            titleRow.child(wutButton);
+            panel.child(titleRow);
+        } else {
+            panel.child(titleLabel);
+        }
 
         // 搜索行（搜索框 + 目标格 + 样板格 + 黑名单按钮），构建细节见 ScreenWidgets
         var searchCenter = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
@@ -322,11 +336,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.treeFlow = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         treeArea.child(this.treeFlow);
         treeArea.child(ScreenWidgets.collapseButton(this));
-        // 万能终端切换（仅经 WUT 会话）：悬浮在"收"按钮下方，不挤搜索行（曾溢出，同日改挂画布角）
-        var wutButton = ScreenWidgets.wutCycleButton(this);
-        if (wutButton != null) {
-            treeArea.child(wutButton);
-        }
         panel.child(treeArea);
 
         panel.child(centered(ScreenWidgets.legendRow()));

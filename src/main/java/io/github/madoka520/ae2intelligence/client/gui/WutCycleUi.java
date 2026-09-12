@@ -55,18 +55,8 @@ public final class WutCycleUi {
         return button;
     }
 
-    /** 无线通用终端物品堆（图标；缺库/查无 = EMPTY）——树屏外层容器算 tooltip 用 */
-    public static ItemStack wutIcon() {
-        if (!present()) {
-            return ItemStack.EMPTY;
-        }
-        var item = BuiltInRegistries.ITEM.get(
-                ResourceLocation.parse("ae2wtlib:wireless_universal_terminal"));
-        return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
-    }
-
-    /** tooltip 行（镜像 ae2wtlib 切换按钮文案）——树屏的外层悬浮容器复用同一份 */
-    public static List<Component> tooltipLines(ItemStack wutIcon) {
+    /** tooltip 行（镜像 ae2wtlib 切换按钮文案）——button() 自带，行内 ItemSlot 直接生效 */
+    static List<Component> tooltipLines(ItemStack wutIcon) {
         return Names.tooltip(wutIcon);
     }
 

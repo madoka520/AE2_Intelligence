@@ -80,14 +80,14 @@
         tooltip 镜像 ae2wtlib 文案=物品名+gui.ae2wtlib.cycle_terminal.desc"打开 %s"+desc1"单击右键打开 %s"
         [%s=WUTHandler.nextTerminal(stack,反向).formattedName(),客户端本地算,Names holder 隔离];
         左键下一个/右键上一个,载荷带 backward),
-        接入树屏=悬浮在树视口**右上角**(contentW+2-22,2——与 ae2wtlib 自家无线终端的切换按钮位置对齐,
-        2026-09-12 用户指图定稿;更早的搜索行尾[溢出]/"收"按钮下方[左侧]均已否决;收按钮本身已改 18px 槽位样式
-        [HUB 底+描边同 ItemSlot,保留"收"字与悬停高亮]——曾塞进
-        搜索行把行挤溢出面板,同日实锤后挪画布角;**ItemSlot 自带 tooltip 在画布悬浮位不显示**——外包
-        18×18 tooltip 容器(收按钮同款容器带 tooltip 模式)才出提示,同日实锤;输入让位守卫
-        NodeClicks.insideCollapseButton 一并覆盖 wutBtnRef)+管理总览=悬浮在树视口右上角(contentW+2-22,2,与树屏同位;更早的标题行右侧/画布左上角均已否决)
-        外包 tooltip 容器(manager 侧点击路由让位守卫=
-        PatternManageScreen.mouseClicked 判 wutBtnRef 包围盒,画布不吞该区域)。**循环只遍历"已装进 WUT"的终端**(nextTerminal 检查物品组件 Unit——注册≠装配,只注册会被
+        接入位置终稿(2026-09-12 两轮实锤)=**标题行行内最右**——树屏标题行(普通会话=纯标题 label,
+        WUT 会话=标题定宽占满+按钮贴右缘)+管理总览标题行第三枚(切换/缓存之后,buttonCount 计入)。
+        与 ae2wtlib 自家终端"顶部工具行右端"对齐;**悬浮画布角落的方案勿再用**——按钮落在标题行按钮
+        正下方排成阶梯,用户实锤"乱七八糟";更早的搜索行尾[162px 行宽挤溢出]/"收"按钮下方[左侧]均否决。
+        行内 ItemSlot 自带 tooltip 直接生效(无需外包容器);点击路由无需让位守卫。
+        **收/禁槽位按钮的文字居中 NEVER 靠容器 alignment**(horizontalFlow CENTER+CENTER 实锤把单字
+        渲染到按钮右下角)——label 自身 sizing 定 18×18 与按钮等大,经 horizontal/verticalTextAlignment
+        (LabelComponent 公开 API)居中画字,摆放无关。**循环只遍历"已装进 WUT"的终端**(nextTerminal 检查物品组件 Unit——注册≠装配,只注册会被
         循环跳过,"切得出去切不回来"根因,2026-09-12 实锤):经 WUT 分派打开本模组终端时
         WutCycling.ensureInstalled 自动补装组件(等价 ae2wtlib:upgrade 升级配方结果,幂等,灰字提示)。
         **可见性=仅经 WUT 打开的会话**
@@ -250,6 +250,11 @@
   （labelW = innerW - 按钮数×(18+gap)），按钮组顺序排到行右缘，全 fixed/content sizing。
   右缘心算两次实锤：PatternManage 两按钮重叠（cacheX 一变量两用）、BlacklistPanel
   208-14 硬编码。绝对定位仅限画布角落悬浮这类单元素覆盖场景（"收"按钮 2,2）。
+- **槽位按钮里的单字居中 NEVER 靠容器 alignment（2026-09-12 实锤两次）**：18×18
+  horizontalFlow 挂 horizontalAlignment/verticalAlignment(CENTER) 装 label，"收/禁"字
+  实锤渲染在按钮右下角。正解：**label 自身 `sizing(fixed(18), fixed(18))` 与按钮等大**，
+  经 LabelComponent 的 `horizontalTextAlignment`/`verticalTextAlignment`（公开 API）居中
+  画字——文字位置由 label 自己的绘制逻辑决定，与容器摆放无关。
 - **render 覆写签名笔误 = 静默失效（2026-09-12 实锤）**：PatternManageScreen.render 的
   partialTick 写成 `int`（1.21.1 是 `float`）——编译能过的唯一可能是不带 @Override；
   带 @Override 立刻编译报错。后果是覆写从未被调用：2s 轮询、自绘背景全部静默不跑，
