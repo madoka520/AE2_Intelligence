@@ -54,10 +54,15 @@
         管理=PartSmartPatternAccessTerminal)→复刻其右键(getMenuType/getMenuHost 恒空,菜单路径不可达;
         WUT 分派走 tryOpen 同样进 open)。**common 代码判别无线管理终端一律走 item/WirelessSmartAccessTerminals
         (零 ItemWT 类型引用——只经注册表/DeferredItem+isLoaded 守卫,未绑 Holder NEVER 触碰)**。
-        依赖:modmaven.dev de.mari_023:ae2wtlib(_api) **19.5.1**(1.21.1 线最新稳定,compileOnly+localRuntime;曾用 19.2.6——
-        切到 ExtendedAE 无线样板管理终端即崩:AE2 19.2.17 的 PatternAccessTermMenu.broadcastChanges 查
-        show_pattern_providers 设置,旧版 AE2wtlibConfigManager 不支持→UnsupportedSettingException→服务端线程死
-        →单人进程直接退出,2026-09-12 实锤,栈里零本模组帧;升 19.5.1 修)。注册时机坑:构造器 NEVER 直接 .get() DeferredItem(unbound NPE 启动崩溃实锤)——AddTerminalEvent 的 lambda 延迟到 ae2wtlib_api 的 ITEM RegisterEvent(run() 在那里执行),GridLinkables 放自家 ITEM RegisterEvent 监听;mods.toml 必须 ordering=BEFORE(物品先于库绑定)。
+        依赖:modmaven.dev de.mari_023:ae2wtlib(_api) **19.5.1**(1.21.1 线最新稳定,compileOnly+localRuntime)。
+        **已知第三方死案(升 19.5.1 也没修,2.2.35 已是 ExtendedAE 最新)**:WUT 切到 ExtendedAE 的
+        **无线**扩展样板管理终端(ContainerWirelessExPAT)即崩——AE2 19.2.17 的 PatternAccessTermMenu.
+        broadcastChanges 每tick向**宿主**要 show_pattern_providers 设置,ExtendedAE 的 HostWirelessExPAT
+        只在物品侧注册了设置(ItemWirelessExPAT.getConfigManager(Supplier))、宿主类没有覆写 host 侧
+        getConfigManager(裸 extends WTMenuHost)→UnsupportedSettingException→服务端线程死→单人进程退出;
+        ae2wtlib 自家 WAT 的物品+宿主两侧都齐所以没事;**ExtendedAE 的部件版终端(PartExPatternAccessTerminal
+        在部件上注册了设置)不受影响**——本模组终端融合切的是部件版,安全;dev 里避免经 WUT 切进 ExtendedAE
+        的无线终端即可,待上游修。注册时机坑:构造器 NEVER 直接 .get() DeferredItem(unbound NPE 启动崩溃实锤)——AddTerminalEvent 的 lambda 延迟到 ae2wtlib_api 的 ITEM RegisterEvent(run() 在那里执行),GridLinkables 放自家 ITEM RegisterEvent 监听;mods.toml 必须 ordering=BEFORE(物品先于库绑定)。
         **无线通用终端切换接入(2026-09-12,术语必须叫"无线通用终端"——用户实锤"哪来的万能终端")**。
         **宿主工厂 NEVER 返回 null**(同日崩溃实锤):AddTerminalEvent 注册的 WTMenuHostFactory 返回过 null,
         WUT 切终端时客户端 UpdateWUTPackage 按宿主定位堆打组件补丁——null 宿主=补丁落空=CURRENT_TERMINAL
