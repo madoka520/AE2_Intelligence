@@ -115,8 +115,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      * （或注入的返回按钮，见 TerminalBackButtonHook）。
      */
     public void switchToVanillaEncoding(ServerPlayer player) {
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                "[智能编码] 切换终端: 原版样板编码终端");
         appeng.menu.MenuOpener.open(
                 appeng.menu.me.items.PatternEncodingTermMenu.TYPE, player,
                 appeng.menu.locator.MenuLocators.forPart(this));

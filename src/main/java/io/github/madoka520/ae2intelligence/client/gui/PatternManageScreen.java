@@ -1,6 +1,5 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
 import io.github.madoka520.ae2intelligence.client.gui.widget.CanvasComponent;
 import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
@@ -109,14 +108,9 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
      *  内容未变化时服务端签名比对直接跳过，轮询本身只是一个小 C2S 包 */
     private static final long POLL_INTERVAL_MS = 2000;
 
-    /** 标题行（首帧几何诊断用；见 {@link #logTitleGeometryOnce}） */
-    @Nullable
-    private FlowLayout titleRow;
     /** WUT 切换悬浮按钮（仅 WUT 会话非空，画布左上角；画布点击路由让位守卫用） */
     @Nullable
     private io.wispforest.owo.ui.core.Component wutBtnRef;
-    /** 首帧几何诊断是否已转储（一次性；按钮消失案定位，结案后删） */
-    private boolean titleGeometryLogged;
 
     @Nullable
     private CanvasComponent canvas;
@@ -179,7 +173,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         // 相邻 gap 4；极端小窗保底 0）
         int spacerW = Math.max(0, innerW - labelW - searchClipW
                 - buttonCount * ItemSlot.SIZE - (2 + buttonCount) * 4);
-        var titleRow = this.titleRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18));
+        var titleRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18));
         titleRow.gap(4);
         titleRow.verticalAlignment(VerticalAlignment.CENTER);
         titleRow.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
@@ -306,28 +300,8 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     @Override
     public void render(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.pollIfDue();
-        this.logTitleGeometryOnce();
         guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
-    }
-
-    /** 首帧标题行几何一次性转储（按钮消失案定位用：子件坐标/尺寸一屏见分晓；
-     *  首帧时布局已完成，坐标即最终渲染位置。结案后连同 titleRow 字段一起删） */
-    private void logTitleGeometryOnce() {
-        if (this.titleGeometryLogged || this.titleRow == null) {
-            return;
-        }
-        this.titleGeometryLogged = true;
-        var sb = new StringBuilder();
-        for (var child : this.titleRow.children()) {
-            sb.append(child.getClass().getSimpleName())
-                    .append("(x=").append(child.x()).append(",y=").append(child.y())
-                    .append(",w=").append(child.width()).append(",h=").append(child.height())
-                    .append(") ");
-        }
-        AE2Intelligence.LOGGER.info("[标题行诊断] 行(x={},y={},w={},h={}) 子件: {}",
-                this.titleRow.x(), this.titleRow.y(), this.titleRow.width(),
-                this.titleRow.height(), sb);
     }
 
     @Override

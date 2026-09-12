@@ -283,7 +283,7 @@ public final class SmartTreeHandlers {
     public static void handleExternalRecipes(ServerPlayer player, ExternalRecipes payload) {
         withHost(player, payload.pos(), payload.side(), host -> {
             int added = mergeExternalRecipes(host, payload);
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                     "[收割] 服务端合并外部配方: 新增 {}/{} 条{}",
                     added, payload.defs().size(), added > 0 ? "，重发树" : "（全部已知，不重发）");
             if (added > 0) {
@@ -319,7 +319,7 @@ public final class SmartTreeHandlers {
                     added++;
                 }
             }
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                     "[收割] 服务端合并材料配方: 新增 {}/{} 条{}", added, payload.defs().size(),
                     added > 0 ? "，重发树" : "（全部已知，不重发）");
             if (added > 0) {
@@ -384,12 +384,8 @@ public final class SmartTreeHandlers {
 
     /** C2S 双击节点 → 打开处理样板编辑（定位/预填逻辑在部件实例侧 openPatternEditor） */
     public static void handleOpenPatternEditor(ServerPlayer player, OpenPatternEditor payload) {
-        withPart(player, payload.pos(), payload.side(), part -> {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                    "[双击] 服务端收到: itemId='{}' recipeId='{}' material='{}'",
-                    payload.itemId(), payload.recipeId(), payload.materialSpec());
-            part.openPatternEditor(player, payload.itemId(), payload.recipeId(), payload.materialSpec());
-        });
+        withPart(player, payload.pos(), payload.side(), part ->
+                part.openPatternEditor(player, payload.itemId(), payload.recipeId(), payload.materialSpec()));
     }
 
     /** C2S 样板缓存滚动同步：改服务端菜单视图偏移并立即推送可见内容（双端一致，点击索引才对得上） */

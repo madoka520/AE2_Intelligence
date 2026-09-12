@@ -170,7 +170,7 @@ public final class TreeHarvest {
             chemDefCounts.entrySet().stream()
                     .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
                     .forEach(e -> distribution.add(e.getKey() + "×" + e.getValue()));
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                     "[收割] 闭包完成: 外部配方 {} 条 / 材料配方 {} 条（覆盖物品 {} / 化学品 {}；分布: {}）",
                     defs.size(), chemicalDefs.size(), visitedItems.size(), visitedChemicals.size(),
                     String.join(", ", distribution));

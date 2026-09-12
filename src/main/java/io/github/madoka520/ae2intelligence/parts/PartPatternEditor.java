@@ -242,14 +242,14 @@ final class PartPatternEditor {
                     total += defs.size();
                 }
             }
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                     "[双击] 化学配方未命中: 期望 {}，暂存共 {} 条", recipeId, total);
             return;
         }
         var output = new io.github.madoka520.ae2intelligence.crafting.MaterialSpec(
                 def.kind(), def.chemicalKey(), def.outputAmount()).toGenericStack();
         if (output == null) {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                     "[双击] 材料输出无法编码（联动缺失/化学品查不到）: {}:{}",
                     def.kind(), def.chemicalKey());
             return;

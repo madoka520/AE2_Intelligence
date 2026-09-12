@@ -197,8 +197,6 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
      */
     @Override
     public boolean onNodeDoubleClick(SmartNodeData hit) {
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                "[双击] 发起: key={} material={} recipeId={}", hit.key(), hit.material(), hit.recipeId());
         String itemId = hit.key();
         if (!hit.material().isEmpty() || ChemRecipeIds.is(hit.recipeId())) {
             itemId = "";

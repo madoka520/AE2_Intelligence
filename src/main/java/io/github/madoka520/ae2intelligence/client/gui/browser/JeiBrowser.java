@@ -155,7 +155,7 @@ public class JeiBrowser implements RecipeBrowser {
             var defs = chemicalHarvestCache.getOrDefault(key, List.of());
             if (!defs.isEmpty()) {
                 result.addAll(defs);
-                AE2Intelligence.LOGGER.info("[收割] 材料上溯 {}: JEI 产出配方 {} 条", key, defs.size());
+                AE2Intelligence.LOGGER.debug("[收割] 材料上溯 {}: JEI 产出配方 {} 条", key, defs.size());
             }
         }
         return result;
@@ -193,7 +193,7 @@ public class JeiBrowser implements RecipeBrowser {
         harvestCacheSource = runtime;
         int defs = fresh.values().stream().mapToInt(List::size).sum();
         int chemDefs = freshChemicals.values().stream().mapToInt(List::size).sum();
-        AE2Intelligence.LOGGER.info("JEI 外部配方收割缓存已构建：{} 条机器配方 / {} 条材料配方，逐类别贡献：{}",
+        AE2Intelligence.LOGGER.debug("JEI 外部配方收割缓存已构建：{} 条机器配方 / {} 条材料配方，逐类别贡献：{}",
                 defs, chemDefs, contributions);
     }
 

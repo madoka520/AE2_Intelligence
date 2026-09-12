@@ -112,7 +112,7 @@ public class EmiBrowser implements RecipeBrowser {
                     failed++;
                 }
             }
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                     "[收割] {}: EMI 产出配方 {} 条 -> 收割 {} 条 (跳过: 不支持配方树 {} / 无匹配输出 {} / 提不出输入 {} / 异常 {})",
                     target.getDefaultInstance().getHoverName().getString(), scanned, result.size() - before,
                     unsupported, noOutput, noInputs, failed);

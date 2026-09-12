@@ -164,15 +164,11 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         }
         var entry = io.github.madoka520.ae2intelligence.compat.FusableTerminals.byId(terminalId);
         if (entry == null) {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                    "[样板管理] 切换终端: {} 不在场（模组未安装）", terminalId);
             player.sendSystemMessage(Component.literal(
                             "[样板管理] 该终端的模组不在场，无法切换")
                     .withStyle(ChatFormatting.RED));
             return;
         }
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                "[样板管理] 切换终端: {}", terminalId);
         appeng.menu.MenuOpener.open(entry.menu(), player,
                 appeng.menu.locator.MenuLocators.forPart(this));
     }
@@ -277,7 +273,7 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
             for (var def : scan.defs()) {
                 byMod.merge(namespaceOf(def.outputItemId()), 1, Integer::sum);
             }
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                     "[样板管理] 打开扫描: 样板容器 {} 个(可见 {}), 样板槽 {} 格, 解码成功 {} 条(失败 {}), 模组 {} 个, 连线 {} 条: {}",
                     scan.containers(), scan.visible(), scan.slots(), scan.decoded(), scan.failed(),
                     byMod.size(), scan.links().size(), byMod);
@@ -287,7 +283,7 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
             return;   // 内容未变化：不重发，客户端界面保持现状
         }
         if (refreshOnly) {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                     "[样板管理] 清单变化，重发: 样板 {} 条, 连线 {} 条", scan.defs().size(), scan.links().size());
         }
         this.viewerSignatures.put(player.getUUID(), signature);
@@ -319,8 +315,6 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         PatternRef ref = matchPatternRef(scan, target, index);
         ItemStack stack = ref == null ? null : ref.stack();
         if (stack == null) {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                    "[样板管理] 双击编辑未匹配到样板: index={} 产物={}", index, target.outputItemId());
             player.sendSystemMessage(Component.literal(
                             "[样板管理] 这条样板已不在网络上（清单稍后自动刷新）")
                     .withStyle(ChatFormatting.RED));
@@ -328,8 +322,6 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         }
         var editor = findEncodingTerminal();
         if (editor == null) {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                    "[样板管理] 双击编辑: 网络上没有样板编码终端");
             player.sendSystemMessage(Component.literal(
                             "[样板管理] 网络上没有样板编码终端，无法编辑")
                     .withStyle(ChatFormatting.RED));
@@ -342,9 +334,6 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
             player.getInventory().placeItemBackInInventory(existing);
         }
         encodedSlot.setItemDirect(0, stack.copy());
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                "[样板管理] 双击就地编辑: '{}'（类型 {}）载入 {} 的编码终端",
-                target.outputItemId(), target.typeId(), editor.getClass().getSimpleName());
         io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu.openFor(player, editor, stack,
                 this.getHost().getBlockEntity().getBlockPos(), this.getSide(),
                 this.switchableTerminalsFor(player), this.isViaWutSession(player.getUUID()));
@@ -376,8 +365,6 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         var scan = scanPatterns(this.getMainNode().getNode(), player.serverLevel());
         PatternRef ref = matchPatternRef(scan, target, index);
         if (ref == null) {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                    "[样板管理] 单击取出未匹配到样板: index={} 产物={}", index, target.outputItemId());
             player.sendSystemMessage(Component.literal(
                             "[样板管理] 这条样板已不在网络上（清单稍后自动刷新）")
                     .withStyle(ChatFormatting.RED));
@@ -386,9 +373,6 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         // 先匹配后移除：同一次扫描的定位就是当前真实槽位，清空即"取出"
         ref.container().getTerminalPatternInventory().setItemDirect(ref.slot(), ItemStack.EMPTY);
         player.getInventory().placeItemBackInInventory(ref.stack());
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                "[样板管理] 单击取出: '{}'（类型 {}）已入背包",
-                target.outputItemId(), target.typeId());
         // 立即重发总览：清单签名已变，直接推送新清单（节点即刻消失，不等 2s 轮询）
         this.sendPatternGraph(player, true);
     }

@@ -486,7 +486,7 @@ public final class RecipeTreeResolver {
             boolean staleSelection = stored != null
                     && recipes.stream().noneMatch(recipe -> chemicalRecipeId(recipe).equals(stored));
             if (staleSelection) {
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                         "[材料] 配方选择 id 失配（旧数据/配方已变），按未选择全展开: {} 的 {}",
                         spec.truncationKey(), stored);
             }

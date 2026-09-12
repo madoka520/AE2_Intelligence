@@ -215,16 +215,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 视图折叠随新树数据复位："截"只该是临时看全貌的镜头，
         // 跨更新保留会让材料行（深层）一直被过滤，看起来像数据丢了
         this.displayDepth = Integer.MAX_VALUE;
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                "[树] 数据到达: {} 行（引擎 2026-09-09.d：机器框边距+图标格内缩+硬件裁剪）", parsed.rows().size());
-        for (var row : parsed.rows()) {
-            if (!row.label().isEmpty() && row.inputsSummary().isEmpty() && row.recipeId() != null
-                    && !io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds.is(row.recipeId())) {
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                        "[诊断] 空材料机器行: depth={} recipe={} machines={}",
-                        row.depth(), row.recipeId(), row.machines());
-            }
-        }
         this.rows.addAll(parsed.rows());
         this.blacklistItems.addAll(parsed.blacklist());
         this.machineBlacklistItems.addAll(parsed.machineBlacklist());
@@ -510,8 +500,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             return;
         }
         this.markUserAction();
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
-                "[批量诊断] 客户端计划 {} 条: {}", entries.size(),
+        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                "[批量编码] 客户端计划 {} 条: {}", entries.size(),
                 entries.stream().map(e -> e.itemId() + "@" + e.recipeId()).toList());
         for (int from = 0; from < entries.size(); from += 128) {
             PacketDistributor.sendToServer(new BatchEncodePatterns(this.pos, this.side,

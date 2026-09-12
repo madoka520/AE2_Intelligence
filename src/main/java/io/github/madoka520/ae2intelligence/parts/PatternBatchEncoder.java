@@ -113,7 +113,7 @@ final class PatternBatchEncoder {
             }
             if (covered.contains(item)) {
                 skippedExisting++;
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                         "[批量诊断] {} @ {} → 跳过(已有样板)", entry.itemId(), entry.recipeId());
                 continue;
             }
@@ -140,12 +140,12 @@ final class PatternBatchEncoder {
                         }
                     }
                     crafted++;
-                    io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                    io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                             "[批量诊断] {} @ {} → 缓存取用 → {}", entry.itemId(), entry.recipeId(), where);
                     continue;
                 }
                 skippedCache++;
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                         "[批量诊断] {} @ {} → 跳过(缓存已有,网络无对应机器)", entry.itemId(), entry.recipeId());
                 continue;
             }
@@ -153,13 +153,13 @@ final class PatternBatchEncoder {
             ItemStack pattern = encode(part, level, entry);
             if (pattern.isEmpty()) {
                 skippedInvalid++;
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                         "[批量诊断] {} @ {} → 跳过(编码失败:配方失效)", entry.itemId(), entry.recipeId());
                 continue;
             }
             if (!consumeBlank(player, grid)) {
                 skippedNoBlank++;
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                         "[批量诊断] {} @ {} → 跳过(缺空白样板)", entry.itemId(), entry.recipeId());
                 continue;
             }
@@ -192,7 +192,7 @@ final class PatternBatchEncoder {
             }
             // 本批次已生成的物品立即视为已有（同批重复条目不会二次生成）
             covered.add(item);
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                     "[批量诊断] {} @ {} → {} (machine={})", entry.itemId(), entry.recipeId(), where,
                     entry.machineItemId());
         }
@@ -426,12 +426,12 @@ final class PatternBatchEncoder {
                     var inv = assembler.getSubInventory(MolecularAssemblerBlockEntity.INV_MAIN);
                     if (inv.getStackInSlot(10).isEmpty() && inv.insertItem(10, pattern, true).isEmpty()) {
                         inv.insertItem(10, pattern, false);
-                        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                                 "[批量诊断] 装配室投放 @ {}（插入后样板槽非空: {}）",
                                 assembler.getBlockPos().toShortString(), !inv.getStackInSlot(10).isEmpty());
                         return "assembler";
                     } else {
-                        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.info(
+                        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                                 "[批量诊断] 装配室 {} 样板槽不可用（占用: {}）",
                                 assembler.getBlockPos().toShortString(), !inv.getStackInSlot(10).isEmpty());
                     }
