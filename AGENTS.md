@@ -97,7 +97,13 @@
         配方镜像 ae2wtlib:竖排[无线接收器+智能终端+致密能量元件]；升级=库对应无线终端+神经处理器
         (编码=ae2wtlib:wireless_pattern_encoding_terminal/管理=wireless_pattern_access_terminal)；
         万能终端集成走库自定义配方类型 ae2wtlib:upgrade(terminalName=smart_pattern_encoding|smart_pattern_access,
-        Icon.PATTERN_ENCODING|PATTERN_ACCESS)；管理终端模型 parent ae2wtlib:item/wireless_pattern_access_terminal
+        Icon.PATTERN_ENCODING|PATTERN_ACCESS)；**"两台无线终端直接合成 WUT"=ae2wtlib:combine 数据配方,
+        库只给自家三对发了 JSON(ae/ca/ce)——第三方终端不补配方就永远合不了(2026-09-12 用户实锤"为什么
+        我的没法参与合成")**：我们 7 对全配于 data/ae2intelligence/recipe/wireless_universal_terminal/combine_*
+        (sse/ssa × ae2:wireless_crafting_terminal[crafting]/ae2wtlib:wireless_pattern_encoding_terminal
+        [pattern_encoding]/ae2wtlib:wireless_pattern_access_terminal[pattern_access] + sse×ssa)；格式=
+        type/terminalA/terminalB(物品)+terminalAName/terminalBName(注册终端名),matches 只查两件在场且网格恰 2 件；
+        缺 ae2wtlib 时配方类型未知=加载跳过打日志,不崩；管理终端模型 parent ae2wtlib:item/wireless_pattern_access_terminal
         (零新贴图,与有线版 parent AE2 模型同惯例)。样板缓存按钮的容器有效性不设距离/维度限制
         (stillValid=锚点部件在即可,2026-09-12 用户定稿"放开"——无线远程可用;跨维度服务端按锚点维度反查)
 样板缓存(2026-09-12 终稿,三轮迭代后:**网络级共享的独立缓存**——挂在网络上,任何一台智能管理终端
