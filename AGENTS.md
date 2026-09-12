@@ -80,7 +80,8 @@
         tooltip 镜像 ae2wtlib 文案=物品名+gui.ae2wtlib.cycle_terminal.desc"打开 %s"+desc1"单击右键打开 %s"
         [%s=WUTHandler.nextTerminal(stack,反向).formattedName(),客户端本地算,Names holder 隔离];
         左键下一个/右键上一个,载荷带 backward),
-        接入树屏=悬浮在树视口"收"按钮正下方(Positioning.absolute(2,22),同收按钮挂载方式——曾塞进
+        接入树屏=悬浮在树视口"收"按钮正下方(Positioning.absolute(2,24)——收按钮已改 18px 槽位样式,
+        2026-09-12 用户定稿"和切换按钮一样":HUB 底+描边同 ItemSlot,保留"收"字与悬停高亮,同收按钮挂载方式——曾塞进
         搜索行把行挤溢出面板,同日实锤后挪画布角;**ItemSlot 自带 tooltip 在画布悬浮位不显示**——外包
         18×18 tooltip 容器(收按钮同款容器带 tooltip 模式)才出提示,同日实锤;输入让位守卫
         NodeClicks.insideCollapseButton 一并覆盖 wutBtnRef)+管理总览=悬浮在树视口左上角(2,2)外包 tooltip 容器

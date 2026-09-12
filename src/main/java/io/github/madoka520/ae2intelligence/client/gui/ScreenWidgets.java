@@ -116,9 +116,11 @@ final class ScreenWidgets {
     static io.wispforest.owo.ui.core.Component collapseButton(SmartTreeScreen screen) {
         screen.collapseLabel = Components.label(Component.literal("收"))
                 .color(Color.ofRgb(UiStyle.PANEL_BORDER));
-        var collapseBtn = Containers.horizontalFlow(Sizing.fixed(16), Sizing.fixed(16));
-        collapseBtn.surface(Surface.flat(UiStyle.PANEL_BG)
-                .and(Surface.outline(UiStyle.PANEL_BORDER)));
+        // 与 WUT 切换按钮（ItemSlot）同款槽位观感：18×18、HUB 状态色底+描边
+        //（2026-09-12 用户定稿"样式改成和切换按钮的一样"；保留"收"字与悬停高亮）
+        var collapseBtn = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
+        collapseBtn.surface(Surface.flat((UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA)
+                .and(Surface.outline(UiStyle.HUB)));
         collapseBtn.horizontalAlignment(HorizontalAlignment.CENTER);
         collapseBtn.verticalAlignment(VerticalAlignment.CENTER);
         collapseBtn.child(screen.collapseLabel);
@@ -130,7 +132,8 @@ final class ScreenWidgets {
             screen.collapseLabel.color(Color.ofRgb(0xFFE6E6F0));
         });
         collapseBtn.mouseLeave().subscribe(() -> {
-            collapseBtn.surface(Surface.flat(UiStyle.PANEL_BG).and(Surface.outline(UiStyle.PANEL_BORDER)));
+            collapseBtn.surface(Surface.flat((UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA)
+                    .and(Surface.outline(UiStyle.HUB)));
             screen.collapseLabel.color(Color.ofRgb(UiStyle.PANEL_BORDER));
         });
         collapseBtn.mouseDown().subscribe((mx, my, btn) -> {
@@ -162,7 +165,7 @@ final class ScreenWidgets {
         // 悬浮位不显示，容器层 tooltip 在同位置已验证可用）；ItemSlot 本体也留同一份
         var holder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
         holder.child(button);
-        holder.positioning(Positioning.absolute(2, 2 + 16 + 4));   // "收"按钮(2,2,16px)正下方
+        holder.positioning(Positioning.absolute(2, 2 + 18 + 4));   // "收"按钮(2,2,18px)正下方
         holder.tooltip(WutCycleUi.tooltipLines(WutCycleUi.wutIcon()));
         screen.wutBtnRef = holder;
         return holder;
