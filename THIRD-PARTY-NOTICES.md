@@ -5,10 +5,8 @@
 
 ## Applied Energistics 2（MIT）
 
-- `assets/ae2intelligence/textures/item/wireless_smart_pattern_encoding_terminal.png`
-  像素级衍生自 AE2 的 `wireless_crafting_terminal.png`
-  （机身/天线/屏幕边框与配色保留原像素，屏显图案重绘）。
-- 无线智能样板管理终端模型 parent ae2wtlib 的物品模型（运行时引用，不分发修改）。
+- 无线智能样板编码/管理终端模型 parent ae2wtlib 的物品模型，ae2wtlib 模型素材
+  走运行时引用（不分发修改）；本模组自身不再分发无线终端贴图。
 - 终端部件模型引用 AE2 的 `item/part_base` 与部件贴图（运行时引用，不分发修改）。
 
 原许可声明（MIT）：
