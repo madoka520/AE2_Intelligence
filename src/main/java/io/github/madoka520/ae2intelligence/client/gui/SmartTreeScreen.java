@@ -97,9 +97,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     ItemSlot targetItem;
     /** 空白样板格（阶段 C 批量编码的样板来源，不限数量） */
     ItemSlot blankPatternSlot;
-    /** 依次截断按钮的标签与热区（左键截断/右键展开，服务端为权威） */
-    @Nullable
-    io.wispforest.owo.ui.component.LabelComponent collapseLabel;
+    /** "依次截断"悬浮按钮的热区（左键截断/右键展开，服务端为权威） */
     @Nullable
     public io.wispforest.owo.ui.core.Component collapseBtnRef;
     /** 万能终端切换悬浮按钮引用（仅 WUT 会话非空，画布左上"收"下方；输入让位守卫同"收"按钮） */

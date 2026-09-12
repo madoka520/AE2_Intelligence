@@ -86,9 +86,8 @@
         搜索行尾[162px 行宽]放不下(挤溢出)。画布悬浮位 **ItemSlot 自带 tooltip 不显示**——外包
         18×18 tooltip 容器(WutCycleUi.floatingTooltip)才出提示;输入让位守卫:NodeClicks.insideCollapseButton
         覆盖 wutBtnRef + PatternManageScreen.mouseClicked 判包围盒,画布不吞该区域。
-        **收/禁槽位按钮的文字居中 NEVER 靠容器 alignment**(horizontalFlow CENTER+CENTER 实锤把单字
-        渲染到按钮右下角)——label 自身 sizing 定 18×18 与按钮等大,经 horizontal/verticalTextAlignment
-        (LabelComponent 公开 API)居中画字,摆放无关。**循环只遍历"已装进 WUT"的终端**(nextTerminal 检查物品组件 Unit——注册≠装配,只注册会被
+        **收/禁=GlyphSlotButton 自绘单字槽位按钮**(client/gui,无子件:悬停归自己+drawText 显式
+        坐标居中,与 owo 布局解耦)——容器装 label 的两版分别实锤偏右下/杀悬停,见已知坑。**循环只遍历"已装进 WUT"的终端**(nextTerminal 检查物品组件 Unit——注册≠装配,只注册会被
         循环跳过,"切得出去切不回来"根因,2026-09-12 实锤):经 WUT 分派打开本模组终端时
         WutCycling.ensureInstalled 自动补装组件(等价 ae2wtlib:upgrade 升级配方结果,幂等,灰字提示)。
         **可见性=仅经 WUT 打开的会话**
@@ -258,11 +257,15 @@
   （labelW = innerW - 按钮数×(18+gap)），按钮组顺序排到行右缘，全 fixed/content sizing。
   右缘心算两次实锤：PatternManage 两按钮重叠（cacheX 一变量两用）、BlacklistPanel
   208-14 硬编码。绝对定位仅限画布角落悬浮这类单元素覆盖场景（"收"按钮 2,2）。
-- **槽位按钮里的单字居中 NEVER 靠容器 alignment（2026-09-12 实锤两次）**：18×18
-  horizontalFlow 挂 horizontalAlignment/verticalAlignment(CENTER) 装 label，"收/禁"字
-  实锤渲染在按钮右下角。正解：**label 自身 `sizing(fixed(18), fixed(18))` 与按钮等大**，
-  经 LabelComponent 的 `horizontalTextAlignment`/`verticalTextAlignment`（公开 API）居中
-  画字——文字位置由 label 自己的绘制逻辑决定，与容器摆放无关。
+- **owo 悬停判定只认 childAt 最深层命中（2026-09-12 字节码实锤）+ 单字槽位按钮的正确形态**：
+  BaseComponent 的 hovered 判定是 `childAt(x,y)==this` 才成立——**容器只有在鼠标落在无子件
+  覆盖的区域才触发 mouseEnter**，盖满按钮的子件（label 定 18×18）会把悬停整个吃掉=高亮失效
+  （"收"按钮实锤）；内容尺寸子件也只剩边缘环能触发（批量按钮 1px 环半死不活）。单字槽位
+  按钮正解＝**GlyphSlotButton**（client/gui，自绘组件）：无子件、悬停状态归自己、底/描边/
+  文字全 draw() 显式坐标（drawText 居中：水平按 font.width 实测取中，垂直 (18-lineHeight)/2），
+  与 owo 布局/对齐完全解耦——容器 alignment 居中 label 的两个方案（容器 CENTER、label 等大
+  +TextAlignment）分别实锤偏右下/杀悬停，均勿再用。容器+子件结构的悬停换肤须容器与子件
+  **双侧订阅** mouseEnter/mouseLeave（批量按钮图案标同款）。
 - **render 覆写签名笔误 = 静默失效（2026-09-12 实锤）**：PatternManageScreen.render 的
   partialTick 写成 `int`（1.21.1 是 `float`）——编译能过的唯一可能是不带 @Override；
   带 @Override 立刻编译报错。后果是覆写从未被调用：2s 轮询、自绘背景全部静默不跑，

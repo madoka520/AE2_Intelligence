@@ -66,29 +66,13 @@ final class ScreenWidgets {
         screen.blankPatternSlot = screen.slotItem(net.minecraft.world.item.ItemStack.EMPTY, null);
         screen.blankPatternSlot.frameColor(UiStyle.FLUIX);
         searchRow.child(screen.blankPatternSlot);
-        // 黑名单按钮：与"收"/WUT 切换按钮同款 18×18 槽位观感（2026-09-12 用户定稿
-        //"样式改成一样的"）；悬停保持红色系身份（红底+红描边+文字提亮）。
-        // 文字居中 NEVER 靠容器 alignment（实锤渲染偏到右下角）：label 自身定 18×18
-        // 与按钮等大、经 horizontal/verticalTextAlignment 居中画字，摆放位置无关紧要
-        var blButton = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
-        blButton.surface(Surface.flat((UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA)
-                .and(Surface.outline(UiStyle.HUB)));
-        var blLabel = Components.label(Component.literal("禁")).color(Color.ofRgb(0xFFCC5555));
-        blLabel.horizontalTextAlignment(HorizontalAlignment.CENTER);
-        blLabel.verticalTextAlignment(VerticalAlignment.CENTER);
-        blLabel.sizing(Sizing.fixed(18), Sizing.fixed(18));
-        blButton.child(blLabel);
+        // 黑名单按钮：GlyphSlotButton 同款（18×18 槽位 + 自绘居中单字，2026-09-12 用户
+        // 定稿"样式改成一样的"）；悬停保持红色系身份（红底+红描边+文字提亮）
+        var blButton = new GlyphSlotButton("禁",
+                0xFFCC5555, 0xFFFFB3B3,
+                (UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA, UiStyle.HUB,
+                0x30CC5555, 0xFFCC5555);
         blButton.tooltip(Component.literal("黑名单管理"));
-        // 悬停特效：红调底+红描边+文字提亮（与"禁"字同色系），移开恢复槽位底色
-        blButton.mouseEnter().subscribe(() -> {
-            blButton.surface(Surface.flat(0x30CC5555).and(Surface.outline(0xFFCC5555)));
-            blLabel.color(Color.ofRgb(0xFFFFB3B3));
-        });
-        blButton.mouseLeave().subscribe(() -> {
-            blButton.surface(Surface.flat((UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA)
-                    .and(Surface.outline(UiStyle.HUB)));
-            blLabel.color(Color.ofRgb(0xFFCC5555));
-        });
         blButton.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0) {
                 if (screen.blacklistPanel.isOpen()) {
@@ -106,11 +90,16 @@ final class ScreenWidgets {
         var batchButton = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
         batchButton.horizontalAlignment(HorizontalAlignment.CENTER);
         batchButton.verticalAlignment(VerticalAlignment.CENTER);
-        batchButton.child(Components.item(new ItemStack(
+        var batchIcon = Components.item(new ItemStack(
                         BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:processing_pattern"))))
-                .sizing(Sizing.fixed(16), Sizing.fixed(16)));
+                .sizing(Sizing.fixed(16), Sizing.fixed(16));
+        batchButton.child(batchIcon);
+        // owo 悬停只认 childAt 最深层命中：16px 图标盖住的区域不触发容器 mouseEnter，
+        // 悬停换肤要同时订阅容器与图标子件（边缘 1px 环 + 图标本体都生效）
         batchButton.mouseEnter().subscribe(() -> batchButton.surface(Surface.flat(0x3066C489)));
+        batchIcon.mouseEnter().subscribe(() -> batchButton.surface(Surface.flat(0x3066C489)));
         batchButton.mouseLeave().subscribe(() -> batchButton.surface(Surface.flat(0x00000000)));
+        batchIcon.mouseLeave().subscribe(() -> batchButton.surface(Surface.flat(0x00000000)));
         batchButton.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0) {
                 screen.onBatchEncode();
@@ -128,31 +117,16 @@ final class ScreenWidgets {
      * 右键 = 展开一层；纯客户端视图折叠（foldTree），不影响数据与截断标记。
      */
     static io.wispforest.owo.ui.core.Component collapseButton(SmartTreeScreen screen) {
-        // 与 WUT 切换按钮（ItemSlot）同款槽位观感：18×18、HUB 状态色底+描边
-        //（2026-09-12 用户定稿"样式改成和切换按钮的一样"；保留"收"字与悬停高亮）。
-        // 文字居中 NEVER 靠容器 alignment（实锤渲染偏到右下角）：label 自身定 18×18
-        // 与按钮等大、经 horizontal/verticalTextAlignment 居中画字，摆放位置无关紧要
-        var collapseBtn = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
-        collapseBtn.surface(Surface.flat((UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA)
-                .and(Surface.outline(UiStyle.HUB)));
-        screen.collapseLabel = Components.label(Component.literal("收"))
-                .color(Color.ofRgb(UiStyle.PANEL_BORDER));
-        screen.collapseLabel.horizontalTextAlignment(HorizontalAlignment.CENTER);
-        screen.collapseLabel.verticalTextAlignment(VerticalAlignment.CENTER);
-        screen.collapseLabel.sizing(Sizing.fixed(18), Sizing.fixed(18));
-        collapseBtn.child(screen.collapseLabel);
+        // 18×18 槽位观感 + 自绘居中单字（GlyphSlotButton，2026-09-12 用户定稿"样式改成
+        // 和切换按钮的一样"）：悬停换肤亮底+主题紫描边+文字提亮，移开还原 HUB 槽位底。
+        // 不用"容器装 label"——owo 悬停只认 childAt 最深层命中，label 盖满按钮会把
+        // 容器 mouseEnter 整个吃掉（高亮失效实锤），label 对齐也不可靠（右下角偏移实锤）
+        var collapseBtn = new GlyphSlotButton("收",
+                UiStyle.PANEL_BORDER, 0xFFE6E6F0,
+                (UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA, UiStyle.HUB,
+                0xFF3D4759, UiStyle.FLUIX);
         collapseBtn.positioning(Positioning.absolute(2, 2));
         collapseBtn.tooltip(Component.literal("左键：收起一层（机器行连同材料） / 右键：展开一层（仅视图折叠，不影响右键节点的截断标记）"));
-        // 悬停特效：亮底 + 主题紫描边 + 文字提亮（与选中机器的高亮色呼应），移开还原
-        collapseBtn.mouseEnter().subscribe(() -> {
-            collapseBtn.surface(Surface.flat(0xFF3D4759).and(Surface.outline(UiStyle.FLUIX)));
-            screen.collapseLabel.color(Color.ofRgb(0xFFE6E6F0));
-        });
-        collapseBtn.mouseLeave().subscribe(() -> {
-            collapseBtn.surface(Surface.flat((UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA)
-                    .and(Surface.outline(UiStyle.HUB)));
-            screen.collapseLabel.color(Color.ofRgb(UiStyle.PANEL_BORDER));
-        });
         collapseBtn.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0 || btn == 1) {
                 screen.foldTree(btn == 0 ? -1 : 1);   // 纯本地视图折叠：即时生效，不发包
