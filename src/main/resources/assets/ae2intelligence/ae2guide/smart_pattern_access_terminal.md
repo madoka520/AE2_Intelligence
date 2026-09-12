@@ -11,6 +11,8 @@ item_ids:
 
 # 智能样板管理终端
 
+<RecipeFor id="ae2intelligence:smart_pattern_access_terminal" />
+
 可安装在ME线缆任意一侧的部件。空手右键打开**样板总览**：网络里的每条样板是一个节点
 （图标 = 产物），按产物所属模组分框展示，同模组内"产物 → 输入"的关系用连线呈现。
 
@@ -27,4 +29,6 @@ item_ids:
 
 本终端与 AE2 原版样板访问终端（或其它模组的样板终端）在合成格里**合成融合**后仍是
 智能终端，并获得对方的界面切换能力：标题行可来回切换，融合清单随物品保存。
+<RecipeFor id="ae2intelligence:wireless_smart_pattern_access_terminal" />
+
 **无线智能样板管理终端**需安装 AE2 无线终端库，可远程打开总览，也可装进无线通用终端。

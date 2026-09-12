@@ -10,6 +10,8 @@ item_ids:
 
 # 神经处理器
 
+<RecipeFor id="ae2intelligence:neural_processor" />
+
 两台智能终端的核心合成材料，压印器制作：**上槽 = 逻辑处理器，中槽 = 红石，
 下槽 = 计算处理器**。
 

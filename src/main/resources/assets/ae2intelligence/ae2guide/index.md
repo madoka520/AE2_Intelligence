@@ -1,6 +1,6 @@
 ---
 navigation:
-  title: AE2 Intelligence（智能终端）
+  title: AE2 Intelligence
   icon: ae2intelligence:smart_pattern_encoding_terminal
   position: 70
 ---
