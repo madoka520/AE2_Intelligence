@@ -66,7 +66,10 @@ public class ItemSlot extends ItemComponent {
         }
         var lines = this.stack.getTooltipLines(
                 net.minecraft.world.item.Item.TooltipContext.of(minecraft.level),
-                minecraft.player, null);
+                minecraft.player,
+                minecraft.options.advancedItemTooltips
+                        ? net.minecraft.world.item.TooltipFlag.ADVANCED
+                        : net.minecraft.world.item.TooltipFlag.NORMAL);
         this.tooltip(lines.stream().filter(c -> !isDeadKeyHint(c)).toList());
     }
 
