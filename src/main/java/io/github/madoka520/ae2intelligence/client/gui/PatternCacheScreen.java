@@ -192,11 +192,6 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int x, int y) {
         guiGraphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, UiStyle.FLUIX, false);
-        // 格数：返回按钮左侧（按钮占右上 42px，计数排其左）
-        String count = this.menu.totalSlots() + " 格";
-        int w = this.font.width(count);
-        guiGraphics.drawString(this.font, count, this.imageWidth - 42 - 6 - w, this.titleLabelY + 3,
-                UiStyle.DIM_TEXT, false);
         guiGraphics.drawString(this.font, this.playerInventoryTitle,
                 this.inventoryLabelX, this.inventoryLabelY, UiStyle.DIM_TEXT, false);
     }
