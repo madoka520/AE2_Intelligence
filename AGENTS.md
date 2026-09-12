@@ -335,6 +335,18 @@
 - **日志规范（2026-09-12 专业度定稿）**：正常路径一律 `LOGGER.debug`（默认日志零噪音，排障时开 debug 可见——收割合并/批量诊断/清单扫描等全在 debug）；`info` 只许一次性初始化/环境声明（loaded、查看器检测、JEI 桥注册）；已有聊天提示反馈的路径不再写日志；版本日期注释式的引擎说明 NEVER 进日志（实锤"引擎 2026-09-09.d"这种掉专业感）。
 - 调试方法论：加定点 LOGGER（**用 debug 级**）→ 用户复现一次 → 读 `run/logs/latest.log`。存档状态直接 python 解析 `run/saves/*/data/ae2intelligence_smart_tree_memory.dat`（gzip NBT）。**用户规则：未经允许禁止截屏，画面情况只询问用户；不许用 sleep+轮询日志的方式干等（用户等不起）——要用户操作/要读日志就直接说，用户回话后立刻查**。
 
+## AE2 指南集成（按 G 物品介绍，2026-09-13）
+
+- **hold[G] 提示与 G 键开页全部来自 GuideME 库**（AE2 指南引擎，`guideme.internal.hotkey.OpenGuideHotkey`
+  是 ItemTooltipEvent 监听器——归因时漏扫了 guideme jar，教训：查依赖要连传递依赖一起查）。
+- 页面 = markdown 资产：`assets/ae2intelligence/ae2guide/*.md`（加载器 `ResourceManager.listResources`
+  扫**全部命名空间**——第三方页面直接放自家 assets 即可，零代码）；frontmatter 关键字段：
+  `item_ids:`（物品→页面映射，G 键的索引来源）、`navigation.parent/icon/position`（导航树挂载，
+  跨命名空间 parent 写全 id `ae2:xxx.md`，icon 同理带冒号）、`IdUtils.resolveId`：带冒号=全 id、
+  不带=默认当前命名空间。
+- 我们的页面：index（挂 AE2 物品索引下）+ 编码终端（含无线 item_ids）+ 管理终端（含无线）+ 神经处理器。
+- 本模组 GUI 内的物品格 tooltip 过滤器照旧隐藏提示（G 在自研界面仍无效——KeyMapping 屏开时不轮询）。
+
 ## 状态与下一步
 
 > **2026-09-12 起进入验收期（功能冻结）**：只修不加——验收中发现的新想法先记录待议，不现场实现。
