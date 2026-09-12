@@ -42,11 +42,12 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
     protected void init() {
         super.init();
         // 返回按钮（AE2 图标风格 Icon.BACK，与切换终端界面的注入按钮同观感）：
-        // 面板顶部外、贴着上边缘（不遮盖首行格子；窗口极小时夹到 2 防出屏）
+        // 右上角半格压进面板上缘（骑在边线上，与 TerminalBackButtonHook 同款定位，
+        // 2026-09-12 用户定稿"太上面了"——原先整个悬在面板外；窗口极小时夹到 2 防出屏）
         var button = TerminalBackButtonHook.backButton(() -> PacketDistributor.sendToServer(
                 new ReturnToManager(this.menu.pos(), this.menu.side())));
         button.setX(this.leftPos + this.imageWidth - 19);
-        button.setY(Math.max(2, this.topPos - 18));
+        button.setY(Math.max(2, this.topPos - 9));
         this.addRenderableWidget(button);
     }
 
