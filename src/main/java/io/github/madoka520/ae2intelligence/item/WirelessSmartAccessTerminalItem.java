@@ -32,6 +32,20 @@ import javax.annotation.Nullable;
  */
 public class WirelessSmartAccessTerminalItem extends ItemWT {
 
+    /**
+     * 本终端的配置管理器：镜像 ae2wtlib 自家 WAT 注册 AE2 样板管理菜单每 tick 查询的
+     * 设置（TERMINAL_SHOW_PATTERN_PROVIDERS）——本终端没有该菜单，注册纯为防御：
+     * 任何残留的 AE2 菜单以本物品为宿主查询设置时不致抛 UnsupportedSettingException。
+     */
+    @Override
+    public appeng.api.util.IConfigManager getConfigManager(
+            java.util.function.Supplier<net.minecraft.world.item.ItemStack> stack) {
+        return de.mari_023.ae2wtlib.api.terminal.AE2wtlibConfigManager.builder(stack)
+                .registerSetting(appeng.api.config.Settings.TERMINAL_SHOW_PATTERN_PROVIDERS,
+                        appeng.api.config.ShowPatternProviders.VISIBLE)
+                .build();
+    }
+
     public WirelessSmartAccessTerminalItem() {
         super();
     }
@@ -50,6 +64,12 @@ public class WirelessSmartAccessTerminalItem extends ItemWT {
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return true;   // 客户端侧由原版 use() 的 sidedSuccess 兜住
         }
+        // 先关掉玩家当前开着的容器菜单：本终端界面是自研载荷屏不走 openMenu——
+        // 不关的话前一个 AE2 菜单会成为"僵尸"继续在服务端 tick（循环切换路过本终端时
+        // 必然出现），它每 tick 向宿主查询终端设置，而此刻 WUT"当前终端"已切到本终端、
+        // 由本物品提供配置管理器——查不到设置就崩服务端线程（ExtendedAE 无线样板管理
+        // 终端崩溃案的真正根因，2026-09-12 用户对照实验实锤"不装智能终端就不崩"）
+        serverPlayer.closeContainer();
         ItemStack stack = locator.locateItem(player);
         var errors = new java.util.ArrayList<Component>();
         IGrid grid = this.getLinkedGrid(stack, serverPlayer.level(), errors::add);
