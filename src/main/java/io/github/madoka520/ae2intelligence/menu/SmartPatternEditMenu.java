@@ -190,7 +190,9 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
      */
     private void returnToManager(ServerPlayer player, EditSession session) {
         this.session = null;
-        player.closeContainer();
+        // 无声关容器（doCloseContainer，不发客户端关闭包）：关闭包会走 setScreen(null)
+        // →grabMouse 把光标拉回窗口中心（编辑完成回总览时鼠标瞬移的根因，2026-09-12）
+        player.doCloseContainer();
         PacketDistributor.sendToPlayer(player, new OpenPatternManager(
                 session.returnPos(), session.returnSide(), session.fusedTerminals(), session.viaWut()));
     }

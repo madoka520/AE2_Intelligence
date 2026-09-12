@@ -65,7 +65,7 @@
         不走 openMenu,**不关玩家当前容器**:循环路过本模组终端时前一个 AE2 菜单成僵尸继续服务端 tick,
         其 host.getConfigManager()=item.getConfigManager(当前堆)→WUT 按"当前终端"转发到本模组物品,
         而本模组物品没注册 AE2 菜单查询的 show_pattern_providers→UnsupportedSettingException→服务端线程死。
-        修复双管:①两个无线物品 open() 服务端分支先 closeContainer()(杀僵尸,治根);②物品覆写
+        修复双管:①两个无线物品 open() 服务端分支先关容器(杀僵尸,治根);②物品覆写
         getConfigManager 注册 TERMINAL_SHOW_PATTERN_PROVIDERS(镜像 ae2wtlib 自家 WAT,防御残留查询)。注册时机坑:构造器 NEVER 直接 .get() DeferredItem(unbound NPE 启动崩溃实锤)——AddTerminalEvent 的 lambda 延迟到 ae2wtlib_api 的 ITEM RegisterEvent(run() 在那里执行),GridLinkables 放自家 ITEM RegisterEvent 监听;mods.toml 必须 ordering=BEFORE(物品先于库绑定)。
         **无线通用终端切换接入(2026-09-12,术语必须叫"无线通用终端"——用户实锤"哪来的万能终端")**。
         **宿主工厂 NEVER 返回 null**(同日崩溃实锤):AddTerminalEvent 注册的 WTMenuHostFactory 返回过 null,
@@ -268,6 +268,14 @@
   与 owo 布局/对齐完全解耦——容器 alignment 居中 label 的两个方案（容器 CENTER、label 等大
   +TextAlignment）分别实锤偏右下/杀悬停，均勿再用。容器+子件结构的悬停换肤须容器与子件
   **双侧订阅** mouseEnter/mouseLeave（批量按钮图案标同款）。
+- **"关容器后立刻开自研载荷屏"一律用 doCloseContainer()（2026-09-12 实锤鼠标瞬移）**：
+  closeContainer() 会发客户端关闭包 → clientSideCloseContainer → setScreen(null) →
+  grabMouse 把光标 glfwSetCursorPos 到窗口中心，再开新屏 releaseMouse 又设一次中心——
+  切换终端/返回总览/编辑回切时鼠标自动瞬移到正中的根因。doCloseContainer 同语义
+  （menu.removed+transferState+复位 inventoryMenu）只是不发那个包；随后开屏载荷直接
+  顶替旧屏（AbstractContainerScreen.removed 只做本地清理，无 C2S 回声；服务端 C2S
+  关闭处理本身也走 doCloseContainer，幂等）。全部调用点：两个无线物品 open()、
+  handleReturnToManager/handleReturnToTree、SmartPatternEditMenu.returnToManager。
 - **render 覆写签名笔误 = 静默失效（2026-09-12 实锤）**：PatternManageScreen.render 的
   partialTick 写成 `int`（1.21.1 是 `float`）——编译能过的唯一可能是不带 @Override；
   带 @Override 立刻编译报错。后果是覆写从未被调用：2s 轮询、自绘背景全部静默不跑，

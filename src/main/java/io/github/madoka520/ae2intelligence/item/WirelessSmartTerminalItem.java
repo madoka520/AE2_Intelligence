@@ -65,8 +65,11 @@ public class WirelessSmartTerminalItem extends ItemWT {
         // 不关的话前一个 AE2 菜单会成为"僵尸"继续在服务端 tick（循环切换路过本终端时
         // 必然出现），它每 tick 向宿主查询终端设置，而此刻 WUT"当前终端"已切到本终端、
         // 由本物品提供配置管理器——查不到设置就崩服务端线程（ExtendedAE 无线样板管理
-        // 终端崩溃案的真正根因，2026-09-12 用户对照实验实锤"不装智能终端就不崩"）
-        serverPlayer.closeContainer();
+        // 终端崩溃案的真正根因，2026-09-12 用户对照实验实锤"不装智能终端就不崩"）。
+        // 用 doCloseContainer 无声关（不发客户端关闭包）：关闭包会走 setScreen(null)
+        // →grabMouse 把光标拉回窗口中心（WUT 循环切进本终端时鼠标瞬移的根因），
+        // 随后的开屏载荷直接顶替旧屏即可
+        serverPlayer.doCloseContainer();
         ItemStack stack = locator.locateItem(player);
         var errors = new java.util.ArrayList<Component>();
         IGrid grid = this.getLinkedGrid(stack, serverPlayer.level(), errors::add);

@@ -110,7 +110,8 @@ public final class SmartTreeHandlers {
         if (player == null) {
             return;
         }
-        player.closeContainer();
+        // 无声关容器（不发关闭包），理由同 handleReturnToManager——防鼠标被拉回窗口中心
+        player.doCloseContainer();
         io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.reopenTree(
                 player, payload.pos(), payload.side());
     }
@@ -403,7 +404,9 @@ public final class SmartTreeHandlers {
         if (player == null) {
             return;
         }
-        player.closeContainer();
+        // 无声关容器（不发关闭包）：关闭包会走 setScreen(null)→grabMouse 把光标拉回
+        // 窗口中心（返回总览时鼠标瞬移的根因，2026-09-12）
+        player.doCloseContainer();
         io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal.reopenManager(
                 player, payload.pos(), payload.side());
     }
