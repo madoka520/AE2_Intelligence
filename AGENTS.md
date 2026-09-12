@@ -294,7 +294,10 @@
 - **PartItem 物品图标必须注册 ItemColor**：AE2 终端类物品模型（display_base）的
   bright/medium/dark 分层是灰白底、乘色才有颜色——AE2 的 InitItemColors 给每个 PartItem
   自动注册 StaticItemColor；我们的智能样板管理终端漏注册，图标从加入起一直纯白
-  （2026-09-12 实锤补上，与编码终端同一处 ClientSetup 注册，勿再漏）。
+  （2026-09-12 实锤补上，与编码终端同一处 ClientSetup 注册，勿再漏）。**染色家族与
+  原版区分（同日用户定稿"不要完全一样"）**：AE2 全部 PartItem 统一 fluix/TRANSPARENT——
+  同染同贴图=完全同貌；我们编码终端染 AEColor.PURPLE（树屏主题紫）、管理终端染
+  AEColor.GREEN（界面"已有样板"绿），仍走 getVariantByTintIndex 色阶+补不透明 alpha。
 - **图标渲染几何定稿（SPEC S-44，2026-09 血泪定稿）**：图标尺寸量化整像素（round(16×zoom')，zoom'=max(zoom,0.6) 下限）、**原点 MUST 整数像素对齐**——浮点居中的 0.5 偏移在整倍缩放档（16×zoom 为整数）下 NEAREST 采样恰好丢最右/最下像素行（用户实锤"16 的倍数档都有右下缝"）；材料自绘（流体/化学品）紧框 iconPx+1 贴满、物品/机器宽松帧 iconPx+3（方块 3D 模型 GUI 渲染超出四边形 1~2px，紧框会溢出——分开治）。**历史死案勿复活**：覆盖式过盈裁贴图（用户否决"丑"）、流体手绘替代 EMI 渲染器（否决"太丑"）、滚轮锁 1/8 档（整倍档恰是丢边重灾区）、图标 scissor 裁剪（窗口坐标≠组件 pose 坐标曾整体错位，最终方案不用）。诊断经验：GUI 渲染问题让用户 F2 截图到 run/screenshots/ 自己读像素（聊天裁剪图信息量不足），一次复现一次收敛；改视觉必须让用户重启后再验（latest.log 会证明进程是否换过——曾连续三轮修复从未进过游戏）。
 - **Mekanism 配方 getIngredients() 提不出材料**（空材料方法行）→ 收割种子 2026-09-10 起为**物品侧全覆盖**（树上每个物品节点都收割）：历史"三形态"判定（无配方叶子/方法行空材料/crafting-only）只覆盖未解析物品，**已由原版机器配方解析的物品永远不触发收割**——EMI 里的替代机器进不来（实锤：AE2 印刷电路板有压印配方即"已解析"，ExtendedAE 电路切片器的配方收割不到）。全覆盖安全性：服务端稳定键 + candidates() 同材料去重挡住重复（机器行不双份），客户端 `TreeHarvest.KNOWN_ITEMS` 防每次交互整树重发（RecipesUpdatedEvent 清空），物品预算 200 跨树更新渐进覆盖。化学品侧维持"未展开材料叶子"判定。**hasReal 必须三类材料一起判**（物品/流体/化学品任一非空即"真"）：化学结晶器只有浆液输入零物品，只看物品会让原版空候选挤掉带浆液的外部候选。
 - **收割合并去重必须用稳定键——物品侧 externalKey 与材料侧 materialKey 双双在案**（物品id/化学品键×数量排序×类别×流体/化学品清单）：`ExternalRecipe`/`MaterialRecipeDef` 都是含 ItemStack 列表的 record，ItemStack 的 equals 不可靠——record 相等去重会把同样的收割每轮当新条目反复合并。**材料侧曾漏用 equals 去重（2026-09 实锤）：同样 18/34 条每轮都判"新增"→ 无限"收割→重发→收割"乒乓（每 15ms 一圈），客户端渲染线程被吃死、开树即冻结**。合并端按稳定键压缩既有列表（清历史重复），解析器 materialNode 按内容哈希 id 再兜底一道。任何新收割载荷 MUST 复用这两个键函数。**hashCode 同罪（2026-09 实锤）**：ItemStack 不覆写实例 hashCode（身份哈希参与 record 哈希）——化学品配方 id 曾用 `def.hashCode()`，部件 NBT 重载/重启后实例全换 → id 全变 → 记忆里的材料配方选择集体失配（收拢成空分支 + 双击发旧 id 查不到配方静默不开界面）。chem id 现走 `ChemRecipeIds.of(def)` = `MaterialRecipeDef.stableKey()` 内容哈希（跨会话恒等），解析器另有失配自愈（选择的 id 匹配不到当前配方 = 按未选择全展开，不收拢成空）。
