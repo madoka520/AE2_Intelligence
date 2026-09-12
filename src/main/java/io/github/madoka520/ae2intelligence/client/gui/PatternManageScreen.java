@@ -12,6 +12,7 @@ import io.wispforest.owo.ui.container.FlowLayout;
 import io.wispforest.owo.ui.core.Color;
 import io.wispforest.owo.ui.core.HorizontalAlignment;
 import io.wispforest.owo.ui.core.Insets;
+import io.wispforest.owo.ui.core.Positioning;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import io.wispforest.owo.ui.core.OwoUIAdapter;
 import io.wispforest.owo.ui.core.Sizing;
@@ -100,6 +101,9 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     /** 标题行（首帧几何诊断用；见 {@link #logTitleGeometryOnce}） */
     @Nullable
     private FlowLayout titleRow;
+    /** WUT 切换悬浮按钮（仅 WUT 会话非空，画布左上角；画布点击路由让位守卫用） */
+    @Nullable
+    private io.wispforest.owo.ui.core.Component wutBtnRef;
     /** 首帧几何诊断是否已转储（一次性；按钮消失案定位，结案后删） */
     private boolean titleGeometryLogged;
 
@@ -150,16 +154,13 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         panel.surface(Surface.flat(UiStyle.PANEL_BG).and(Surface.outline(UiStyle.PANEL_BORDER)));
         panel.padding(Insets.of(8));
 
-        // 标题行：标题定宽占满左侧余量 + 18px 图标按钮顺序排到行右缘。
+        // 标题行：标题定宽占满左侧余量 + 两枚 18px 图标按钮顺序排到行右缘。
         // 全定宽确定性布局——不用 Sizing.fill() 弹簧（ScreenWidgets.spacer 注释的
         // 实测教训：fill 子件在本环境曾让后续按钮被推出面板外消失，成因未定，
         // 2026-09-12）。切换按钮图标 = 下一个切换目标的终端物品（清单恒含内置
-        // 原版终端，按钮常驻）；缓存按钮图标 = 空白样板；WUT 切换按钮仅经万能终端
-        // 打开的会话出现（贴行最右，与 ae2wtlib 自家终端的顶部行右端对齐——悬浮在
-        // 画布角会与标题行按钮排成阶梯，2026-09-12 实锤改回行内）
-        var wutButton = this.viaWut ? WutCycleUi.button() : null;
+        // 原版终端，按钮常驻）；缓存按钮图标 = 空白样板
         int innerW = contentW - 4;
-        int buttonCount = (this.switchable.isEmpty() ? 0 : 1) + 1 + (wutButton != null ? 1 : 0);
+        int buttonCount = (this.switchable.isEmpty() ? 0 : 1) + 1;   // 切换(可选) + 缓存
         int labelW = innerW - buttonCount * (ItemSlot.SIZE + 4);     // 每按钮 = 18 + 左侧 gap
         var titleRow = this.titleRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18));
         titleRow.gap(4);
@@ -199,9 +200,6 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 Component.translatable("gui.ae2intelligence.pattern_cache.hint")
                         .withStyle(ChatFormatting.GRAY)));
         titleRow.child(cacheButton);
-        if (wutButton != null) {
-            titleRow.child(wutButton);
-        }
         panel.child(titleRow);
 
         this.canvas = new CanvasComponent(contentW + 2, Math.max(36, guiHeight - 4 - 40));
@@ -238,10 +236,21 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 return true;
             }
         });
-        // 画布外包一层（承载"收"式悬浮按钮的容器层；WUT 切换已移入标题行）
+        // 画布外包一层（承载悬浮按钮）；WUT 切换按钮仅经 WUT 打开的会话显示，悬浮在
+        // 画布左上角——与树屏"收"按钮同列同侧（2026-09-12 用户定稿"和别的无线终端的
+        // 按钮一样放左边"；早前误读截图放过右侧，已否决）；外包 tooltip 容器
+        // （画布悬浮位 ItemSlot 自带 tooltip 不显示，实锤教训）
         var treeArea = Containers.horizontalFlow(
                 Sizing.fixed(contentW + 2), Sizing.fixed(Math.max(36, guiHeight - 4 - 40)));
         treeArea.child(this.canvas);
+        if (this.viaWut) {
+            var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
+            wutHolder.child(WutCycleUi.button());
+            wutHolder.positioning(Positioning.absolute(2, 2));
+            wutHolder.tooltip(WutCycleUi.floatingTooltip());
+            treeArea.child(wutHolder);
+            this.wutBtnRef = wutHolder;
+        }
         panel.child(treeArea);
         root.child(panel);
 
@@ -298,8 +307,10 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (this.canvas != null && this.canvas.mouseClicked(mouseX, mouseY, button)) {
-            return true;
+        if (this.wutBtnRef == null || !this.wutBtnRef.isInBoundingBox(mouseX, mouseY)) {
+            if (this.canvas != null && this.canvas.mouseClicked(mouseX, mouseY, button)) {
+                return true;
+            }
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }

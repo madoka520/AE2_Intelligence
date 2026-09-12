@@ -80,11 +80,12 @@
         tooltip 镜像 ae2wtlib 文案=物品名+gui.ae2wtlib.cycle_terminal.desc"打开 %s"+desc1"单击右键打开 %s"
         [%s=WUTHandler.nextTerminal(stack,反向).formattedName(),客户端本地算,Names holder 隔离];
         左键下一个/右键上一个,载荷带 backward),
-        接入位置终稿(2026-09-12 两轮实锤)=**标题行行内最右**——树屏标题行(普通会话=纯标题 label,
-        WUT 会话=标题定宽占满+按钮贴右缘)+管理总览标题行第三枚(切换/缓存之后,buttonCount 计入)。
-        与 ae2wtlib 自家终端"顶部工具行右端"对齐;**悬浮画布角落的方案勿再用**——按钮落在标题行按钮
-        正下方排成阶梯,用户实锤"乱七八糟";更早的搜索行尾[162px 行宽挤溢出]/"收"按钮下方[左侧]均否决。
-        行内 ItemSlot 自带 tooltip 直接生效(无需外包容器);点击路由无需让位守卫。
+        接入位置终稿(2026-09-12 三轮用户定稿)=**左侧**——树屏=悬浮"收"按钮正下方(2,22 同列)、
+        管理总览=悬浮画布左上角(2,2),对齐 ae2wtlib 自家终端的左侧按钮位。**用户指图曾被误读成右侧
+        挪过右上角/标题行最右,均实锤否决"谁让你放右边"——用户说"左边"就是左边,勿再自行换侧**;
+        搜索行尾[162px 行宽]放不下(挤溢出)。画布悬浮位 **ItemSlot 自带 tooltip 不显示**——外包
+        18×18 tooltip 容器(WutCycleUi.floatingTooltip)才出提示;输入让位守卫:NodeClicks.insideCollapseButton
+        覆盖 wutBtnRef + PatternManageScreen.mouseClicked 判包围盒,画布不吞该区域。
         **收/禁槽位按钮的文字居中 NEVER 靠容器 alignment**(horizontalFlow CENTER+CENTER 实锤把单字
         渲染到按钮右下角)——label 自身 sizing 定 18×18 与按钮等大,经 horizontal/verticalTextAlignment
         (LabelComponent 公开 API)居中画字,摆放无关。**循环只遍历"已装进 WUT"的终端**(nextTerminal 检查物品组件 Unit——注册≠装配,只注册会被

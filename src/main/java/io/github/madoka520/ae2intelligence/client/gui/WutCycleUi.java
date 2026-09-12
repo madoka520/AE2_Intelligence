@@ -56,8 +56,19 @@ public final class WutCycleUi {
     }
 
     /** tooltip 行（镜像 ae2wtlib 切换按钮文案）——button() 自带，行内 ItemSlot 直接生效 */
-    static List<Component> tooltipLines(ItemStack wutIcon) {
+    public static List<Component> tooltipLines(ItemStack wutIcon) {
         return Names.tooltip(wutIcon);
+    }
+
+    /** 画布悬浮外层容器的 tooltip（悬浮位 ItemSlot 自带 tooltip 不显示，外包容器带同一份） */
+    public static List<Component> floatingTooltip() {
+        ItemStack icon = ItemStack.EMPTY;
+        if (present()) {
+            var item = BuiltInRegistries.ITEM.get(
+                    ResourceLocation.parse("ae2wtlib:wireless_universal_terminal"));
+            icon = item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
+        }
+        return Names.tooltip(icon);
     }
 
     /** holder：ae2wtlib 类型（ItemWUT/WUTHandler/WTDefinition）只在库在场时类加载 */
