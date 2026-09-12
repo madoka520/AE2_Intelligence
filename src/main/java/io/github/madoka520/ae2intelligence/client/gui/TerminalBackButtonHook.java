@@ -69,15 +69,15 @@ public final class TerminalBackButtonHook {
                         ? "gui.ae2intelligence.back_manager"
                         : "gui.ae2intelligence.back_tree"));
         // 定位：贴着对方界面头部图标按钮排的左侧同行；找不到则面板右上角——
-        // 半格压进面板上缘（骑在边线上，2026-09-12 用户定稿"往下移动一点"：
-        // 原先整个悬在面板外只底边压线，视觉上飘）
+        // 上缘外侧、底边压进面板 6px（2026-09-12 用户两轮定稿：全悬在外"飘"、
+        // 骑线居中"太低"，落点 -12；样板缓存屏同款按钮另定 -9）
         var header = findHeaderRow(screen);
         if (header != null) {
             button.setX(header[0] - 18);
             button.setY(header[1]);
         } else {
             button.setX(screen.getGuiLeft() + screen.getXSize() - 20);
-            button.setY(Math.max(2, screen.getGuiTop() - 9));   // 半格进面板；极小窗口夹到 2
+            button.setY(Math.max(2, screen.getGuiTop() - 12));
         }
         event.addListener(button);
     }
