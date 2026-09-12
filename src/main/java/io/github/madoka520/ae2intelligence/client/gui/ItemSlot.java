@@ -61,7 +61,7 @@ public class ItemSlot extends ItemComponent {
         }
         var minecraft = Minecraft.getInstance();
         if (this.stack.isEmpty()) {
-            this.tooltip((java.util.List<net.minecraft.network.chat.Component>) null);
+            this.tooltip(java.util.List.<net.minecraft.network.chat.Component>of());
             return;
         }
         var lines = this.stack.getTooltipLines(
