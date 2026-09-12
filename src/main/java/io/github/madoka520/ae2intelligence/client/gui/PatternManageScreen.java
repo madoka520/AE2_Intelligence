@@ -165,16 +165,20 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         panel.surface(Surface.flat(UiStyle.PANEL_BG).and(Surface.outline(UiStyle.PANEL_BORDER)));
         panel.padding(Insets.of(8));
 
-        // 标题行：标题定宽占满左侧余量 + 搜索框 + 18px 图标按钮顺序排到行右缘。
-        // 全定宽确定性布局——不用 Sizing.fill() 弹簧（ScreenWidgets.spacer 注释的
-        // 实测教训：fill 子件在本环境曾让后续按钮被推出面板外消失，成因未定，
-        // 2026-09-12）。搜索在按钮组左侧＝AE2 终端"搜索在右上"的惯例位（2026-09-12
-        // 用户定稿加搜索）；切换按钮图标 = 下一个切换目标的终端物品（清单恒含内置
-        // 原版终端，按钮常驻）；缓存按钮图标 = 空白样板
+        // 标题行（三段式）：标题占左 + 搜索框<b>相对整个面板水平居中</b>（2026-09-12
+        // 用户定稿；起点 = (innerW-搜索宽)/2，标题定宽占其左）+ 按钮组贴行右缘——
+        // 搜索框与按钮组之间的余量用<b>定宽</b>空容器占位（fill 弹簧勿用，
+        // ScreenWidgets.spacer 实测教训；全定宽确定性布局）。切换按钮图标 = 下一个
+        // 切换目标的终端物品（清单恒含内置原版终端，按钮常驻）；缓存按钮 = 空白样板
         int innerW = contentW - 4;
         int searchW = 110;   // 搜索框本体，外层裁剪容器 +2（EditBox 边框各溢出 1px）
+        int searchClipW = searchW + 2;
         int buttonCount = (this.switchable.isEmpty() ? 0 : 1) + 1;   // 切换(可选) + 缓存
-        int labelW = innerW - (searchW + 2 + 4) - buttonCount * (ItemSlot.SIZE + 4);
+        int labelW = (innerW - searchClipW) / 2 - 4;
+        // 搜索框右缘到按钮组左缘之间的定宽占位（children = 标题+搜索+占位+按钮组，
+        // 相邻 gap 4；极端小窗保底 0）
+        int spacerW = Math.max(0, innerW - labelW - searchClipW
+                - buttonCount * ItemSlot.SIZE - (2 + buttonCount) * 4);
         var titleRow = this.titleRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18));
         titleRow.gap(4);
         titleRow.verticalAlignment(VerticalAlignment.CENTER);
@@ -187,11 +191,13 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         this.searchBox.setHint(Component.translatable("gui.ae2intelligence.search"));
         ((io.wispforest.owo.ui.core.Component) (Object) this.searchBox).verticalSizing(Sizing.fixed(16));
         this.searchBox.onChanged().subscribe(this::onSearchChanged);
-        var searchClip = Containers.horizontalFlow(Sizing.fixed(searchW + 2), Sizing.fixed(18));
+        var searchClip = Containers.horizontalFlow(Sizing.fixed(searchClipW), Sizing.fixed(18));
         searchClip.horizontalAlignment(HorizontalAlignment.CENTER);
         searchClip.verticalAlignment(VerticalAlignment.CENTER);
         searchClip.child((io.wispforest.owo.ui.core.Component) (Object) this.searchBox);
         titleRow.child(searchClip);
+        // 居中搜索框与右缘按钮组之间的定宽占位（无内容无事件，纯撑开）
+        titleRow.child(Containers.horizontalFlow(Sizing.fixed(spacerW), Sizing.fixed(18)));
         if (!this.switchable.isEmpty()) {
             // 轮换切换：图标与发包目标都是"下一个"终端（多终端连点逐个轮过去）
             String next = this.switchable.get(this.fusedCursor % this.switchable.size());
