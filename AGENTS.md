@@ -258,6 +258,12 @@
 
 ## 已知坑（查过/踩过）
 
+- **按钮类 ItemSlot 禁走物品 tooltip 通道（2026-09-13 实锤定稿）**：物品 tooltip 事件链
+  （ItemStack.getTooltipLines→ItemTooltipEvent）会被外部模组动态追加按键提示行——运行时实证
+  是 Mekanism 的"按住 %s 可查看描述"（键 G，`tooltip.mekanism.hold_for_description`，非 JEI 的
+  Ctrl——先前误判且未验证即称"正常行为"，勿再犯）；这类提示只该出现在真实物品格/inventory，
+  出现在 GUI 按钮上还是死按键。`ItemSlot.noStackTooltip()` 关通道，tooltip 行完全自给
+  （物品名 getHoverName + 原有功能行，**内容勿擅自增删改序**——用户实锤"谁让你改按钮了"）。
 - **查看器底部预留（2026-09-12 响应式定稿）**：EMI 的搜索条贴屏幕底部渲染，两个终端面板做满窗口高
   会把底部内容顶进它（"底部UI错乱"实锤）——`ScreenWidgets.viewerBottomReserve()`：EMI 在场=24px、
   JEI/无查看器=0（JEI 搜索在自家右侧栏不占共享空间）；面板高=guiHeight-4-预留，树视口/画布从面板高
