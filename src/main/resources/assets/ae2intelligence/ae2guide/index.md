@@ -1,9 +1,8 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
   title: AE2 Intelligence（智能终端）
   icon: ae2intelligence:smart_pattern_encoding_terminal
-  position: 900
+  position: 70
 ---
 
 # AE2 Intelligence

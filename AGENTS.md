@@ -344,7 +344,7 @@
   `item_ids:`（物品→页面映射，G 键的索引来源）、`navigation.parent/icon/position`（导航树挂载，
   跨命名空间 parent 写全 id `ae2:xxx.md`，icon 同理带冒号）、`IdUtils.resolveId`：带冒号=全 id、
   不带=默认当前命名空间。
-- 我们的页面：index（挂 AE2 物品索引下）+ 编码终端（含无线 item_ids）+ 管理终端（含无线）+ 神经处理器。
+- 我们的页面：index（**顶级分区——frontmatter 不写 parent 即根节点**，ae2wtlib 同款；曾挂在 AE2 物品分组下被折叠看不见，实锤后改顶级 position 70）+ 编码终端（含无线 item_ids）+ 管理终端（含无线）+ 神经处理器。
 - 本模组 GUI 内的物品格 tooltip 过滤器照旧隐藏提示（G 在自研界面仍无效——KeyMapping 屏开时不轮询）。
 
 ## 状态与下一步
