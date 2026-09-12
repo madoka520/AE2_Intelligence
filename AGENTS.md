@@ -121,6 +121,10 @@
         **历史死案勿复活**:①"聚合供应器样板槽"版(缓存格=网络全部样板槽的滚动视图)被用户实锤
         "滑一下滚轮就能看到管理终端的样板"——展示必须只含缓存自身;②"纯网络列表"版(右键取/双击编的
         虚拟网格)被否决"缓存是用来存样板的";③"终端自带样板槽"版被否决"应和网络绑定、所有终端共用"
+公开 API: api/AE2IntelligenceAPI——①registerFusableTerminal(融合菜单注册)；②openSmartTree(IGrid,ServerPlayer,Item)
+        (2026-09-13 新增:以网络第一台智能编码终端为锚点开树,可换目标,状态与手动操作同源——任务/指南/查看器集成入口;
+        机器类按父类注册进机器表,须遍历 getMachineClasses 过滤子类)。API 面保持最小:只收 MC/AE2-api 类型,
+        内部 record(物料配方 SPI 等)不冻结进 API。
 终端融合: compat/FusableTerminals(可融合样板终端注册表,**两层构成注册单一路径**:
         ①注册层REGISTERED[物品id→菜单供给,覆盖式;公开入口 api/AE2IntelligenceAPI.
         registerFusableTerminal(其它模组在模组构造器里调——为自动解析不到增强界面的
