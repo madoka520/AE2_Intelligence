@@ -66,15 +66,26 @@ final class ScreenWidgets {
         screen.blankPatternSlot = screen.slotItem(net.minecraft.world.item.ItemStack.EMPTY, null);
         screen.blankPatternSlot.frameColor(UiStyle.FLUIX);
         searchRow.child(screen.blankPatternSlot);
-        // 黑名单按钮：纯 owo 热区（18×18 与格子同尺寸），不用 vanilla Button
+        // 黑名单按钮：与"收"/WUT 切换按钮同款 18×18 槽位观感（2026-09-12 用户定稿
+        //"样式改成一样的"）；悬停保持红色系身份（红底+红描边+文字提亮）
         var blButton = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
+        blButton.surface(Surface.flat((UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA)
+                .and(Surface.outline(UiStyle.HUB)));
         blButton.horizontalAlignment(HorizontalAlignment.CENTER);
         blButton.verticalAlignment(VerticalAlignment.CENTER);
-        blButton.child(Components.label(Component.literal("禁")).color(Color.ofRgb(0xFFCC5555)));
+        var blLabel = Components.label(Component.literal("禁")).color(Color.ofRgb(0xFFCC5555));
+        blButton.child(blLabel);
         blButton.tooltip(Component.literal("黑名单管理"));
-        // 悬停特效：红色调底（与"禁"字同色系），移开恢复透明
-        blButton.mouseEnter().subscribe(() -> blButton.surface(Surface.flat(0x30CC5555)));
-        blButton.mouseLeave().subscribe(() -> blButton.surface(Surface.flat(0x00000000)));
+        // 悬停特效：红调底+红描边+文字提亮（与"禁"字同色系），移开恢复槽位底色
+        blButton.mouseEnter().subscribe(() -> {
+            blButton.surface(Surface.flat(0x30CC5555).and(Surface.outline(0xFFCC5555)));
+            blLabel.color(Color.ofRgb(0xFFFFB3B3));
+        });
+        blButton.mouseLeave().subscribe(() -> {
+            blButton.surface(Surface.flat((UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA)
+                    .and(Surface.outline(UiStyle.HUB)));
+            blLabel.color(Color.ofRgb(0xFFCC5555));
+        });
         blButton.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0) {
                 if (screen.blacklistPanel.isOpen()) {
