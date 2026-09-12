@@ -105,6 +105,11 @@ final class ScreenWidgets {
                         BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:processing_pattern"))))
                 .sizing(Sizing.fixed(16), Sizing.fixed(16));
         batchButton.child(batchIcon);
+        batchButton.tooltip(java.util.List.of(
+                Component.literal("批量编码样板").withStyle(net.minecraft.ChatFormatting.YELLOW),
+                Component.literal("为树上还没有样板的物品节点生成样板").withStyle(net.minecraft.ChatFormatting.GRAY),
+                Component.literal("合成样板→分子装配室；处理样板→供应器/缓存").withStyle(net.minecraft.ChatFormatting.GRAY),
+                Component.literal("多配方物品需先左键点选分支").withStyle(net.minecraft.ChatFormatting.GRAY)));
         // owo 悬停只认 childAt 最深层命中：16px 图标盖住的区域不触发容器 mouseEnter，
         // 悬停换肤要同时订阅容器与图标子件（边缘 1px 环 + 图标本体都生效）
         batchButton.mouseEnter().subscribe(() -> batchButton.surface(Surface.flat(0x3066C489)));
