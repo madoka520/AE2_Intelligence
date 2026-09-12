@@ -19,6 +19,17 @@ import java.util.Map;
  */
 public final class TreeEntries {
 
+    /**
+     * 合成类别（S-45）：CraftingRecipe 的配方行编码为合成样板，机器就是工作台本身——
+     * 这两个类别 id 下查看器登记的催化剂（合成器/分子装配室等）MUST NOT 并入机器框。
+     * {@code minecraft:crafting} = 原版配方类型 id：JEI 分类 uid 与 EMI 1.1.24 的
+     * vanilla 合成类别 id 同为它（EMI 仅对无配方类型的特殊类别用 {@code emi:} 前缀）；
+     * {@code emi:crafting} 为防御性保留（当前 EMI 版本不存在该 id，命中不了，无害）。
+     */
+    private static final java.util.Set<ResourceLocation> CRAFTING_CATEGORIES = java.util.Set.of(
+            ResourceLocation.fromNamespaceAndPath("minecraft", "crafting"),
+            ResourceLocation.fromNamespaceAndPath("emi", "crafting"));
+
     /** 工具类只放静态成员，禁止实例化 */
     private TreeEntries() {
     }
@@ -136,7 +147,10 @@ public final class TreeEntries {
             String typeUid = seg.length > 1 ? seg[1] : "";
             String iconId = seg.length > 2 ? seg[2] : "";
             var categoryId = RecipeBrowsers.categoryIdOf(machineId, typeUid);
-            if (categoryId != null) {
+            // 合成类别（S-45）：CraftingRecipe 编码为合成样板，机器就是工作台本身
+            //（已是本行配方节点图标）——查看器把合成器/分子装配室等催化剂也登记进该类别，
+            // 并入只会造成"合成配方却有多台机器"的困惑，该类别不进工作台位并查
+            if (categoryId != null && !CRAFTING_CATEGORIES.contains(categoryId)) {
                 categoryIds.add(categoryId);
             }
             var display = RecipeBrowsers.byRecipe(machineId, typeUid);

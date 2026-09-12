@@ -2,7 +2,6 @@ package io.github.madoka520.ae2intelligence;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -27,8 +26,7 @@ public final class SmartTreeConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends String>> BANNED_MODS = BUILDER
             .comment("Banned mods: items from these mods (namespace) will never be used",
                     "in recipe trees, neither as intermediates nor as recipe inputs.",
-                    "Preset with common decorative-variant generator mods; edit freely.",
-                    "In-game: shift + right-click a tree node adds the mod here.")
+                    "Preset with common decorative-variant generator mods; edit freely.")
             .defineListAllowEmpty("bannedMods", DEFAULT_BANNED_MODS,
                     () -> "", o -> o instanceof String s && s.matches("[a-z0-9_-]+"));
 
@@ -73,26 +71,6 @@ public final class SmartTreeConfig {
 
     /** 工具类只放静态成员，禁止实例化 */
     private SmartTreeConfig() {
-    }
-
-    /** 运行时切换列表项（存在则移除，不存在则追加）并保存配置 */
-    private static void toggleEntry(ModConfigSpec.ConfigValue<List<? extends String>> list, String entry) {
-        var current = new ArrayList<String>(list.get());
-        if (!current.remove(entry)) {
-            current.add(entry);
-        }
-        list.set(current);
-        SPEC.save();
-    }
-
-    /** 运行时切换模组屏蔽并保存配置 */
-    public static void toggleBannedMod(String modId) {
-        toggleEntry(BANNED_MODS, modId);
-    }
-
-    /** 运行时切换物品屏蔽并保存配置 */
-    public static void toggleBannedItem(String itemId) {
-        toggleEntry(BANNED_ITEMS, itemId);
     }
 
     /** 列表配置转集合（屏蔽判定的成员查询用） */

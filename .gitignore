@@ -44,3 +44,6 @@ repo/
 .algo-bytecode.txt
 .fl-bytecode.txt
 aefull/
+
+### ZCode 本地会话 ###
+.zcode/

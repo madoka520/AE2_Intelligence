@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "ae2wtlib:wireless_pattern_encoding_terminal"
+    },
+    {
+      "item": "ae2intelligence:neural_processor"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "ae2intelligence:wireless_smart_pattern_encoding_terminal"
+  }
+}

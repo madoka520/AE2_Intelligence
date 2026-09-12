@@ -49,7 +49,7 @@ public final class TreeData {
     /**
      * 服务端编码（无函数定义组）：黑名单/选择头行 + 主树全部行。
      */
-    public static String encode(RecipeTreeResolver.Node root,
+    public static String encode(RecipeNode root,
                                 Iterable<Item> blacklist, Iterable<String> machineBlacklist,
                                 Map<Item, ResourceLocation> selections,
                                 Map<String, ResourceLocation> materialSelections,
@@ -61,7 +61,7 @@ public final class TreeData {
      * 完整入口：黑名单/选择头行 + 主树全部行 + 独立函数定义组（S-42：定义组也按
      * depth 0 根编码，客户端深度栈自然还原成多根——定义组排在主树之后）。
      */
-    public static String encode(RecipeTreeResolver.Node root, List<RecipeTreeResolver.Node> definitions,
+    public static String encode(RecipeNode root, List<RecipeNode> definitions,
                                 Iterable<Item> blacklist, Iterable<String> machineBlacklist,
                                 Map<Item, ResourceLocation> selections,
                                 Map<String, ResourceLocation> materialSelections,
@@ -86,7 +86,7 @@ public final class TreeData {
                     .append(';').append(machines.getOrDefault(entry.getKey(), "-")).append('\n');
         }
         appendRow(sb, root, 0);
-        for (RecipeTreeResolver.Node definition : definitions) {
+        for (RecipeNode definition : definitions) {
             appendRow(sb, definition, 0);
         }
         return sb.toString();
@@ -96,7 +96,7 @@ public final class TreeData {
      * 深度优先递归编码一个节点及其全部子孙（根的 depth = 0，每层 +1）。
      * 各列的空值统一写 "-"（recipeId 为空、无材料摘要、无机器等），解码端据此还原。
      */
-    private static void appendRow(StringBuilder sb, RecipeTreeResolver.Node node, int depth) {
+    private static void appendRow(StringBuilder sb, RecipeNode node, int depth) {
         sb.append(depth)
                 .append(';')
                 .append(BuiltInRegistries.ITEM.getKey(node.output.getItem()))
@@ -129,7 +129,7 @@ public final class TreeData {
                 .append(';')
                 .append(node.fn.isEmpty() ? "-" : node.fn)
                 .append('\n');
-        for (RecipeTreeResolver.Node child : node.children) {
+        for (RecipeNode child : node.children) {
             appendRow(sb, child, depth + 1);
         }
     }

@@ -6,13 +6,22 @@ import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
+import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.core.NonNullList;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -20,8 +29,10 @@ import java.util.List;
  * 让 JEI 物品面板在界面右侧显示，支持从 JEI 拖拽物品设为合成树目标。
  * <p>
  * 同时捕获 {@link IJeiRuntime} 供 {@link io.github.madoka520.ae2intelligence.client.gui.browser.JeiBrowser}
- * 使用（收割/查询/流体渲染）。JEI 通过 {@code @JeiPlugin} 注解扫描发现本类——
- * 未安装 JEI 时本类不会被加载（收割/查询实现也不会被实例化）。
+ * 使用（收割/查询/流体渲染）。终端融合配方（特殊配方）的展示数据在
+ * {@link FusionDisplays}——JEI 不自动收集 CustomRecipe，这里喂合成版无序配方
+ * 进原版「合成」类别。JEI 通过 {@code @JeiPlugin} 注解扫描发现本类——未安装
+ * JEI 时本类不会被加载（收割/查询实现也不会被实例化）。
  */
 @JeiPlugin
 public class SmartTreeJeiPlugin implements IModPlugin {
@@ -101,6 +112,25 @@ public class SmartTreeJeiPlugin implements IModPlugin {
 
         // 从 JEI 拖拽物品到目标格 → 设为合成树目标
         registration.addGhostIngredientHandler(SmartTreeScreen.class, new GhostHandler());
+    }
+
+    /**
+     * 手动喂融合展示配方（JEI 不自动收集 CustomRecipe 特殊配方）：以合成版
+     * {@link ShapelessRecipe} 进原版「合成」类别（ae2wtlib 同款做法）。
+     * 展示 id 与真实配方 JSON id 不同形（smart_terminal_fusion/&lt;终端id&gt;），
+     * 与 JEI 自己收集的原版合成配方无判重冲突。
+     */
+    @Override
+    public void registerRecipes(IRecipeRegistration registration) {
+        List<RecipeHolder<CraftingRecipe>> displays = new ArrayList<>();
+        for (var display : FusionDisplays.all()) {
+            displays.add(new RecipeHolder<>(display.id(), new ShapelessRecipe("",
+                    CraftingBookCategory.MISC, display.smart(), NonNullList.of(Ingredient.EMPTY,
+                    Ingredient.of(display.smart()), Ingredient.of(display.other())))));
+        }
+        registration.addRecipes(
+                RecipeType.createFromVanilla(net.minecraft.world.item.crafting.RecipeType.CRAFTING),
+                displays);
     }
 
     /** Ghost ingredient 处理器：从 JEI 拖拽物品到界面的目标格（与 EMI 版拖放等价） */

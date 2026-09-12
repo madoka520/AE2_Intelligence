@@ -3,28 +3,44 @@ package io.github.madoka520.ae2intelligence.client.gui.integration;
 import dev.emi.emi.api.EmiEntrypoint;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
+import dev.emi.emi.api.recipe.EmiCraftingRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
+import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Bounds;
 import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
 import io.github.madoka520.ae2intelligence.client.gui.browser.EmiBrowser;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.List;
+
 /**
  * EMI 集成入口（查看器二选一的 EMI 侧，见 client/gui/browser）：
  * 让 EMI 物品面板避让本界面、支持从 EMI 拖拽物品设为合成树目标。
  * <p>
  * 收割/分类查询/流体渲染在 {@link EmiBrowser}（就绪检查也在那）。
- * EMI 通过 {@code @EmiEntrypoint} 注解扫描发现本类——未安装 EMI 时本类不会被加载。
+ * 终端融合配方（特殊配方）的展示在 {@link FusionDisplays}——以原版无序合成形态
+ * 进「合成」类别（EmiCraftingRecipe，ae2wtlib 同款）。EMI 通过
+ * {@code @EmiEntrypoint} 注解扫描发现本类——未安装 EMI 时本类不会被加载。
  */
 @EmiEntrypoint
 public class SmartTreeEmiPlugin implements EmiPlugin {
 
-    /** 注册界面集成：面板边界（EMI 面板避让）+ 目标格拖放 */
+    /** 注册界面集成 + 融合配方展示：面板边界（EMI 面板避让）+ 目标格拖放 */
     @Override
     public void register(EmiRegistry registry) {
         registry.addScreenBoundsProvider(SmartTreeScreen.class, SmartTreeEmiPlugin::screenBounds);
         registry.addDragDropHandler(SmartTreeScreen.class, SmartTreeEmiPlugin::dropStack);
+
+        // 终端融合（特殊配方）展示：原版「合成」类别的无序合成观感——类别/工作台位
+        // （合成台）由 EMI 原版合成类别自带，无需注册；每个在场可融合终端一条，
+        // ae2wtlib 在场时另有无线智能端变体各一条
+        for (var display : FusionDisplays.all()) {
+            registry.addRecipe(new EmiCraftingRecipe(
+                    List.of(EmiStack.of(display.smart()), EmiStack.of(display.other())),
+                    EmiStack.of(display.smart()),
+                    display.id(), true));
+        }
     }
 
     /** 界面面板的实际边界（EMI 用此定位物品面板，等价 JEI 版的 IGuiProperties） */

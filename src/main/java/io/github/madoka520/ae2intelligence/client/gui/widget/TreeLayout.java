@@ -38,6 +38,17 @@ final class TreeLayout<T> {
     static final double COMPONENT_GAP_ROWS = 1.0;
     /** 定义带行宽下限（逻辑像素）：主树很窄时也按此宽度折行，避免定义挤成一条长线 */
     static final double DEF_STRIP_MIN_WIDTH = 240;
+    /** 组块框内边距（逻辑像素，绘制换算基准）：比定义框宽一档，框住整块更舒展（用户要求"框做大"） */
+    static final int GROUP_PAD = 9;
+    /** 布局侧实际预留的组框内边距 = 绘制 pad + 2（覆盖 1px 框线与低倍率取整噪声，与 BOX_RESERVE 同思想） */
+    static final int GROUP_RESERVE = GROUP_PAD + 2;
+    /** 组块顶题条高度（逻辑像素）：容纳 16~18px 的模组图标/题文 */
+    static final int GROUP_TITLE_H = 20;
+    /** 分组模式组块间的空行间隔（行单位）：上行框底内边距 + 视觉间隔 +
+     *  下行顶题条 + 框顶内边距（任意缩放不叠字/叠框） */
+    static final double GROUP_GAP_ROWS = 1.9;
+    /** 分组模式块内相邻根的推进间隙：兄弟间隙 + 两侧组框内边距（框在带内不贴死） */
+    static final double GROUP_SIBLING_GAP = SIBLING_GAP + 2 * GROUP_RESERVE;
 
     final List<TreeNode<T>> roots = new ArrayList<>();
     final List<TreeNode<T>> flat = new ArrayList<>();
@@ -51,6 +62,9 @@ final class TreeLayout<T> {
      *  展开行按折行网格占宽占高（把邻居推开，不用浮层遮挡） */
     @Nullable
     private final T expanded;
+    /** 分组模式（任一根带 Presenter.groupTitle 分组）：组块垂直堆叠布局，
+     *  否则走原有路径（主树 + 定义带）——无分组的图（合成树）完全不受影响 */
+    private final boolean anyGrouped;
 
     /** 由（已快照的）节点序列构建父子树（深度栈还原）并完成两遍法布局 */
     TreeLayout(List<TreeNode<T>> nodes, int viewWidth, int optionWrap, @Nullable T expanded) {
@@ -80,33 +94,39 @@ final class TreeLayout<T> {
             }
             this.flat.add(node);
         }
+        this.anyGrouped = this.roots.stream().anyMatch(r -> r.group != null);
         this.layout();
     }
 
-    /** 布局主体：首根（主树）在上；其余根（函数定义分量）在下方打包成脚注带
-     *  （graphviz packmode=array 式分量打包：各分量独立保留带，逐个装行，行宽对齐
-     *  主树宽、超宽折到下一行——不再与主树同排挤在一角）→ 归一化 + 内容整体居中 */
+    /** 布局主体：分组模式走 {@link #layoutGrouped}；否则首根（主树）在上，
+     * 其余根（函数定义分量）在下方打包成脚注带
+     * （graphviz packmode=array 式分量打包：各分量独立保留带，逐个装行，行宽对齐
+     * 主树宽、超宽折到下一行——不再与主树同排挤在一角）→ 归一化 + 内容整体居中 */
     private void layout() {
         this.maxRow = 0;
         double left = 8;
-        double mainRight = left;
-        if (!this.roots.isEmpty()) {
-            mainRight = this.place(this.roots.get(0), left, 0);
-        }
-        if (this.roots.size() > 1) {
-            double limit = Math.max(mainRight - left, DEF_STRIP_MIN_WIDTH);
-            double cursor = left;
-            double row = this.maxRow + COMPONENT_GAP_ROWS;
-            for (int i = 1; i < this.roots.size(); i++) {
-                TreeNode<T> def = this.roots.get(i);
-                double width = this.subtreeWidth(def);
-                // 装不下且本行已有分量 → 折行：从当前最深底缘的下一空行起
-                //（this.maxRow 已含本行最高分量；整分量不可拆，单个超宽分量独占一行）
-                if (cursor > left && cursor + width - left > limit) {
-                    row = this.maxRow + COMPONENT_GAP_ROWS;
-                    cursor = left;
+        if (this.anyGrouped) {
+            this.layoutGrouped(left);
+        } else {
+            double mainRight = left;
+            if (!this.roots.isEmpty()) {
+                mainRight = this.place(this.roots.get(0), left, 0);
+            }
+            if (this.roots.size() > 1) {
+                double limit = Math.max(mainRight - left, DEF_STRIP_MIN_WIDTH);
+                double cursor = left;
+                double row = this.maxRow + COMPONENT_GAP_ROWS;
+                for (int i = 1; i < this.roots.size(); i++) {
+                    TreeNode<T> def = this.roots.get(i);
+                    double width = this.subtreeWidth(def);
+                    // 装不下且本行已有分量 → 折行：从当前最深底缘的下一空行起
+                    //（this.maxRow 已含本行最高分量；整分量不可拆，单个超宽分量独占一行）
+                    if (cursor > left && cursor + width - left > limit) {
+                        row = this.maxRow + COMPONENT_GAP_ROWS;
+                        cursor = left;
+                    }
+                    cursor = this.place(def, cursor, row) + DEF_GAP;
                 }
-                cursor = this.place(def, cursor, row) + DEF_GAP;
             }
         }
 
@@ -116,10 +136,16 @@ final class TreeLayout<T> {
         double maxRight = 0;
         double maxBottom = 0;
         for (TreeNode<T> node : this.flat) {
-            // boxed 节点的内容范围含两侧框保留内边距（框不被归一化裁到内容原点外）
+            // boxed 节点的内容范围含两侧框保留内边距（框不被归一化裁到内容原点外）；
+            // 分组模式的根同样带组框侧内边距，上缘再加顶题条高度
             double inset = node.boxed ? BOX_RESERVE : 0;
+            double topInset = 0;
+            if (this.anyGrouped && node.depth == 0) {
+                inset = GROUP_RESERVE;
+                topInset = GROUP_RESERVE + GROUP_TITLE_H;
+            }
             minLeft = Math.min(minLeft, node.x - inset);
-            minTop = Math.min(minTop, node.y);
+            minTop = Math.min(minTop, node.y - topInset);
             maxRight = Math.max(maxRight, node.x + widthOf(node) + inset);
             maxBottom = Math.max(maxBottom, node.y + NODE);
         }
@@ -159,6 +185,35 @@ final class TreeLayout<T> {
             gap += BRANCH_GAP;
         }
         return gap;
+    }
+
+    /**
+     * 分组模式布局：种子序里同组<b>连续根</b>并排为一个块（根与根之间按
+     * {@link #GROUP_SIBLING_GAP} 推进，两侧各留 {@code BOX_RESERVE} 给组框），
+     * 块与块垂直堆叠、间隔 {@link #GROUP_GAP_ROWS} 空行（上行框底 + 顶题条的空间）。
+     * 无组根（混布图）自成一块：占位不画框（绘制侧跳过 null 组）
+     */
+    private void layoutGrouped(double left) {
+        double cursor = left;
+        double row = 0;
+        String group = null;
+        boolean placedAny = false;
+        for (TreeNode<T> root : this.roots) {
+            String g = root.group;
+            if (!placedAny || g == null || !g.equals(group)) {
+                // 新块另起一行（首个块从 row 0 起）；组内连续根并排
+                if (placedAny) {
+                    row = this.maxRow + GROUP_GAP_ROWS;
+                }
+                cursor = left;
+                group = g;
+            } else {
+                cursor += GROUP_SIBLING_GAP;
+            }
+            this.place(root, cursor + GROUP_RESERVE, row);
+            cursor += this.subtreeWidth(root) + 2 * GROUP_RESERVE;
+            placedAny = true;
+        }
     }
 
     /** 子节点横向跨度：Σ(各子树保留宽) + 兄弟间隙（相邻分组不同时额外加分组间隙） */
@@ -284,6 +339,8 @@ final class TreeNode<T> {
     final Object branchGroup;
     /** 分组定义框标记（Presenter.boxed 快照）：子树画在半透明框里 */
     final boolean boxed;
+    /** 组块框分组（Presenter.groupTitle 快照）：非 null 的连续根并排为一块、整块画框+顶题 */
+    final String group;
 
     double x;
     double targetX;
@@ -304,5 +361,6 @@ final class TreeNode<T> {
         this.options = presenter.options(this.data);
         this.branchGroup = presenter.branchGroup(this.data);
         this.boxed = presenter.boxed(this.data);
+        this.group = presenter.groupTitle(this.data);
     }
 }

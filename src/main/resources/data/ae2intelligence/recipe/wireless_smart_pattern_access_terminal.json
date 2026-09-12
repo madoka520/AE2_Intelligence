@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "a",
+    "b",
+    "c"
+  ],
+  "key": {
+    "a": {
+      "item": "ae2:wireless_receiver"
+    },
+    "b": {
+      "item": "ae2intelligence:smart_pattern_access_terminal"
+    },
+    "c": {
+      "item": "ae2:dense_energy_cell"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "ae2intelligence:wireless_smart_pattern_access_terminal"
+  }
+}

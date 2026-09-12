@@ -112,6 +112,21 @@ public final class RecipeSource {
         return candidates;
     }
 
+    /**
+     * 某产物的候选<b>配方组数</b>（同材料多机器合为一组）。≤1 = 无分支可选——
+     * 选择记忆对它是空语义（单配方物品点机器只应记机器选择，写选择会让节点
+     * 误挂"左键恢复全部配方"的锁定提示，用户实锤）
+     */
+    public static int groupCount(RecipeManager recipes, RegistryAccess registryAccess,
+                                 Map<Item, List<ExternalRecipe>> externalRecipes, Item target) {
+        var source = new RecipeSource(recipes, registryAccess, externalRecipes);
+        var keys = new HashSet<String>();
+        for (var c : source.candidates(target)) {
+            keys.add(dedupeKey(c));
+        }
+        return keys.size();
+    }
+
     /** 取原版配方索引：缓存命中直接复用，RecipeManager/RegistryAccess 引用变化（数据包重载）时重建 */
     private static Map<Item, List<IndexedRecipe>> vanillaIndex(RecipeManager recipes,
                                                                RegistryAccess registryAccess) {

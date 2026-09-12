@@ -5,5 +5,12 @@
   "gui.ae2intelligence.smart_tree": "Smart Pattern Encoding Terminal",
   "gui.ae2intelligence.search": "Search...",
   "item.ae2intelligence.smart_pattern_access_terminal": "Smart Pattern Access Terminal",
-  "gui.ae2intelligence.pattern_manager": "Pattern Manager"
+  "gui.ae2intelligence.pattern_manager": "Pattern Manager",
+  "gui.ae2intelligence.back_manager": "Back to Pattern Manager",
+  "gui.ae2intelligence.back": "Back",
+  "gui.ae2intelligence.pattern_cache": "Pattern Cache",
+  "gui.ae2intelligence.pattern_cache.hint": "Store encoded patterns you are not using right now; shared by all smart pattern manager terminals on the network",
+  "item.ae2intelligence.wireless_smart_pattern_encoding_terminal": "Wireless Smart Pattern Encoding Terminal",
+  "item.ae2intelligence.wireless_smart_pattern_access_terminal": "Wireless Smart Pattern Access Terminal",
+  "gui.ae2intelligence.switch_terminal": "Switch Terminal"
 }

@@ -1,7 +1,54 @@
 # AE2 Intelligence
 
-Applied Energistics 2（应用能源2）的附属模组。目前处于**阶段 1：工程骨架**——
-模组可以在装了 AE2 的 1.21.1 NeoForge 环境里加载，并注册了一个占位物品「神经处理器」。
+Applied Energistics 2（应用能源2）的附属模组，MC 1.21.1 / NeoForge 21.1 / AE2 19.2.x。
+核心功能：
+
+- **智能样板编码终端**（可放线缆部件）：右键打开纯客户端**合成树**界面——目标物品的全部
+  配方分支（原版 + EMI/JEI 收割的外部机器配方、流体/化学品材料链）、分支选择与机器选择、
+  批量编码样板并自动投放供应器；
+- **智能样板管理终端**：按产物模组分组的**样板总览图**（右键取出样板、双击就地编辑——
+  写回供应器原槽位不耗空白样板）、全局样板缓存空间；
+- **终端融合**：与其它样板管理终端合成吸收，一键切换对方界面（见下方开发者 API）。
+
+详细行为规范见 `TREE_SPEC.md`，架构速查见 `AGENTS.md`。
+
+## 模组开发者 API：注册可融合样板终端
+
+智能样板管理终端支持**终端融合**：与其它样板管理终端（原版样板访问终端、
+ExtendedAE 扩展样板管理终端等）在合成格里合成——对方被吸收，智能终端界面出现
+「切换终端」按钮，点击直达对方的界面。
+
+按 AE2 惯例实现的终端（部件类实现 `IPatternAccessTermMenuHost`）**无需注册**，
+自动检测即入表；需要增强界面或特殊宿主时才用下面的 API：
+
+```java
+import io.github.madoka520.ae2intelligence.api.AE2IntelligenceAPI;
+
+// 在你的模组构造器里调用：
+AE2IntelligenceAPI.registerFusableTerminal(
+        ResourceLocation.parse("mymod:my_pattern_terminal"),   // 终端物品 id
+        () -> BuiltInRegistries.MENU.get(                      // 切换时打开的菜单（延迟求值）
+                ResourceLocation.parse("mymod:my_pattern_terminal_menu")));
+```
+
+**两种用法**：
+
+| 场景 | 效果 |
+|---|---|
+| 物品已被自动检测到，但菜单硬编码在部件 `onUseWithoutItem` 里 | 注册后「切换终端」直达你的真实界面（否则兜底开原版样板终端界面） |
+| 物品未被自动检测到（部件类没实现该接口） | 注册后整体加入可融合清单 |
+
+**唯一硬约束**：菜单必须按 `IPatternAccessTermMenuHost`（AE2 公开 API）解析宿主——
+用 AE2 的 `MenuTypeBuilder.create(..., IPatternAccessTermMenuHost.class)` 构建的菜单
+天然满足。模组不在场时物品/菜单查不到，条目自动缺席，注册无副作用。
+
+API 包：`io.github.madoka520.ae2intelligence.api`（约定：只增不改，已发布签名不做
+破坏性变更）。依赖本模组的 Gradle 坐标（发布后）：
+
+```groovy
+// CurseMaven 或 Modrinth Maven（模组发布后可用；坐标以发布页为准）
+compileOnly "maven.modrinth:ae2-intelligence:${ae2i_version}"
+```
 
 ## 架构与数据流
 
@@ -137,3 +184,8 @@ localRuntime "org.appliedenergistics:guideme:${guideme_version}"            // A
 骨架已就绪，接下来是设计真正的功能。AE2 的 API 在 `org.appliedenergistics.api` 包下，
 常用于附属模组的扩展点包括：自定义存储元件（Cell）、升级卡、P2P 隧道、自动合成相关。
 想好"Intelligence"要做什么之后，我们再往里填内容。
+
+## 许可
+
+本项目以 [MIT](LICENSE) 许可发布；第三方素材衍生与致谢见
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

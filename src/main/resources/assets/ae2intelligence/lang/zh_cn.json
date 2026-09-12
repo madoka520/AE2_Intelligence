@@ -5,5 +5,12 @@
   "gui.ae2intelligence.smart_tree": "智能样板编码终端",
   "gui.ae2intelligence.search": "搜索...",
   "item.ae2intelligence.smart_pattern_access_terminal": "智能样板管理终端",
-  "gui.ae2intelligence.pattern_manager": "智能样板管理"
+  "gui.ae2intelligence.pattern_manager": "智能样板管理",
+  "gui.ae2intelligence.back_manager": "返回样板管理总览",
+  "gui.ae2intelligence.back": "返回",
+  "gui.ae2intelligence.pattern_cache": "样板缓存",
+  "gui.ae2intelligence.pattern_cache.hint": "存放暂时没在用的已编码样板；网络里的智能管理终端共用同一份缓存",
+  "item.ae2intelligence.wireless_smart_pattern_encoding_terminal": "无线智能样板编码终端",
+  "item.ae2intelligence.wireless_smart_pattern_access_terminal": "无线智能样板管理终端",
+  "gui.ae2intelligence.switch_terminal": "切换终端"
 }

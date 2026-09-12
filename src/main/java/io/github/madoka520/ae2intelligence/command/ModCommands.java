@@ -21,7 +21,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-
+import io.github.madoka520.ae2intelligence.crafting.RecipeNode;
 /**
  * 模组指令入口，模仿 AE2 的 /ae2 <子命令> 架构：
  * 根指令为模组全名 ae2intelligence，另注册短别名 ae2int；
@@ -66,7 +66,7 @@ public final class ModCommands {
         MutableComponent report = Component.literal("");
         appendNode(report, resolved.root(), 0);
         // 独立函数定义组（S-42）：同类型物品的子树不在主树上展开，单独列出
-        for (RecipeTreeResolver.Node definition : resolved.definitions()) {
+        for (RecipeNode definition : resolved.definitions()) {
             appendNode(report, definition, 0);
         }
         source.sendSuccess(() -> report, false);
@@ -74,7 +74,7 @@ public final class ModCommands {
     }
 
     /** 递归拼接节点行：深度缩进 + 物品名（根节点青色）+ 状态标记（截断/环/原料）或配方 id */
-    private static void appendNode(MutableComponent out, RecipeTreeResolver.Node node, int depth) {
+    private static void appendNode(MutableComponent out, RecipeNode node, int depth) {
         out.append(Component.literal("  ".repeat(depth)));
         out.append(node.output.getHoverName().copy().withStyle(depth == 0 ? ChatFormatting.AQUA : ChatFormatting.WHITE));
         if (node.truncated) {
@@ -89,7 +89,7 @@ public final class ModCommands {
                     .withStyle(ChatFormatting.DARK_GRAY));
         }
         out.append(Component.literal("\n"));
-        for (RecipeTreeResolver.Node child : node.children) {
+        for (RecipeNode child : node.children) {
             appendNode(out, child, depth + 1);
         }
     }

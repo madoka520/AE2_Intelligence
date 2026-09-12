@@ -1,13 +1,11 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
-import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import io.wispforest.owo.ui.component.Components;
 import io.wispforest.owo.ui.container.Containers;
 import io.wispforest.owo.ui.container.FlowLayout;
 import io.wispforest.owo.ui.container.OverlayContainer;
 import io.wispforest.owo.ui.core.Color;
 import io.wispforest.owo.ui.core.Insets;
-import io.wispforest.owo.ui.core.Positioning;
 import io.wispforest.owo.ui.core.Sizing;
 import io.wispforest.owo.ui.core.Surface;
 import io.wispforest.owo.ui.core.VerticalAlignment;
@@ -19,7 +17,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
-
+import io.github.madoka520.ae2intelligence.network.ToggleBlacklist;
+import io.github.madoka520.ae2intelligence.network.ToggleMachineBlacklist;
 /**
  * 黑名单管理弹窗（从 SmartTreeScreen 抽出）：owo 原生 OverlayContainer 全屏遮罩 +
  * 居中内容；点条目移除、点外部关闭、ESC 由屏幕层拦截关闭。
@@ -54,10 +53,13 @@ public final class BlacklistPanel {
         content.padding(Insets.of(6));
         content.gap(2);
 
-        // 标题行：标题居左，右上角 X（绝对定位，不占流式空间）
+        // 标题行：标题居左 + 弹性占位 + 右侧 X——纯流式 space-between（ScreenWidgets.spacer），
+        // 不再手工算右缘坐标（208-14 硬编码已删）
         var titleRow = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(18));
+        titleRow.verticalAlignment(VerticalAlignment.CENTER);
         titleRow.child(Components.label(
                 Component.literal("黑名单管理").withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX)));
+        titleRow.child(ScreenWidgets.spacer());
         // 纯 owo 的关闭热区（14×14 容器 + 居中红字 X），不用 vanilla Button——
         // vanilla 按钮经 wrapper 同步位置，曾出现视觉与命中区错位
         var closeArea = Containers.horizontalFlow(Sizing.fixed(14), Sizing.fixed(14));
@@ -65,7 +67,6 @@ public final class BlacklistPanel {
         closeArea.verticalAlignment(VerticalAlignment.CENTER);
         closeArea.child(Components.label(
                 Component.literal("X").withStyle(ChatFormatting.RED)).color(Color.ofRgb(0xFF6A6A)));
-        closeArea.positioning(Positioning.absolute(208 - 14, 2));
         closeArea.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0) {
                 this.close();
@@ -151,7 +152,7 @@ public final class BlacklistPanel {
                 if (button == 0) {
                     this.screen.markUserAction();
                     PacketDistributor.sendToServer(
-                            new SmartTreeNetwork.ToggleBlacklist(this.screen.pos, this.screen.side, itemId));
+                            new ToggleBlacklist(this.screen.pos, this.screen.side, itemId));
                     return true;
                 }
                 return false;
@@ -192,7 +193,7 @@ public final class BlacklistPanel {
             row.mouseDown().subscribe((mx, my, button) -> {
                 if (button == 0) {
                     PacketDistributor.sendToServer(
-                            new SmartTreeNetwork.ToggleMachineBlacklist(this.screen.pos, this.screen.side, key));
+                            new ToggleMachineBlacklist(this.screen.pos, this.screen.side, key));
                     return true;
                 }
                 return false;

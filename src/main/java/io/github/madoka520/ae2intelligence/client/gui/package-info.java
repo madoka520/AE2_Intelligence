@@ -1,6 +1,10 @@
 /**
- * 智能合成树界面（纯客户端，owo-lib 声明式 UI）——本包根层只放"屏幕外壳"：
- * {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen}（壳：数据回调/生命周期/区块重建）、
+ * 智能终端界面层（纯客户端，owo-lib 声明式 UI）——本包根层只放"屏幕外壳"与其直接构件：
+ * {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen}（合成树壳：数据回调/生命周期/区块重建）、
+ * {@link io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen}（样板管理总览：每条样板一节点/每模组一框）、
+ * {@link io.github.madoka520.ae2intelligence.client.gui.PatternCacheScreen}（样板缓存容器屏）、
+ * {@link io.github.madoka520.ae2intelligence.client.gui.SmartPatternEditScreen}（样板就地编辑屏：
+ * AE2 编码终端界面原样，仅编码按钮提示词换成就地编辑语义，配合 menu/SmartPatternEditMenu）、
  * 控件构建 {@link io.github.madoka520.ae2intelligence.client.gui.ScreenWidgets}、
  * 黑名单弹窗 {@link io.github.madoka520.ae2intelligence.client.gui.BlacklistPanel}、
  * 网格铺格 {@link io.github.madoka520.ae2intelligence.client.gui.InventorySections}、
@@ -8,6 +12,7 @@
  * 通用格子 {@link io.github.madoka520.ae2intelligence.client.gui.ItemSlot}、
  * 视觉常量 {@link io.github.madoka520.ae2intelligence.client.gui.UiStyle}、
  * S2C 载荷投递 {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreenHooks}。
+ * 构件类<b>同包直写屏幕字段</b>是刻意惯例（屏幕字段保持包私有，勿改成 public）。
  * <p>
  * 子包分层（依赖单向向左）：{@code tree}（树业务语义：节点模型/身份键/手势资格/事件/呈现分派）→
  * {@code browser}（查看器抽象 + 收割 + 材料键空间描述符）→ {@code widget}（通用画布/树组件，零业务 import）；

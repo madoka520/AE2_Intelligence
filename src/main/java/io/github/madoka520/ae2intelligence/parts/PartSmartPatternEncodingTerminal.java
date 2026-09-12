@@ -32,8 +32,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-/**
+import io.github.madoka520.ae2intelligence.network.OpenScreen;
+import io.github.madoka520.ae2intelligence.network.StorageItems;
+import io.github.madoka520.ae2intelligence.crafting.RecipeNode;
+import io.github.madoka520.ae2intelligence.crafting.ResolverResult;/**
  * 智能样板编码终端的部件本体。
  * <p>
  * 继承 AE2 的样板编码终端部件（编码逻辑与样板库存保留，供阶段 C 批量编码）。
@@ -69,17 +71,26 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         super(partItem);
     }
 
-    /** 玩家空手右键部件（服务端）：向该玩家连发三连载荷——打开界面、网络存储清单、当前树 */
+    /** 玩家空手右键部件（服务端，有线路径）：打开合成树界面（非万能终端会话） */
     @Override
     public boolean onUseWithoutItem(Player player, Vec3 pos) {
         if (player instanceof ServerPlayer serverPlayer) {
-            var tile = this.getHost().getBlockEntity();
-            PacketDistributor.sendToPlayer(serverPlayer, new SmartTreeNetwork.OpenScreen(
-                    tile.getBlockPos(), this.getSide()));
-            PacketDistributor.sendToPlayer(serverPlayer, new SmartTreeNetwork.StorageItems(collectStorage()));
-            SmartTreeNetwork.sendTreeData(serverPlayer, this.serializeTree());
+            this.openTree(serverPlayer, false);
         }
         return true;
+    }
+
+    /**
+     * 打开合成树（服务端统一入口，连发三连载荷——打开界面/网络存储清单/当前树）：
+     * {@code viaWut} = 经万能终端分派打开（无线物品 open() 以"定位器指向 WUT"判定）
+     * ——界面只在该会话显示 WUT 切换按钮（2026-09-12 用户定稿"普通终端不应有"）。
+     */
+    public void openTree(ServerPlayer serverPlayer, boolean viaWut) {
+        var tile = this.getHost().getBlockEntity();
+        PacketDistributor.sendToPlayer(serverPlayer, new OpenScreen(
+                tile.getBlockPos(), this.getSide(), viaWut));
+        PacketDistributor.sendToPlayer(serverPlayer, new StorageItems(collectStorage()));
+        SmartTreeNetwork.sendTreeData(serverPlayer, this.serializeTree());
     }
 
     /** 从部件 NBT 恢复全部状态（目标/截断/黑名单/配方选择/可见深度），并把旧格式数据迁移进全局记忆与配置 */
@@ -190,7 +201,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     }
 
     /** 一次解析的结果：树 + 独立函数定义组 + 参与解析的生效配方选择（物品与材料两套，#sel 头行用） */
-    private record ResolvedTree(RecipeTreeResolver.Node root, List<RecipeTreeResolver.Node> definitions,
+    private record ResolvedTree(RecipeNode root, List<RecipeNode> definitions,
                                 Map<Item, ResourceLocation> selections,
                                 Map<String, ResourceLocation> materialSelections) {
     }
@@ -219,7 +230,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         }
 
         var effectiveMachineBlacklist = SmartTreeMemory.get(level.getServer()).machineBlacklistView();
-        RecipeTreeResolver.Result resolved = RecipeTreeResolver.resolve(
+        ResolverResult resolved = RecipeTreeResolver.resolve(
                 level.getServer().getRecipeManager(), level.registryAccess(), this.target,
                 effectiveTruncations, effectiveMaterialTruncations, effectiveItems,
                 effectiveMachineBlacklist, effectiveMods,
@@ -332,5 +343,13 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      */
     public void openPatternEditor(ServerPlayer player, String itemId, String recipeId, String materialSpec) {
         PartPatternEditor.open(this, player, itemId, recipeId, materialSpec);
+    }
+
+    /** 批量编码样板（阶段 C）：编码投放后重发树（新生效的样板物品变绿） */
+    public void batchEncodePatterns(ServerPlayer player,
+                                    java.util.List<io.github.madoka520.ae2intelligence.network.BatchEncodePatterns.Entry> entries) {
+        PatternBatchEncoder.run(this, player, entries);
+        this.getHost().markForSave();
+        io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.sendTreeData(player, this.serializeTree());
     }
 }

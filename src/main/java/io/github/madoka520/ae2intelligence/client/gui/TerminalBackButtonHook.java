@@ -1,0 +1,123 @@
+package io.github.madoka520.ae2intelligence.client.gui;
+
+import appeng.client.gui.Icon;
+import appeng.client.gui.widgets.IconButton;
+import appeng.menu.AEBaseMenu;
+import io.github.madoka520.ae2intelligence.network.ReturnToManager;
+import io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import javax.annotation.Nullable;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+
+/**
+ * <b>切换终端后的对方界面注入"返回"按钮</b>（2026-09-12 用户定稿）：对方终端界面
+ * （AE2 原版/ExtendedAE 自己的屏幕）无法从内部加按钮——经 NeoForge
+ * {@link ScreenEvent.Init.Post} 在屏幕初始化后往里注入一枚 AE2 风格的图标按钮
+ * （{@link Icon#BACK}，与对方界面头部按钮同观感）。
+ * <p>
+ * <b>识别"由本部件代开的界面"</b>：菜单是 {@link AEBaseMenu} 且其私有 {@code part}
+ * 字段（AE2 无公共宿主访问器，反射读取；客户端菜单持有客户端侧部件实例）是本模组的
+ * 智能样板管理终端——AE2 原版部件/别家终端正常打开时不会出现按钮。按钮定位优先
+ * 贴着对方界面自有的头部图标按钮排（同一行、排其左侧），找不到则面板右上角。
+ * 点击发 C2S {@link ReturnToManager}（关当前界面 + 重开管理总览）。样板缓存屏的
+ * 返回按钮复用同一工厂（{@link #backButton}）。
+ */
+public final class TerminalBackButtonHook {
+
+    private TerminalBackButtonHook() {
+    }
+
+    /** 屏幕初始化钩子（ClientSetup 订阅转发） */
+    public static void onScreenInit(ScreenEvent.Init.Post event) {
+        if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen)
+                || !(screen.getMenu() instanceof AEBaseMenu menu)) {
+            return;
+        }
+        var part = hostPart(menu);
+        if (part == null) {
+            return;
+        }
+        var tile = part.getHost().getBlockEntity();
+        if (tile == null) {
+            return;
+        }
+        BlockPos pos = tile.getBlockPos();
+        Direction side = part.getSide();
+        var button = backButton(() -> PacketDistributor.sendToServer(new ReturnToManager(pos, side)));
+        // 定位：贴着对方界面头部图标按钮排的左侧同行；找不到则面板右上角内
+        var header = findHeaderRow(screen);
+        if (header != null) {
+            button.setX(header[0] - 18);
+            button.setY(header[1]);
+        } else {
+            button.setX(screen.getGuiLeft() + screen.getXSize() - 20);
+            button.setY(Math.max(2, screen.getGuiTop() - 18));   // 面板顶外贴上缘，不遮内容；极小窗口夹到 2
+        }
+        event.addListener(button);
+    }
+
+    /** AEBaseMenu 的私有 part 字段反射读取——客户端侧就是宿主部件的客户端实例；
+     *  非本模组管理终端宿主（AE2 原版部件/物品宿主）返回 null */
+    @Nullable
+    private static PartSmartPatternAccessTerminal hostPart(AEBaseMenu menu) {
+        try {
+            var field = AEBaseMenu.class.getDeclaredField("part");
+            field.setAccessible(true);
+            return field.get(menu) instanceof PartSmartPatternAccessTerminal part ? part : null;
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
+
+    /** 屏幕里现有图标按钮的头部排位置（面板顶部 20px 内取最左者）：[x, y]；无则 null */
+    @Nullable
+    private static int[] findHeaderRow(Screen screen) {
+        if (!(screen instanceof AbstractContainerScreen<?> acs)) {
+            return null;
+        }
+        int minX = Integer.MAX_VALUE;
+        int y = -1;
+        Deque<GuiEventListener> queue = new ArrayDeque<>(screen.children());
+        while (!queue.isEmpty()) {
+            var listener = queue.poll();
+            if (listener instanceof IconButton iconButton && iconButton.visible
+                    && iconButton.getY() >= acs.getGuiTop() && iconButton.getY() <= acs.getGuiTop() + 20) {
+                if (iconButton.getX() < minX) {
+                    minX = iconButton.getX();
+                    y = iconButton.getY();
+                }
+            }
+            if (listener instanceof ContainerEventHandler handler) {
+                queue.addAll(handler.children());
+            }
+        }
+        return minX == Integer.MAX_VALUE ? null : new int[]{minX, y};
+    }
+
+    /** AE2 风格图标返回按钮（Icon.BACK，16×16，悬停"返回样板管理总览"）——
+     *  注入按钮与样板缓存屏共用同一工厂保证观感一致 */
+    public static IconButton backButton(Runnable action) {
+        return new IconButton(btn -> action.run()) {
+            @Override
+            protected Icon getIcon() {
+                return Icon.BACK;
+            }
+
+            @Override
+            public List<Component> getTooltipMessage() {
+                return List.of(Component.translatable("gui.ae2intelligence.back_manager"));
+            }
+        };
+    }
+}

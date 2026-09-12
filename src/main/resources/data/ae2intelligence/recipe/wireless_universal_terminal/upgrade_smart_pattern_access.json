@@ -1,0 +1,7 @@
+{
+  "type": "ae2wtlib:upgrade",
+  "terminal": {
+    "item": "ae2intelligence:wireless_smart_pattern_access_terminal"
+  },
+  "terminalName": "smart_pattern_access"
+}

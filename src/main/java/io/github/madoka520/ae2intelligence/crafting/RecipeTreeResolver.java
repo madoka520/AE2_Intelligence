@@ -57,87 +57,39 @@ public final class RecipeTreeResolver {
      * （{@link #node}/{@link #labelled}/{@link #collapsed}/{@link #leaf}），
      * 解析逻辑不直接 new，避免十三个布尔参数的裸构造器。
      */
-    public static final class Node {
-        public final ItemStack output;
-        /** 该节点的展开配方（多配方物品为 null，各分支见子节点） */
-        public final ResourceLocation recipeId;
-        /** 本节点挂在父物品的哪条配方分支下 */
-        public final ResourceLocation branchRecipe;
-        /** 父配方消耗本物品的数量（如工作台用 4 块木板 → 木板节点 amount=4；根节点=1） */
-        public final int amount;
-        /** 本节点的配方是否为非合成配方（熔炼/切石等 → 对应处理样板） */
-        public final boolean processing;
-        public final boolean truncated;
-        public final boolean cycle;
-        public final boolean blacklisted;
-        public final String inputsSummary;
-        /** 网络已有此物品的配方样板（节点带样板语义：右键可展开/收起子树） */
-        public final boolean patternCovered;
-        /** 因网络已有样板而折叠（绿色，不展开子树）；covered 但被手动展开时为 false */
-        public final boolean patternCollapsed;
-        /** 非空 = 配方/方式节点（「工作台」「水晶装配器」…）或材料叶子（流体/化学品）：无物品图标，按材料形态渲染 */
-        public final String label;
-        /** 非空 = 非物品材料节点（流体/化学品，见 {@link MaterialSpec}）：按键空间渲染/编码/截断 */
-        public MaterialSpec material;
-        /** 此配方可用的机器（材料完全一致的候选集合，"配方id@类型uid" 引用；玩家在节点内点选机器） */
-        public final List<String> machines = new ArrayList<>();
-        public final List<Node> children = new ArrayList<>();
-        /**
-         * 函数折叠标记（TREE_SPEC S-42）："r" = 同类型引用节点（子树不在此展开，指向首次出现处）、
-         * "d" = 函数定义（本棵树内首次完整展开，客户端在其子树外画定义框）；"" = 普通节点。
-         */
-        public String fn = "";
-
-        Node(ItemStack output, @Nullable ResourceLocation recipeId, ResourceLocation branchRecipe, int amount,
-             boolean processing, boolean truncated, boolean cycle, boolean blacklisted,
-             boolean patternCovered, boolean patternCollapsed, String label, String inputsSummary) {
-            this.output = output;
-            this.recipeId = recipeId;
-            this.branchRecipe = branchRecipe;
-            this.amount = amount;
-            this.processing = processing;
-            this.truncated = truncated;
-            this.cycle = cycle;
-            this.blacklisted = blacklisted;
-            this.inputsSummary = inputsSummary;
-            this.patternCovered = patternCovered;
-            this.patternCollapsed = patternCollapsed;
-            this.label = label;
-        }
-    }
 
     // ---------- 节点工厂：各创建场景的自描述入口（代替十三个布尔参数的裸构造器） ----------
 
     /** 展开节点：配方已确定（单组或 hub），无截断/环/黑名单标记 */
-    private static Node node(ItemStack output, @Nullable ResourceLocation recipeId, ResourceLocation branchRecipe,
+    private static RecipeNode node(ItemStack output, @Nullable ResourceLocation recipeId, ResourceLocation branchRecipe,
                              int amount, boolean processing, boolean patternCovered) {
-        return new Node(output, recipeId, branchRecipe, amount, processing, false, false, false,
+        return new RecipeNode(output, recipeId, branchRecipe, amount, processing, false, false, false,
                 patternCovered, false, "", "");
     }
 
     /** 配方/方式节点（带机器列表）或伪材料叶子（「水」）：按文字标签渲染 */
-    private static Node labelled(ItemStack icon, @Nullable ResourceLocation recipeId, ResourceLocation branchRecipe,
+    private static RecipeNode labelled(ItemStack icon, @Nullable ResourceLocation recipeId, ResourceLocation branchRecipe,
                                  String label, String inputsSummary) {
-        return new Node(icon, recipeId, branchRecipe, 1, false, false, false, false,
+        return new RecipeNode(icon, recipeId, branchRecipe, 1, false, false, false, false,
                 false, false, label, inputsSummary);
     }
 
     /** 截断的非物品材料叶子（金色，label=键 门控展示层；material 字段由调用方补上） */
-    private static Node truncatedMaterial(String key) {
-        return new Node(ItemStack.EMPTY, null, null, 1, false, true, false, false,
+    private static RecipeNode truncatedMaterial(String key) {
+        return new RecipeNode(ItemStack.EMPTY, null, null, 1, false, true, false, false,
                 false, false, key, "");
     }
 
     /** 网络已有样板而折叠的绿色节点（不展开子树） */
-    private static Node collapsed(ItemStack stack, ResourceLocation branchRecipe, int amount) {
-        return new Node(stack, null, branchRecipe, amount, false, false, false, false,
+    private static RecipeNode collapsed(ItemStack stack, ResourceLocation branchRecipe, int amount) {
+        return new RecipeNode(stack, null, branchRecipe, amount, false, false, false, false,
                 true, true, "", "");
     }
 
     /** 终止叶子：截断 / 环 / 黑名单 / 无配方原料 */
-    private static Node leaf(ItemStack stack, ResourceLocation branchRecipe, int amount,
+    private static RecipeNode leaf(ItemStack stack, ResourceLocation branchRecipe, int amount,
                              boolean truncated, boolean cycle, boolean blacklisted) {
-        return new Node(stack, null, branchRecipe, amount, false, truncated, cycle, blacklisted,
+        return new RecipeNode(stack, null, branchRecipe, amount, false, truncated, cycle, blacklisted,
                 false, false, "", "");
     }
 
@@ -183,12 +135,12 @@ public final class RecipeTreeResolver {
      *  出现过引用的物品（收尾回填定义框标记）、物品 → 定义节点（回填用） */
     private final java.util.Set<Item> expandedOnce = new java.util.HashSet<>();
     private final java.util.Set<Item> refItems = new java.util.HashSet<>();
-    private final java.util.Map<Item, Node> defNodes = new java.util.HashMap<>();
+    private final java.util.Map<Item, RecipeNode> defNodes = new java.util.HashMap<>();
     /** 函数折叠（材料通道，键 = 自描述材料键）：与物品通道完全对称——化学品链
      *  （氢气/硫酸…）在多个父配方下重复出现时同样折叠为 定义框 + 引用节点 */
     private final java.util.Set<String> expandedMaterials = new java.util.HashSet<>();
     private final java.util.Set<String> refMaterials = new java.util.HashSet<>();
-    private final java.util.Map<String, Node> defMaterialNodes = new java.util.HashMap<>();
+    private final java.util.Map<String, RecipeNode> defMaterialNodes = new java.util.HashMap<>();
     /** 候选配方溯源（原版索引 + EMI 外部配方 + 机器/标签代表选择） */
     private RecipeSource source;
     /** 材料配方（客户端收割的"产出材料"的机器配方），键空间 → 材料键 → 配方列表；材料叶子上溯展开用 */
@@ -216,7 +168,7 @@ public final class RecipeTreeResolver {
     }
 
     /** 便捷重载：满深度展开、不考虑网络样板状态（/ae2int tree 指令打印树用） */
-    public static Result resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
+    public static ResolverResult resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                                  Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
                                  Map<Item, ResourceLocation> selections,
                                  Map<Item, List<RecipeOption>> multiRecipes,
@@ -230,8 +182,6 @@ public final class RecipeTreeResolver {
      * definitions = 被引用过的物品的定义子树（fn="d"，不挂在主树上——主树里该物品的
      * 所有出现都是引用节点 fn="r"，定义组独立渲染，见 TREE_SPEC S-42）。
      */
-    public record Result(Node root, List<Node> definitions) {
-    }
 
     /**
      * 完整入口：构建独立解析器（每次调用互不影响）并解析目标物品的合成树。
@@ -248,7 +198,7 @@ public final class RecipeTreeResolver {
      * @param materialRecipes      客户端收割的材料配方（键空间 → 材料键分组，材料叶子上溯展开用）
      * @param patterns             网络样板状态（covered 折叠为绿色节点 / expanded 手动展开）
      */
-    public static Result resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
+    public static ResolverResult resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                                Set<Item> truncations, Set<String> materialTruncations,
                                Set<Item> blacklist, Set<String> machineBlacklist,
                                Set<String> bannedMods,
@@ -264,24 +214,24 @@ public final class RecipeTreeResolver {
         resolver.patterns = patterns;
         var params = new Params(truncations, materialTruncations, blacklist, machineBlacklist,
                 bannedMods, selections, materialSelections, multiRecipes);
-        Node root = resolver.doResolve(params, target, null, 1, 0);
+        RecipeNode root = resolver.doResolve(params, target, null, 1, 0);
         // 收尾：出现过引用的物品/材料 → 定义节点标记 "d" 并从主树上摘下成为独立组
         //（原位换成引用节点——同类型物品的全部出现都是引用，定义独立于主树，S-42）
         for (Item item : resolver.refItems) {
-            Node def = resolver.defNodes.get(item);
+            RecipeNode def = resolver.defNodes.get(item);
             if (def != null) {
                 def.fn = "d";
             }
         }
         for (String key : resolver.refMaterials) {
-            Node def = resolver.defMaterialNodes.get(key);
+            RecipeNode def = resolver.defMaterialNodes.get(key);
             if (def != null) {
                 def.fn = "d";
             }
         }
-        var definitions = new java.util.ArrayList<Node>();
+        var definitions = new java.util.ArrayList<RecipeNode>();
         resolver.detachDefinitions(root, definitions);
-        return new Result(root, definitions);
+        return new ResolverResult(root, definitions);
     }
 
     /**
@@ -290,12 +240,12 @@ public final class RecipeTreeResolver {
      * 材料定义的引用节点保留材料形态（material 字段 + label=材料键），
      * 客户端照常按化学品/流体渲染。
      */
-    private void detachDefinitions(Node node, List<Node> definitions) {
+    private void detachDefinitions(RecipeNode node, List<RecipeNode> definitions) {
         for (int i = 0; i < node.children.size(); i++) {
-            Node child = node.children.get(i);
+            RecipeNode child = node.children.get(i);
             this.detachDefinitions(child, definitions);
             if ("d".equals(child.fn)) {
-                Node ref;
+                RecipeNode ref;
                 if (child.material != null) {
                     ref = labelled(ItemStack.EMPTY, null, null, child.material.id(), "");
                     ref.material = child.material;
@@ -322,7 +272,7 @@ public final class RecipeTreeResolver {
      * @param amount       父配方消耗本物品的数量（根节点 = 1）
      * @param depth        当前递归深度（根 = 0）
      */
-    private Node doResolve(Params p, Item target, ResourceLocation branchRecipe, int amount, int depth) {
+    private RecipeNode doResolve(Params p, Item target, ResourceLocation branchRecipe, int amount, int depth) {
         ItemStack stack = new ItemStack(target);
         if (p.truncations.contains(target)) {
             return leaf(stack, branchRecipe, amount, true, false, false);
@@ -350,7 +300,7 @@ public final class RecipeTreeResolver {
         // 后续出现一律引用节点——共享子树不再复制（深层重复材料不再把树撑爆）。
         // 祖先路径上的重复已在上方 visiting（环）优先处理，不会到这里
         if (this.expandedOnce.contains(target)) {
-            Node ref = leaf(stack, branchRecipe, amount, false, false, false);
+            RecipeNode ref = leaf(stack, branchRecipe, amount, false, false, false);
             ref.fn = "r";
             this.refItems.add(target);
             return ref;
@@ -398,7 +348,7 @@ public final class RecipeTreeResolver {
                     primary = group.stream().filter(c -> selected.equals(c.recipeId()))
                             .findFirst().orElse(primary);
                 }
-                Node node = node(stack, primary.recipeId(), branchRecipe, amount,
+                RecipeNode node = node(stack, primary.recipeId(), branchRecipe, amount,
                         !primary.crafting(), this.patterns.isCovered(target));
                 node.children.add(this.methodNode(p, group, primary, depth + 1));
                 this.defNodes.put(target, node);
@@ -407,7 +357,7 @@ public final class RecipeTreeResolver {
             // 多材料组：每组一个"配方节点"，材料各自完整列在配方节点下
             // （不同材料组允许同名材料重复出现——每组材料归属一目了然），
             // 点击配方节点/机器图标可为该物品选用配方（锁定后 hub 收拢为该组）
-            Node hub = node(stack, null, branchRecipe, amount, false, this.patterns.isCovered(target));
+            RecipeNode hub = node(stack, null, branchRecipe, amount, false, this.patterns.isCovered(target));
             this.defNodes.put(target, hub);
             int branches = 0;
             for (var group : groups.values()) {
@@ -425,11 +375,11 @@ public final class RecipeTreeResolver {
     /**
      * 配方/方式节点（按用户草图设计）：产物与材料之间的一层。
      * 一个节点代表一种材料组合；组内材料完全一致的多台机器（打粉机/磨粉机/粉碎机…）
-     * 记入 {@link Node#machines}，由客户端并列渲染、玩家点选，不再拆成多条重复分支。
+     * 记入 {@link RecipeNode#machines}，由客户端并列渲染、玩家点选，不再拆成多条重复分支。
      * 节点图标/标签取 primary（首选机器，客户端会按 machines 逐个解析图标），
      * 该组的全部材料挂在它下面；转化配方的流体环境作为 AE2 一等材料（流体本体叶子）列出。
      */
-    private Node methodNode(Params p, List<Candidate> group, Candidate primary, int depth) {
+    private RecipeNode methodNode(Params p, List<Candidate> group, Candidate primary, int depth) {
         // 图标物品缺失（未安装对应模组）时保持 EMPTY，客户端回退为文字标签
         ItemStack iconStack = ItemStack.EMPTY;
         if (primary.methodIcon() != null && !primary.methodIcon().isEmpty()) {
@@ -438,7 +388,7 @@ public final class RecipeTreeResolver {
                 iconStack = new ItemStack(iconItem);
             }
         }
-        Node method = labelled(iconStack, primary.recipeId(), primary.recipeId(),
+        RecipeNode method = labelled(iconStack, primary.recipeId(), primary.recipeId(),
                 primary.method(), summarizeInputs(primary));
         var seenMachineIds = new LinkedHashSet<ResourceLocation>();
         for (Candidate c : group) {
@@ -478,17 +428,17 @@ public final class RecipeTreeResolver {
      * 保留；流体/化学品材料按各自叶子规则）。材料环与深度/节点预算守卫同物品空间。
      * 单一配方时节点携带配方 id（双击可进处理样板编辑，见 PartPatternEditor）。
      */
-    private Node materialNode(Params p, MaterialSpec spec, int depth) {
+    private RecipeNode materialNode(Params p, MaterialSpec spec, int depth) {
         // 手动截断（与物品截断同一语义：金色叶子不展开；键为自描述形态 "键空间:id"）
         if (p.materialTruncations.contains(spec.truncationKey())) {
-            Node truncated = truncatedMaterial(spec.id());
+            RecipeNode truncated = truncatedMaterial(spec.id());
             truncated.material = spec;
             return truncated;
         }
         // 环/深度/节点预算守卫（同物品空间）
         if (p.visitingMaterials.contains(spec.truncationKey())
                 || depth >= MAX_DEPTH || this.nodeCount >= NODE_BUDGET) {
-            Node node = labelled(ItemStack.EMPTY, null, null, spec.id(), "");
+            RecipeNode node = labelled(ItemStack.EMPTY, null, null, spec.id(), "");
             node.material = spec;
             return node;
         }
@@ -508,14 +458,14 @@ public final class RecipeTreeResolver {
             }
         }
         if (recipes.isEmpty()) {
-            Node node = labelled(ItemStack.EMPTY, null, null, spec.id(), "");
+            RecipeNode node = labelled(ItemStack.EMPTY, null, null, spec.id(), "");
             node.material = spec;
             return node;   // 终端叶子：配方还没收割到（TreeHarvest 下一轮会补）
         }
         // 函数折叠（材料通道，S-42）：同一种材料的链只在首次出现处展开（定义框），
         // 后续出现一律引用节点——与物品通道完全对称。祖先路径重复已在上方环守卫优先处理
         if (this.expandedMaterials.contains(spec.truncationKey())) {
-            Node ref = labelled(ItemStack.EMPTY, null, null, spec.id(), "");
+            RecipeNode ref = labelled(ItemStack.EMPTY, null, null, spec.id(), "");
             ref.material = spec;
             ref.fn = "r";
             this.refMaterials.add(spec.truncationKey());
@@ -543,7 +493,7 @@ public final class RecipeTreeResolver {
             var selected = staleSelection ? null : stored;
             ResourceLocation nodeRecipeId = selected != null ? selected
                     : recipes.size() == 1 ? chemicalRecipeId(recipes.get(0)) : null;
-            Node node = labelled(ItemStack.EMPTY, nodeRecipeId, null, spec.id(), "");
+            RecipeNode node = labelled(ItemStack.EMPTY, nodeRecipeId, null, spec.id(), "");
             node.material = spec;
             this.defMaterialNodes.put(spec.truncationKey(), node);
             for (var recipe : recipes) {
@@ -555,7 +505,7 @@ public final class RecipeTreeResolver {
                 }
                 this.nodeCount++;
                 var recipeId = chemicalRecipeId(recipe);
-                Node method = labelled(ItemStack.EMPTY, recipeId, recipeId, "机器",
+                RecipeNode method = labelled(ItemStack.EMPTY, recipeId, recipeId, "机器",
                         chemicalSummary(recipe));
                 method.machines.add(recipeId + "@" + recipe.category() + "@minecraft:dispenser");
                 // 物品材料：与物品配方同语义的递归（环/截断/样板折叠都在 doResolve 内）
@@ -618,7 +568,7 @@ public final class RecipeTreeResolver {
      * 把一条候选配方的材料挂到配方节点下：每种材料按被几个合成格使用计数
      * （= 该材料子节点的 amount），祖先路径上已出现的材料改为蓝色"环"叶子不再展开。
      */
-    private void appendInputs(Params p, Node parent, Candidate recipe, int depth) {
+    private void appendInputs(Params p, RecipeNode parent, Candidate recipe, int depth) {
         // 统计每种材料被几个合成格使用（=父配方消耗该物品的数量）
         var counts = new LinkedHashMap<Item, Integer>();
         for (ItemStack input : recipe.inputs()) {

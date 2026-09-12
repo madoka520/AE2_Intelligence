@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ae2intelligence:item/wireless_smart_pattern_encoding_terminal"
+  }
+}

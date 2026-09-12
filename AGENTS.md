@@ -5,6 +5,11 @@
 
 ## 项目与环境
 
+- **许可证：MIT**（2026-09-11 定稿；生态惯例+整合包零摩擦）。`LICENSE` + `THIRD-PARTY-NOTICES.md`
+  （无线终端贴图像素级衍生自 AE2 MIT 素材/locate.png 为 MDI Apache-2.0——衍生 MIT 素材须保留原声明，
+  新增第三方素材时更新该文件）；`gradle.properties mod_license=MIT`（进 mods.toml）。发布平台：
+  Modrinth 需开 AI 内容披露标签（2026-08 新规），项目页禁 AI 生成图；CurseForge 无 AI 专项限制。
+
 - AE2 附属：**智能样板编码终端**（可放线缆部件），右键开纯客户端合成树界面，展示目标物品全部配方分支。
 - NeoForge **1.21.1** / Java 21 / AE2 19.2.17 / owo-lib UI / **配方查看器二选一：EMI（优先）或 JEI**（mods.toml 双 optional + 模组构造期强制检查报错——NeoForge 依赖声明无"或"语法，见 `AE2Intelligence` 构造器；都装走 EMI）。
 - dev 运行时（localRuntime，不进产物）：Mekanism、**Applied Mekanistics**、ExtendedAE+Glodium + 查看器（默认 EMI；`-PdevBrowser=jei` 换 JEI-only、`-PdevBrowser=none` 验证前置报错屏）。JEI 走 CurseMaven 文件 id（Modrinth maven 会解析到 Fabric 版）。Mekanism/AM 另有 compileOnly（联动 API 用）。
@@ -18,8 +23,10 @@
 客户端: gui/SmartTreeScreenHooks(组装) → gui/SmartTreeScreen(壳) → gui/tree/TreeEntries
         (行→SmartNodeData+身份键key+NodeKind+查看器增强) → widget/CanvasComponent(画布:
         视口/拖拽/缩放/点击仲裁) + widget/TreeGraph<T>(通用树:布局/绘制/命中/悬停/
-        行内选项展开动画/双击窗口)——呈现经 gui/tree/SmartTreePresenter(Presenter)、
-        事件经 gui/tree/NodeClicks(Listener)注入
+        行内选项展开动画/重建布局滑移动画(relayout按nodeId记旧位置——按数据实例身份记
+        在换实例重建时永远接不上;setData恒animate)/双击窗口/组块框Presenter.groupTitle
+        ——同组连续根并排为块,块垂直堆叠,框+顶题;无分组的图走原布局零影响)——呈现经
+        gui/tree/SmartTreePresenter(Presenter)、事件经 gui/tree/NodeClicks(Listener)注入
 交互:   树组件回调 → gui/tree/NodeClicks(点击语义, 全部用 SmartNodeData.key)
         --C2S(部件pos定位)--> network/SmartTreeHandlers(自描述键路由) → 重解析重发
 收割:   树到达 → TreeHarvest(客户端闭包:未解析种子→收割→新材料继续,一次发送) → RecipeBrowsers(EMI byOutput索引
@@ -31,12 +38,178 @@
         Ae2JeiBridgePlugin)，回调汇到 SmartTreeScreen 共用三方法
 联动:   compat/AmCompatibility = Applied Mekanistics optional 桥(holder 隔离,
         化学品id+数量 → MekanismKey 的 GenericStack 直接进样板输入格)
+批量编码: parts/PatternBatchEncoder(阶段C)：客户端 SmartTreeScreen.onBatchEncode 按当前树行组计划
+        (闸门:多配方 hub 未选分支=未指定配方→拒绝整个批量并列名提示,先左键点选——用户定稿)
+        (TreeEntries 重建全树种子——不收"收"折叠影响;跳过材料/引用fn="r"/截断/环/patternCovered,
+        定义组照收;配方=节点选定或首分支,机器提示=机器行选中/首选机器图标) → C2S BatchEncodePatterns
+        (128条/包) → 服务端:craftables判重(与绿节点同口径)→编码(合成:encodeCraftingPattern
+        shaped按宽高重排3x3稀疏格;处理:材料合并+流体环境 encodeProcessingPattern,收割配方按
+        稳定id反查)→耗空白样板(ME网络存储优先extract,背包兜底)→投放(合成→分子装配室INV_MAIN第10格→贴ICraftingMachine供应器
+        →样板缓存;处理→贴机器供应器[方块扫6邻/部件取正面,方块物品==机器提示]→样板缓存——槽满/无匹配机器/无装配室一律进缓存,缓存满才背包,NEVER乱塞不匹配的供应器;生成前查缓存按产物物品判重(产物→槽位索引):命中且网络里有对应机器(装配室有空槽/贴机器供应器有空位)→从缓存取出按正常投放链部署(tryPlaceCrafting/tryPlaceProcessing 无兜底版——失败留在缓存NEVER掉背包,统计"缓存取用N条"并计入去向明细);网络无对应机器→留在缓存跳过("缓存已有N条")
+        →聊天栏统计→重发树
+无线终端: item/WirelessSmartTerminalItem(编码)/item/WirelessSmartAccessTerminalItem(管理,2026-09-12)
+        extends ae2wtlib ItemWT(可选联动,缺库条件注册整体缺席——
+        物品类引用 ItemWT,WT_ITEMS/创造页/AddTerminalEvent/GridLinkables 全在 isLoaded("ae2wtlib") 守卫内)。
+        open() 覆写为自研载荷屏:链接网络→找第一台对应部件(编码=PartSmartPatternEncodingTerminal/
+        管理=PartSmartPatternAccessTerminal)→复刻其右键(getMenuType/getMenuHost 恒空,菜单路径不可达;
+        WUT 分派走 tryOpen 同样进 open)。**common 代码判别无线管理终端一律走 item/WirelessSmartAccessTerminals
+        (零 ItemWT 类型引用——只经注册表/DeferredItem+isLoaded 守卫,未绑 Holder NEVER 触碰)**。
+        依赖:modmaven.dev de.mari_023:ae2wtlib(_api) **19.5.1**(1.21.1 线最新稳定,compileOnly+localRuntime;曾用 19.2.6——
+        切到 ExtendedAE 无线样板管理终端即崩:AE2 19.2.17 的 PatternAccessTermMenu.broadcastChanges 查
+        show_pattern_providers 设置,旧版 AE2wtlibConfigManager 不支持→UnsupportedSettingException→服务端线程死
+        →单人进程直接退出,2026-09-12 实锤,栈里零本模组帧;升 19.5.1 修)。注册时机坑:构造器 NEVER 直接 .get() DeferredItem(unbound NPE 启动崩溃实锤)——AddTerminalEvent 的 lambda 延迟到 ae2wtlib_api 的 ITEM RegisterEvent(run() 在那里执行),GridLinkables 放自家 ITEM RegisterEvent 监听;mods.toml 必须 ordering=BEFORE(物品先于库绑定)。
+        **无线通用终端切换接入(2026-09-12,术语必须叫"无线通用终端"——用户实锤"哪来的万能终端")**。
+        **宿主工厂 NEVER 返回 null**(同日崩溃实锤):AddTerminalEvent 注册的 WTMenuHostFactory 返回过 null,
+        WUT 切终端时客户端 UpdateWUTPackage 按宿主定位堆打组件补丁——null 宿主=补丁落空=CURRENT_TERMINAL
+        不同步=打开下一终端菜单时客户端解析宿主失败→"Couldn't find menu host...踢连接";
+        修复=compat/SmartTerminalMenuHost(WTMenuHost 最小子类,只为堆定位/组件同步,无菜单生命周期)ae2wtlib 自带的 CycleTerminalPacket 服务端要求
+        当前菜单=AE2菜单且宿主=WUT物品——本模组两个自研界面是空壳菜单,在其 GUI 里切换会静默失效
+        (用户实锤"没法切换成别的终端");自有链路=C2S CycleWutTerminal→compat/WutCycling(holder隔离,
+        扫背包定位 ItemWUT→MenuLocators.forInventorySlot(i)→WUTHandler.cycle[切换+客户端物品同步]
+        +WUTHandler.open[经 containerOpener.tryOpen 分派,对我们即各自 open()]);客户端按钮=
+        client/gui/WutCycleUi(构造路径零 ae2wtlib 类引用,图标按注册表字符串取 ae2wtlib:wireless_universal_terminal;
+        tooltip 镜像 ae2wtlib 文案=物品名+gui.ae2wtlib.cycle_terminal.desc"打开 %s"+desc1"单击右键打开 %s"
+        [%s=WUTHandler.nextTerminal(stack,反向).formattedName(),客户端本地算,Names holder 隔离];
+        左键下一个/右键上一个,载荷带 backward),
+        接入树屏=悬浮在树视口"收"按钮正下方(Positioning.absolute(2,22),同收按钮挂载方式——曾塞进
+        搜索行把行挤溢出面板,同日实锤后挪画布角;**ItemSlot 自带 tooltip 在画布悬浮位不显示**——外包
+        18×18 tooltip 容器(收按钮同款容器带 tooltip 模式)才出提示,同日实锤;输入让位守卫
+        NodeClicks.insideCollapseButton 一并覆盖 wutBtnRef)+管理总览标题行(标题定宽 labelW 的 buttonCount 计入)。**循环只遍历"已装进 WUT"的终端**(nextTerminal 检查物品组件 Unit——注册≠装配,只注册会被
+        循环跳过,"切得出去切不回来"根因,2026-09-12 实锤):经 WUT 分派打开本模组终端时
+        WutCycling.ensureInstalled 自动补装组件(等价 ae2wtlib:upgrade 升级配方结果,幂等,灰字提示)。
+        **可见性=仅经 WUT 打开的会话**
+        (用户定稿"普通终端不应有"):无线物品 open() 里判定定位器指向物品 instanceof ItemWUT→viaWut 随开屏
+        载荷下发(OpenScreen/OpenPatternManager 均加 bool 字段);部件 openTree/openManager(player,viaWut) 统一
+        入口,管理侧按玩家记 viaWutViewers(返回按钮/编辑回切重开沿用);有线右键/直连无线物品恒 false。
+        配方镜像 ae2wtlib:竖排[无线接收器+智能终端+致密能量元件]；升级=库对应无线终端+神经处理器
+        (编码=ae2wtlib:wireless_pattern_encoding_terminal/管理=wireless_pattern_access_terminal)；
+        万能终端集成走库自定义配方类型 ae2wtlib:upgrade(terminalName=smart_pattern_encoding|smart_pattern_access,
+        Icon.PATTERN_ENCODING|PATTERN_ACCESS)；管理终端模型 parent ae2wtlib:item/wireless_pattern_access_terminal
+        (零新贴图,与有线版 parent AE2 模型同惯例)。样板缓存按钮的容器有效性不设距离/维度限制
+        (stillValid=锚点部件在即可,2026-09-12 用户定稿"放开"——无线远程可用;跨维度服务端按锚点维度反查)
+样板缓存(2026-09-12 终稿,三轮迭代后:**网络级共享的独立缓存**——挂在网络上,任何一台智能管理终端
+        打开的都是同一份;只显示缓存自己的样板,不混网络工作样板;存进去的样板不参与自动合成) =
+        crafting/PatternCacheData(全局SavedData,一页54格起步,满页growByPage自动扩页无上限——setSize会清空须
+        拷贝回填;存档键"Slots"/id ae2intelligence_pattern_cache) ← menu/PatternCacheMenu(真实容器:
+        mayPlace=可解码样板,quickMove双向;stillValid=部件在[距离/维度不设限];**返回总览=界面右上图标返回按钮**
+        [TerminalBackButtonHook.backButton:AE2 Icon.BACK 图标按钮,与对方界面注入按钮同工厂同观感;C2S
+        ReturnToManager→closeContainer+reopenManager;关闭本身只回游戏,removed自动回已删勿复活]) ←
+        PatternManageScreen"样板缓存"按钮 → C2S OpenPatternCache → openMenu带pos/side →
+        client/gui/PatternCacheScreen(自绘面板,原版物品栏语义;固定6行窗口+右侧滚动条[拖拽/滚轮,整行滚动]——
+        滚动用CacheView视图容器:菜单54可视槽映射底层[偏移=滚动行×9],偏移双端一致[clientScrollTo即时+
+        C2S SetCacheScroll同步,服务端serverScrollTo+broadcastChanges];总格数经DataSlot自动同步;
+        缓存槽图标=产物物品[CacheSlot.getDisplayStack显示替身,按栈实例缓存decode])。
+        **历史死案勿复活**:①"聚合供应器样板槽"版(缓存格=网络全部样板槽的滚动视图)被用户实锤
+        "滑一下滚轮就能看到管理终端的样板"——展示必须只含缓存自身;②"纯网络列表"版(右键取/双击编的
+        虚拟网格)被否决"缓存是用来存样板的";③"终端自带样板槽"版被否决"应和网络绑定、所有终端共用"
+终端融合: compat/FusableTerminals(可融合样板终端注册表,**两层构成注册单一路径**:
+        ①注册层REGISTERED[物品id→菜单供给,覆盖式;公开入口 api/AE2IntelligenceAPI.
+        registerFusableTerminal(其它模组在模组构造器里调——为自动解析不到增强界面的
+        终端补菜单,或把不走自动检测的终端整体入表;自家ExtendedAE特例也经此自注册;
+        模组不在场物品/菜单查不到条目自动缺席)]②自动检测层(遍历物品注册表,
+        IPartItem.getPartClass()实现IPatternAccessTermMenuHost——AE2公开API的样板
+        访问终端宿主契约,原版/ExtendedAE/未来模组全实现它——即入表,自家智能终端除外;
+        菜单解析:临时createPart()反射问getMenuType(Player)[getMenuType不是IPart接口
+        方法,各类部件自定义;AbstractTerminalPart默认返回MEStorageMenu.TYPE是通用终端
+        占位视作未解析]→兜底AE2原版PatternAccessTermMenu[对方至少是样板终端,宿主接口
+        兼容功能完整,只是观感原版];清单构建时打一行"[终端融合] 可融合终端清单构建"诊断日志——融合不生效先看它;
+        resolveMenu 兜底 catch 已放宽到 RuntimeException[available 现会在查看器注册期更早触发])
+        ← 查看器展示(2026-09-12 补,同日按用户定稿改原版合成类别):CustomRecipe 特殊配方 EMI/JEI
+        都不自动渲染(原版合成类别只认形状/无序;ae2wtlib 的无线终端升级能看是它自带 recipeviewer
+        三插件手动注册——拆 jar 字节码实证引用 VanillaEmiRecipeCategories.CRAFTING)——展示数据统一在
+        integration/FusionDisplays(零查看器类型引用):EMI 侧 SmartTreeEmiPlugin 直接 addRecipe(
+        EmiCraftingRecipe(inputs,output,id,shapeless=true))进原版「合成」类别,JEI 侧 SmartTreeJeiPlugin
+        喂合成版 ShapelessRecipe(RecipeHolder id=/smart_terminal_fusion/<终端id>,与真实 JSON id 不同形
+        不判重)到 createFromVanilla(CRAFTING)——两查看器都与 ae2wtlib 升级配方同观感;展示跳过内置
+        原版终端(不可融合);**EMI 开发模式合成 id 惯例=路径以/开头**:展示配方 id 不在配方管理器且
+        path 不带前导斜杠时,EmiRecipes$Manager 的 devMode 分支判"not synthetic"→配方页红边框+
+        红角标警告(2026-09-12 用户实锤,悬停可见"使用合成的ID [namespace]:/[path]"提示)——合成展示
+        id 一律 /smart_terminal_fusion/<终端id>;勿用 new EmiShapelessRecipe(合成配方)——其 id 走
+        EmiRecipes.recipeIds 侧表反查,配方不在 RecipeManager 里会拿 null
+        ← crafting/SmartTerminalFusionRecipe(特殊配方,SimpleCraftingRecipeSerializer,
+        AE2Intelligence.RECIPE_SERIALIZERS 注册):智能管理终端(**有线或无线**——无线判别走
+        WirelessSmartAccessTerminals.isWirelessSmartAccess,缺库恒 false 不碰未绑 Holder)+可融合终端
+        →仍是智能终端(对方被吸收:融合清单追加进物品CUSTOM_DATA[FusableTerminals.TAG],保留既有组件;
+        已融合过的不再匹配) → 有线:放置时部件importSettings(DISMANTLE_ITEM)从物品组件读入/
+        拆除时exportSettings写回(AE2放置/掉落链路自动调用),世界里走部件NBT;无线:清单留物品组件
+        **随身生效** →
+        OpenPatternManager载荷携带**可切换清单**(switchableTerminalsFor(player)=内置AE2原版样板访问终端
+        [免费切换能力,部件继承自它;byItem对内置id返回null不可融合] + 部件融合所得 + 玩家背包里
+        无线智能管理终端携带的融合清单——按玩家视角合并,无线远程打开与部件右键同语义;恒非空)
+        (编辑菜单切回总览也带:EditSession存了它) → PatternManageScreen 标题行两枚 18px
+        ItemSlot 图标按钮(切换终端[常驻——未融合也能切到AE原版样板访问终端;图标=下一目标
+        终端物品,tooltip列清单,点击轮换发C2S SwitchPatternTerminal]+样板缓存[空白样板图标];
+        **坐标各管各变量**——曾 cacheX 一变量两用致两按钮重叠实锤)
+        → 部件switchTerminal校验∈玩家视角清单(switchableTerminalsFor)后**以本部件为宿主代开对方菜单**(MenuOpener.open(
+        entry.menu, forPart(本部件))——本部件继承AE2样板访问终端部件天然满足。**对方界面的返回按钮=注入**:
+        client/gui/TerminalBackButtonHook 经 ScreenEvent.Init.Post(ClientSetup 订阅)往初始化后的屏幕塞
+        AE2 风格 IconButton(Icon.BACK)——识别"由本部件代开"靠反射读 AEBaseMenu 私有 part 字段
+        (AE2 无公共宿主访问器;客户端菜单持有客户端侧部件实例,instanceof 本部件即命中,别家终端/原版部件
+        不出现),定位贴对方头部图标按钮排左侧、无则面板右上;点击发 C2S ReturnToManager(2026-09-12 用户
+        定稿"加返回按钮",关闭自动回总览已删勿复活)
+        IPatternAccessTermMenuHost,ExtendedAE的ContainerExPatternTerminal同样按此接口
+        解析宿主故可直接挂;切回=关对方界面重新右键本部件)
+关系图:   PatternManageScreen(样板管理终端,2026-09-10 定稿)：**节点=每条样板**(图标=产物,
+        tooltip 类型/输入/产物)，**分组=产物模组**(每模组一框,框顶只画图标=该模组创造
+        物品栏注册序号getId最小的iconStack——NEVER用Registry.entrySet取首(底层HashMap
+        哈希序,AE2曾取错facades);原版=草方块;无自建栏回退logo(ModLogos懒加载
+        logoFile,强制线性过滤防噪点)再回退名字;悬停框顶出模组名tooltip)，
+        **连线=同模组 产物→输入**(consumer上/feeder下,与合成树"产物上材料下"同构)。
+        服务端scanPatterns判型(合成系instanceof;处理样板不存配方id,经crafting/
+        PatternTypeInference按产物+输入物品集合反查RecipeSource,类型只进tooltip)
+        →PatternDef/PatternLink载荷(按产物+类型排序稳下标,offset分块,links随末块)。
+        活性刷新:开界面每2s轮询(refresh=true;tick是final→render时间检查),服务端按
+        签名比对未变不重发;刷新携带视口(firstData);离线查看者随请求清理。
+        双击就地编辑(2026-09-11,用户定稿"编辑原来的样板"):C2S EditExistingPattern(节点def+
+        全序列下标)→部件重扫(scanPatterns现保留与defs对齐的样板定位PatternRef[容器+槽位+
+        堆拷贝])按下标命中且内容一致匹配,失配回退按def内容匹配(内容相同的多条样板对编辑等价)→真实样板堆 setItemDirect 进
+        同网络样板编码终端的"已编码样板槽"(getEncodedPatternInv——AE2原生编辑链路,槽位变更
+        自动loadEncodedPattern装载编辑器;智能编码终端优先,AE2原版编码终端兜底;让位时输出槽
+        原有内容placeItemBackInInventory还给玩家)→打开 menu/SmartPatternEditMenu(继承
+        PatternEncodingTermMenu,MenuTypeBuilder.buildUnregistered 自建TYPE;屏幕=client/gui/
+        SmartPatternEditScreen[AE2编码终端界面原样,唯一差异:init后从children按首行文案
+        识别encode按钮换tooltip为"确认编辑/写回供应器原样板不耗空白"——按钮实例在
+        WidgetContainer私有映射不可直取;MEStorageScreen的init是public勿降权限],
+        样式用AE2原版JSON,原版界面原样——**用户定稿"用它自己的"**:
+        两个样板槽正常显示[输出槽全程展示正在编辑的原样板],锁定走**菜单服务端层拦截**
+        (clicked覆写:指向两槽的下标全拒+PICKUP_ALL双击收集整个编辑器禁用[会从任意
+        mayPickup槽间接抽走];isValidQuickMoveDestination覆写:两槽不作Shift移入目标;
+        槽本体保持原版实例,位置/渲染/同步/编码读写全原生。**血泪教训:槽实例NEVER按下标
+        替换**——AEBaseMenu的slotsBySemantic语义表仍指旧实例,新槽拿不到样式定位,样板
+        画到(0,0)左上角实锤;也别用setSlotEnabled(false)——getItem回EMPTY会让原版encode
+        读到空槽去耗空白甚至空转) :encode()覆写=①槽空先回注original占位(连续
+        编码也不耗空白)→②原版编码(槽里已是样板→原地替换)→③新样板按内容匹配写回供应器原槽位
+        +**立即清空输出槽**(同一动作内完成,客户端同步前——全程样板数不变NEVER多出第二条;
+        写回后original更新为最新版连续改连续写;找不到原样板→黄字提示+新样板留输出槽给玩家+
+        退回原版行为不切回)→④**编码成功自动切回样板管理总览**(returnToManager:会话带发起方
+        部件位,closeContainer关编辑菜单[removed此时槽已空无副作用]→OpenPatternManager重开
+        总览,打开即全量拉取新样板立刻可见;编码失败留编辑器继续改)(中途ESC放弃=只回游戏,removed自动回总览已随"改返回按钮"定稿删除);removed()
+        覆写=关界面时输出槽内容匹配original或是空白(编码失败原版"退款"产物)就撤回——
+        槽锁定只在本次菜单会话生效,拷贝留在部件槽里会被之后开原版菜单的玩家拿走;
+        原样板经服务端 PENDING_SESSIONS(UUID→会话记录,菜单构造取走)传入。匹配不到/无编码终端→
+        红字聊天提示。
+        客户端doubleClickCapable恒true+tooltip "[双击] 就地编辑此样板"。
+        左键取出(2026-09-12,定稿:无聊天提示,物品入背包即反馈):C2S TakePattern(同def+index
+        匹配语义)→takePattern=matchPatternRef定位→供应器槽setItemDirect清空→
+        placeItemBackInInventory入背包(满则掉落;**传入堆会被就地清空**,取名字须在它之前,
+        提示恒"空气"实锤——已按用户定稿删除提示)→**立即sendPatternGraph(player,true)重发
+        总览**(签名已变→全量推送,节点即刻消失不等2s轮询;视口保持不拉回中心)——移除经供应器
+        库存监听自动存档+网络即刻停供。tooltip "[右键] 取出此样板"(黄字)。
+        **取出=右键(2026-09-12定稿)**:左键取出须经400ms双击判定窗口挂起(与双击编辑
+        同节点并存必然有一方等待,用户实锤"还是需要花点时间");右键不参与双击判定、
+        onNodeRightClick立即送达——延迟只剩网络往返;左键改无动作。
+        **重建布局滑移动画(2026-09-12)**:setData 恒走 relayout(true),旧位置按 nodeId 接续
+        →总览复用同一TreeGraph实例,取出/清单变化后存活节点从旧位滑向新布局(补位动画);
+        PatternNode.nodeId 从"清单总索引"改为"产物+类型+同内容序号ordinal"(总索引增删后
+        全体移位,身份断裂动画接不上;ordinal按全序列顺序计数,增删只影响同内容组内后续)。
+        合成树屏幕重建换组件实例(携带视口机制),无旧位置自然不动画,行为不变。
+        手势配对:右键立即取出/双击就地编辑(左键无动作)
 ```
 
 ## 关键设计决定（血泪换来的不变量，勿轻易推翻）
 
 1. **机器行 = 同材料配方分组**（dedupeKey：材料+产物+数量）+ **EMI 分类工作台位并列**（并查本行**全部**类别，如熔炼+高炉，Mek 熔炉只登记在熔炼类别）。机器框**默认收起只显示选中/首台**，悬浮整行展开全部（每 3 个一行折行；宽+高真实布局推让、子树行偏移下移、500ms 宽限、禁浮层）：选择是**两段式（S-43）**：配方未选定时点机器图标或框空白都只发配方级选择（收拢到该组）；#sel 指向本行任一候选后才升级——再点机器图标发机器级选择（`NodeClicks.rowRecipeSelected` 判定）。收起态点击那一台机器 = 第一步选配方（与 S-43 自洽）。**单配方组例外**（`SmartNodeData.singleRecipeGroup` = 父节点带 recipeId）：没有配方可选——机器图标直接机器级选择、空白无事件。
-2. **选择双层**：配方级（分支收拢）+ 机器级（`#sel` 第4列，`SelectRecipe.machineId`，协议 v4）。优先级：显式机器选择 > 唯一机器默认/配方级高亮。换配方自动清机器选择。
+2. **选择双层**：配方级（分支收拢）+ 机器级（`#sel` 第4列，`SelectRecipe.machineId`，协议 v4）。优先级：显式机器选择 > 唯一机器默认/配方级高亮。换配方自动清机器选择。**单配方组 NEVER 写配方选择**（空语义；点机器只记机器选择，写了节点会误挂"左键恢复全部配方"提示——2026-09-10 实锤，`RecipeSource.groupCount` 判组）。
 3. **"收"按钮 = 纯客户端视图折叠**：按配方层收起（物品偶数层/机器行奇数层 → 上限恒落奇数层），不发包不持久化、新树数据到达即复位。**历史上曾做成服务端 viewDepth 截断（持久化+金色截断态+会卡死在0），已整删——勿恢复**。
 4. **全局记忆(SmartTreeMemory) = 唯一权威**（配方选择/机器选择/截断/样板展开/机器黑名单）；部件 NBT 字段只是处理器同步写入的镜像。**禁止恢复"播种"机制**（会把部件旧数据复活进记忆）。截断取消必须按记忆 toggle 结果整体设置两侧（防"取消要按两次"）。
 5. **视口**：换目标（根物品变化）→ 重置+整树适配；同树更新 → 携带旧视口；拖拽**完全自由不钳制**（用户要求）。用户动作（选配方/选机器/截断/拉黑）触发的重发**不重定位**（`SmartTreeScreen.markUserAction`，各发包点调用）——收割级联标记会在服务端"全部已知不重发"后滞留 true，不区分来源会把每次点选误判成收割重发而拉回居中（用户实锤过的回归）。
@@ -54,30 +227,53 @@
 
 ## 已知坑（查过/踩过）
 
+- **GUI 行内对齐：流式 + 全定宽，NEVER 手工 Positioning.absolute 算坐标、NEVER 用
+  Sizing.fill() 弹簧占位**：owo FlowLayout 本就是 flexbox（行/列+gap+对齐），但
+  `ScreenWidgets.spacer()`（fill 宽空容器做 space-between）2026-09-12 实锤翻车——
+  PatternManageScreen 标题行加 fill 子件后同排两枚 ItemSlot 按钮在游戏里被推出面板外
+  消失（反编译 0.12.15.5-beta.1 的 MountingHelper.inflateWithExpand/FlowLayout$Algorithm
+  逐条核验：fill 子件确实只拿"扣掉内容子件和 gap 后的剩余宽"，算法无缺陷——真实成因
+  未定，勿再引入）。现行定稿：**右侧贴边 = 标题 horizontalSizing 定宽占满左侧余量**
+  （labelW = innerW - 按钮数×(18+gap)），按钮组顺序排到行右缘，全 fixed/content sizing。
+  右缘心算两次实锤：PatternManage 两按钮重叠（cacheX 一变量两用）、BlacklistPanel
+  208-14 硬编码。绝对定位仅限画布角落悬浮这类单元素覆盖场景（"收"按钮 2,2）。
+- **render 覆写签名笔误 = 静默失效（2026-09-12 实锤）**：PatternManageScreen.render 的
+  partialTick 写成 `int`（1.21.1 是 `float`）——编译能过的唯一可能是不带 @Override；
+  带 @Override 立刻编译报错。后果是覆写从未被调用：2s 轮询、自绘背景全部静默不跑，
+  且无任何运行期征兆。**新建/改 render 一律对照同包其它屏幕签名（float partialTick）。**
+- **PartItem 物品图标必须注册 ItemColor**：AE2 终端类物品模型（display_base）的
+  bright/medium/dark 分层是灰白底、乘色才有颜色——AE2 的 InitItemColors 给每个 PartItem
+  自动注册 StaticItemColor；我们的智能样板管理终端漏注册，图标从加入起一直纯白
+  （2026-09-12 实锤补上，与编码终端同一处 ClientSetup 注册，勿再漏）。
 - **图标渲染几何定稿（SPEC S-44，2026-09 血泪定稿）**：图标尺寸量化整像素（round(16×zoom')，zoom'=max(zoom,0.6) 下限）、**原点 MUST 整数像素对齐**——浮点居中的 0.5 偏移在整倍缩放档（16×zoom 为整数）下 NEAREST 采样恰好丢最右/最下像素行（用户实锤"16 的倍数档都有右下缝"）；材料自绘（流体/化学品）紧框 iconPx+1 贴满、物品/机器宽松帧 iconPx+3（方块 3D 模型 GUI 渲染超出四边形 1~2px，紧框会溢出——分开治）。**历史死案勿复活**：覆盖式过盈裁贴图（用户否决"丑"）、流体手绘替代 EMI 渲染器（否决"太丑"）、滚轮锁 1/8 档（整倍档恰是丢边重灾区）、图标 scissor 裁剪（窗口坐标≠组件 pose 坐标曾整体错位，最终方案不用）。诊断经验：GUI 渲染问题让用户 F2 截图到 run/screenshots/ 自己读像素（聊天裁剪图信息量不足），一次复现一次收敛；改视觉必须让用户重启后再验（latest.log 会证明进程是否换过——曾连续三轮修复从未进过游戏）。
 - **Mekanism 配方 getIngredients() 提不出材料**（空材料方法行）→ 收割种子 2026-09-10 起为**物品侧全覆盖**（树上每个物品节点都收割）：历史"三形态"判定（无配方叶子/方法行空材料/crafting-only）只覆盖未解析物品，**已由原版机器配方解析的物品永远不触发收割**——EMI 里的替代机器进不来（实锤：AE2 印刷电路板有压印配方即"已解析"，ExtendedAE 电路切片器的配方收割不到）。全覆盖安全性：服务端稳定键 + candidates() 同材料去重挡住重复（机器行不双份），客户端 `TreeHarvest.KNOWN_ITEMS` 防每次交互整树重发（RecipesUpdatedEvent 清空），物品预算 200 跨树更新渐进覆盖。化学品侧维持"未展开材料叶子"判定。**hasReal 必须三类材料一起判**（物品/流体/化学品任一非空即"真"）：化学结晶器只有浆液输入零物品，只看物品会让原版空候选挤掉带浆液的外部候选。
 - **收割合并去重必须用稳定键——物品侧 externalKey 与材料侧 materialKey 双双在案**（物品id/化学品键×数量排序×类别×流体/化学品清单）：`ExternalRecipe`/`MaterialRecipeDef` 都是含 ItemStack 列表的 record，ItemStack 的 equals 不可靠——record 相等去重会把同样的收割每轮当新条目反复合并。**材料侧曾漏用 equals 去重（2026-09 实锤）：同样 18/34 条每轮都判"新增"→ 无限"收割→重发→收割"乒乓（每 15ms 一圈），客户端渲染线程被吃死、开树即冻结**。合并端按稳定键压缩既有列表（清历史重复），解析器 materialNode 按内容哈希 id 再兜底一道。任何新收割载荷 MUST 复用这两个键函数。**hashCode 同罪（2026-09 实锤）**：ItemStack 不覆写实例 hashCode（身份哈希参与 record 哈希）——化学品配方 id 曾用 `def.hashCode()`，部件 NBT 重载/重启后实例全换 → id 全变 → 记忆里的材料配方选择集体失配（收拢成空分支 + 双击发旧 id 查不到配方静默不开界面）。chem id 现走 `ChemRecipeIds.of(def)` = `MaterialRecipeDef.stableKey()` 内容哈希（跨会话恒等），解析器另有失配自愈（选择的 id 匹配不到当前配方 = 按未选择全展开，不收拢成空）。
 - **收割 = 客户端不动点闭包（勿恢复轮次级联）**：`TreeHarvest` 从树的未解析集合出发，收割 → 从收割结果发现新材料（输入物品/化学品输入）→ 继续收割，visited 去重 + 内容预算封顶（外部配方 240/物品 64/材料配方 200），一次性发送、服务端一轮合并重发即收敛。历史教训：逐轮级联每轮只向下暴露 2 层（要等服务器重发树才"看见"下一层），轮次上限会把深树掐死在半路（铜链 15 层卡在第 4 棵树），且轮数按根物品记账会被选择/截断交互烧光——整个机制已删。另外**形态2 必须跳过化学品配方行**（`ChemRecipeIds.is`）：其输入是流体/化学品叶子不进物品摘要（空摘要是正常形态），父行又是材料节点，深度回溯会收割到无关物品。
 - **节点预算必须计入所有节点类型**（实锤爆炸：材料节点/化学品机器行从未计入 NODE_BUDGET，纯化学品链"材料→机器行→材料…"不含物品节点就永远不触发预算；闭包收割一次性合并大量化学品配方后递归分支爆炸到 114536 行，客户端布局冻结）。现在 `materialNode` 自身+每条化学品机器行都 `nodeCount++`，预算 240→2000；客户端 `SmartTreeScreen.MAX_TREE_ROWS=10000` 是最后防线（超限拒绝重建保住画面，日志定位服务端预算失效）。
 - **闭包预算必须逐条检查 + 发送前按实测字节分块**：一批 16 个收割目标能带回几十条配方（一个化学品由多台机器生产），只在批次间检查预算会瞬间冲破载荷列表上限，编码失败直接踢连接（实锤：123 条 > smart_tree_chemical 上限 64，开树即踢）。`TreeHarvest.chunkByBytes` 用暂存 `RegistryFriendlyByteBuf`（3 参构造，2 参已弃用）逐条实测编码字节数，按"条数上限 + 30000 字节"双重约束分块发送。
-- **机器槽按图标物品去重**（`TreeEntries.machineSlots` 的 slotByIcon）：同一条配方被查看器登记在多个分类下时，收割稳定键含 category → 多条候选 → 多个机器引用，图标相同对玩家就是同一台机器（用户实锤"两个工作台"）。保留首个引用，被并掉的带选中态则转移。**禁止按配方内容在服务端去重外部候选**——熔炼+高炉同材料同产物是两台机器，内容去重会丢。
+- **机器槽按图标物品去重**（`TreeEntries.machineSlots` 的 slotByIcon）：同一条配方被查看器登记在多个分类下时，收割稳定键含 category → 多条候选 → 多个机器引用，图标相同对玩家就是同一台机器（用户实锤"两个工作台"）。保留首个引用，被并掉的带选中态则转移。**禁止按配方内容在服务端去重外部候选**——熔炼+高炉同材料同产物是两台机器，内容去重会丢。**合成类别不补催化剂（SPEC S-45，2026-09-10 用户定稿）**：CraftingRecipe 的配方行（合成样板）只显示工作台——EMI/JEI 把合成器/分子装配室等催化剂登记进 `minecraft:crafting` 类别（EMI 1.1.24 的 vanilla 合成类别 id 实为 `minecraft:crafting`，不是 `emi:crafting`——只有 anvil_repairing/world_interaction 等无配方类型的特殊类别才用 `emi:` 前缀；已从 jar 字节码实证），`TreeEntries.CRAFTING_CATEGORIES` 按类别 id 过滤该类别的催化剂并入；机器配方类别照常。
 - **选择锁定语义**：左键锁定节点 = 恢复全分支（物品/材料同构，材料键=自描述材料键）。用户曾被自己早前点击留下的"锁在合成配方"状态卡住（树只显示合成分支、以为粉碎机配方丢了）——排查"配方不显示"先想到 stale selection。
 - **双击编辑链路最终形态**：任何物品节点（hub/样板覆盖/根节点都行——未带配方 id 时服务端按"选择记忆 > 首条收割配方 > 原版非合成兜底"解析）；带配方的材料节点（化学品单配方/已选分支）；化学品配方机器行（`ChemRecipeIds.is` 路由）。**合成配方一律拒绝**（样板由批量生成负责）——生物燃料双击没反应 = 它的唯一已选配方是合成台配方，不是 bug。双击判定不限定按键（历史行为：快速连点两次任意键也触发）；双击资格 = `NodeGestures.doubleClickCapable`（tooltip 提示同一份）。
 - **StreamCodec.composite 最多 6 个字段**：7 字段的载荷（如 ChemicalRecipeDef）必须手写 StreamCodec（decode/encode 逐字段），别硬套 composite。
 - **"是物品还是树还是样板"先问清**：用户说"两个一样的物品分开了"实际指处理样板输入格未合并（同类物品合并数量叠加，`PartPatternEditor.fillFromExternalDef`）；"为什么不能截断"指树节点。排查前先确认用户看的是哪个界面。
 - EMI 中文类别名反直觉：smelting=**烧炼**、blasting=**冶炼**。世界交互类别图标=草方块（`category.icon instanceof EmiStack` 兜底，仅 EMI；JEI 分类图标是 IDrawable 提不出 ItemStack，icon=null 走静态兜底）。
 - **纯 JEI 生态限制与桥接补丁**：AE2 本体只带 EMI 插件 → 纯 JEI 环境其配方分类不可见。第三方桥 **AE2 JEI Integration**（modid `ae2jeiintegration`，JEI 作者 mezz 参与维护）补 AE2 本体；**FTB JEI Extras**（modid `ftbjeiextras`，ExtendedAE 作者指路的官方方案）补 ExtendedAE/AdvancedAE——两者分类 uid 都与 RECIPE_TYPE 同构，我们的树查询/收割直接点亮；两个都在 dev 联调的 jei 模式运行时里。都没装时由本模组 `Ae2JeiBridgePlugin`（client/gui）补压印/充电/水晶转化三类。关键点：(1) 分类 uid **必须**用 RECIPE_TYPE id 且走 `RecipeType.createFromVanilla`（equals 比 uid+recipeClass——与附属同构才能把催化剂跨插件挂到它的分类上）；(2) JEI 19 **不会**自动收集 Recipe 子类分类的配方，必须 `registerRecipes` 从客户端 RecipeManager 手动喂（主菜单 Connection 为空跳过，进世界 JEI reload 再回调）；(3) JEI reload 不换 runtime 实例 → JeiBrowser 收割缓存由 `RecipesUpdatedEvent`→`invalidateCaches()` 失效；(4) 无论谁提供分类，桥都把 **ExtendedAE 扩展压印器/充能器**（`extendedae:ex_inscriber/ex_charger`，注册表探测）挂为压印/充电类别工作台位——ExtendedAE 只有 EMI 插件，JEI 侧没人登记（EMI 模式下它登记为 AE2 工作台位）。图标丢失另有**通用兜底**：`Candidate.methodInfo` 的"类型 id 同名物品" + JeiBrowser 的 `CATEGORY_ICON_FALLBACK`（ae2:transform→充能水晶，对齐 EMI 类别图标行为）——改这几处时勿删兜底。
+- **装配室内部库存槽位**：INV_MAIN = combined(gridInv **10 格**=9 网格+1 隐形输出位, patternInv 1 格)——样板槽是 **第 10 格**（菜单 RestrictedInputSlot 同用 10）；插第 9 格 = 掉进 GUI 不可见的内部输出位（批量编码实锤过）。NEVER 走未过滤合并库存猜槽位，以菜单/源码槽号为准。
+- **`ICraftingMachine.acceptsPlans()` ≠ "能收样板"**：语义是"当前能否接合成工单"——装配室自带样板槽有样板/忙时就 false，但贴它的供应器照样该收合成样板（批量编码曾用它判"贴装配室的供应器"，第一轮占掉自带槽后全部误判→直落缓存，用户实锤）。判"贴着合成机器"只看能力存在。
+- **绿色样板节点 = 样板在网络供应器里**（craftables 只统计供应器）：放分子装配室样板槽/样板缓存的样板 NEVER 变绿——不是没生成，批量报告的逐去向物品清单（装配室/供应器/缓存/背包）是它们落位的唯一可见反馈。
+- **网络载荷的字符串字段 NEVER 为 null**（STRING_UTF8 编码遇 null 直接 NPE 断线，批量编码的机器提示字段实锤过）：可空语义一律空串，record 加 compact 构造器规范化（`BatchEncodePatterns.Entry` 范例）。
 - `ae2:inscriber` 配方 **middle 键必填**（top/bottom 可选）；mode "press" 消耗全部材料。
 - 树字符串 >32767 会踢连接 → `sendTreeData` 按 30000 分块，`SmartTreeScreenHooks` 组装。
 - 外部配方合成 id = `ae2intelligence:jei/<hash>`（`RecipeSource.EXTERNAL_NAMESPACE`）；与原版候选同材料的重复外部条目在 `candidates()` 去重（防机器行双份）。
 - Git Bash heredoc 里 `\\n` 会被吞成真换行 → 多行替换**用脚本文件**（Write 一个 .py 再执行），别 heredoc（本会话又踩：python replace MISS 无告警，看起来像"改了"其实没改）。
 - **Mekanism 10.5+ 化学品 API 已去泛型**（`ChemicalStack`/`Chemical` 不带类型参数，写 `<>` 编译报"不带有参数"）；统一注册表 `MekanismAPI.CHEMICAL_REGISTRY`（DefaultedRegistry，查空回空化学品，用 `stack.isEmpty()` 判）。
 - 流体/化学品图标的 vanilla `GuiGraphics.blit(sprite, tint)` 在 owo 管线内**不显示**（fill 正常）——所以流体/化学品渲染一律先走查看器渲染器（EmiStack.render / JEI 材料渲染器，pose push+scale 16px 基准），手绘只做兜底且必须先铺 tint 色块保底可见。
+- **下载/解压的参考源码（AE2/NeoForge/vanilla/EMI/JEI/owo…）一律放 C:\Users\Administrator\AppData\Local\.zcode\repos**（用户规则）：已有 Applied-Energistics-2(1.21.1 分支浅克隆,与依赖 19.2.17 同源,1428 java)/AdvancedAE/ExtendedAE 的 git 克隆——查 AE2 源码优先用这份克隆而非解压 jar，解压**只按需提取目标文件**（一个类/一个常量就提那几个），按 `_extracted/<来源-主题>` 归档小片段（现有 ae2-pattern-*/ae2-creative-tabs/minecraft-decompiled/neoforge-sources/owo-lib-classes 共 60 文件）；**NEVER 整包/整棵包树解压**（emi-classes 451 文件、emi_x/owo_x/owo-src/ae2r 四份全量解压已删——全部可从 gradle 缓存秒级复现），**NEVER 再落系统 Temp（/tmp）**。
 - 调试方法论：加定点 LOGGER → 用户复现一次 → 读 `run/logs/latest.log`。存档状态直接 python 解析 `run/saves/*/data/ae2intelligence_smart_tree_memory.dat`（gzip NBT）。**用户规则：未经允许禁止截屏，画面情况只询问用户；不许用 sleep+轮询日志的方式干等（用户等不起）——要用户操作/要读日志就直接说，用户回话后立刻查**。
 
 ## 状态与下一步
 
-- **已完成**：树解析/序列化/网络分块、机器分组+工作台位+选择记忆、收起按钮视图折叠、机器行折叠推让动画、收割判定修复、神经处理器（贴图+压印配方：上逻辑/中红石/下计算）+终端升级配方、索引缓存、**EMI/JEI 双查看器**（browser 抽象层 + JEI 复活 + 收割缓存 + 前置二选一强制检查）、**EMI 侧边栏**（容器屏迁移）、**流体材料全链路**、**化学品叶子 + Applied Mekanistics 联动 + 化学品链上溯**（铀晶体全链验收"Mek 配方完美兼容"）、**材料选择/截断/双击与物品同构**（氢气多配方选择+化学品配方行双击编辑）、**JEI 侧化学品/流体上溯收割**（2026-09-09 补齐：全类目扫描时对输出槽的流体/化学品顺手建"材料键→配方"缓存，harvestChemicals 查表，与 EMI 对等——**待 JEI 模式游戏内验收**）、**crafting-only 物品收割** + **收割稳定键去重** + **样板填充同类合并数量叠加**、**画布/树通用组件拆分**（widget 包 CanvasComponent+TreeGraph\<T\>+Presenter/Listener，2026-09-08 重构，提交 06c6563/bf139a2）、**类型分派收敛**（SmartNodeData.key/NodeGestures/MaterialKinds/ChemRecipeIds 单一权威 + 协议 v7 自描述材料键——新增材料类型三步契约成立，**待游戏内验收**）。
-- **待做**：重构后游戏内验收（见下方清单）；JEI 的 `-PdevBrowser=none` 报错屏验证；阶段 C **批量编码样板**（核心下一块：从树生成样板——材料配方行也该能编码，AM 在场时化学品输出直接进样板；EMI BOM 的 `divisor` 批次数学可参考）；配方书解锁 advancement（可选）。
-- 常见验收：`/reload` 后树反映新配方（收割缓存随 RecipesUpdatedEvent 重建）；跨终端选择/截断共享；查看器未就绪时收割/查询走静态兜底；转化配方流体本体叶子 + 双击样板含流体输入；Mek 配方（基片/铀晶体/生物燃料）树含流体+化学品+机器全分支（crafting-only 物品的机器行在解锁选择后可见），装 AM 后双击样板含气体/浆液；**收割日志无"新增N条"反复重复合并**（稳定键去重后应每内容只新增一次）。
+- **已完成**：树解析/序列化/网络分块、机器分组+工作台位+选择记忆、收起按钮视图折叠、机器行折叠推让动画、收割判定修复、神经处理器（贴图+压印配方：上逻辑/中红石/下计算）+终端升级配方、索引缓存、**EMI/JEI 双查看器**（browser 抽象层 + JEI 复活 + 收割缓存 + 前置二选一强制检查）、**EMI 侧边栏**（容器屏迁移）、**流体材料全链路**、**化学品叶子 + Applied Mekanistics 联动 + 化学品链上溯**（铀晶体全链验收"Mek 配方完美兼容"）、**材料选择/截断/双击与物品同构**（氢气多配方选择+化学品配方行双击编辑）、**JEI 侧化学品/流体上溯收割**（2026-09-09 补齐：全类目扫描时对输出槽的流体/化学品顺手建"材料键→配方"缓存，harvestChemicals 查表，与 EMI 对等——**待 JEI 模式游戏内验收**）、**crafting-only 物品收割** + **收割稳定键去重** + **样板填充同类合并数量叠加**、**画布/树通用组件拆分**（widget 包 CanvasComponent+TreeGraph\<T\>+Presenter/Listener，2026-09-08 重构，提交 06c6563/bf139a2）、**类型分派收敛**（SmartNodeData.key/NodeGestures/MaterialKinds/ChemRecipeIds 单一权威 + 协议 v7 自描述材料键——新增材料类型三步契约成立，**待游戏内验收**）、**批量编码样板**（阶段 C，2026-09-10：树节点批量生成样板——跳过已有/装配室与供应器自动投放/聊天栏统计，入口=搜索行图标按钮(处理样板物品图标,无tooltip)，**待游戏内验收**）、**项目结构整理**（2026-09-10：network/ 一载荷一文件 19 个（TreeData 载荷更名 TreeDataPayload 防与 crafting.TreeData 混淆）、RecipeTreeResolver 拆出顶级 RecipeNode/ResolverResult（Params 仍内部）、gui package-info 导览补两个新屏幕——零行为变更）、**样板缓存**（全局 54 格真实容器，管理终端右上角入口；2026-09-12 因我误判需求被拆又全量恢复——存档数据无损，stillValid 距离/维度放开+关界面回总览为当期定稿改进，**待验收**）、**样板管理总览 + 树组件组块框**（2026-09-10 定稿：节点=样板/每模组一框/模组内连线；TreeGraph.groupTitle+分组布局，合成树零影响，**待验收**）、**终端融合**（2026-09-12：智能管理终端+其它样板终端合成吸收，切换按钮代开对方界面，AE2原版+ExtendedAE，**待验收**）、**样板总览双击就地编辑已有样板**（2026-09-11：EditExistingPattern 匹配真实样板堆→AE2 原生"已编码样板槽"链路载入同网络编码终端，SmartPatternEditMenu 编码写回供应器原槽位（不耗空白样板），**待验收**）。
+- **待做**：重构后游戏内验收（见下方清单）；JEI 的 `-PdevBrowser=none` 报错屏验证；批量编码的材料配方（化学品）编码扩展（AM 在场时化学品输出直接进样板）；配方书解锁 advancement（可选）。；无线智能样板编码终端游戏内验收（对接 WAP→远程开树、万能终端集成、量子桥卡）。
+- 常见验收：`/reload` 后树反映新配方（收割缓存随 RecipesUpdatedEvent 重建）；跨终端选择/截断共享；查看器未就绪时收割/查询走静态兜底；转化配方流体本体叶子 + 双击样板含流体输入；Mek 配方（基片/铀晶体/生物燃料）树含流体+化学品+机器全分支（crafting-only 物品的机器行在解锁选择后可见），装 AM 后双击样板含气体/浆液；**收割日志无"新增N条"反复重复合并**（稳定键去重后应每内容只新增一次）；样板缓存：任意管理终端打开→Shift 点背包样板进缓存/点缓存取出（悬停见输入/输出 tooltip），空白样板与非样板物品 Shift 后原地不动，拆终端自动关界面（距离/维度不设限，无线远程可用；右上"返回"按钮回管理总览，ESC 只回游戏），两台智能管理终端看到同一份缓存内容（网络级共享）、缓存样板不参与自动合成；样板总览：双击任一节点→编辑器打开（**AE2 原版界面：输出槽展示正在编辑的原样板、两个样板槽锁定不可取放**）且输入/输出/模式=该样板内容（合成/处理/锻造/切石四类样板原生支持）→改完点编码按钮→绿字"已就地更新"+供应器里那条样板变为新内容，**样板总数不变不耗空白样板，且自动切回样板管理总览（新内容立刻可见）**；左键单击节点→样板从供应器移除入背包、总览**立即刷新**（节点立刻消失，视口保持）、网络存储同步失去该样板（无聊天提示）；编码失败留在编辑器继续改；中途抽走原样板→黄字"留在输出槽"不切回；不编码直接关界面→终端输出槽不残留拷贝；双击期间样板被移走/网络无编码终端→红字提示不崩。智能样板管理终端配方=ae2:pattern_access_terminal+神经处理器(无序，与智能编码终端同风格)；终端融合：合成格放 智能管理终端+原版样板访问终端（或 ExtendedAE 扩展样板管理终端）→产物仍是智能终端→放置右键→标题行出现"切换终端"按钮→点击打开对方界面（内容与原版一致）→关掉重新右键回智能总览；融合后拆下终端再放融合清单仍在（物品组件往返）；重复融合同一终端无效；未装 ExtendedAE 时其条目自动缺席。
 - **重构验收清单（2026-09-08，用户操作）**：右键物品截断/样板节点展开收起/材料节点同语义截断；中键与 Shift+左键拉黑（仅物品节点）；左键分支选用/机器图标点选/锁定解锁（含机器行悬浮展开+推让动画+500ms 宽限）；双击样板编辑（物品/材料节点/化学品配方行，合成配方拒绝）；视口三行为（换目标重置+整树适配/同树更新携带/拖拽零钳制+滚轮缩放）；"收"按钮奇偶层折叠；收割与 /reload；流体/化学品渲染与 tooltip（数量行/可编码性）；旧化学品截断/选择记忆作废一次后重新设置可正常生效。

@@ -1,0 +1,242 @@
+package io.github.madoka520.ae2intelligence.menu;
+
+import appeng.api.crafting.PatternDetailsHelper;
+import appeng.core.definitions.AEItems;
+import appeng.helpers.IPatternTerminalMenuHost;
+import appeng.helpers.patternprovider.PatternContainer;
+import appeng.menu.MenuOpener;
+import appeng.menu.SlotSemantics;
+import appeng.menu.implementations.MenuTypeBuilder;
+import appeng.menu.locator.MenuLocators;
+import appeng.menu.me.items.PatternEncodingTermMenu;
+import appeng.parts.AEBasePart;
+import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.network.OpenPatternManager;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * <b>就地编辑网络已有样板</b>的样板编码菜单（样板管理总览双击节点打开）。
+ * <p>
+ * 继承 AE2 的样板编码终端菜单（编辑界面/手势/同步全部原版——屏幕直接复用 AE2 的
+ * PatternEncodingTermScreen，两个样板槽<b>正常显示</b>：输出槽全程展示正在编辑的原样板），
+ * 改三点语义：
+ * <ul>
+ * <li>两个样板槽<b>锁定</b>（{@link #clicked} 服务端层拦截）：正常显示（输出槽全程展示
+ * 正在编辑的原样板）、正常被编码逻辑读写，但玩家不可取放——杜绝白拿一条样板。</li>
+ * <li>{@link #encode()}：编码成功后把新样板<b>写回供应器里原样板所在的槽位</b>
+ * （按内容匹配定位——清单序变/样板挪位都不怕），并<b>立即清空输出槽</b>——
+ * 全程样板总数不变，不会多出第二条。不消耗空白样板（输出槽里放着原样板/占位，
+ * AE2 原版逻辑直接原地替换）；连续修改再编码仍以最新版本为就地目标。</li>
+ * <li>编码成功后<b>自动切回样板管理总览</b>（{@link #returnToManager}）：关闭本菜单，
+ * 重新打开发起双击的管理终端界面（携带其部件位），总览强制全量刷新反映新样板。</li>
+ * <li>{@link #removed}：关界面时撤回输出槽里的样板拷贝——锁定只在本次菜单会话内生效，
+ * 拷贝留在部件槽里会被之后打开原版菜单的玩家拿走。</li>
+ * </ul>
+ * 宿主与原版同款：同网络任意样板编码终端部件（{@link IPatternTerminalMenuHost}），
+ * 智能终端优先、AE2 原版终端兜底（见部件侧 findEncodingTerminal）——借用原版终端
+ * 只当编辑缓冲，其自身菜单/编码行为不受影响。
+ * <p>
+ * 屏幕复用 AE2 的 PatternEncodingTermScreen（客户端注册时绑定同一份样式 JSON）。
+ */
+public class SmartPatternEditMenu extends PatternEncodingTermMenu {
+
+    public static final MenuType<SmartPatternEditMenu> TYPE = MenuTypeBuilder
+            .create(SmartPatternEditMenu::new, IPatternTerminalMenuHost.class)
+            .buildUnregistered(AE2Intelligence.id("smart_pattern_edit"));
+
+    /**
+     * 就地编辑会话：原样板 + 发起方（样板管理终端部件位——编码完成后切回其总览）。
+     * 服务端暂存：双击发起时登记，菜单构造（服务端侧）时取走；put 与构造同线程
+     * （玩家打开菜单同步执行），无并发问题。原样板只在服务端用于定位写回目标，
+     * 客户端菜单实例不消费
+     */
+    private record EditSession(ItemStack original, BlockPos returnPos, Direction returnSide,
+                               List<String> fusedTerminals, boolean viaWut) {
+    }
+
+    private static final Map<UUID, EditSession> PENDING_SESSIONS = new HashMap<>();
+
+    private final IPatternTerminalMenuHost host;
+
+    /** 当前编辑会话（服务端）；写回目标失联后置 null（退回原版编码行为） */
+    @Nullable
+    private EditSession session;
+
+    public SmartPatternEditMenu(MenuType<?> menuType, int id, Inventory playerInv,
+                                IPatternTerminalMenuHost host) {
+        super(menuType, id, playerInv, host, true);
+        this.host = host;
+        if (!playerInv.player.level().isClientSide()) {
+            this.session = PENDING_SESSIONS.remove(playerInv.player.getUUID());
+        }
+    }
+
+    /**
+     * 两个样板槽锁定：<b>菜单服务端层拦截</b>一切玩家交互（点击取放/Shift 移出/
+     * 数字键换位/丢弃按槽下标拦；Shift 移入按语义拦）。槽本体保持原版实例——
+     * 位置/渲染/同步/编码读写全原生（输出槽正常展示正在编辑的原样板）。
+     * <b>槽实例 NEVER 按下标替换</b>：AEBaseMenu 的语义表（slotsBySemantic）
+     * 仍指向旧实例，新槽拿不到样式定位、画到 (0,0) 左上角（实锤）。
+     */
+    @Override
+    public void clicked(int slotIdx, int button, ClickType clickType, Player player) {
+        // 双击收集会从任意 mayPickup 槽间接抽样板（携带物在别处、目标槽不是本包下标），
+        // 编辑器里禁用该手势
+        if (clickType == ClickType.PICKUP_ALL) {
+            return;
+        }
+        if (slotIdx >= 0 && slotIdx < this.slots.size()) {
+            var semantic = this.getSlotSemantic(this.slots.get(slotIdx));
+            if (semantic == SlotSemantics.BLANK_PATTERN || semantic == SlotSemantics.ENCODED_PATTERN) {
+                return;   // 样板槽锁定：展示用，不可取放
+            }
+        }
+        super.clicked(slotIdx, button, clickType, player);
+    }
+
+    /** Shift 快移的目标槽里排除两个样板槽（移入同样禁止） */
+    @Override
+    protected boolean isValidQuickMoveDestination(Slot candidateSlot, ItemStack stackToMove,
+                                                  boolean fromPlayerSide) {
+        var semantic = this.getSlotSemantic(candidateSlot);
+        if (semantic == SlotSemantics.BLANK_PATTERN || semantic == SlotSemantics.ENCODED_PATTERN) {
+            return false;
+        }
+        return super.isValidQuickMoveDestination(candidateSlot, stackToMove, fromPlayerSide);
+    }
+
+    /**
+     * 发起就地编辑：登记会话（原样板 + 返回的管理终端部件位 + 融合终端清单）后打开本菜单。
+     * 调用前须已把原样板放进编码终端输出槽（AE2 原生链路自动装载编辑器）。
+     */
+    public static void openFor(ServerPlayer player, AEBasePart editorPart, ItemStack original,
+                               BlockPos returnPos, Direction returnSide, List<String> fusedTerminals,
+                               boolean viaWut) {
+        PENDING_SESSIONS.put(player.getUUID(),
+                new EditSession(original.copy(), returnPos, returnSide, fusedTerminals, viaWut));
+        if (!MenuOpener.open(TYPE, player, MenuLocators.forPart(editorPart))) {
+            PENDING_SESSIONS.remove(player.getUUID());
+        }
+    }
+
+    /**
+     * 编码 = 就地更新：先走原版编码（输出槽里放着原样板，原版直接原地替换、不耗空白），
+     * 成功产出新样板后写回供应器原槽位，<b>并立即清空输出槽</b>——终端里绝不出现
+     * 第二条样板（清槽发生在同一动作处理内，客户端同步前就完成，玩家看不到闪现）。
+     * 内容没变/编码失败则不动网络。后续再编码时先回注当前目标占位（见方法开头），
+     * 同样不消耗空白样板。编码成功后自动切回样板管理总览。
+     */
+    @Override
+    public void encode() {
+        ItemStack original = this.session == null ? null : this.session.original();
+        if (!this.isClientSide() && original != null
+                && this.host.getLogic().getEncodedPatternInv().getStackInSlot(0).isEmpty()) {
+            // 输出槽空（上次编码已写回并清槽）→ 回注当前目标占位：原版编码看到
+            // "槽里已是样板"走原地替换分支，不向空白样板槽伸手
+            this.host.getLogic().getEncodedPatternInv().setItemDirect(0, original.copy());
+        }
+        super.encode();
+        if (this.isClientSide() || original == null) {
+            return;
+        }
+        var encodedSlot = this.host.getLogic().getEncodedPatternInv();
+        ItemStack encoded = encodedSlot.getStackInSlot(0);
+        if (encoded.isEmpty() || !PatternDetailsHelper.isEncodedPattern(encoded)) {
+            return;   // 编码失败（槽里是空白/空）：不动网络，留在编辑器里继续改
+        }
+        EditSession session = this.session;
+        boolean changed = !ItemStack.matches(encoded, original);
+        if (changed && this.replaceInNetwork(encoded.copy())) {
+            // 继续编辑（理论上切回总览后不会再编码，保留会话以防万一）以最新版本为就地目标
+            this.session = new EditSession(encoded.copy(), session.returnPos(), session.returnSide(),
+                    session.fusedTerminals(), session.viaWut());
+            this.getPlayerInventory().player.sendSystemMessage(Component.literal(
+                    "[样板编辑] 已就地更新供应器里的样板").withStyle(ChatFormatting.GREEN));
+        } else if (changed) {
+            this.session = null;   // 原样板已不在网络：后续编码退回原版行为
+            this.getPlayerInventory().player.sendSystemMessage(Component.literal(
+                    "[样板编辑] 原样板已不在网络上，新样板留在编码终端输出槽")
+                    .withStyle(ChatFormatting.YELLOW));
+            return;   // 新样板留在槽里给玩家自取，不切回（玩家可能还要拿走它）
+        }
+        // 会话拥有输出槽内容（写回了网络/内容没变）：一律清空，绝不残留第二条
+        encodedSlot.setItemDirect(0, ItemStack.EMPTY);
+        if (this.getPlayerInventory().player instanceof ServerPlayer serverPlayer) {
+            this.returnToManager(serverPlayer, session);
+        }
+    }
+
+    /**
+     * 编码完成后切回样板管理总览：先结束会话并关掉本菜单（closeContainer 会同步触发
+     * {@link #removed}——输出槽已清空，无副作用），再重开发起方的管理终端界面
+     * （OpenPatternManager → 客户端 PatternManageScreen，打开即全量拉取，新样板立刻可见）
+     */
+    private void returnToManager(ServerPlayer player, EditSession session) {
+        this.session = null;
+        player.closeContainer();
+        PacketDistributor.sendToPlayer(player, new OpenPatternManager(
+                session.returnPos(), session.returnSide(), session.fusedTerminals(), session.viaWut()));
+    }
+
+    /** 关界面收尾：输出槽里属于本次会话的内容一律撤回——原样板/最新版拷贝（没编码过
+     *  或编码已写回网络）、以及编码失败被原版"退款"出来的空白（占位样板变的）；
+     *  写回失败留给玩家自取的新样板不动（此时 session 已置 null） */
+    @Override
+    public void removed(Player player) {
+        if (!player.level().isClientSide() && this.session != null) {
+            var inv = this.host.getLogic().getEncodedPatternInv();
+            ItemStack left = inv.getStackInSlot(0);
+            if (ItemStack.matches(left, this.session.original()) || AEItems.BLANK_PATTERN.is(left)) {
+                inv.setItemDirect(0, ItemStack.EMPTY);
+            }
+        }
+        super.removed(player);
+    }
+
+    /** 在宿主网格的样板供应器里按内容找到原样板，原位替换为新样板 */
+    private boolean replaceInNetwork(ItemStack replacement) {
+        if (!(this.host instanceof AEBasePart part)) {
+            return false;
+        }
+        var node = part.getMainNode().getNode();
+        if (node == null || node.getGrid() == null) {
+            return false;
+        }
+        ItemStack original = this.session.original();
+        for (Class<?> machineClass : node.getGrid().getMachineClasses()) {
+            if (!PatternContainer.class.isAssignableFrom(machineClass)) {
+                continue;
+            }
+            for (var machine : node.getGrid().getMachines(machineClass)) {
+                if (!(machine instanceof PatternContainer container) || !container.isVisibleInTerminal()) {
+                    continue;
+                }
+                var inv = container.getTerminalPatternInventory();
+                for (int slot = 0; slot < inv.size(); slot++) {
+                    if (ItemStack.matches(inv.getStackInSlot(slot), original)) {
+                        inv.setItemDirect(slot, replacement);
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+}

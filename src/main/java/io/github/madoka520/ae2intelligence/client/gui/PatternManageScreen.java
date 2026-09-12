@@ -1,8 +1,10 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
 import io.github.madoka520.ae2intelligence.client.gui.widget.CanvasComponent;
 import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
-import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
+import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
 import io.wispforest.owo.ui.base.BaseOwoHandledScreen;
 import io.wispforest.owo.ui.component.Components;
 import io.wispforest.owo.ui.container.Containers;
@@ -15,61 +17,115 @@ import io.wispforest.owo.ui.core.OwoUIAdapter;
 import io.wispforest.owo.ui.core.Sizing;
 import io.wispforest.owo.ui.core.Surface;
 import io.wispforest.owo.ui.core.VerticalAlignment;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.resource.ResourcePackLoader;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
+import java.util.TreeMap;
+import io.github.madoka520.ae2intelligence.network.EditExistingPattern;
+import io.github.madoka520.ae2intelligence.network.OpenPatternManager;
+import io.github.madoka520.ae2intelligence.network.PatternDef;
+import io.github.madoka520.ae2intelligence.network.PatternLink;
+import io.github.madoka520.ae2intelligence.network.PatternGraph;
+import io.github.madoka520.ae2intelligence.network.RequestPatternList;
+import io.github.madoka520.ae2intelligence.network.OpenPatternCache;
+import io.github.madoka520.ae2intelligence.network.SwitchPatternTerminal;
+import io.github.madoka520.ae2intelligence.network.TakePattern;
 /**
- * 智能样板管理终端界面：<b>样板关系图</b>——网络里每条样板的产物为节点，其样板的输入中
- * 同样有样板的物品连成子节点，按产物模组分区。数据是服务端发来的"边"列表，
- * 视图在客户端自建：<b>不复用合成树的行协议/节点管线</b>（TreeData/TreeEntries/SmartNodeData
- * 均不经过），模组头是文字节点、样板物品是图标节点，仅此而已。
+ * 智能样板管理终端界面：<b>样板总览</b>——节点 = 网络里的每条样板（图标 = 产物），
+ * 按<b>产物模组</b>分组框展示（每模组一框，框顶 = 模组图标 + 名字，无 logo 回退名字文字），
+ * 同模组样板间"产物 → 输入"的关系连线。数据是服务端发来的样板清单 + 下标对连线
+ * （PatternGraph 分块），视图在客户端自建——不复用合成树的行协议/节点管线。
  * <p>
- * 悬停 tooltip / 画布拖拽缩放照常（通用树组件能力）；手势只读（取出/放回/编辑为后续阶段）。
+ * 悬停 tooltip 显示 类型（配方类型名，查看器分类查询）/ 输入清单 / 产物×N；
+ * 画布拖拽缩放照常（通用树组件能力）。两个节点手势：<b>右键 = 取出该条样板</b>
+ * （TakePattern：右键不参与双击判定、立即送达——供应器移除 → 入背包，服务端
+ * 改完立即重发清单，节点滑移补位动画）；<b>双击 = 就地编辑</b>（EditExistingPattern：
+ * 服务端匹配真实样板堆 → 载入同网络编码终端，打开 SmartPatternEditMenu——编码保存
+ * 写回供应器原槽位，不耗空白样板）。
+ * 右上角"样板缓存"按钮打开<b>全局样板缓存容器</b>（PatternCacheMenu 真实物品栏操作）。
+ * <p>
+ * 活性刷新：界面开着每 2s 轮询（服务端按清单签名比对，未变不重发）；刷新携带视口。
  */
 public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu> {
 
     private final BlockPos pos;
     private final Direction side;
 
-    /** 分块累积中的边（收到末块后重建） */
-    private final List<SmartTreeNetwork.PatternEdge> pendingEdges = new ArrayList<>();
+    /** 可切换终端清单（内置原版样板访问终端 + 融合所得；恒非空 → 切换按钮常驻）与轮换光标 */
+    private final java.util.List<String> switchable;
+    private int fusedCursor;
+    /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示，2026-09-12 用户定稿） */
+    private final boolean viaWut;
+
+    /** 分块累积中的样板（全序列下标 → 定义；收到末块重建） */
+    private final Map<Integer, PatternDef> pendingDefs = new TreeMap<>();
+    /** 分块累积中的连线（只随末块到达） */
+    private final List<PatternLink> pendingLinks = new ArrayList<>();
+
+    /** 模组 id → 分组框标题/图标（rebuild 时解析一次；paintGroupHeader 消费） */
+    private final Map<String, GroupDisplay> modDisplays = new LinkedHashMap<>();
+    /** 类型 id → 本地化类型名（节点 tooltip 用，懒解析缓存） */
+    private final Map<String, String> typeTitles = new LinkedHashMap<>();
+
+    /** 是否已收到第一份清单（首次居中定位；之后轮询刷新<b>携带视口</b>，不再拉回中心） */
+    private boolean firstData = true;
+    /** 上次轮询时刻（毫秒）：AbstractContainerScreen.tick 是 final，改在 render 里按时间轮询 */
+    private long lastPollMs;
+    /** 轮询间隔（毫秒）：2s——网络样板增删后最迟 2 秒反映到总览（用户定稿）；
+     *  内容未变化时服务端签名比对直接跳过，轮询本身只是一个小 C2S 包 */
+    private static final long POLL_INTERVAL_MS = 2000;
+
+    /** 标题行（首帧几何诊断用；见 {@link #logTitleGeometryOnce}） */
+    @Nullable
+    private FlowLayout titleRow;
+    /** 首帧几何诊断是否已转储（一次性；按钮消失案定位，结案后删） */
+    private boolean titleGeometryLogged;
 
     @Nullable
     private CanvasComponent canvas;
     @Nullable
     private TreeGraph<PatternNode> tree;
 
-    public PatternManageScreen(SmartTreeNetwork.OpenPatternManager payload) {
+    public PatternManageScreen(OpenPatternManager payload) {
         super(new SmartTreeDummyMenu(), Minecraft.getInstance().player.getInventory(),
                 Component.translatable("gui.ae2intelligence.pattern_manager"));
         this.pos = payload.pos();
         this.side = payload.side();
+        this.switchable = payload.switchable();
+        this.viaWut = payload.viaWut();
     }
 
     /** S2C 打开载荷的客户端入口 */
-    public static void open(SmartTreeNetwork.OpenPatternManager payload) {
+    public static void open(OpenPatternManager payload) {
         Minecraft.getInstance().setScreen(new PatternManageScreen(payload));
     }
 
-    /** S2C 关系图分块到达：累积到末块重建 */
-    public static void onPatternGraph(SmartTreeNetwork.PatternGraph payload) {
+    /** S2C 样板清单分块到达：按下标累积到末块重建 */
+    public static void onPatternGraph(PatternGraph payload) {
         if (Minecraft.getInstance().screen instanceof PatternManageScreen screen) {
-            screen.acceptEdges(payload);
+            screen.acceptPayload(payload);
         }
     }
 
@@ -93,20 +149,81 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         panel.gap(2);
         panel.surface(Surface.flat(UiStyle.PANEL_BG).and(Surface.outline(UiStyle.PANEL_BORDER)));
         panel.padding(Insets.of(8));
-        panel.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
-                .color(Color.ofRgb(UiStyle.FLUIX)));
+
+        // 标题行：标题定宽占满左侧余量 + 两枚 18px 图标按钮顺序排到行右缘。
+        // 全定宽确定性布局——不用 Sizing.fill() 弹簧（ScreenWidgets.spacer 注释的
+        // 实测教训：fill 子件在本环境曾让后续按钮被推出面板外消失，成因未定，
+        // 2026-09-12）。切换按钮图标 = 下一个切换目标的终端物品（清单恒含内置
+        // 原版终端，按钮常驻）；缓存按钮图标 = 空白样板
+        int innerW = contentW - 4;
+        int buttonCount = (this.switchable.isEmpty() ? 0 : 1) + 1   // 切换(可选) + 缓存
+                + (this.viaWut && WutCycleUi.present() ? 1 : 0);     // WUT 切换（仅经 WUT 打开的会话）
+        int labelW = innerW - buttonCount * (ItemSlot.SIZE + 4);     // 每按钮 = 18 + 左侧 gap
+        var titleRow = this.titleRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18));
+        titleRow.gap(4);
+        titleRow.verticalAlignment(VerticalAlignment.CENTER);
+        titleRow.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
+                .color(Color.ofRgb(UiStyle.FLUIX))
+                .horizontalSizing(Sizing.fixed(labelW)));
+        if (!this.switchable.isEmpty()) {
+            // 轮换切换：图标与发包目标都是"下一个"终端（多终端连点逐个轮过去）
+            String next = this.switchable.get(this.fusedCursor % this.switchable.size());
+            var nextEntry = FusableTerminals.byId(next);
+            var switchTips = new ArrayList<Component>();
+            switchTips.add(Component.translatable("gui.ae2intelligence.switch_terminal")
+                    .withStyle(ChatFormatting.YELLOW));
+            for (String id : this.switchable) {
+                var entry = FusableTerminals.byId(id);
+                switchTips.add(Component.literal("· " + (entry != null
+                        ? entry.title().getString() : id)).withStyle(ChatFormatting.GRAY));
+            }
+            var switchButton = new ItemSlot(nextEntry == null ? ItemStack.EMPTY : nextEntry.icon(),
+                    UiStyle.HUB)
+                    .onLeftClick(() -> {
+                        this.fusedCursor++;
+                        PacketDistributor.sendToServer(new SwitchPatternTerminal(
+                                this.pos, this.side, next));
+                    });
+            switchButton.tooltip(switchTips);
+            titleRow.child(switchButton);
+        }
+        var cacheButton = new ItemSlot(new ItemStack(BuiltInRegistries.ITEM.get(
+                ResourceLocation.parse("ae2:blank_pattern"))), UiStyle.PATTERN)
+                .onLeftClick(() -> PacketDistributor.sendToServer(
+                        new OpenPatternCache(this.pos, this.side)));
+        cacheButton.tooltip(List.of(
+                Component.translatable("gui.ae2intelligence.pattern_cache")
+                        .withStyle(ChatFormatting.YELLOW),
+                Component.translatable("gui.ae2intelligence.pattern_cache.hint")
+                        .withStyle(ChatFormatting.GRAY)));
+        titleRow.child(cacheButton);
+        // 万能终端切换（仅经 WUT 打开的会话显示——普通终端不应有，2026-09-12 定稿）
+        if (this.viaWut) {
+            var wutButton = WutCycleUi.button();
+            if (wutButton != null) {
+                titleRow.child(wutButton);
+            }
+        }
+        panel.child(titleRow);
 
         this.canvas = new CanvasComponent(contentW + 2, Math.max(36, guiHeight - 4 - 40));
         this.tree = new TreeGraph<>(this.canvas, new Presenter(),
-                new TreeGraph.Style(0xFF6B7686, 0x30FFFFFF, 0x40000000, 0xFF9F6BFF, 0xFFE058C8, 3));
+                new TreeGraph.Style(0xFF6B7686, 0x30FFFFFF, 0x40000000, 0xFF9F6BFF, 0xFFE058C8,
+                        UiStyle.HUB, 3));
         this.tree.setListener(new TreeGraph.Listener<>() {
             @Override
             public boolean onNodeLeftClick(PatternNode data, @Nullable TreeGraph.NodeOption option, boolean shift) {
-                return false;   // 只读总览
+                return false;   // 左键不动作（单击若动作须经 400ms 双击窗口挂起——取出延迟的
+                // 来源，2026-09-12 用户实锤"还是需要花点时间"；取出移到右键立即送达）
             }
 
             @Override
             public void onNodeRightClick(PatternNode data) {
+                // 右键 = 取出该条样板（供应器移除 → 入背包）：右键不参与双击判定，
+                // 按下立即送达——延迟只剩网络往返，与双击编辑天然不冲突
+                PacketDistributor.sendToServer(new TakePattern(
+                        PatternManageScreen.this.pos, PatternManageScreen.this.side,
+                        data.def(), data.index()));
             }
 
             @Override
@@ -115,22 +232,61 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
 
             @Override
             public boolean onNodeDoubleClick(PatternNode data) {
-                return false;
+                // 双击 = 编辑该条已有样板：带上节点清单定义 + 全序列下标，
+                // 服务端重扫按下标/内容匹配真实样板堆后载入编码终端（详见部件 javadoc）
+                PacketDistributor.sendToServer(new EditExistingPattern(
+                        PatternManageScreen.this.pos, PatternManageScreen.this.side,
+                        data.def(), data.index()));
+                return true;
             }
         });
         panel.child(this.canvas);
         root.child(panel);
 
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-                new SmartTreeNetwork.RequestPatternList(this.pos, this.side));
+        PacketDistributor.sendToServer(
+                new RequestPatternList(this.pos, this.side, false));
+    }
+
+    /** 活性刷新：界面开着时每 {@link #POLL_INTERVAL_MS} 轮询一次——网络里增删/修改样板后
+     *  总览自动更新（服务端按清单签名比对，内容未变化不重发，无带宽浪费）。
+     *  AbstractContainerScreen#tick 是 final，挂在 render 的时间检查里（tick 语义，帧率无关） */
+    private void pollIfDue() {
+        long now = System.currentTimeMillis();
+        if (now - this.lastPollMs < POLL_INTERVAL_MS) {
+            return;
+        }
+        this.lastPollMs = now;
+        PacketDistributor.sendToServer(
+                new RequestPatternList(this.pos, this.side, true));
     }
 
     // ---------- 渲染帧与输入路由（树视口：拖拽/缩放/悬停） ----------
 
     @Override
     public void render(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        this.pollIfDue();
+        this.logTitleGeometryOnce();
         guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
+    }
+
+    /** 首帧标题行几何一次性转储（按钮消失案定位用：子件坐标/尺寸一屏见分晓；
+     *  首帧时布局已完成，坐标即最终渲染位置。结案后连同 titleRow 字段一起删） */
+    private void logTitleGeometryOnce() {
+        if (this.titleGeometryLogged || this.titleRow == null) {
+            return;
+        }
+        this.titleGeometryLogged = true;
+        var sb = new StringBuilder();
+        for (var child : this.titleRow.children()) {
+            sb.append(child.getClass().getSimpleName())
+                    .append("(x=").append(child.x()).append(",y=").append(child.y())
+                    .append(",w=").append(child.width()).append(",h=").append(child.height())
+                    .append(") ");
+        }
+        AE2Intelligence.LOGGER.info("[标题行诊断] 行(x={},y={},w={},h={}) 子件: {}",
+                this.titleRow.x(), this.titleRow.y(), this.titleRow.width(),
+                this.titleRow.height(), sb);
     }
 
     @Override
@@ -170,89 +326,170 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    // ---------- 视图构建（边 → 树，纯客户端） ----------
+    // ---------- 视图构建（样板清单 + 连线 → 分类型树，纯客户端） ----------
 
     /** 分块接收：末块触发重建 */
-    private void acceptEdges(SmartTreeNetwork.PatternGraph payload) {
-        this.pendingEdges.addAll(payload.edges());
+    private void acceptPayload(PatternGraph payload) {
+        for (int i = 0; i < payload.defs().size(); i++) {
+            this.pendingDefs.put(payload.offset() + i, payload.defs().get(i));
+        }
         if (!payload.last()) {
             return;
         }
-        this.rebuild(this.pendingEdges);
-        this.pendingEdges.clear();
+        this.pendingLinks.addAll(payload.links());
+        this.rebuild(new ArrayList<>(this.pendingDefs.values()), this.pendingLinks);
+        this.pendingDefs.clear();
+        this.pendingLinks.clear();
     }
 
-    /** 边列表 → 深度序列：父→子映射，未被引用的产物为分区顶层（被引用者只作子节点出现） */
-    private void rebuild(List<SmartTreeNetwork.PatternEdge> edges) {
+    /** 样板清单 + 连线 → 深度序列：按产物模组分组（框），组内"未被引用的样板"为根、
+     *  连线挂子链（同模组才连，服务端已过滤）；全被引用时退取首个防丢显示 */
+    private void rebuild(List<PatternDef> defs, List<PatternLink> links) {
         if (this.tree == null) {
             return;
         }
-        Map<String, List<String>> childrenOf = new LinkedHashMap<>();
-        Set<String> referenced = new LinkedHashSet<>();
-        Set<String> parents = new LinkedHashSet<>();
-        for (var edge : edges) {
-            childrenOf.computeIfAbsent(edge.parentItemId(), k -> new ArrayList<>()).add(edge.childItemId());
-            referenced.add(edge.childItemId());
-            parents.add(edge.parentItemId());
+        Map<String, List<Integer>> byMod = new TreeMap<>();
+        for (int i = 0; i < defs.size(); i++) {
+            var loc = ResourceLocation.tryParse(defs.get(i).outputItemId());
+            byMod.computeIfAbsent(loc != null ? loc.getNamespace() : "unknown", k -> new ArrayList<>()).add(i);
         }
-        // 顶层 = 有样板的产物中未被任何样板引用为输入的（全被引用时退取首个，防死循环）
-        Set<String> tops = new LinkedHashSet<>(parents);
-        tops.removeAll(referenced);
-        if (tops.isEmpty() && !parents.isEmpty()) {
-            tops.add(parents.iterator().next());
+        Map<Integer, List<Integer>> childrenOf = new LinkedHashMap<>();
+        Set<Integer> referenced = new LinkedHashSet<>();
+        for (var link : links) {
+            childrenOf.computeIfAbsent(link.from(), k -> new ArrayList<>()).add(link.to());
+            referenced.add(link.to());
         }
-        // 按模组分区
-        Map<String, List<String>> byMod = new java.util.TreeMap<>();
-        for (String top : tops) {
-            var id = ResourceLocation.tryParse(top);
-            String mod = id != null ? id.getNamespace() : "unknown";
-            byMod.computeIfAbsent(mod, k -> new ArrayList<>()).add(top);
+        // 分组框标题/图标解析：图标优先取模组的创造物品栏图标（创造物品栏里的"模组图标"
+        // 就是它——模组注册物品栏时指定的代表物品堆，渲染清晰且与框内物品同观感）；
+        // 无自建物品栏的模组回退 logo；原版固定草方块；两者皆无回退名字文字
+        this.modDisplays.clear();
+        for (var modId : byMod.keySet()) {
+            // 标题优先 = 物品栏显示名（原版 itemGroup.<ns>.<path> 翻译键，AE2 等模组自带
+            // 中英语言文件，悬停/文字随客户端语言）；无自建栏回退 mods.toml 显示名（仅英文）
+            Component title = Component.literal(ModList.get().getModContainerById(modId)
+                    .map(c -> c.getModInfo().getDisplayName()).orElse(modId));
+            ItemStack icon;
+            if ("minecraft".equals(modId)) {
+                icon = new ItemStack(Items.GRASS_BLOCK);
+            } else {
+                var tab = primaryCreativeTab(modId);
+                if (tab != null) {
+                    icon = tab.getIconItem();
+                    title = tab.getDisplayName();
+                } else {
+                    icon = ItemStack.EMPTY;
+                }
+            }
+            ModLogos.Logo logo = icon.isEmpty() ? ModLogos.of(modId) : null;
+            this.modDisplays.put(modId, new GroupDisplay(title, logo, icon));
+        }
+        // 同内容样板的区分序号（nodeId 用，见 PatternNode）：全序列顺序计数
+        var ordinals = new int[defs.size()];
+        {
+            var seen = new HashMap<String, Integer>();
+            for (int i = 0; i < defs.size(); i++) {
+                var def = defs.get(i);
+                String key = def.outputItemId() + "|" + def.typeId() + "|" + def.outputAmount()
+                        + "|" + String.join(",", def.inputs());
+                ordinals[i] = seen.merge(key, 1, Integer::sum) - 1;
+            }
         }
         var seeds = new ArrayList<TreeGraph.Seed<PatternNode>>();
         for (var entry : byMod.entrySet()) {
-            String title = ModList.get().getModContainerById(entry.getKey())
-                    .map(c -> c.getModInfo().getDisplayName()).orElse(entry.getKey());
-            seeds.add(new TreeGraph.Seed<>(0, PatternNode.header(title)));
-            for (String top : entry.getValue()) {
-                appendChain(seeds, top, childrenOf, new LinkedHashSet<>(), 1);
+            var roots = new ArrayList<Integer>();
+            for (int idx : entry.getValue()) {
+                if (!referenced.contains(idx)) {
+                    roots.add(idx);
+                }
+            }
+            if (roots.isEmpty() && !entry.getValue().isEmpty()) {
+                roots.add(entry.getValue().get(0));   // 组内全被引用（环）：退取首个做根
+            }
+            for (int root : roots) {
+                appendChain(seeds, root, defs, ordinals, childrenOf, new LinkedHashSet<>(), 0);
             }
         }
         this.tree.setData(seeds);
-        this.tree.requestCenterRoot();
+        // 首次数据 = 居中定位；轮询刷新 = 携带视口（不把用户拉回中心，与合成树 S-30 同思想）
+        if (this.firstData) {
+            this.firstData = false;
+            this.tree.requestCenterRoot();
+        }
     }
 
-    /** 递归挂链：同一条祖先路径上出现过的物品直接停（实际样板链是 DAG，保险而已） */
-    private void appendChain(List<TreeGraph.Seed<PatternNode>> seeds, String itemId,
-                             Map<String, List<String>> childrenOf, Set<String> path, int depth) {
-        seeds.add(new TreeGraph.Seed<>(depth, PatternNode.item(itemId)));
-        if (path.contains(itemId)) {
+    /** 模组的创造物品栏：命名空间匹配的栏里<b>注册序号最小</b>（=创造物品栏界面顺序的
+     *  首个，如 AE2 的 main 而非 facades）。注意不能用 Registry.entrySet 迭代取"首个"——
+     *  底层是 HashMap，迭代序是哈希序不是注册序（AE2 取到 facades 的根因）。
+     *  无自建物品栏的模组返回 null（走 logo/文字回退） */
+    @Nullable
+    private static net.minecraft.world.item.CreativeModeTab primaryCreativeTab(String modId) {
+        var registry = BuiltInRegistries.CREATIVE_MODE_TAB;
+        net.minecraft.world.item.CreativeModeTab best = null;
+        int bestId = Integer.MAX_VALUE;
+        for (var tab : registry) {
+            if (registry.getKey(tab).getNamespace().equals(modId)) {
+                int id = registry.getId(tab);
+                if (id < bestId) {
+                    bestId = id;
+                    best = tab;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** 递归挂链：同一条祖先路径上出现过的样板直接停（保险，正常是 DAG） */
+    private void appendChain(List<TreeGraph.Seed<PatternNode>> seeds, int idx,
+                             List<PatternDef> defs, int[] ordinals,
+                             Map<Integer, List<Integer>> childrenOf, Set<Integer> path, int depth) {
+        seeds.add(new TreeGraph.Seed<>(depth, PatternNode.of(defs.get(idx), idx, ordinals[idx])));
+        if (path.contains(idx)) {
             return;
         }
-        path.add(itemId);
-        for (String child : childrenOf.getOrDefault(itemId, List.of())) {
-            appendChain(seeds, child, childrenOf, path, depth + 1);
+        path.add(idx);
+        for (int child : childrenOf.getOrDefault(idx, List.of())) {
+            appendChain(seeds, child, defs, ordinals, childrenOf, path, depth + 1);
         }
-        path.remove(itemId);
+        path.remove(idx);
+    }
+
+    /** 类型显示名（tooltip 用）：查看器分类标题 → "自定义样板"/类型路径兜底；懒解析缓存 */
+    private String typeTitle(String typeId) {
+        return this.typeTitles.computeIfAbsent(typeId, id -> {
+            var display = RecipeBrowsers.byRecipe(null, id);
+            if (display != null) {
+                return display.title();
+            }
+            if ("ae2intelligence:custom".equals(id)) {
+                return "自定义样板";
+            }
+            var loc = ResourceLocation.tryParse(id);
+            return loc != null ? loc.getPath() : id;
+        });
+    }
+
+    /** 分组框显示（标题[物品栏显示名=随语言本地化] + logo/图标，两者皆空 = 只画名字文字） */
+    private record GroupDisplay(Component title, @Nullable ModLogos.Logo logo, ItemStack icon) {
     }
 
     // ---------- 视图模型与呈现 ----------
 
-    /** 树节点：模组头（文字）/ 样板物品（图标） */
-    record PatternNode(@Nullable String header, ItemStack icon) {
+    /** 树节点：一条样板（图标 = 产物物品）+ 所属模组（组键）+ 完整清单定义
+     *  （类型/产物×数量/输入，tooltip 与双击编辑载荷共用）。index = 清单全序列下标
+     *  （服务端匹配用，增删会移位）；ordinal = 同内容样板的区分序号（nodeId 用，
+     *  增删只影响同组后续，身份基本稳定——重建布局动画依赖它接续旧位置） */
+    record PatternNode(ItemStack icon, int index, String modId, PatternDef def, int ordinal) {
 
-        static PatternNode header(String title) {
-            return new PatternNode(title, ItemStack.EMPTY);
-        }
-
-        static PatternNode item(String itemId) {
-            var id = ResourceLocation.tryParse(itemId);
-            var item = id != null ? BuiltInRegistries.ITEM.get(id) : net.minecraft.world.item.Items.AIR;
-            return new PatternNode(null, new ItemStack(item));
+        static PatternNode of(PatternDef def, int index, int ordinal) {
+            var id = ResourceLocation.tryParse(def.outputItemId());
+            var item = id != null ? BuiltInRegistries.ITEM.get(id) : Items.AIR;
+            return new PatternNode(new ItemStack(item), index,
+                    id != null ? id.getNamespace() : "unknown", def, ordinal);
         }
     }
 
-    /** 极简呈现器：头 = 黄色文字节点；物品 = 绿色图标节点（网络已有样板的语义色） */
-    private static final class Presenter implements TreeGraph.Presenter<PatternNode> {
+    /** 极简呈现器：样板 = 绿色图标节点（网络已有样板的语义色）；类型分组框顶题 = 机器图标 + 类型名 */
+    private final class Presenter implements TreeGraph.Presenter<PatternNode> {
 
         @Override
         public ItemStack icon(PatternNode data) {
@@ -261,7 +498,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
 
         @Override
         public String text(PatternNode data) {
-            return data.header() != null ? data.header() : "";
+            return "";
         }
 
         @Override
@@ -280,7 +517,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
 
         @Override
         public int color(PatternNode data) {
-            return data.header() != null ? UiStyle.HUB : UiStyle.PATTERN;
+            return UiStyle.PATTERN;
         }
 
         @Override
@@ -295,26 +532,153 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         }
 
         @Override
+        public String groupTitle(PatternNode data) {
+            return data.modId();
+        }
+
+        /** 组块框顶题自绘：物品图标（模组创造物品栏图标，原版=草方块）→ logo → 名字文字 三级回退 */
+        @Override
+        public boolean paintGroupHeader(OwoUIDrawContext context, String group, int x, int y,
+                                        int height, float zoom) {
+            GroupDisplay display = PatternManageScreen.this.modDisplays.get(group);
+            if (display == null) {
+                return false;
+            }
+            if (!display.icon().isEmpty()) {
+                int ih = Math.min(height, Math.max(8, Math.round(16 * zoom)));
+                var pose = context.pose();
+                pose.pushPose();
+                pose.translate(x, y + (height - ih) / 2.0f, 0);
+                float s = ih / 16.0f;
+                pose.scale(s, s, 1);
+                context.renderItem(display.icon(), 0, 0);
+                pose.popPose();
+                return true;
+            }
+            ModLogos.Logo logo = display.logo();
+            if (logo != null) {
+                int h = Math.max(1, height);
+                int w = Math.max(1, (int) Math.round(h * (logo.width() / (double) logo.height())));
+                context.blit(logo.texture(), x, y + Math.max(0, (height - h) / 2), w, h,
+                        0, 0, logo.width(), logo.height(), logo.width(), logo.height());
+                return true;
+            }
+            float scale = Math.max(0.6f, zoom);
+            context.drawText(display.title(),
+                    x + 2, y + (height - 9 * scale) / 2.0f, scale, UiStyle.HUB);
+            return true;
+        }
+
+        /** 框顶悬停：显示模组名（物品栏显示名，随客户端语言；logo 无文字说明时的补充） */
+        @Override
+        public List<Component> groupTooltip(String group) {
+            GroupDisplay display = PatternManageScreen.this.modDisplays.get(group);
+            return display == null
+                    ? List.of()
+                    : List.of(display.title().copy().withStyle(ChatFormatting.YELLOW));
+        }
+
+        @Override
         public List<Component> tooltip(PatternNode data, @Nullable TreeGraph.NodeOption hoveredOption) {
             var lines = new ArrayList<Component>();
-            if (data.header() != null) {
-                lines.add(Component.literal(data.header()).withStyle(ChatFormatting.YELLOW));
-            } else {
-                lines.add(data.icon().getHoverName());
-                lines.add(Component.literal("网络已有此物品的样板").withStyle(ChatFormatting.GRAY));
+            lines.add(data.icon().getHoverName());
+            lines.add(Component.literal("类型: " + PatternManageScreen.this.typeTitle(data.def().typeId()))
+                    .withStyle(ChatFormatting.GRAY));
+            if (!data.def().inputs().isEmpty()) {
+                lines.add(Component.literal("输入: " + itemNames(data.def().inputs()))
+                        .withStyle(ChatFormatting.GRAY));
             }
+            lines.add(Component.literal("产物: ×" + data.def().outputAmount()).withStyle(ChatFormatting.GRAY));
+            // 手势提示与实际行为同源（树界面 NodeTooltip 同款风格）：右键立即取出 / 双击就地编辑
+            lines.add(Component.literal("[右键] 取出此样板").withStyle(ChatFormatting.YELLOW));
+            lines.add(Component.literal("[双击] 就地编辑此样板").withStyle(ChatFormatting.GRAY));
             return lines;
         }
 
         @Override
         public boolean doubleClickCapable(PatternNode data) {
-            return false;
+            return true;   // 节点 = 网络里真实存在的样板，条条可编辑
         }
 
         @Override
         public String nodeId(PatternNode data) {
-            return data.header() != null ? "mod:" + data.header()
-                    : "pattern:" + BuiltInRegistries.ITEM.getKey(data.icon().getItem());
+            // 身份 = 产物+类型+同内容序号：清单增删只重排 index，内容身份不动——
+            // 重建布局动画（TreeGraph 按 nodeId 接续旧位置）与双击身份都靠它稳定
+            return "pattern:" + data.def().outputItemId() + "/" + data.def().typeId()
+                    + "#" + data.ordinal();
+        }
+    }
+
+    /** 物品 id 清单 → 本地化名（逗号分隔；查不到注册表就显示原始 id） */
+    private static String itemNames(List<String> ids) {
+        var names = new ArrayList<String>();
+        for (String id : ids) {
+            var loc = ResourceLocation.tryParse(id);
+            var item = loc != null ? BuiltInRegistries.ITEM.get(loc) : Items.AIR;
+            names.add(item != Items.AIR ? new ItemStack(item).getHoverName().getString() : id);
+        }
+        return String.join(", ", names);
+    }
+
+    /** 模组图标（mods.toml logoFile）懒加载缓存：渲染线程调用；读模组 jar 根资源 →
+     *  NativeImage → DynamicTexture 注册（NeoForge ModListScreen 同款路径，尊重
+     *  logoBlur 声明）。失败/未声明缓存为空，题条只画模组名文字 */
+    private static final class ModLogos {
+
+        record Logo(ResourceLocation texture, int width, int height) {
+        }
+
+        private static final Map<String, java.util.Optional<Logo>> CACHE =
+                new java.util.concurrent.ConcurrentHashMap<>();
+
+        @Nullable
+        static Logo of(String modId) {
+            if ("minecraft".equals(modId)) {
+                return null;
+            }
+            return CACHE.computeIfAbsent(modId, id -> java.util.Optional.ofNullable(load(id))).orElse(null);
+        }
+
+        @Nullable
+        private static Logo load(String modId) {
+            try {
+                var container = ModList.get().getModContainerById(modId).orElse(null);
+                if (container == null) {
+                    return null;
+                }
+                String logoFile = container.getModInfo().getLogoFile().orElse(null);
+                if (logoFile == null || logoFile.isEmpty()) {
+                    return null;
+                }
+                var pack = ResourcePackLoader.getPackFor(modId).orElse(null);
+                if (pack == null) {
+                    return null;
+                }
+                try (var resources = pack.openPrimary(new PackLocationInfo(
+                        "mod/" + modId, Component.empty(), PackSource.BUILT_IN, java.util.Optional.empty()))) {
+                    var supplier = resources.getRootResource(logoFile.split("[/\\\\]"));
+                    if (supplier == null) {
+                        return null;
+                    }
+                    NativeImage image = NativeImage.read(supplier.get());
+                    var texture = new DynamicTexture(image) {
+                        @Override
+                        public void upload() {
+                            this.bind();
+                            NativeImage td = this.getPixels();
+                            // 强制线性过滤：logo 源图普遍几百像素宽，缩进 ~16px 题条时
+                            // 最近邻采样（默认 logoBlur=false）会出颗粒噪点——无视模组声明
+                            td.upload(0, 0, 0, 0, 0, td.getWidth(), td.getHeight(),
+                                    true, false, false, false);
+                        }
+                    };
+                    ResourceLocation location = Minecraft.getInstance().getTextureManager()
+                            .register("ae2intelligence_modlogo_" + modId, texture);
+                    return new Logo(location, image.getWidth(), image.getHeight());
+                }
+            } catch (Exception ignored) {
+                return null;
+            }
         }
     }
 }

@@ -3,7 +3,6 @@ package io.github.madoka520.ae2intelligence.client.gui.browser;
 import io.github.madoka520.ae2intelligence.crafting.ExternalRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
-import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,7 +16,8 @@ import java.util.ArrayDeque;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-
+import io.github.madoka520.ae2intelligence.network.ExternalRecipes;
+import io.github.madoka520.ae2intelligence.network.ChemicalRecipes;
 /**
  * 收割编排（查看器无关）：树到达后按需收割——树上出现"无配方/无材料"节点时，
  * 从当前查看器（{@link RecipeBrowsers}，EMI/JEI）收割任意模组机器配方发给服务端重解析。
@@ -155,13 +155,13 @@ public final class TreeHarvest {
         boolean sent = false;
         if (!defs.isEmpty()) {
             for (var chunk : chunkByBytes(defs, ExternalRecipeDef.CODEC, DEF_PACKET_COUNT)) {
-                PacketDistributor.sendToServer(new SmartTreeNetwork.ExternalRecipes(pos, side, chunk));
+                PacketDistributor.sendToServer(new ExternalRecipes(pos, side, chunk));
             }
             sent = true;
         }
         if (!chemicalDefs.isEmpty()) {
             for (var chunk : chunkByBytes(chemicalDefs, MaterialRecipeDef.CODEC, CHEM_PACKET_COUNT)) {
-                PacketDistributor.sendToServer(new SmartTreeNetwork.ChemicalRecipes(pos, side, chunk));
+                PacketDistributor.sendToServer(new ChemicalRecipes(pos, side, chunk));
             }
             sent = true;
         }

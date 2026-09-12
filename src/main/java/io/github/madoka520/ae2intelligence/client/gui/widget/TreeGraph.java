@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
+import java.util.HashMap;
 import java.util.List;
 
 import static io.github.madoka520.ae2intelligence.client.gui.widget.TreeLayout.LEVEL_H;
@@ -89,6 +89,31 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         default boolean boxed(T data) {
             return false;
         }
+
+        /**
+         * 分组框标记：非 null = 本节点所属<b>分组</b>（该串同时作组键与框顶标题）。
+         * 按<b>根</b>生效：种子里同组连续的根并排为一个块，整块画半透明框 +
+         * 顶题（模组名等），块间垂直堆叠留空；null = 不参与分组。
+         * 全图无任何分组时布局走原有路径（主树 + 定义带），完全不受影响
+         */
+        default String groupTitle(T data) {
+            return null;
+        }
+
+        /**
+         * 组块框顶题条内容自绘（group = 组键）：返回 true = 业务已画（如模组图标）；
+         * false = 组件默认画题文文字。height 为题条像素高，每帧渲染线程调用
+         * （懒加载纹理等重活在业务侧自行缓存）
+         */
+        default boolean paintGroupHeader(OwoUIDrawContext context, String group,
+                                         int x, int y, int height, float zoom) {
+            return false;
+        }
+
+        /** 组块框顶题条的悬停提示（如模组名）；空列表 = 无提示 */
+        default List<Component> groupTooltip(String group) {
+            return List.of();
+        }
     }
 
     /** 节点事件：材料/物品节点四个手势 + 行内选项点选（并入左键，option 非空） */
@@ -108,9 +133,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         boolean onNodeDoubleClick(T data);
     }
 
-    /** 视觉常量注入（连线/悬停/状态底/选项选中描边/分组定义框/选项每行图标数），业务从自家色板取值 */
+    /** 视觉常量注入（连线/悬停/状态底/选项选中描边/分组定义框/组块框/选项每行图标数），业务从自家色板取值 */
     public record Style(int line, int hoverTint, int statusAlpha, int selectedTint, int functionBox,
-                        int optionWrap) {
+                        int groupBox, int optionWrap) {
     }
 
     /** 双击判定窗口（毫秒）：同身份连点间隔小于此值视为双击 */
@@ -241,7 +266,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 }
             }
         }
-        this.relayout(false);
+        // 重建也走动画：旧位置按 nodeId 接续（见 relayout），清单/树数据更新后
+        // 存活节点从旧位置滑向新布局（如总览取出后补位），换目标/首次数据无匹配直接落位
+        this.relayout(true);
         if (this.expandedForLayout != null) {
             for (TreeNode<T> node : this.flat) {
                 if (node.data == this.expandedForLayout) {
@@ -290,13 +317,19 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      * 收起后回到一台宽一行高。视口的缩放/平移保持不动。
      */
     private void relayout(boolean animate) {
-        // 动画起点：按数据身份记录旧位置（首次构建无旧位置 = 直接落位）
-        var oldX = new IdentityHashMap<T, Double>();
-        var oldRow = new IdentityHashMap<T, Double>();
+        // 动画起点：按点击身份（nodeId）记录旧位置——身份键在"同实例重排"（机器框
+        // 展开/收起）与"换数据实例的重建"（清单/树数据更新）两种场景下都稳定；
+        // 按数据实例身份记（旧 IdentityHashMap）在重建时永远接不上（新实例全换，
+        // 重建动画形同虚设）。首次构建无旧位置 = 直接落位
+        var oldX = new HashMap<String, Double>();
+        var oldRow = new HashMap<String, Double>();
         if (animate) {
             for (TreeNode<T> node : this.flat) {
-                oldX.put(node.data, node.x);
-                oldRow.put(node.data, node.rowOffset);
+                String id = this.presenter.nodeId(node.data);
+                if (id != null) {
+                    oldX.put(id, node.x);
+                    oldRow.put(id, node.rowOffset);
+                }
             }
         }
         var nodes = new ArrayList<TreeNode<T>>(this.seeds.size());
@@ -312,11 +345,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.graphWidth = layout.graphWidth;
         if (animate) {
             for (TreeNode<T> node : this.flat) {
-                Double oldXv = oldX.get(node.data);
+                String id = this.presenter.nodeId(node.data);
+                Double oldXv = id == null ? null : oldX.get(id);
                 if (oldXv != null) {
                     node.x = oldXv;
                 }
-                Double oldRowv = oldRow.get(node.data);
+                Double oldRowv = id == null ? null : oldRow.get(id);
                 if (oldRowv != null) {
                     node.rowOffset = oldRowv;
                 }
@@ -691,6 +725,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 this.drawFunctionBox(context, node);
             }
         }
+        // 组块框（Presenter.groupTitle）：同组连续根的并集包围盒 + 顶题条，
+        // 同样先于节点绘制（纯装饰层，不参与命中）；顶题条悬停 → 组 tooltip
+        this.hoveredGroup = null;
+        this.drawGroupBoxes(context, mouseX, mouseY);
         for (TreeNode<T> root : this.roots) {
             this.drawNode(context, root, mouseX, mouseY);
         }
@@ -744,9 +782,13 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         float hs = 0.75f;
         float zw = font.width(zoomText) * hs;
         context.drawText(Component.literal(zoomText), btnX - 8 - zw, btnY + (hh - 8 * hs) / 2.0f, hs, 0xFFA8A8B8);
-        this.canvas.setTooltip(this.hoveredNode != null
-                ? this.presenter.tooltip(this.hoveredNode.data, this.hoveredOption)
-                : List.<Component>of());
+        if (this.hoveredNode != null) {
+            this.canvas.setTooltip(this.presenter.tooltip(this.hoveredNode.data, this.hoveredOption));
+        } else if (this.hoveredGroup != null) {
+            this.canvas.setTooltip(this.presenter.groupTooltip(this.hoveredGroup));
+        } else {
+            this.canvas.setTooltip(List.of());
+        }
     }
 
     /** 右下角"定位"按钮的屏幕矩形（draw 时更新；null = 本帧未画） */
@@ -859,6 +901,62 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /**
+     * 组块框：种子序里同组<b>连续根</b>的并集包围盒画半透明底 + 1px 描边 + 顶题条
+     * （框内上缘，题文随缩放但设下限，与图标缩放下限同思想）。无组根跳过；
+     * 纯装饰层——画在节点之下、不参与命中/悬停。布局侧（分组模式）已按
+     * BOX_RESERVE 预留侧边与 GROUP_GAP_ROWS 预留块间空隙，任意缩放不重叠
+     */
+    private void drawGroupBoxes(OwoUIDrawContext context, int mouseX, int mouseY) {
+        int i = 0;
+        while (i < this.roots.size()) {
+            String group = this.roots.get(i).group;
+            if (group == null) {
+                i++;
+                continue;
+            }
+            int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+            int j = i;
+            while (j < this.roots.size() && group.equals(this.roots.get(j).group)) {
+                this.subtreeBounds(this.roots.get(j), bounds);
+                j++;
+            }
+            this.drawGroupFrame(context, group, bounds, mouseX, mouseY);
+            i = j;
+        }
+    }
+
+    /** 顶题条悬停中的组键（null = 未悬停；节点悬停优先） */
+    @Nullable
+    private String hoveredGroup;
+
+    /** 单个组块框：包围盒外扩 GROUP_PAD，上缘再加顶题条高度；题条内容优先业务自绘
+     *  （模组图标等），未接自绘时画题文文字；悬停题条记录组键（tooltip 用） */
+    private void drawGroupFrame(OwoUIDrawContext context, String title, int[] bounds,
+                                int mouseX, int mouseY) {
+        int pad = Math.max(2, (int) Math.round(TreeLayout.GROUP_PAD * this.canvas.zoom()));
+        int titleH = Math.max(10, (int) Math.round(TreeLayout.GROUP_TITLE_H * this.canvas.zoom()));
+        int x0 = bounds[0] - pad;
+        int y0 = bounds[1] - pad - titleH;
+        int x1 = bounds[2] + pad;
+        int y1 = bounds[3] + pad;
+        int color = this.style.groupBox();
+        context.fill(x0, y0, x1, y1, (color & 0x00FFFFFF) | this.style.statusAlpha());
+        context.fill(x0 - 1, y0 - 1, x1 + 1, y0, color);
+        context.fill(x0 - 1, y1, x1 + 1, y1 + 1, color);
+        context.fill(x0 - 1, y0, x0, y1, color);
+        context.fill(x1, y0, x1 + 1, y1, color);
+        float scale = Math.max(0.6f, (float) this.canvas.zoom());
+        if (!this.presenter.paintGroupHeader(context, title, x0 + 4, y0 + 1, titleH - 2, scale)) {
+            context.drawText(Component.literal(title),
+                    x0 + 4, y0 + (titleH - 9 * scale) / 2.0f, scale, color);
+        }
+        // 顶题条悬停 → 组 tooltip（节点悬停优先：节点绘制在后，命中会覆盖）
+        if (mouseX >= x0 && mouseX < x1 && mouseY >= y0 && mouseY < y0 + titleH) {
+            this.hoveredGroup = title;
+        }
+    }
+
+    /**
      * 把视口平移到指定身份的分组定义框（缩放保持不动；找不到返回 false）。
      * 纵向与 screenY 同口径（层级 × 屏幕级距），横向与 screenX 同口径（布局 x × 横向间距）
      */
@@ -914,16 +1012,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.fill(x0 - 2, y1, x1 + 2, y1 + 2, color);
         context.fill(x0 - 2, y0, x0, y1, color);
         context.fill(x1, y0, x1 + 2, y1, color);
-        if (!this.pulseLogged) {
-            this.pulseLogged = true;
-            org.slf4j.LoggerFactory.getLogger("ae2intelligence")
-                    .info("[脉冲] 呼吸灯绘制: bounds=({},{})-({},{}) pad={} zoom={}",
-                            x0, y0, x1, y1, pad, this.canvas.zoom());
-        }
     }
-
-    /** 呼吸灯绘制日志只打一次（诊断：确认绘制路径存活） */
-    private boolean pulseLogged;
 
     /**
      * 连线：父底边中点 → 子顶边中点。

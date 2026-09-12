@@ -24,6 +24,11 @@ repositories {
         url = "https://cursemaven.com"
         content { includeGroup "curse.maven" }
     }
+    // modmaven.dev：AE2WirelessTerminalLibrary（无线终端联动）
+    maven {
+        url = "https://modmaven.dev"
+        content { includeGroup "de.mari_023" }
+    }
 }
 
 neoForge {
@@ -100,6 +105,9 @@ dependencies {
     // 样板可编码气体；我们的联动编译期 API + 开发运行时联调（玩家侧 optional，见 compat/AmCompatibility）
     compileOnly "maven.modrinth:applied-mekanistics:${applied_mekanistics_version}"
     localRuntime "maven.modrinth:applied-mekanistics:${applied_mekanistics_version}"
+    // AE2WirelessTerminalLibrary：无线智能样板编码终端（compileOnly——成品可选依赖，缺库不装此物品）
+    compileOnly "de.mari_023:ae2wtlib_api:${ae2wtlib_version}"
+    localRuntime "de.mari_023:ae2wtlib:${ae2wtlib_version}"
     // ExtendedAE：验证神经处理器的 ae2:inscriber 配方在扩展压印器里可用
     // （版本号自带 -neoforge 后缀，Modrinth maven 不会解析到其它加载器的构建）
     localRuntime "maven.modrinth:extended-ae:${extendedae_version}"

@@ -15,6 +15,14 @@ AE2 Intelligence - an addon for Applied Energistics 2.
 config="ae2intelligence.mixins.json"
 
 # NeoForge 本体
+# 可选：AE2WirelessTerminalLibrary（无线智能样板编码终端；缺库时该物品/配方整体缺席）
+[[dependencies.${mod_id}]]
+modId = "ae2wtlib"
+type = "optional"
+# BEFORE：本模组物品必须先于 ae2wtlib_api 的 ITEM 注册监听（AddTerminalEvent.run() 在那里执行）
+ordering = "BEFORE"
+side = "BOTH"
+
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"

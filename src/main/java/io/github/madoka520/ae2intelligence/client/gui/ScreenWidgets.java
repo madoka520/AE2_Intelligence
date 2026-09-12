@@ -11,8 +11,13 @@ import io.wispforest.owo.ui.core.Positioning;
 import io.wispforest.owo.ui.core.Sizing;
 import io.wispforest.owo.ui.core.Surface;
 import io.wispforest.owo.ui.core.VerticalAlignment;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+
+import javax.annotation.Nullable;
 
 /**
  * 界面固定控件的构建（从 SmartTreeScreen 抽出）：搜索行（搜索框/目标格/样板格/黑名单按钮）、
@@ -25,10 +30,28 @@ final class ScreenWidgets {
     private ScreenWidgets() {
     }
 
+    /**
+     * 弹性占位（flex spacer）：水平流里吸收剩余宽度——"标题居左 + 按钮组靠右"的
+     * space-between 惯用法（owo 的 FlowLayout 本就是 flexbox，缺的只是占位件）。
+     * 行内对齐<b>NEVER</b>再手工 {@code Positioning.absolute} 算坐标
+     * （"右缘 = 宽度-按钮宽"的心算两次实锤：PatternManage 两按钮重叠、BlacklistPanel
+     * 的 208-14 硬编码）；绝对定位仅限画布角落悬浮这类单元素覆盖（见 collapseButton）
+     */
+    /** 弹性占位（{@code Sizing.fill()} 弹簧，等价 CSS flex 弹性中间件）。<b>⚠️ 暂勿使用</b>：
+     *  2026-09-12 实锤，本模组运行环境（owo 0.12.15.5-beta.1+1.21）里把 fill 子件放进
+     *  横向流后，同排后续按钮被推出面板外消失（MountingHelper.inflateWithExpand 的
+     *  字节码已逐条核验、算法无缺陷，真实成因未定）——右侧贴边布局一律改用
+     *  "标题定宽占满左侧"的全定宽方案（PatternManageScreen 标题行），当前无使用方 */
+    static io.wispforest.owo.ui.core.Component spacer() {
+        return Containers.verticalFlow(Sizing.fill(), Sizing.fixed(1));
+    }
+
     /** 搜索行：搜索框 + 目标格 + 空白样板格 + 黑名单按钮（收窄搜索框给按钮腾位），构建时赋值到 screen 字段 */
     static FlowLayout searchRow(SmartTreeScreen screen) {
         var searchRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(3);
         screen.searchBox = Components.textBox(Sizing.fixed(65));
+        // 占位文案（复活 gui.ae2intelligence.search 语言键；owo TextBox 是 vanilla EditBox 子类）
+        screen.searchBox.setHint(Component.translatable("gui.ae2intelligence.search"));
         // vanilla EditBox 的边框向四周各溢出 1px（部件 16px → 视觉 18px），
         // 再包一个 18px 高的裁剪容器居中放置，保证视觉高度与格子严格一致
         ((io.wispforest.owo.ui.core.Component) (Object) screen.searchBox).verticalSizing(Sizing.fixed(16));
@@ -64,6 +87,24 @@ final class ScreenWidgets {
             return false;
         });
         searchRow.child(blButton);
+        // 批量编码按钮（阶段 C）：为树上还没有样板的物品节点批量生成样板
+        //（合成样板 → 分子装配室；处理样板 → 贴着对应机器的供应器）
+        var batchButton = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
+        batchButton.horizontalAlignment(HorizontalAlignment.CENTER);
+        batchButton.verticalAlignment(VerticalAlignment.CENTER);
+        batchButton.child(Components.item(new ItemStack(
+                        BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:processing_pattern"))))
+                .sizing(Sizing.fixed(16), Sizing.fixed(16)));
+        batchButton.mouseEnter().subscribe(() -> batchButton.surface(Surface.flat(0x3066C489)));
+        batchButton.mouseLeave().subscribe(() -> batchButton.surface(Surface.flat(0x00000000)));
+        batchButton.mouseDown().subscribe((mx, my, btn) -> {
+            if (btn == 0) {
+                screen.onBatchEncode();
+                return true;
+            }
+            return false;
+        });
+        searchRow.child(batchButton);
         return searchRow;
     }
 
@@ -101,6 +142,30 @@ final class ScreenWidgets {
         });
         screen.collapseBtnRef = collapseBtn;
         return collapseBtn;
+    }
+
+    /**
+     * 万能终端切换悬浮按钮（仅经 WUT 打开的会话显示——普通终端不应有，2026-09-12
+     * 用户定稿）：绝对定位在"收"按钮正下方，不占流式空间（搜索行曾因塞入此按钮
+     * 溢出面板，同日实锤后移到画布角悬浮——与"收"按钮同挂载方式）。
+     */
+    @Nullable
+    static io.wispforest.owo.ui.core.Component wutCycleButton(SmartTreeScreen screen) {
+        if (!screen.viaWut) {
+            return null;
+        }
+        var button = WutCycleUi.button();
+        if (button == null) {
+            return null;
+        }
+        // 外包 18×18 tooltip 容器（与"收"按钮同款模式：ItemSlot 自带 tooltip 在画布
+        // 悬浮位不显示，容器层 tooltip 在同位置已验证可用）；ItemSlot 本体也留同一份
+        var holder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
+        holder.child(button);
+        holder.positioning(Positioning.absolute(2, 2 + 16 + 4));   // "收"按钮(2,2,16px)正下方
+        holder.tooltip(WutCycleUi.tooltipLines(WutCycleUi.wutIcon()));
+        screen.wutBtnRef = holder;
+        return holder;
     }
 
     /**
