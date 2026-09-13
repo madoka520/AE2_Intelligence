@@ -2,7 +2,7 @@ package io.github.madoka520.ae2intelligence.client.gui.browser;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.client.gui.integration.SmartTreeJeiPlugin;
-import io.github.madoka520.ae2intelligence.crafting.ExternalRecipeDef;
+import io.github.madoka520.ae2intelligence.crafting.records.ExternalRecipeDef;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotView;
@@ -27,6 +27,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 
 /**
  * JEI 实现（从分支 backup/pre-emi-jei 复活 + 收割缓存升级）。
@@ -56,7 +58,11 @@ public class JeiBrowser implements RecipeBrowser {
         if (runtime == null) {
             return false;
         }
-        var stack = new net.neoforged.neoforge.fluids.FluidStack(fluid, amountMb);
+        // 渲染用满量（1 桶 = 满格视觉）：流体渲染器按数量画液位，材料叶子的数量是
+        // 未知省略态（0/演示量），按真实量渲染只剩一线（2026-09-13 实锤"液体没填满"）；
+        // 真实需求量由 tooltip 展示
+        var stack = new net.neoforged.neoforge.fluids.FluidStack(
+                fluid, Math.max(amountMb, net.neoforged.neoforge.fluids.FluidType.BUCKET_VOLUME));
         runtime.getIngredientManager().getIngredientRenderer(stack).render(context, stack);
         return true;
     }
@@ -68,7 +74,12 @@ public class JeiBrowser implements RecipeBrowser {
     /** 化学品键 → 显示名（键可能是注册 id 或降级显示名，tooltip 用这个名字） */
     private final Map<String, String> chemicalNames = new ConcurrentHashMap<>();
 
-    /** JEI 的材料渲染器画化学品（与 JEI 界面一致的气体图标）；索引未命中/无 runtime 返回 false */
+    /**
+     * JEI 的材料渲染器画化学品（与 JEI 界面一致的气体图标）；索引未命中/无 runtime 返回 false。
+     * Mekanism 的化学品渲染器按堆数量平铺图标（GUI 液位效果）——收割存的成分带的是
+     * 配方演示量（很小），直接渲染图标只剩薄薄一层（2026-09-13 实锤"图标只剩一层"）；
+     * 渲染用满量副本（满格视觉），真实需求量仍由 tooltip 显示。
+     */
     @Override
     public boolean renderChemical(net.minecraft.client.gui.GuiGraphics context, int x, int y,
                                   String key, long amount) {
@@ -77,27 +88,47 @@ public class JeiBrowser implements RecipeBrowser {
         if (runtime == null || ingredient == null) {
             return false;
         }
-        renderTyped(runtime.getIngredientManager(), context, ingredient);
+        renderVisualAmount(runtime.getIngredientManager(), context, ingredient);
         return true;
     }
 
-    /** 泛型桥：通配符材料两次使用会被捕获成不同类型，必须经单一类型变量转发 */
+    /** 渲染满量副本：仅 Mekanism ChemicalStack 有数量平铺语义，其余类型原样渲染 */
+    private static <T> void renderVisualAmount(mezz.jei.api.runtime.IIngredientManager manager,
+                                               net.minecraft.client.gui.GuiGraphics context,
+                                               ITypedIngredient<T> ingredient) {
+        T value = ingredient.getIngredient();
+        if (value instanceof mekanism.api.chemical.ChemicalStack chemical) {
+            var visual = chemical.copy();
+            visual.setAmount(1000);
+            @SuppressWarnings("unchecked")
+            T visualAsT = (T) visual;
+            manager.getIngredientRenderer(ingredient.getType()).render(context, visualAsT);
+            return;
+        }
+        manager.getIngredientRenderer(ingredient.getType()).render(context, value);
+    }
+
+    /** 泛型桥：通配符材料两次使用会被捕获成不同类型，必须经单一类型变量转发。
+     *  按类型取渲染器、传底层成分值——JEI 的 getIngredientRenderer 认的是成分类型，
+     *  传 ITypedIngredient 包装对象会 Unknown ingredient class 直接抛（2026-09-13
+     *  JEI 模式实锤：含化学品输入的类目整类目收割归零的根因） */
     private static <T> void renderTyped(mezz.jei.api.runtime.IIngredientManager manager,
                                         net.minecraft.client.gui.GuiGraphics context,
                                         ITypedIngredient<T> ingredient) {
-        manager.getIngredientRenderer(ingredient).render(context, ingredient);
+        manager.getIngredientRenderer(ingredient.getType()).render(context, ingredient.getIngredient());
     }
 
     /**
      * 泛型桥：同上，tooltip 首行（化学品键 = 显示名）。
      * JEI 19.52 起两参/收集式的 getTooltip 均已弃用待移除，走四参重载
      * （Item.TooltipContext + Player；其默认实现仅委托旧路径，行为一致）。
+     * 按类型取渲染器、传底层成分值（理由同 renderTyped）。
      */
     private static <T> java.util.List<net.minecraft.network.chat.Component> tooltipTyped(
             mezz.jei.api.runtime.IIngredientManager manager, ITypedIngredient<T> ingredient) {
         var minecraft = Minecraft.getInstance();
-        return manager.getIngredientRenderer(ingredient).getTooltip(
-                ingredient,
+        return manager.getIngredientRenderer(ingredient.getType()).getTooltip(
+                ingredient.getIngredient(),
                 net.minecraft.world.item.Item.TooltipContext.of(minecraft.level),
                 minecraft.player,
                 net.minecraft.world.item.TooltipFlag.NORMAL);
@@ -119,7 +150,7 @@ public class JeiBrowser implements RecipeBrowser {
     private final Map<Item, List<ExternalRecipeDef>> harvestCache = new HashMap<>();
     /** 产出材料键（化学品注册 id / 流体 id，裸 id）→ 材料配方列表（同一次全扫顺手构建，
      *  化学品/流体链上溯的查表源，与物品收割同构） */
-    private final Map<String, List<io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef>>
+    private final Map<String, List<io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef>>
             chemicalHarvestCache = new HashMap<>();
 
     /** 查表产出指定物品集合的全部配方（缓存未构建时先触发全量扫描，见类注释） */
@@ -143,14 +174,14 @@ public class JeiBrowser implements RecipeBrowser {
      * 体系等"有机器配方的流体"同样上溯；EMI 侧经流体注册表反查，本实现扫描时直接收录）。
      */
     @Override
-    public List<io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef> harvestChemicals(
+    public List<io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef> harvestChemicals(
             Set<String> chemicalKeys) {
         IJeiRuntime runtime = SmartTreeJeiPlugin.runtime();
         if (runtime == null || chemicalKeys.isEmpty()) {
             return List.of();
         }
         ensureHarvestCache(runtime);
-        List<io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef> result = new ArrayList<>();
+        List<io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef> result = new ArrayList<>();
         for (String key : chemicalKeys) {
             var defs = chemicalHarvestCache.getOrDefault(key, List.of());
             if (!defs.isEmpty()) {
@@ -167,7 +198,7 @@ public class JeiBrowser implements RecipeBrowser {
             return;
         }
         var fresh = new HashMap<Item, List<ExternalRecipeDef>>();
-        var freshChemicals = new HashMap<String, List<io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef>>();
+        var freshChemicals = new HashMap<String, List<io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef>>();
         IRecipeManager recipeManager = runtime.getRecipeManager();
         // 布局构建需要焦点组参数，收割本身不聚焦 → 传空焦点
         IFocusGroup emptyFocus = runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup();
@@ -182,8 +213,10 @@ public class JeiBrowser implements RecipeBrowser {
                 harvestCategory(recipeManager, category, emptyFocus, fresh, freshChemicals);
                 int after = fresh.values().stream().mapToInt(List::size).sum();
                 contributions.put(uid.toString(), after - before);
-            } catch (Throwable ignored) {
-                // 个别模组插件提取失败：跳过该类别，不影响其余
+            } catch (Throwable t) {
+                // 个别模组插件提取失败：跳过该类别，不影响其余（debug 留痕——
+                // 该类别产物会退化为原版空材料候选的"光杆机器行"，排障先看这里）
+                AE2Intelligence.LOGGER.debug("JEI 类目收割失败，整类目跳过: {}", category.getRecipeType().getUid(), t);
             }
         });
         harvestCache.clear();
@@ -200,7 +233,7 @@ public class JeiBrowser implements RecipeBrowser {
     /** 收割单个 JEI 分类：跳过 minecraft 命名空间（服务端原版层已精确覆盖），逐配方建布局提取槽位 */
     private <R> void harvestCategory(IRecipeManager recipeManager, IRecipeCategory<R> category,
                                      IFocusGroup focus, Map<Item, List<ExternalRecipeDef>> out,
-                                     Map<String, List<io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef>> chemOut) {
+                                     Map<String, List<io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef>> chemOut) {
         var type = category.getRecipeType();
         if ("minecraft".equals(type.getUid().getNamespace())) {
             return;
@@ -222,7 +255,7 @@ public class JeiBrowser implements RecipeBrowser {
      */
     private void harvestRecipe(IRecipeLayoutDrawable<?> layout, String categoryUid,
                                Map<Item, List<ExternalRecipeDef>> out,
-                               Map<String, List<io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef>> chemOut) {
+                               Map<String, List<io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef>> chemOut) {
         List<IRecipeSlotView> slots = layout.getRecipeSlotsView().getSlotViews();
         List<ItemStack> inputs = new ArrayList<>();
         List<String> fluidInputs = new ArrayList<>();
@@ -298,7 +331,7 @@ public class JeiBrowser implements RecipeBrowser {
         }
         for (MaterialOutput material : materialOutputs) {
             chemOut.computeIfAbsent(material.key(), k -> new ArrayList<>())
-                    .add(new io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef(
+                    .add(new io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef(
                             material.kind(), material.key(),
                             (int) Math.min(Integer.MAX_VALUE, Math.max(1, material.amount())),
                             inputs, categoryUid, fluidInputs, chemicalInputs));
@@ -315,7 +348,7 @@ public class JeiBrowser implements RecipeBrowser {
                     && value instanceof net.neoforged.neoforge.fluids.FluidStack fluid
                     && !fluid.isEmpty()) {
                 out.add(new MaterialOutput(
-                        io.github.madoka520.ae2intelligence.crafting.MaterialSpec.FLUID,
+                        io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.FLUID,
                         BuiltInRegistries.FLUID.getKey(fluid.getFluid()).toString(),
                         Math.max(1, fluid.getAmount())));
                 return;
@@ -334,12 +367,12 @@ public class JeiBrowser implements RecipeBrowser {
                     chemicalIndex.put(name, ingredient);
                     chemicalNames.put(name, name);
                     out.add(new MaterialOutput(
-                            io.github.madoka520.ae2intelligence.crafting.MaterialSpec.CHEMICAL, name, 1));
+                            io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.CHEMICAL, name, 1));
                     return;
                 }
                 chemicalIndex.put(chemicalId.toString(), ingredient);
                 out.add(new MaterialOutput(
-                        io.github.madoka520.ae2intelligence.crafting.MaterialSpec.CHEMICAL,
+                        io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.CHEMICAL,
                         chemicalId.toString(), Math.max(1, amount)));
                 return;
             }

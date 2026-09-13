@@ -830,6 +830,18 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.drawNode(context, child, mouseX, mouseY);
         }
 
+        // 状态色方框（半透明底贴满内沿 + 1px 描边——最初的无缝观感，
+        // 底色与描边之间不留空隙，用户要求恢复）。
+        // 先画框再画内容（画架算法）：内容里的查看器贴图（JEI 化学品/流体）是平面
+        // blit，被后画的框直接盖住——历史上物品图标靠 3D 深度幸存，平面图标全部
+        // 被盖成"空白框"（2026-09-13 JEI 模式实锤）
+        int status = node.color;
+        context.fill(sx, sy, sx + bw - 1, sy + size - 1, (status & 0x00FFFFFF) | this.style.statusAlpha());
+        context.fill(sx - 1, sy - 1, sx + bw, sy, status);
+        context.fill(sx - 1, sy + size - 1, sx + bw, sy + size, status);
+        context.fill(sx - 1, sy, sx, sy + size - 1, status);
+        context.fill(sx + bw - 1, sy, sx + bw, sy + size - 1, status);
+
         // 内容分发：选项行 / 自绘节点 / 文字回退 / 物品图标
         //（材料自绘传量化缩放 iconScale——整像素尺寸交给查看器渲染器，减少半像素边）
         switch (contentOf(node)) {
@@ -838,15 +850,6 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             case TEXT -> this.drawText(context, node, sx, sy, bw, size);
             case ITEM -> this.drawItem(context, node, sx, sy);
         }
-
-        // 状态色方框（半透明底贴满内沿 + 1px 描边——最初的无缝观感，
-        // 底色与描边之间不留空隙，用户要求恢复）
-        int status = node.color;
-        context.fill(sx, sy, sx + bw - 1, sy + size - 1, (status & 0x00FFFFFF) | this.style.statusAlpha());
-        context.fill(sx - 1, sy - 1, sx + bw, sy, status);
-        context.fill(sx - 1, sy + size - 1, sx + bw, sy + size, status);
-        context.fill(sx - 1, sy, sx, sy + size - 1, status);
-        context.fill(sx + bw - 1, sy, sx + bw, sy + size - 1, status);
 
         // 右下角数量角标（<=1 由渲染器自跳过）
         var font = Minecraft.getInstance().font;

@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui.browser;
 
-import io.github.madoka520.ae2intelligence.crafting.MaterialSpec;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -180,6 +180,7 @@ public final class MaterialKinds {
         @Override
         public void paint(OwoUIDrawContext context, MaterialSpec spec, int sx, int sy, int size, float zoom) {
             // 查看器渲染器：translate 到图标内沿后按 16px 逻辑基准缩放
+            //（图标在 TreeGraph.drawNode 里先框后画，不存在被框盖住的问题）
             var pose = context.pose();
             pose.pushPose();
             pose.translate(sx + iconPad(size, zoom), sy + iconPad(size, zoom), 0);
