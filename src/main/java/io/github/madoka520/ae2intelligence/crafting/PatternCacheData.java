@@ -29,7 +29,15 @@ public class PatternCacheData extends SavedData {
     /** 存档 id（世界 data 目录下的 ae2intelligence_pattern_cache.dat） */
     private static final String DATA_ID = "ae2intelligence_pattern_cache";
 
-    private ItemStackHandler handler = new ItemStackHandler(PAGE_SIZE);
+    /** 底层库存：任何槽位变化自动标脏（SavedData 不标脏永不落盘——2026-09-13 实锤
+     *  "放进缓存的样板重启全丢"：批量/手动/取出各写入点都直接操作 handler，散点补
+     *  setDirty 易漏，挂在库存变更钩子上一次覆盖现在与未来的全部路径） */
+    private ItemStackHandler handler = new ItemStackHandler(PAGE_SIZE) {
+        @Override
+        protected void onContentsChanged(int slot) {
+            setDirty();
+        }
+    };
 
     /** 取全局缓存（服务端；固定挂主世界维度——跨维度共用一份） */
     public static PatternCacheData get(MinecraftServer server) {
@@ -45,7 +53,12 @@ public class PatternCacheData extends SavedData {
     /** 满页自动扩一页（无上限）。setSize 会清空全部内容——新建更大库存逐格拷贝回填
      *  （扩页后新开菜单拿到的就是新实例；批量编码在无菜单持有旧实例时调用） */
     public void growByPage() {
-        var bigger = new ItemStackHandler(this.handler.getSlots() + PAGE_SIZE);
+        var bigger = new ItemStackHandler(this.handler.getSlots() + PAGE_SIZE) {
+            @Override
+            protected void onContentsChanged(int slot) {
+                setDirty();
+            }
+        };
         for (int i = 0; i < this.handler.getSlots(); i++) {
             bigger.setStackInSlot(i, this.handler.getStackInSlot(i));
         }
@@ -53,6 +66,7 @@ public class PatternCacheData extends SavedData {
         this.setDirty();
     }
 
+    /** 存档：槽位拷贝回填（setSize 会清空，见类注释） */
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.put(TAG, this.handler.serializeNBT(registries));

@@ -2,7 +2,7 @@ package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.client.gui.browser.TreeHarvest;
 import io.github.madoka520.ae2intelligence.client.gui.tree.NodeClicks;
-import io.github.madoka520.ae2intelligence.client.gui.tree.SmartNodeData;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
 import io.github.madoka520.ae2intelligence.client.gui.tree.SmartTreePresenter;
 import io.github.madoka520.ae2intelligence.client.gui.tree.TreeEntries;
 import io.github.madoka520.ae2intelligence.client.gui.widget.CanvasComponent;
@@ -32,7 +32,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import io.github.madoka520.ae2intelligence.network.BatchEncodePatterns;
+import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
@@ -41,11 +41,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import io.github.madoka520.ae2intelligence.network.OpenScreen;
-import io.github.madoka520.ae2intelligence.network.StorageItems;
-import io.github.madoka520.ae2intelligence.network.RequestStorage;
-import io.github.madoka520.ae2intelligence.network.SetTarget;
-import io.github.madoka520.ae2intelligence.network.SwitchEncodingTerminal;
+import io.github.madoka520.ae2intelligence.network.records.OpenScreen;
+import io.github.madoka520.ae2intelligence.network.records.StorageItems;
+import io.github.madoka520.ae2intelligence.network.records.RequestStorage;
+import io.github.madoka520.ae2intelligence.network.records.SetTarget;
+import io.github.madoka520.ae2intelligence.network.records.SwitchEncodingTerminal;
 /**
  * 智能合成树界面（纯客户端视图，挂空容器菜单 {@link SmartTreeDummyMenu}——
  * EMI 在 NeoForge 上的侧边栏只认容器屏，见该类说明）。
@@ -97,6 +97,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     ItemSlot targetItem;
     /** 空白样板格（阶段 C 批量编码的样板来源，不限数量） */
     ItemSlot blankPatternSlot;
+
+    /** 存储清单轮询间隔（空白样板格随网络实际存量刷新——屏幕开着期间的增删不再 stale） */
+    private static final long STORAGE_POLL_MS = 2000;
+    /** 上次存储清单轮询时间戳 */
+    private long lastStoragePollMs;
     /** "依次截断"悬浮按钮的热区（左键截断/右键展开，服务端为权威） */
     @Nullable
     public io.wispforest.owo.ui.core.Component collapseBtnRef;
@@ -170,8 +175,12 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     public void onStorageItems(StorageItems payload) {
         this.storageItems.clear();
         this.storageItems.addAll(payload.stacks());
+        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                "[存储清单] 到达 {} 条（空白样板格已创建: {}）",
+                payload.stacks().size(), this.blankPatternSlot != null);
         this.rebuildGrid();
         this.updateBlankPatternSlot();
+        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[存储清单] 空白样板格已更新");
     }
 
     /** 空白样板格：从 ME 网络查 ae2:blank_pattern 的存量并显示 */
@@ -191,8 +200,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             var display = pattern.copy();
             display.setCount(available);
             this.blankPatternSlot.stack(display);
+            this.blankPatternSlot.warningBadge(false);
         } else {
-            this.blankPatternSlot.stack(pattern); // 显示样板图标但数量为 1（不显示数字）
+            this.blankPatternSlot.stack(pattern);   // 图标无数字
+            this.blankPatternSlot.warningBadge(true); // + 右上角警告角标
         }
     }
 
@@ -436,14 +447,22 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         var unselected = new ArrayList<String>();
         for (int i = 0; i < this.rows.size(); i++) {
             var row = this.rows.get(i);
-            if (!row.material().isEmpty() || "r".equals(row.fn())
+            if ("r".equals(row.fn())
                     || (!row.label().isEmpty() && !row.machines().isEmpty())) {
-                continue;   // 材料叶子 / 函数引用 / 机器行（机器行物品是占位空气，只作下面物品行的配方与机器提示来源）
+                continue;   // 函数引用 / 机器行（机器行物品是占位空气，只作下面物品行的配方与机器提示来源）
             }
-            if (seeds.get(i).data().patternCovered()) {
-                continue;   // 网络已有该物品的样板
+            // 材料配方（化学品/流体输出）与物品同构参与批量：单配方/已选直接编，
+            // 多配方未选走同一闸门；Entry.itemId 用自描述材料键（服务端按键空间路由），
+            // 真实需求量由服务端从配方定义读取（客户端不传）
+            var materialSpec = row.material().isEmpty() ? null
+                    : io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.parse(row.material());
+            if (!row.material().isEmpty() && materialSpec == null) {
+                continue;   // 材料规格解析失败：按不可编码处理
             }
-            // 未指定的配方（多配方 hub 未选分支）：拒绝整个批量——数 depth+1 连续机器行的分支数
+            if (materialSpec == null && seeds.get(i).data().patternCovered()) {
+                continue;   // 网络已有该物品的样板（材料节点无折叠语义，判重由服务端按 AEKey 做）
+            }
+            // 未指定的配方（多配方物品/材料未选分支）：拒绝整个批量——数 depth+1 机器行的分支数
             if (row.recipeId() == null) {
                 // 扫完整棵子树数 depth+1 的机器行（分支 DFS 交错——分支1→材料→分支2→材料…，
                 // 在首个更深行就停的话永远只数到 1 个分支，闸门失效的根因）
@@ -456,9 +475,15 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                     }
                 }
                 if (branches > 1) {
-                    unselected.add(row.stack().getHoverName().getString());
+                    unselected.add(materialSpec != null ? materialSpec.id()
+                            : row.stack().getHoverName().getString());
                     continue;
                 }
+                // 排障：闸门放行/拦截的判定依据（多配方未选却放行时看 branches 数与行形态）
+                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[批量闸门] {} recipeId={} 分支数={} 判定={}",
+                        materialSpec != null ? materialSpec.truncationKey()
+                                : row.stack().getHoverName().getString(),
+                        row.recipeId(), branches, branches > 1 ? "拦截" : "放行");
             }
             String recipeId = row.recipeId() == null ? null : row.recipeId().toString();
             String machineItem = null;
@@ -480,7 +505,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             if (recipeId == null) {
                 continue;   // 原料/截断/环：没有可编码配方
             }
-            var itemId = BuiltInRegistries.ITEM.getKey(row.stack().getItem()).toString();
+            // 物品行 → 物品 id；材料行 → 自描述材料键（"键空间:id"，服务端按形态路由到材料配方编码）
+            var itemId = materialSpec != null ? materialSpec.truncationKey()
+                    : BuiltInRegistries.ITEM.getKey(row.stack().getItem()).toString();
             if (!seen.add(itemId)) {
                 continue;
             }
@@ -520,6 +547,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         }
     }
 
+    /** 标记用户动作：本次重发到达后不重置视口（选择/截断等点击不应拉回居中） */
     public void markUserAction() {
         this.pendingUserUpdate = true;
     }
@@ -633,6 +661,13 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        // 活性刷新：每 2s 请求一次存储清单（对齐样板管理总览的轮询惯例）——批量编码
+        // 耗空白样板/玩家再放入后，空白样板格与底部物品栏跟着网络实际状态走
+        long now = System.currentTimeMillis();
+        if (now - this.lastStoragePollMs >= STORAGE_POLL_MS) {
+            this.lastStoragePollMs = now;
+            PacketDistributor.sendToServer(new RequestStorage(this.pos, this.side));
+        }
         // 世界背景压暗（仿通量网络的沉浸感）；挂起单击的结算在树组件 draw 里
         guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
