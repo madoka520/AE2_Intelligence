@@ -49,7 +49,8 @@ public final class BlacklistPanel {
             return;
         }
         var content = Containers.verticalFlow(Sizing.fixed(220), Sizing.content());
-        content.surface(Surface.flat(UiStyle.POPUP_BG).and(Surface.outline(UiStyle.PANEL_BORDER)));
+        content.surface(Surface.flat(UiStyle.POPUP_BG).and(Surface.outline(UiStyle.PANEL_BORDER))
+                .and(HoloPanelDecor.holo()));
         content.padding(Insets.of(6));
         content.gap(2);
 

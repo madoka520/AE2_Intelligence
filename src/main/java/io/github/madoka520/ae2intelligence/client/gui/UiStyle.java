@@ -13,25 +13,27 @@ public final class UiStyle {
 
     // ---------- 主题色板 ----------
 
-    /** 主题紫（福鲁伊克斯色）：已锁定配方 / 已选用机器 / 标题强调 */
-    public static final int FLUIX = 0xFFE2A3E3;
-    /** 面板底色（半透明深蓝黑） */
-    public static final int PANEL_BG = 0xCC0C101A;
-    /** 面板/按钮描边紫（比主题紫亮一档，用于边框） */
-    public static final int PANEL_BORDER = 0xFFB48CFF;
-    /** 弹窗内容底色（比面板更不透明） */
-    public static final int POPUP_BG = 0xF00C0E14;
+    // ---------- 主题层（全息青，2026-09-13 科幻化改版；节点状态色是信息层不动） ----------
+
+    /** 主题青（全息主色）：已锁定配方 / 已选用机器 / 标题强调 */
+    public static final int FLUIX = 0xFF00E5D0;
+    /** 面板底色（深空近实底——半透明底在全息风里可读性差） */
+    public static final int PANEL_BG = 0xF00A0E14;
+    /** 面板/按钮描边（青暗常态；悬停发光由组件双层描边模拟） */
+    public static final int PANEL_BORDER = 0xFF0E7A72;
+    /** 弹窗内容底色 */
+    public static final int POPUP_BG = 0xF00A0E14;
     /** 全屏遮罩 */
     public static final int OVERLAY_DIM = 0x90000000;
-    /** 弱化文字 */
-    public static final int DIM_TEXT = 0x9E9E9E;
+    /** 弱化文字（青灰） */
+    public static final int DIM_TEXT = 0xFF8A9BA8;
 
     // ---------- 树：连线与悬停 ----------
 
-    /** 连线颜色（灰蓝） */
-    public static final int LINE = 0xFF6B6A77;
-    /** 节点/机器槽悬停高亮（半透明紫） */
-    public static final int HOVER_TINT = 0x405A479E;
+    /** 连线颜色（青暗，低亮度不与内容争抢） */
+    public static final int LINE = 0xFF1B6E68;
+    /** 节点/机器槽悬停高亮（半透明青） */
+    public static final int HOVER_TINT = 0x4000E5D0;
     /** 状态色半透明底的 alpha 前缀 */
     public static final int STATUS_ALPHA = 0x30000000;
 

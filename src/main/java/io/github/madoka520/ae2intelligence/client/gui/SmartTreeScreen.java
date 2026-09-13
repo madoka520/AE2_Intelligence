@@ -62,6 +62,13 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 9 列格子的宽度（18px × 9，网格与搜索行的统一宽度基准） */
     static final int GRID_W = 162;
 
+    /** 底部作业坞并排判定（innerW 放得下两列网格 + 8px 间隙）：build 的 fixedBudget
+     *  与 ScreenWidgets.bottomDock 共用——此前两处谓词重复必须人工保持一致，
+     *  失谐是实锤过的回归类别（预算差导致内容溢出面板），收敛为单一权威 */
+    static boolean wideBottom(int innerW) {
+        return innerW >= GRID_W * 2 + 8;
+    }
+
     /** 客户端树行数保险丝：超过即拒绝重建（服务端节点预算失效时的最后防线，防布局冻结） */
     private static final int MAX_TREE_ROWS = 10000;
     /** 通用树组件的视觉常量注入（连线/悬停/状态底/选中描边/定义框/组块框——组块框
@@ -93,8 +100,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     FlowLayout treeFlow;
     @Nullable
     FlowLayout playerInvFlow;
-    @Nullable
-    ItemSlot targetItem;
     /** 空白样板格（阶段 C 批量编码的样板来源，不限数量） */
     ItemSlot blankPatternSlot;
 
@@ -102,12 +107,29 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     private static final long STORAGE_POLL_MS = 2000;
     /** 上次存储清单轮询时间戳 */
     private long lastStoragePollMs;
+    /** 系统状态行 label（图例行尾端，:: 终端风数据流——真实数据叙事内一致） */
+    io.wispforest.owo.ui.component.LabelComponent statusLabel;
     /** "依次截断"悬浮按钮的热区（左键截断/右键展开，服务端为权威） */
     @Nullable
     public io.wispforest.owo.ui.core.Component collapseBtnRef;
     /** 万能终端切换悬浮按钮引用（仅 WUT 会话非空，画布左上"收"下方；输入让位守卫同"收"按钮） */
     @Nullable
     public io.wispforest.owo.ui.core.Component wutBtnRef;
+    /** 检查卡（inspector hover card）引用：树视口右上角悬浮，收起 18px/悬停展开；
+     *  输入让位守卫同"收"按钮（NodeClicks.insideCollapseButton） */
+    @Nullable
+    public io.wispforest.owo.ui.core.Component inspectorRef;
+
+    // ---------- 检查卡数据（refreshInspectorData 维护，InspectorCard 读取） ----------
+
+    /** 检查卡展示的目标物品（树根物品；空树 = EMPTY → 卡显示占位） */
+    ItemStack inspectorStack = ItemStack.EMPTY;
+    /** 目标物品在 ME 网络的存量 */
+    int inspectorStored;
+    /** 当前树行数（卡上"树节点"参数） */
+    int inspectorRowCount;
+    /** 根物品的配方是否被显式锁定（#sel 有记录） */
+    boolean inspectorRecipeLocked;
 
     /** 服务端推来的部件黑名单（onTreeData 整体替换；BlacklistPanel 读取渲染条目） */
     final List<String> blacklistItems = new ArrayList<>();
@@ -180,7 +202,25 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 payload.stacks().size(), this.blankPatternSlot != null);
         this.rebuildGrid();
         this.updateBlankPatternSlot();
+        this.refreshInspectorData();
         io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[存储清单] 空白样板格已更新");
+    }
+
+    /** 检查卡数据刷新（目标物品/网络存量/树行数/配方锁定态）：树数据与存储清单到达时调用 */
+    private void refreshInspectorData() {
+        this.inspectorStack = this.rows.isEmpty() ? ItemStack.EMPTY : this.rows.get(0).stack();
+        this.inspectorRowCount = this.rows.size();
+        this.inspectorStored = 0;
+        this.inspectorRecipeLocked = false;
+        if (!this.inspectorStack.isEmpty()) {
+            for (ItemStack st : this.storageItems) {
+                if (st.is(this.inspectorStack.getItem())) {
+                    this.inspectorStored += st.getCount();
+                }
+            }
+            this.inspectorRecipeLocked = this.recipeSelections.containsKey(
+                    BuiltInRegistries.ITEM.getKey(this.inspectorStack.getItem()).toString());
+        }
     }
 
     /** 空白样板格：从 ME 网络查 ae2:blank_pattern 的存量并显示 */
@@ -218,6 +258,14 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                     parsed.rows().size(), MAX_TREE_ROWS);
             return;
         }
+        // 系统状态行：真实数据流（树行数 / 空白样板存量）
+        if (this.statusLabel != null) {
+            int blanks = this.storageItems.stream()
+                    .filter(st -> st.is(BuiltInRegistries.ITEM.get(ResourceLocation.parse(BLANK_PATTERN_ID))))
+                    .mapToInt(ItemStack::getCount).findFirst().orElse(0);
+            this.statusLabel.text(Component.literal(
+                    "::NODES:" + parsed.rows().size() + " BLANK:" + blanks + " SYNC-OK"));
+        }
         this.rows.clear();
         this.blacklistItems.clear();
         this.machineBlacklistItems.clear();
@@ -231,6 +279,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.machineBlacklistItems.addAll(parsed.machineBlacklist());
         this.recipeSelections.putAll(parsed.selections());
         this.machineChoices.putAll(parsed.machines());
+        this.refreshInspectorData();
         // 换目标（根物品变化）重置视口：旧树的缩放/平移对新树毫无意义，
         // 携带过去只会把新树摇出视野（"切物品后树消失，右键收起才回来"的根因）
         String rootId = this.rows.isEmpty() ? ""
@@ -279,8 +328,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     /**
      * 构建 owo 界面（窗口尺寸变化时整体重建，见 resize）。编排顺序自上而下：
-     * 标题 → 搜索行（ScreenWidgets.searchRow）→ 网络存储网格 →
-     * 树视口（+依次截断悬浮按钮）→ 图例（ScreenWidgets.legendRow）→ 玩家背包网格。
+     * 标题 → header 分隔线 → 工具行（ScreenWidgets.searchRow：全宽搜索 + 按钮组）→
+     * 树视口（+依次截断悬浮按钮）→ 图例（ScreenWidgets.legendRow）→
+     * 页脚分隔线 → 底部作业坞（ScreenWidgets.bottomDock：网络存储 + 玩家背包并排）。
      */
     @Override
     protected void build(FlowLayout root) {
@@ -294,11 +344,13 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 面板高 = 窗口高 - 4 - 查看器底部预留（EMI 搜索条避让，见 ScreenWidgets.
         // viewerBottomReserve；JEI/无查看器不预留——UI 与此前一致）
         int panelH = Math.max(200, guiHeight - 4 - ScreenWidgets.viewerBottomReserve());
-        // 树视口以外的固定竖向开销（标题行18+搜索行18+搜索下边距6+存储滚动54+图例9+
-        // 背包72+面板内边距16+子块间隙8 ≈ 201，留 9px 余量）。标题行从纯文字(9px)改成
-        // 18px 定高行（加切换终端按钮）后曾漏加这 9px——内容溢出面板底缘、背包格子
-        // 撞进 EMI 底部搜索条（2026-09-12 实锤"底部UI错乱"），改布局必须同步此预算
-        int fixedBudget = 210;
+        // 树视口以外的固定竖向开销（2026-09-13 布局重排：工具行全宽 + 存储网格移到
+        // 底部与背包并排，顶部不再有 162px 窄列）。明细：标题行18 + header分隔线1 +
+        // 工具行18 + 工具行下边距4 + 图例9 + 页脚分隔线1 + 底部坞83（并排：
+        // max(存储列65, 背包列83)）或152（窄窗堆叠）+ 面板内边距11 + 子块间隙12。
+        // 改布局必须同步此预算（曾漏加 9px 导致内容溢出面板底缘、背包撞进 EMI 底栏）；
+        // 并排/堆叠判定与 ScreenWidgets.bottomDock 共用 wideBottom（单一权威）
+        int fixedBudget = 18 + 1 + 18 + 4 + 9 + 1 + (wideBottom(this.contentW - 4) ? 83 : 152) + 11 + 12;
         int treeH = Math.max(36, panelH - fixedBudget);
         this.treeViewportH = treeH;
 
@@ -306,20 +358,24 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 Sizing.fixed(this.contentW + 12), Sizing.fixed(panelH));
         panel.gap(2);
         panel.surface(Surface.flat(UiStyle.PANEL_BG)
-                .and(Surface.outline(UiStyle.PANEL_BORDER)));
-        panel.padding(Insets.of(8));
+                .and(Surface.outline(UiStyle.PANEL_BORDER))
+                .and(HoloPanelDecor.holo()));
+        panel.padding(Insets.of(3, 8, 8, 8));   // 顶部收窄：标题贴近视口顶（2026-09-13 用户定稿）
 
         // 标题行：标题定宽占满左侧余量 + "切换终端"按钮贴行右缘（与管理终端标题行同款
         // 观感/布局，2026-09-12 用户定稿"参考管理终端的切换"）——固定单一目标：
         // AE2 原版样板编码终端界面（本部件继承原版编码终端，代开即原生工作；手动
         // 自由挑输入做自定义样板的缺口由原版界面补齐）。返回 = 原版界面里的返回
         // 按钮（TerminalBackButtonHook 注入）或关掉重右键本部件
+        int innerW = this.contentW - 4;
         {
-            int innerW = this.contentW - 4;
             var titleRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18));
             titleRow.gap(4);
             titleRow.verticalAlignment(VerticalAlignment.CENTER);
-            titleRow.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
+            // 全息风标题：加粗 + 主题青（颜色随 UiStyle.FLUIX）
+            // 终端式标题：:: 前缀 + 加粗 + 主题青（cosmicbroth 式伪代码语言）
+            titleRow.child(Components.label(
+                            Component.literal("::").append(this.title.copy()).withStyle(ChatFormatting.BOLD))
                     .color(Color.ofRgb(UiStyle.FLUIX))
                     .horizontalSizing(Sizing.fixed(innerW - ItemSlot.SIZE - 4)));
             var switchIcon = new ItemStack(BuiltInRegistries.ITEM.get(
@@ -333,27 +389,25 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                     switchIcon.getHoverName().copy().withStyle(ChatFormatting.GRAY)));
             titleRow.child(switchButton);
             panel.child(titleRow);
+            // header 分隔线（2026-09-13 用户定稿）：标题区与内容区的全息分区线
+            panel.child(ScreenWidgets.holoDivider(innerW));
         }
 
-        // 搜索行（搜索框 + 目标格 + 样板格 + 黑名单按钮），构建细节见 ScreenWidgets
-        var searchCenter = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
-        searchCenter.horizontalAlignment(HorizontalAlignment.CENTER);
-        searchCenter.child(ScreenWidgets.searchRow(this));
-        searchCenter.margins(Insets.bottom(6));
+        // 工具行（2026-09-13 布局重排）：搜索框占满左侧余量 + 按钮组贴右缘（ScreenWidgets）
+        var toolbar = ScreenWidgets.searchRow(this, innerW);
+        toolbar.margins(Insets.bottom(4));
+        panel.child(toolbar);
 
-        // 网络物品网格
-        var storageSection = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
-        storageSection.child(searchCenter);
-        this.storageFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
-        storageSection.child(Containers.verticalScroll(Sizing.fixed(GRID_W + 2), Sizing.fixed(54), this.storageFlow));
-        panel.child(centered(storageSection));
-
-        // 树视口 + 左上角"依次截断"悬浮按钮（绝对定位悬浮在树上，不占流式空间；
-        // 输入路由的让位守卫见 NodeClicks.treeAreaOwnsClick）
+        // 树视口 + 悬浮按钮覆盖层：与树区同尺寸、锚在父容器原点的层，"收"/WUT
+        // 按钮绝对定位住在层里（原点与树区相同，零坐标心算，视觉位置不变）。
+        // 覆盖层不影响画布输入：树视口的点击/拖拽/滚轮全走 NodeClicks 屏幕级
+        // 直路由（mouseClicked 等覆写），不经 owo childAt 派发
         var treeArea = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         this.treeFlow = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         treeArea.child(this.treeFlow);
-        treeArea.child(ScreenWidgets.collapseButton(this));
+        var overlay = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
+        overlay.positioning(Positioning.absolute(0, 0));
+        overlay.child(ScreenWidgets.collapseButton(this));
         // 万能终端切换（仅经 WUT 会话）：悬浮在"收"按钮正下方——左侧一列，2026-09-12
         // 用户定稿"和别的无线终端的按钮一样放左边"（早前误读截图挪过右侧，已否决）；
         // 外包 tooltip 容器（画布悬浮位 ItemSlot 自带 tooltip 不显示，实锤），
@@ -365,16 +419,27 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             wutHolder.positioning(Positioning.absolute(2, 22));   // "收"(2,2) 的下一行
             wutHolder.tooltip(WutCycleUi.floatingTooltip());
             this.wutBtnRef = wutHolder;
-            treeArea.child(wutHolder);
+            overlay.child(wutHolder);
         }
+        // 检查卡（inspector hover card，2026-09-13 用户构想）：18px 小方框（与工具行
+        // 按钮同尺寸），绝对定位贴树区右缘——x = 树区宽-右距6-框宽18，右缘与工具行
+        // 最右按钮右缘对齐。组件 = 可见框本体（展开卡是小框 draw 里的纯绘制层），
+        // 定位的就是看得见的东西。（曾在 overlay 里走流式右对齐，实锤未生效——框
+        // 被排到左上角压着"收"按钮，截图+日志双重确认，故回绝对定位；勿再试流式）
+        var inspector = new InspectorCard(this);
+        inspector.positioning(Positioning.absolute(
+                this.contentW + 2 - 6 - InspectorCard.COLLAPSED, 2));
+        this.inspectorRef = inspector;
+        treeArea.child(inspector);
+        treeArea.child(overlay);
         panel.child(treeArea);
 
-        panel.child(centered(ScreenWidgets.legendRow()));
+        panel.child(centered(ScreenWidgets.legendRow(this)));
 
-        var invSection = Containers.verticalFlow(Sizing.fixed(GRID_W), Sizing.content());
-        this.playerInvFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
-        invSection.child(this.playerInvFlow);
-        panel.child(centered(invSection));
+        // 底部作业坞（2026-09-13 布局重排）：页脚分隔线与 header 对称，框住底部；
+        // 网络存储 + 玩家背包并排成对（窄窗回退堆叠），树画布换来约 50px 高度
+        panel.child(ScreenWidgets.holoDivider(innerW));
+        panel.child(ScreenWidgets.bottomDock(this, innerW));
 
         root.child(panel);
 
@@ -574,12 +639,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             return;
         }
         this.treeFlow.clearChildren();
-        if (!this.rows.isEmpty() && this.targetItem != null) {
-            this.targetItem.stack(this.rows.get(0).stack());
-        }
         if (this.rows.isEmpty()) {
             this.treeFlow.child(Components.label(
-                    Component.literal("（空）点击上方物品设为目标").withStyle(ChatFormatting.GRAY)));
+                    Component.literal("（空）点击下方物品设为目标").withStyle(ChatFormatting.GRAY)));
             this.canvas = null;
             this.tree = null;
             return;
@@ -638,14 +700,16 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 panel.x(), panel.y(), panel.width(), panel.height());
     }
 
-    /** 目标格的屏幕边界（查看器拖放的投放目标） */
+    /**
+     * 目标格的屏幕边界（查看器拖放的投放目标）。目标格已并入检查卡
+     * （2026-09-13 合并定稿）：投放区 = 检查卡收起态的 18px 小方框——
+     * 拖放期间卡片保持收起（InspectorCard 内抑制展开），投放目标稳定。
+     */
     public net.minecraft.client.renderer.Rect2i getTargetSlotBounds() {
-        if (this.targetItem == null) {
-            return null;
+        if (this.inspectorRef instanceof InspectorCard card) {
+            return card.targetDropBounds();
         }
-        return new net.minecraft.client.renderer.Rect2i(
-                this.targetItem.x(), this.targetItem.y(),
-                this.targetItem.width(), this.targetItem.height());
+        return null;
     }
 
     /** 查看器（EMI/JEI）拖拽物品设为目标 */
@@ -670,6 +734,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         }
         // 世界背景压暗（仿通量网络的沉浸感）；挂起单击的结算在树组件 draw 里
         guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
+        // 面板棋盘格的鼠标点亮特效：坐标每帧喂入装饰层（cosmicbroth/checkerboard 式交互）
+        HoloPanelDecor.mouse(mouseX, mouseY);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         this.rebuildPlayerInvIfChanged();
     }
@@ -699,10 +765,16 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     // ---------- 输入：树视口直接路由，其余交回 owo ----------
 
-    /** 树视口内的点击由屏幕层直接接管（绕过 owo 事件派发），语义路由见 {@link NodeClicks} */
+    /** 树视口内的点击由屏幕层直接接管（绕过 owo 事件派发），语义路由见 {@link NodeClicks}。
+     *  画布消费的点击手动清 owo 焦点：直路由绕过了 super.mouseClicked 里的
+     *  updateClickFocus，不主动清的话搜索框会一直保持焦点吸走键盘输入（E 键也关不掉界面） */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (this.nodeClicks.mouseClicked(mouseX, mouseY, button)) {
+            // BaseOwoHandledScreen 没有 focusHandler() 访问器，经根组件取共享
+            // FocusHandler（Component 接口的公开方法）
+            this.uiAdapter.rootComponent.focusHandler().focus(null,
+                    io.wispforest.owo.ui.core.Component.FocusSource.MOUSE_CLICK);
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

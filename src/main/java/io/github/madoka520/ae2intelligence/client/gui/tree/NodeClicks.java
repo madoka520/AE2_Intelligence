@@ -64,10 +64,11 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
                 && this.screen.canvas.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
-    /** 点击是否落在悬浮按钮上（"依次截断"/万能终端切换——屏幕层树输入路由让位给 owo 按钮） */
+    /** 点击是否落在悬浮按钮上（"依次截断"/万能终端切换/检查卡——屏幕层树输入路由让位给 owo 按钮） */
     private boolean insideCollapseButton(double mouseX, double mouseY) {
         return this.screen.collapseBtnRef != null && this.screen.collapseBtnRef.isInBoundingBox(mouseX, mouseY)
-                || this.screen.wutBtnRef != null && this.screen.wutBtnRef.isInBoundingBox(mouseX, mouseY);
+                || this.screen.wutBtnRef != null && this.screen.wutBtnRef.isInBoundingBox(mouseX, mouseY)
+                || this.screen.inspectorRef != null && this.screen.inspectorRef.isInBoundingBox(mouseX, mouseY);
     }
 
     // ---------- 节点事件（树组件回调 → C2S 载荷） ----------

@@ -161,7 +161,8 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         FlowLayout panel = Containers.verticalFlow(
                 Sizing.fixed(contentW + 12), Sizing.fixed(panelH));
         panel.gap(2);
-        panel.surface(Surface.flat(UiStyle.PANEL_BG).and(Surface.outline(UiStyle.PANEL_BORDER)));
+        panel.surface(Surface.flat(UiStyle.PANEL_BG).and(Surface.outline(UiStyle.PANEL_BORDER))
+                .and(HoloPanelDecor.holo()));
         panel.padding(Insets.of(8));
 
         // 标题行（三段式）：标题占左 + 搜索框<b>相对整个面板水平居中</b>（2026-09-12
@@ -320,6 +321,8 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     public void render(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.pollIfDue();
         guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
+        // 面板棋盘格鼠标点亮特效：坐标每帧喂入装饰层（树屏同款）
+        HoloPanelDecor.mouse(mouseX, mouseY);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 
@@ -341,11 +344,17 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    /** 画布点击让位守卫：WUT 按钮区域不透传画布，其余先问画布再交超类 */
+    /** 画布点击让位守卫：WUT 按钮区域不透传画布，其余先问画布再交超类；
+     *  画布消费的点击手动清 owo 焦点（事件走屏幕层直路由绕过了 super 的
+     *  updateClickFocus，不主动清的话搜索框会一直保持焦点吸走键盘输入） */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (this.wutBtnRef == null || !this.wutBtnRef.isInBoundingBox(mouseX, mouseY)) {
             if (this.canvas != null && this.canvas.mouseClicked(mouseX, mouseY, button)) {
+                // BaseOwoHandledScreen 没有 focusHandler() 访问器，经根组件取共享
+                // FocusHandler（Component 接口的公开方法）
+                this.uiAdapter.rootComponent.focusHandler().focus(null,
+                        io.wispforest.owo.ui.core.Component.FocusSource.MOUSE_CLICK);
                 return true;
             }
         }

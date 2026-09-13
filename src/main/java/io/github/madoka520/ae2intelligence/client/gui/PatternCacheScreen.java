@@ -27,6 +27,9 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
 
     /** 正在拖拽滚动条滑块 */
     private boolean draggingBar;
+    /** 本屏专属的全息装饰实例（vanilla 屏无 owo Surface 通道，renderBg 直调实例 paint；
+     *  点亮状态按实例隔离，勿改静态共享——弹窗共绘会互相清空，见 HoloPanelDecor 类注释） */
+    private final HoloPanelDecor holoDecor = HoloPanelDecor.holo();
 
     /** 构造：原版 6 行箱子同规格窗口（176×222），标签位对齐缓存区/玩家背包区 */
     public PatternCacheScreen(PatternCacheMenu menu, Inventory playerInventory, Component title) {
@@ -141,6 +144,8 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         // 与样板管理界面同款的全屏暗化背景（不用原版 panorama/blur）
         guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
+        // 面板棋盘格鼠标点亮特效：坐标每帧喂入装饰层（树屏同款）
+        HoloPanelDecor.mouse(mouseX, mouseY);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         this.renderTooltip(guiGraphics, mouseX, mouseY);
     }
@@ -200,6 +205,9 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         guiGraphics.fill(x, y + this.imageHeight - 1, x + this.imageWidth, y + this.imageHeight, UiStyle.PANEL_BORDER);
         guiGraphics.fill(x, y, x + 1, y + this.imageHeight, UiStyle.PANEL_BORDER);
         guiGraphics.fill(x + this.imageWidth - 1, y, x + this.imageWidth, y + this.imageHeight, UiStyle.PANEL_BORDER);
+        // 全息棋盘装饰（实例 paint 直调——vanilla 容器屏没有 owo Surface 通道；
+        // 画在槽位框之下，网格不盖物品图标）
+        this.holoDecor.paint(guiGraphics, x, y, this.imageWidth, this.imageHeight);
         // 槽位底色 + 状态色描边（缓存格 = 样板绿 / 玩家格 = 原料灰）——坐标固定（滚动在菜单视图层）。
         // 框从 slot 坐标左上 -1 起画 18×18：物品 16×16 由原版画在 slot 坐标上，
         // 这样物品在框内居中留 1px 边（原版纹理格子同几何；曾画在同坐标导致物品贴左上角，用户实锤）

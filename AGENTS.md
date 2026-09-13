@@ -241,6 +241,103 @@
         复用同一过滤;E 键守卫(搜索输入中不关屏,树屏同款)。
 ```
 
+GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 cosmicbroth.com 全息青终端风):
+        主题=UiStyle 全换全息青(FLUIX 0xFF00E5D0/PANEL_BG 近实底 0xF00A0E14/PANEL_BORDER 青暗
+        0xFF0E7A72/LINE/HOVER_TINT/DIM_TEXT 青灰;**节点状态色是信息层不动**——绿样板/黄hub/
+        金截断/品红函数等语义色保留)。标题=`::`前缀+加粗+主题青;图例行尾带 ::NODES:n BLANK:n
+        ::BOOT 式状态流(statusLabel,真实数据);批量按钮 tooltip 尾行 `::encode_all(batch)`。
+        **面板背景=Surface 链 flat+outline+HoloPanelDecor.holo()**(owo Surface.draw 保证铺满整个
+        组件——组件子件方案因布局/覆盖问题实锤失败多层,勿再用;绝对定位装饰层会被 vanilla 容器屏
+        背景层盖住)。HoloPanelDecor=checkerboard 网格交互(1:1 复刻 cosmicbroth/checkerboard 的
+        /_nuxt/B4JBhoPa.js 算法):静态 4% 暗青网格线(GRID=18)+鼠标经过新格子触发 3×3 邻域随机
+        点亮(Math.random()>0.5)+每帧 alpha 衰减,**无持久足迹**;亮格峰值 alpha=0.3(用户四轮调淡
+        1.0→0.6→0.45→0.3),边框画在格线整数位(相邻格子共享一条线,画在格内会出双线);屏幕 render
+        每帧喂 HoloPanelDecor.mouse(x,y)。**静态网格交叉点勿双重叠加**(同日实锤"网格端点有点":
+        横竖两条半透明线整条叠画,交叉点亮一档成点)——横线整宽+竖线分段(跳横线已占的 1px 行)。
+        树屏布局重排(同日,"这块区域的组件布局重新设计"):旧版搜索行+存储网格挤 162px 窄列居中
+        (搜索框仅 65px,宽面板两侧大片留白)——新版:**工具行全宽**(搜索框吃满左侧余量=innerW-88,
+        65px 保底;目标格/空白样板/禁/批量 4 枚 18px 按钮贴右缘)+**底部作业坞 bottomDock**(网络
+        存储+玩家背包移到底部并排,各带 ::区块标签;innerW≥332 并排否则堆叠回退)+页脚分隔线与
+        header 分隔线对称(holoDivider 共用);树画布换来约 50px 高度。fixedBudget 同步重算:
+        并排 157/堆叠 226(总值;代码注释里 83/152 是其中底部坞分项)。并排判定已收敛为
+        SmartTreeScreen.wideBottom(innerW) 单一权威(build 预算与 bottomDock 共用,2026-09-13
+        评审整改——此前两处谓词重复须人工同步,失谐是实锤过的回归类别)。
+        检查卡(InspectorCard,同日用户构想的 inspector hover card):树视口右上角绝对定位悬浮——
+        收起 26px 小方框(目标缩略图),悬停展开为旋转 3D 模型+参数五行(名称/ID/网络存量/树节点/
+        配方锁定,全真实数据,SmartTreeScreen.refreshInspectorData 在 onTreeData/onStorageItems 刷新)。
+        **命中区=isInBoundingBox 覆写按可视框算**(owo ParentComponent.childAt 与 NodeClicks 让位守卫
+        都走它,两处口径天然一致——组件本体尺寸恒为展开尺寸,不覆写则收起态透明区会挡树画布交互)。
+        3D 渲染走 owo ItemComponent 同款管线:renderBuffers().bufferSource()+立即 endBatch,
+        链=translate(x,y,100)→scale(s,s,1)→translate(8,8)→**旋转插这里(此平移点是物品16px空间的
+        中心,旋转绕它)**→scale(16,-16,16)→renderStatic(GUI 上下文,0xF000F0);**链首平移点语义=物品
+        视口左上角,不是中心**(首版当中心传→模型右下偏 sizePx/2 压住参数行,实锤;居中须传
+        cx-sizePx/2);方块 BlockItem 用 3D 光照自转(25°/s),扁平物品平面光照静置(侧对不可见);
+        Lighting 结束态复位 setupFor3DItems。引线标注 drawCallout=模型外接圆扇形锚点(-75°..+75°,
+        2px 实心青点)→Bresenham 斜段→弯点水平段→文字(示意图核心形态);tooltip(List.of()) 有重载
+        歧义——须 Collections.<Component>emptyList() 显式类型见证。v3 精修(用户实锤"太简陋"):
+        取景环(Bresenham 圆+四向刻度)+扫描线底纹替代色块光晕;引线统一 45° 斜段(锚点=弯点沿45°
+        步进与环外接圆首个交点——anchorOnCircle,行与中心同高走水平段),锚点3px实心青+白心,文字端
+        竖刻线;页眉=加粗::标题+脉冲指示灯(正弦呼吸260ms)+TGT-xxx 序列号(id哈希稳定);页脚=
+        ::SCAN OK/NO TARGET+ROT 实时自转角;参数两段式(暗标签0xFF5F7480+亮值),ID 去 minecraft:前缀。
+        **目标格并入检查卡(同日用户定稿"重复的合并掉")**:工具栏目标格(targetItem 字段已删)删除,
+        检查卡收起框=新目标格——EMI/JEI 拖放投放区 getTargetSlotBounds→card.targetDropBounds()(收起框
+        26px);**拖放期间(按住左键且非画布平移)draw 强制收起**——投放目标稳定不因悬停展开而移动;
+        搜索框随之加宽(按钮 4→3,searchW=innerW-3*(18+4))。**收起框两个实锤修(同日)**:①缩略图
+        没显示=收起态把屏幕绝对坐标 bx 当组件内坐标传 renderModel(内部再加 this.x)=两倍偏移出屏;
+        ②收起框越出面板右边框(截图像素实测:框顶/底边线跨过面板右边框~64物理px)——几何重构:
+        收起框画在**组件左上角**(不再"168宽组件右上角再减26"的心算),定位从 treeArea 实际宽度
+        反推(contentW+2-WIDTH-1,右缘贴树区右边留1px不压边框线,用户定稿"贴着右边");renderModel 的 cx/cy 恒为组件内坐标。
+        **定位终稿=树区悬浮控件覆盖层**(2026-09-13 实锤链:手算 absolute x 两版越界/不贴边→
+        relative(100,0) 更飘出面板到屏幕角落[截图像素实测 673,16 逻辑,与任何推算都不符,根因未明]→
+        终稿:treeArea 里放一个**占满树区+锚原点(absolute(0,0))的覆盖层**,"收"/WUT 照旧绝对定位住层里
+        [原点相同视觉不变],检查卡作**流式子件由布局引擎右对齐贴右**(同标题行按钮贴右机制)——
+        覆盖层不挡画布:树视口输入全走 NodeClicks 屏幕级直路由不经 owo childAt;悬浮件贴边
+        NEVER 手算坐标,FlowLayout 构造器 protected 不可匿名继承)。**"怎么改都不动"真相(同日四轮实锤后破案)**:
+        四版定位(absolute contentW-168/±2px/relative100/overlay流式右对齐)数学等价——动的从来只是 168 宽
+        组件的整体右缘,而**可见的收起小框画在组件哪个角**才是决定它离右边多远的真变量:曾误把小框从
+        组件右上角挪到左上角→小框恒悬在离右边~142px 处(组件右缘仍贴边,肉眼只见小框);终稿=小框恒画
+        **组件右上角**+组件由 overlay 流式右对齐,小框贴面板右边(差~4px 内边距)。首张"越界"截图的真凶
+        =图标双重偏移飞出面板(框本身一直没越界)。**教训:改"位置不动"类 bug 先确认可见元素相对组件的
+        偏移,再怀疑挂载定位;多版方案先验证是否数学等价再上**。**终稿架构=拆分(用户问"非得同一个组件吗"点破)**:
+        组件本体**就是 26px 小方框**(真实边界=可见边界,普通按钮无异,isInBoundingBox 覆写/双态/expanded
+        标志全删),展开检查卡=draw() 里的**纯绘制层**(悬停小框时向左下画,只画不收输入,卡片右上角=小框
+        右上角);悬停判定直接用 draw 的 mouseX/mouseY 对自身 26px 取内含(不依赖 owo mouseEnter);
+        拖放期间(左键按住且非画布平移)不画卡,投放区=自身边界恒稳。renderModel 带 baseX/baseY 绘制基点参数(小框/卡各传各的基点)。
+        **小框尺寸终稿=ItemSlot.SIZE 18px**(用户实锤"框比按钮大一圈还放同样位置肯定出去了"——26px 独大是
+        越界观感根源):图标 16px 内缩 1px 同 ItemSlot 观感,小框括号缩短(5px,大卡 8px——drawFrame 按宽自适应);
+        右边距 6=小框右缘对齐工具行最右按钮右缘(treeArea 比 innerW 宽 6)。**overlay 流式右对齐实锤失效**(拆分后
+        框作 overlay 唯一流式子件被排到左上角压"收"按钮,截图+日志双确认;成因未明,centered() 同款 alignment 正常
+        ——勿再对本场景用流式贴边);终稿=小框绝对定位 x=树区宽-6-18(组件=可见框本体,定位即所见)。定位诊断 info
+        日志一行(排障期临时,定稿后删)。**全息装饰推广到全部界面(同日)**:HoloPanelDecor 抽出
+        paint(GuiGraphics,x,y,w,h)(GuiGraphics 是 OwoUIDrawContext 父类,Surface 路径/vanilla 屏直调
+        一份实现两用);管理总览=panel.surface 链追加 holo()+render 喂 mouse;样板缓存(vanilla 容器屏,
+        无 owo Surface 通道)=自持 HoloPanelDecor 实例 renderBg 直调 paint(槽位框之下)+render 喂 mouse;
+        黑名单弹窗 content.surface 追加 holo()。**点亮状态每面板实例自有,勿改回静态共享**(2026-09-13
+        评审实锤:弹窗是挂 uiRoot 的 OverlayContainer,与宿主面板同帧共绘——共享数组每帧两次重建互相
+        清空、衰减失效恒亮,"同刻只有一屏可见"对弹窗场景不成立;holo() 返回 HoloPanelDecor、paint 为
+        实例方法,仅鼠标坐标保持全局静态喂入)。
+        **收/禁按钮图标化(同日用户定稿"文字替换为图标")**:GlyphSlotButton 重构为矢量图标版——
+        IconPainter 画师接口+CHEVRON_UP(实心像素三角▲=折叠向上,9宽4高)/PROHIBIT(Bresenham 圆环+45°
+        斜杠=禁示🚫)两个内置画师,槽位底/描边/悬停换肤逻辑不变;收=青三角(悬停白),禁=红禁示(悬停亮红)。
+        像素图标画法(fill 步进)与 InspectorCard 的 drawLine/drawCircle 同源(各自私有副本,勿合并出依赖)。
+        收起图标=**轮廓折叠箭头∧**(1px细线顶点2px双臂外扩,10x5)——实心三角版被用户实锤"太丑"已弃。
+        **搜索框画布失焦(同日实锤"取消聚焦有问题")**:画布点击走屏幕层直路由绕过 super.mouseClicked
+        里的 updateClickFocus,owo 焦点系统不知道点击发生——搜索框恒持焦点吸键盘(E 关不掉界面);修=
+        画布消费的点击后 rootComponent.focusHandler().focus(null,MOUSE_CLICK)(focus(null) 是
+        updateClickFocus 点空处的官方路径;BaseOwoHandledScreen 无 focusHandler() 访问器,经
+        Component 接口公开的 rootComponent.focusHandler() 取共享实例)——树屏/管理总览两处同修。
+        **评审整改(2026-09-13,code-review 五轴评审后修 4 项 Required)**:①HoloPanelDecor 点亮状态
+        实例化(见上);②wideBottom 收敛单一权威(见上);③检查卡 26px 陈旧注释×3 清正为 18px
+        (COLLAPSED=ItemSlot.SIZE),build() 里废弃的"流式右对齐"注释段与 overlay 无效的
+        horizontalAlignment(RIGHT) 一并删除——矛盾注释堆叠会误导下个会话,本项目注释即单一权威;
+        ④PatternCacheScreen/HoloPanelDecor 内同包类全限定名改短名。**评审遗留 Optional(未做,见此勿重复
+        发现)**:空白样板/存量计数三处近重复(updateBlankPatternSlot/refreshInspectorData/状态行)+
+        状态行 BLANK 不随 2s 存储轮询刷新(槽位图标每 2s 变、状态行滞后);展开态检查卡是纯绘制层,
+        其视觉区域点击会穿透到树下节点(让位守卫只盖 18px 小框);InspectorCard.draw 每帧重设 tooltip
+        (小分配,可改为状态变化时更新)。
+        本地发布包:./gradlew build → build/libs/ae2intelligence-0.1.0.jar(localRuntime 联调依赖
+        不进产物已验证);定位诊断日志已随定稿删除,勿再往发布构建里留临时日志。
+
 ## 关键设计决定（血泪换来的不变量，勿轻易推翻）
 
 1. **机器行 = 同材料配方分组**（dedupeKey：材料+产物+数量）+ **EMI 分类工作台位并列**（并查本行**全部**类别，如熔炼+高炉，Mek 熔炉只登记在熔炼类别）。机器框**默认收起只显示选中/首台**，悬浮整行展开全部（每 3 个一行折行；宽+高真实布局推让、子树行偏移下移、500ms 宽限、禁浮层）：选择是**两段式（S-43）**：配方未选定时点机器图标或框空白都只发配方级选择（收拢到该组）；#sel 指向本行任一候选后才升级——再点机器图标发机器级选择（`NodeClicks.rowRecipeSelected` 判定）。收起态点击那一台机器 = 第一步选配方（与 S-43 自洽）。**单配方组例外**（`SmartNodeData.singleRecipeGroup` = 父节点带 recipeId）：没有配方可选——机器图标直接机器级选择、空白无事件。

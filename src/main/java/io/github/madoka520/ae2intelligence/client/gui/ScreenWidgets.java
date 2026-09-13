@@ -57,29 +57,36 @@ final class ScreenWidgets {
         return Containers.verticalFlow(Sizing.fill(), Sizing.fixed(1));
     }
 
-    /** 搜索行：搜索框 + 目标格 + 空白样板格 + 黑名单按钮（收窄搜索框给按钮腾位），构建时赋值到 screen 字段 */
-    static FlowLayout searchRow(SmartTreeScreen screen) {
-        var searchRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(3);
-        screen.searchBox = Components.textBox(Sizing.fixed(65));
+    /**
+     * 工具行（2026-09-13 布局重排，取代旧"搜索行"）：搜索框占满左侧余量 +
+     * 操作按钮组贴右缘，全宽一行——旧版是 162px 窄列居中（搜索框仅 65px 宽，
+     * 宽面板两侧大片留白）。构建时赋值到 screen 字段。
+     */
+    static FlowLayout searchRow(SmartTreeScreen screen, int innerW) {
+        var toolbar = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18)).gap(4);
+        toolbar.verticalAlignment(VerticalAlignment.CENTER);
+        // 搜索框：3 枚按钮（各 18px + 前置间隙 4px）让位后的全部余量，65px 保底。
+        // 目标格已并入检查卡（2026-09-13 用户定稿"合并掉"——两者都展示当前目标，
+        // 重复；检查卡收起态接管目标格职能：显示目标缩略图 + EMI/JEI 拖放投放区）
+        int searchW = Math.max(65, innerW - 3 * (ItemSlot.SIZE + 4));
+        screen.searchBox = Components.textBox(Sizing.fixed(searchW - 2));
         // 占位文案（复活 gui.ae2intelligence.search 语言键；owo TextBox 是 vanilla EditBox 子类）
         screen.searchBox.setHint(Component.translatable("gui.ae2intelligence.search"));
         // vanilla EditBox 的边框向四周各溢出 1px（部件 16px → 视觉 18px），
         // 再包一个 18px 高的裁剪容器居中放置，保证视觉高度与格子严格一致
         ((io.wispforest.owo.ui.core.Component) (Object) screen.searchBox).verticalSizing(Sizing.fixed(16));
         screen.searchBox.onChanged().subscribe(screen::onSearchChanged);
-        var searchClip = Containers.horizontalFlow(Sizing.fixed(67), Sizing.fixed(18));
+        var searchClip = Containers.horizontalFlow(Sizing.fixed(searchW), Sizing.fixed(18));
         searchClip.horizontalAlignment(HorizontalAlignment.CENTER);
         searchClip.verticalAlignment(VerticalAlignment.CENTER);
         searchClip.child((io.wispforest.owo.ui.core.Component) (Object) screen.searchBox);
-        searchRow.child(searchClip);
-        screen.targetItem = screen.slotItem(net.minecraft.world.item.ItemStack.EMPTY, null);
-        searchRow.child(screen.targetItem);
+        toolbar.child(searchClip);
         screen.blankPatternSlot = screen.slotItem(net.minecraft.world.item.ItemStack.EMPTY, null);
         screen.blankPatternSlot.frameColor(UiStyle.FLUIX);
-        searchRow.child(screen.blankPatternSlot);
-        // 黑名单按钮：GlyphSlotButton 同款（18×18 槽位 + 自绘居中单字，2026-09-12 用户
-        // 定稿"样式改成一样的"）；悬停保持红色系身份（红底+红描边+文字提亮）
-        var blButton = new GlyphSlotButton("禁",
+        toolbar.child(screen.blankPatternSlot);
+        // 黑名单按钮：槽位图标按钮（2026-09-13 文字"禁"换矢量禁示图标 🚫——用户定稿）；
+        // 悬停保持红色系身份（红图标+红描边提亮）
+        var blButton = new GlyphSlotButton(GlyphSlotButton.PROHIBIT,
                 0xFFCC5555, 0xFFFFB3B3,
                 (UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA, UiStyle.HUB,
                 0x30CC5555, 0xFFCC5555);
@@ -95,7 +102,7 @@ final class ScreenWidgets {
             }
             return false;
         });
-        searchRow.child(blButton);
+        toolbar.child(blButton);
         // 批量编码按钮（阶段 C）：为树上还没有样板的物品节点批量生成样板
         //（合成样板 → 分子装配室；处理样板 → 贴着对应机器的供应器）。
         // ItemSlot 与标题行其它按钮同款样式（18px 槽位+描边+图标内缩）——无子件遮挡，
@@ -106,10 +113,68 @@ final class ScreenWidgets {
                 Component.literal("批量编码样板").withStyle(net.minecraft.ChatFormatting.YELLOW),
                 Component.literal("为树上还没有样板的物品节点生成样板").withStyle(net.minecraft.ChatFormatting.GRAY),
                 Component.literal("合成样板→分子装配室；处理样板→供应器/缓存").withStyle(net.minecraft.ChatFormatting.GRAY),
-                Component.literal("多配方物品需先左键点选分支").withStyle(net.minecraft.ChatFormatting.GRAY)));
+                Component.literal("多配方物品需先左键点选分支").withStyle(net.minecraft.ChatFormatting.GRAY),
+                Component.literal("::encode_all(batch)").withStyle(net.minecraft.ChatFormatting.DARK_AQUA)));
         batchButton.onLeftClick(screen::onBatchEncode);
-        searchRow.child(batchButton);
-        return searchRow;
+        toolbar.child(batchButton);
+        return toolbar;
+    }
+
+    /** 全息分隔线（1px 青线）：header 与页脚的分区线共用同一观感 */
+    static FlowLayout holoDivider(int width) {
+        var divider = Containers.horizontalFlow(Sizing.fixed(width), Sizing.fixed(1));
+        divider.surface(Surface.flat(UiStyle.PANEL_BORDER));
+        return divider;
+    }
+
+    /**
+     * 底部作业坞（2026-09-13 布局重排）：网络存储网格 + 玩家背包网格从顶部窄列
+     * 移到底部并排成对——宽度放得下两列 162px 就水平并排（树画布换来约 50px
+     * 高度，顶部只剩工具行），窄窗回退上下堆叠（与旧布局同序）。构建时赋值
+     * screen 的 storageFlow / playerInvFlow。并排判定 = SmartTreeScreen.wideBottom
+     * （与 build 的 fixedBudget 同一权威，勿在此重复写谓词）。
+     */
+    static io.wispforest.owo.ui.core.Component bottomDock(SmartTreeScreen screen, int innerW) {
+        // 网络存储列：:: 区块标签 + 3 行可视滚动网格（9 列 162px）
+        var storageCol = Containers.verticalFlow(Sizing.fixed(SmartTreeScreen.GRID_W), Sizing.content());
+        storageCol.gap(2);
+        storageCol.child(sectionLabel("::网络存储"));
+        screen.storageFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
+        storageCol.child(Containers.verticalScroll(
+                Sizing.fixed(SmartTreeScreen.GRID_W + 2), Sizing.fixed(54), screen.storageFlow));
+
+        // 玩家背包列：:: 区块标签 + 36 格四行网格
+        var invCol = Containers.verticalFlow(Sizing.fixed(SmartTreeScreen.GRID_W), Sizing.content());
+        invCol.gap(2);
+        invCol.child(sectionLabel("::玩家背包"));
+        screen.playerInvFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
+        invCol.child(screen.playerInvFlow);
+
+        var zone = Containers.verticalFlow(Sizing.fixed(innerW), Sizing.content());
+        zone.horizontalAlignment(HorizontalAlignment.CENTER);
+        if (SmartTreeScreen.wideBottom(innerW)) {
+            // 并排：两列组成居中对（存储列三行比背包矮一行，顶对齐属正常——
+            // 网络物资本来就比背包少一行可视高度）
+            var pair = Containers.horizontalFlow(Sizing.content(), Sizing.content());
+            pair.gap(8);
+            pair.child(storageCol);
+            pair.child(invCol);
+            zone.child(pair);
+        } else {
+            var stack = Containers.verticalFlow(Sizing.fixed(SmartTreeScreen.GRID_W), Sizing.content());
+            stack.gap(4);
+            stack.child(storageCol);
+            stack.child(invCol);
+            zone.child(stack);
+        }
+        return zone;
+    }
+
+    /** 底部坞的区块标签（:: 终端风小字，青灰弱化，与状态行同款观感） */
+    private static io.wispforest.owo.ui.component.LabelComponent sectionLabel(String text) {
+        var label = Components.label(Component.literal(text));
+        label.color(Color.ofRgb(UiStyle.DIM_TEXT));
+        return label;
     }
 
     /**
@@ -118,16 +183,16 @@ final class ScreenWidgets {
      * 右键 = 展开一层；纯客户端视图折叠（foldTree），不影响数据与截断标记。
      */
     static io.wispforest.owo.ui.core.Component collapseButton(SmartTreeScreen screen) {
-        // 18×18 槽位观感 + 自绘居中单字（GlyphSlotButton，2026-09-12 用户定稿"样式改成
-        // 和切换按钮的一样"）：悬停换肤亮底+主题紫描边+文字提亮，移开还原 HUB 槽位底。
-        // 不用"容器装 label"——owo 悬停只认 childAt 最深层命中，label 盖满按钮会把
-        // 容器 mouseEnter 整个吃掉（高亮失效实锤），label 对齐也不可靠（右下角偏移实锤）
-        var collapseBtn = new GlyphSlotButton("收",
-                UiStyle.PANEL_BORDER, 0xFFE6E6F0,
+        // 18×18 槽位图标按钮（2026-09-13 文字"收"换矢量折叠三角 ▲——用户定稿）：
+        // 悬停换肤亮底+青描边+图标提亮白，移开还原 HUB 槽位底
+        var collapseBtn = new GlyphSlotButton(GlyphSlotButton.CHEVRON_UP,
+                UiStyle.FLUIX, 0xFFE6E6F0,
                 (UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA, UiStyle.HUB,
                 0xFF3D4759, UiStyle.FLUIX);
         collapseBtn.positioning(Positioning.absolute(2, 2));
-        collapseBtn.tooltip(Component.literal("左键：收起一层（机器行连同材料） / 右键：展开一层（仅视图折叠，不影响右键节点的截断标记）"));
+        collapseBtn.tooltip(java.util.List.of(
+                Component.literal("左键：收起一层（机器行连同材料）"),
+                Component.literal("右键：展开一层（仅视图折叠，不碰截断标记）")));
         collapseBtn.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0 || btn == 1) {
                 screen.foldTree(btn == 0 ? -1 : 1);   // 纯本地视图折叠：即时生效，不发包
@@ -143,7 +208,7 @@ final class ScreenWidgets {
      * 常驻图例（一排小色块+说明）：只列需要解释的特殊状态——
      * 青(普通配方)/蓝灰(配方节点)一眼可辨，深红(黑名单)在树上根本不会出现，均不列
      */
-    static FlowLayout legendRow() {
+    static FlowLayout legendRow(SmartTreeScreen screen) {
         var legendRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(7);
         legendRow.verticalAlignment(VerticalAlignment.CENTER);
         legendPair(legendRow, UiStyle.HUB, "多配方");
@@ -153,6 +218,11 @@ final class ScreenWidgets {
         legendPair(legendRow, UiStyle.CYCLE, "环");
         legendPair(legendRow, UiStyle.FUNCTION, "函数");
         legendPair(legendRow, UiStyle.RAW, "原料");
+        // 系统状态行（图例尾端，:: 终端风）：真实数据（树行数/空白样板）——叙事内一致，
+        // cosmicbroth 式监控数据流；屏幕在树数据到达时刷新
+        screen.statusLabel = Components.label(Component.literal("::BOOT"));
+        screen.statusLabel.color(Color.ofRgb(UiStyle.DIM_TEXT));
+        legendRow.child(screen.statusLabel);
         return legendRow;
     }
 
