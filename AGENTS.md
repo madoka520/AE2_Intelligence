@@ -353,7 +353,9 @@
 
 ## 状态与下一步
 
-> **2026-09-12 起进入验收期（功能冻结）**：只修不加——验收中发现的新想法先记录待议，不现场实现。
+> **验收期已结束（2026-09-13 用户逐项验收 12/12 全过）**：JEI 修复链、材料批量编码、缓存持久化、
+> 树交互核心（截断/选择/拉黑/双击/收割//reload/视口折叠）、管理总览（就地编辑/取出/搜索）、终端融合与
+> 切换、无线与 WUT、EMI 回归全部通过。后续开发按正常节奏（仍建议小步提交）。
 > 剩余开发项（验收后再议）：批量编码的材料配方（化学品+AM）、JEI 模式收割验收、-PdevBrowser=none 报错屏、advancement 解锁、README/项目页。
 
 - **已完成**：树解析/序列化/网络分块、机器分组+工作台位+选择记忆、收起按钮视图折叠、机器行折叠推让动画、收割判定修复、神经处理器（贴图+压印配方：上逻辑/中红石/下计算）+终端升级配方、索引缓存、**EMI/JEI 双查看器**（browser 抽象层 + JEI 复活 + 收割缓存 + 前置二选一强制检查）、**EMI 侧边栏**（容器屏迁移）、**流体材料全链路**、**化学品叶子 + Applied Mekanistics 联动 + 化学品链上溯**（铀晶体全链验收"Mek 配方完美兼容"）、**材料选择/截断/双击与物品同构**（氢气多配方选择+化学品配方行双击编辑）、**JEI 侧化学品/流体上溯收割**（2026-09-09 补齐：全类目扫描时对输出槽的流体/化学品顺手建"材料键→配方"缓存，harvestChemicals 查表，与 EMI 对等——**待 JEI 模式游戏内验收**）、**crafting-only 物品收割** + **收割稳定键去重** + **样板填充同类合并数量叠加**、**画布/树通用组件拆分**（widget 包 CanvasComponent+TreeGraph\<T\>+Presenter/Listener，2026-09-08 重构，提交 06c6563/bf139a2）、**类型分派收敛**（SmartNodeData.key/NodeGestures/MaterialKinds/ChemRecipeIds 单一权威 + 协议 v7 自描述材料键——新增材料类型三步契约成立，**待游戏内验收**）、**批量编码样板**（阶段 C，2026-09-10：树节点批量生成样板——跳过已有/装配室与供应器自动投放/聊天栏统计，入口=搜索行图标按钮(处理样板物品图标,tooltip四行:标题/作用/去向/多配方先点选——2026-09-13 用户定稿补上)，**待游戏内验收**）、**项目结构整理**（2026-09-10：network/ 一载荷一文件 19 个（TreeData 载荷更名 TreeDataPayload 防与 crafting.TreeData 混淆）、RecipeTreeResolver 拆出顶级 RecipeNode/ResolverResult（Params 仍内部）、gui package-info 导览补两个新屏幕——零行为变更）、**record 归位 records/ 子包**（2026-09-13：纯移动零行为——network/records/ 28 个载荷、crafting/records/{MaterialSpec,MaterialRecipeDef,ExternalRecipeDef,ResolverResult}、tree/records/{SmartNodeData,MachineSlot}；NodeKind 因 SmartNodeData 跨包引用提为 public；查路径时 record 一律在所属包的 records/ 下）；**package-info 归属标注**（同日：全部包导览补〔编码/管理/共用/跨侧〕——编码=编码终端(树/批量)、
@@ -363,7 +365,7 @@ item 包补管理无线、api 包补 openSmartTree；新 records 子包各带 pa
 真实方法带语义/约束；network/records 的 CODEC/TYPE 是字段不强制方法注释，类 javadoc 已述）；**compat 分布图**
 （同日：compat/package-info 列全三处兼容点——compat/ 本包、client/gui/browser（EMI/JEI 适配实现）、
 client/gui/integration（查看器插件+JEI 桥），item 无线物品不是兼容补丁不挪）、**样板缓存**（全局 54 格真实容器，管理终端右上角入口；2026-09-12 因我误判需求被拆又全量恢复——存档数据无损，stillValid 距离/维度放开+关界面回总览为当期定稿改进，**待验收**）、**样板管理总览 + 树组件组块框**（2026-09-10 定稿：节点=样板/每模组一框/模组内连线；TreeGraph.groupTitle+分组布局，合成树零影响，**待验收**）、**终端融合**（2026-09-12：智能管理终端+其它样板终端合成吸收，切换按钮代开对方界面，AE2原版+ExtendedAE，**待验收**）、**智能编码终端切换原版编码界面**（2026-09-12：树屏标题行切换按钮→代开原版 PatternEncodingTermMenu→返回按钮回树屏，**待验收**）、**样板总览双击就地编辑已有样板**（2026-09-11：EditExistingPattern 匹配真实样板堆→AE2 原生"已编码样板槽"链路载入同网络编码终端，SmartPatternEditMenu 编码写回供应器原槽位（不耗空白样板），**待验收**）。
-- **待做**：重构后游戏内验收（见下方清单，绝大部分已在 2026-09-13 的 JEI 修复过程中顺带覆盖）；JEI 的 `-PdevBrowser=none` 报错屏验证；配方书解锁 advancement（可选）；README/项目页；无线智能样板编码终端游戏内验收（对接 WAP→远程开树、万能终端集成、量子桥卡）。
+- **待做**（2026-09-13 验收后剩余）：`-PdevBrowser=none` 报错屏验证；配方书解锁 advancement（可选）；README/项目页与发布准备（Modrinth AI 披露标签）；边界测试记录的 4 个小债（methodNode 不进节点预算、截断静默无提示、9 参 resolve 陷阱重载、inputsSummary 无分号转义）。
 - **已完成（2026-09-13 追加）**：**批量编码的材料配方扩展**（化学品/流体：客户端收录材料节点+同构闸门、Entry.itemId 用自描述材料键路由、服务端 chem id 反查+材料处理样板编码（输出经 MaterialSpec.toGenericStack）、判重按 isCraftable(AEKey)、缺 AM 黄字计数"缺联动跳过"；材料配方批量闸门与物品共用）；**JEI 模式修复链**（①tooltipTyped/renderTyped 把 ITypedIngredient 包装对象传给 getIngredientRenderer→Unknown ingredient class 抛异常→含化学品输入的 Mek 类目整类目收割归零（光杆机器行根因）——改按 type 取渲染器传底层值；②Mek 化学品渲染器按堆数量平铺图标，收割成分带配方演示量→图标只剩薄层——渲染满量副本（真实量走 tooltip）；③TreeGraph.drawNode 绘制顺序改为先框后内容（画架算法——平面贴图（JEI 渲染器 blit）被后画的框盖住成"空白框"，物品靠 3D 深度幸存）；④JeiBrowser 类目级 catch 补 debug 日志"JEI 类目收割失败"）；**样板缓存持久性修复**（2026-09-13 实锤"放进缓存的样板重启全丢"：PatternCacheData 全部写入路径
 （批量/手动放入/取出）都没调 setDirty——SavedData 不标脏永不落盘，存档里只剩当初 growByPage 那次偶然
 保存的空壳（415 字节）；治本=ItemStackHandler 匿名子类覆写 onContentsChanged 标脏（主库存+growByPage
