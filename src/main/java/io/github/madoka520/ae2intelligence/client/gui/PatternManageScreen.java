@@ -43,15 +43,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import io.github.madoka520.ae2intelligence.network.EditExistingPattern;
-import io.github.madoka520.ae2intelligence.network.OpenPatternManager;
-import io.github.madoka520.ae2intelligence.network.PatternDef;
-import io.github.madoka520.ae2intelligence.network.PatternLink;
-import io.github.madoka520.ae2intelligence.network.PatternGraph;
-import io.github.madoka520.ae2intelligence.network.RequestPatternList;
-import io.github.madoka520.ae2intelligence.network.OpenPatternCache;
-import io.github.madoka520.ae2intelligence.network.SwitchPatternTerminal;
-import io.github.madoka520.ae2intelligence.network.TakePattern;
+import io.github.madoka520.ae2intelligence.network.records.EditExistingPattern;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
+import io.github.madoka520.ae2intelligence.network.records.PatternDef;
+import io.github.madoka520.ae2intelligence.network.records.PatternLink;
+import io.github.madoka520.ae2intelligence.network.records.PatternGraph;
+import io.github.madoka520.ae2intelligence.network.records.RequestPatternList;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternCache;
+import io.github.madoka520.ae2intelligence.network.records.SwitchPatternTerminal;
+import io.github.madoka520.ae2intelligence.network.records.TakePattern;
 /**
  * 智能样板管理终端界面：<b>样板总览</b>——节点 = 网络里的每条样板（图标 = 产物），
  * 按<b>产物模组</b>分组框展示（每模组一框，框顶 = 模组图标 + 名字，无 logo 回退名字文字），
@@ -117,6 +117,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     @Nullable
     private TreeGraph<PatternNode> tree;
 
+    /** 从 S2C 打开载荷构造：记录部件位置/可切换终端清单/WUT 会话标记 */
     public PatternManageScreen(OpenPatternManager payload) {
         super(new SmartTreeDummyMenu(), Minecraft.getInstance().player.getInventory(),
                 Component.translatable("gui.ae2intelligence.pattern_manager"));
@@ -138,11 +139,13 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         }
     }
 
+    /** owo 布局适配器：纵向流根容器 */
     @Override
     protected OwoUIAdapter<FlowLayout> createAdapter() {
         return OwoUIAdapter.create(this, Containers::verticalFlow);
     }
 
+    /** 组装界面：面板 / 三段式标题行（标题+居中搜索+按钮组，全定宽布局）/ 画布 / 网络物品栏 */
     @Override
     protected void build(FlowLayout root) {
         int guiHeight = Minecraft.getInstance().getWindow().getGuiScaledHeight();
@@ -320,11 +323,13 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 
+    /** 关掉原版容器标签：面板内已有自己的标题行 */
     @Override
     protected void renderLabels(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY) {
         // 关掉原版容器标签（标题/物品栏）：面板内已有自己的标题行
     }
 
+    /** E 键守卫：搜索框输入中 E 不关界面（树屏同款） */
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         // 搜索框输入中 E 不关界面（树屏同款守卫）：E 走原版物品栏键会直接关屏
@@ -336,6 +341,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
+    /** 画布点击让位守卫：WUT 按钮区域不透传画布，其余先问画布再交超类 */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (this.wutBtnRef == null || !this.wutBtnRef.isInBoundingBox(mouseX, mouseY)) {
@@ -346,6 +352,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    /** 画布拖拽优先（平移树图） */
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (this.canvas != null && this.canvas.mouseDragged(mouseX, mouseY)) {
@@ -354,6 +361,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
+    /** 释放画布拖拽 */
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (this.canvas != null) {
@@ -362,6 +370,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
+    /** 滚轮优先缩放画布 */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (this.canvas != null && this.canvas.mouseScrolled(mouseX, mouseY, scrollY)) {

@@ -6,12 +6,14 @@ import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
-import io.github.madoka520.ae2intelligence.network.ToggleTruncation;
-import io.github.madoka520.ae2intelligence.network.ToggleBlacklist;
-import io.github.madoka520.ae2intelligence.network.ToggleMachineBlacklist;
-import io.github.madoka520.ae2intelligence.network.SelectRecipe;
-import io.github.madoka520.ae2intelligence.network.OpenPatternEditor;
-import io.github.madoka520.ae2intelligence.network.TogglePatternExpand;
+import io.github.madoka520.ae2intelligence.network.records.ToggleTruncation;
+import io.github.madoka520.ae2intelligence.network.records.ToggleBlacklist;
+import io.github.madoka520.ae2intelligence.network.records.ToggleMachineBlacklist;
+import io.github.madoka520.ae2intelligence.network.records.SelectRecipe;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternEditor;
+import io.github.madoka520.ae2intelligence.network.records.TogglePatternExpand;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
 /**
  * 树节点的事件语义（从 SmartTreeScreen 抽出）：实现通用树组件的
  * {@link TreeGraph.Listener}，把手势回调翻译成 C2S 载荷。
@@ -27,6 +29,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
 
     private final SmartTreeScreen screen;
 
+    /** 绑定树屏（发 C2S 载荷与视口操作的宿主） */
     public NodeClicks(SmartTreeScreen screen) {
         this.screen = screen;
     }

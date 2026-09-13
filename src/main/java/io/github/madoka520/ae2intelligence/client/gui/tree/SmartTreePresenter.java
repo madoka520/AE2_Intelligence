@@ -3,7 +3,7 @@ package io.github.madoka520.ae2intelligence.client.gui.tree;
 import io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds;
 import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
-import io.github.madoka520.ae2intelligence.crafting.MaterialSpec;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -11,6 +11,8 @@ import net.minecraft.world.item.ItemStack;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
 
 /**
  * 业务 → 通用树组件 的呈现分派（{@link TreeGraph.Presenter} 实现，无状态单例）：
@@ -33,27 +35,32 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return data.stack();
     }
 
+    /** 节点文字 = 行 label（配方/材料行的描述；物品节点为空不画） */
     @Override
     public String text(SmartNodeData data) {
         return data.label();
     }
 
+    /** 材料叶子（流体/化学品）走自绘路径，物品走通用图标 */
     @Override
     public boolean customPaint(SmartNodeData data) {
         return !data.material().isEmpty();
     }
 
+    /** 数量角标：仅物品节点显示（配方/伪材料行不显示） */
     @Override
     public int badge(SmartNodeData data) {
         // 配方/伪材料节点不显示数量（原判定：label 空 = 物品节点才画角标）
         return data.label().isEmpty() ? data.amount() : 0;
     }
 
+    /** 节点主色 = 节点种类色（NodeKind） */
     @Override
     public int color(SmartNodeData data) {
         return data.kind().color;
     }
 
+    /** 行内选项 = 机器行槽位（图标+选中态；tag=MachineSlot 供点击事件回取） */
     @Override
     public List<TreeGraph.NodeOption> options(SmartNodeData data) {
         var options = new ArrayList<TreeGraph.NodeOption>(data.machines().size());
@@ -63,6 +70,7 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return options;
     }
 
+    /** 分支分组键 = 分支配方 id（同分支的机器行折叠为一组） */
     @Override
     public Object branchGroup(SmartNodeData data) {
         return data.branchRecipe();
@@ -70,6 +78,7 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
 
     // ---------- 实时回调（每次交互调用） ----------
 
+    /** 材料自绘：键空间分派到 MaterialKinds 描述符（解析失败按物品图标兜底） */
     @Override
     public void paint(OwoUIDrawContext context, SmartNodeData data, int sx, int sy, int size, float zoom) {
         var spec = MaterialSpec.parse(data.material());
@@ -87,17 +96,20 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         MaterialKinds.of(spec.kind()).paint(context, spec, sx, sy, size, zoom);
     }
 
+    /** tooltip 统一在 NodeTooltip 构建（悬停机器选项时附带该机器信息） */
     @Override
     public List<Component> tooltip(SmartNodeData data,
                                    @Nullable TreeGraph.NodeOption hoveredOption) {
         return NodeTooltip.build(data, hoveredOption != null ? (MachineSlot) hoveredOption.tag() : null);
     }
 
+    /** 双击资格委托 NodeGestures（点击行为与 tooltip 提示同一权威） */
     @Override
     public boolean doubleClickCapable(SmartNodeData data) {
         return NodeGestures.doubleClickCapable(data);
     }
 
+    /** 节点身份：物品/材料 = 身份键；化学品配方行 = 键#配方id（详见体内注释） */
     @Override
     public String nodeId(SmartNodeData data) {
         // 点击身份：物品/材料 = 身份键；化学品配方机器行 = 键 + 配方 id

@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceLocation;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 
 public final class RecipeNode {
     public final ItemStack output;

@@ -16,6 +16,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import io.github.madoka520.ae2intelligence.crafting.records.ResolverResult;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 
 /**
  * 合成树引擎：多配方展开 + 可选的配方手动指定。

@@ -10,6 +10,32 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import io.github.madoka520.ae2intelligence.network.records.TreeDataPayload;
+import io.github.madoka520.ae2intelligence.network.records.ToggleTruncation;
+import io.github.madoka520.ae2intelligence.network.records.TogglePatternExpand;
+import io.github.madoka520.ae2intelligence.network.records.ToggleMachineBlacklist;
+import io.github.madoka520.ae2intelligence.network.records.ToggleBlacklist;
+import io.github.madoka520.ae2intelligence.network.records.TakePattern;
+import io.github.madoka520.ae2intelligence.network.records.SwitchPatternTerminal;
+import io.github.madoka520.ae2intelligence.network.records.SwitchEncodingTerminal;
+import io.github.madoka520.ae2intelligence.network.records.StorageItems;
+import io.github.madoka520.ae2intelligence.network.records.SetTarget;
+import io.github.madoka520.ae2intelligence.network.records.SetCacheScroll;
+import io.github.madoka520.ae2intelligence.network.records.SelectRecipe;
+import io.github.madoka520.ae2intelligence.network.records.ReturnToTree;
+import io.github.madoka520.ae2intelligence.network.records.ReturnToManager;
+import io.github.madoka520.ae2intelligence.network.records.RequestStorage;
+import io.github.madoka520.ae2intelligence.network.records.RequestPatternList;
+import io.github.madoka520.ae2intelligence.network.records.PatternGraph;
+import io.github.madoka520.ae2intelligence.network.records.OpenScreen;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternEditor;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternCache;
+import io.github.madoka520.ae2intelligence.network.records.ExternalRecipes;
+import io.github.madoka520.ae2intelligence.network.records.EditExistingPattern;
+import io.github.madoka520.ae2intelligence.network.records.CycleWutTerminal;
+import io.github.madoka520.ae2intelligence.network.records.ChemicalRecipes;
+import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 
 /**
  * 智能合成树界面的网络载荷<b>注册中枢</b>与树分块工具。

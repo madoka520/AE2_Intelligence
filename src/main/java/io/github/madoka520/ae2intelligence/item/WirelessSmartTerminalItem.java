@@ -44,6 +44,7 @@ public class WirelessSmartTerminalItem extends ItemWT {
                 .build();
     }
 
+    /** 构造：继承 ae2wtlib ItemWT 默认属性（界面/注册差异在类与 open() 覆写） */
     public WirelessSmartTerminalItem() {
         super();
     }

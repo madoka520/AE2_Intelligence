@@ -17,8 +17,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
-import io.github.madoka520.ae2intelligence.network.ToggleBlacklist;
-import io.github.madoka520.ae2intelligence.network.ToggleMachineBlacklist;
+import io.github.madoka520.ae2intelligence.network.records.ToggleBlacklist;
+import io.github.madoka520.ae2intelligence.network.records.ToggleMachineBlacklist;
 /**
  * 黑名单管理弹窗（从 SmartTreeScreen 抽出）：owo 原生 OverlayContainer 全屏遮罩 +
  * 居中内容；点条目移除、点外部关闭、ESC 由屏幕层拦截关闭。

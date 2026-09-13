@@ -19,6 +19,7 @@ import java.util.function.BiConsumer;
  */
 public class SmartTerminalMenuHost extends WTMenuHost {
 
+    /** WTMenuHost 最小子类：只为堆定位/组件同步，无菜单生命周期 */
     public SmartTerminalMenuHost(ItemWT item, Player player, ItemMenuHostLocator locator,
             BiConsumer<Player, ISubMenu> returnToMainMenu) {
         super(item, player, locator, returnToMainMenu);

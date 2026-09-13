@@ -306,6 +306,7 @@ final class TreeLayout<T> {
         return Minecraft.getInstance().font.width(node.text) + 8;
     }
 
+    /** 节点内容占宽（文字/图标/行内选项，委托 nodeContentWidth） */
     private int widthOf(TreeNode<T> node) {
         return nodeContentWidth(node, this.optionWrap, this.expanded);
     }

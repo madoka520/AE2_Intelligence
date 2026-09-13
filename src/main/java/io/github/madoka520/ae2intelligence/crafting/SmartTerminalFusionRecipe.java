@@ -27,15 +27,18 @@ public class SmartTerminalFusionRecipe extends CustomRecipe {
     public static final SimpleCraftingRecipeSerializer<SmartTerminalFusionRecipe> SERIALIZER =
             new SimpleCraftingRecipeSerializer<>(SmartTerminalFusionRecipe::new);
 
+    /** 简单序列器工厂构造（SimpleCraftingRecipeSerializer 反射调用） */
     public SmartTerminalFusionRecipe(CraftingBookCategory category) {
         super(category);
     }
 
+    /** 匹配 = 配料定位成功（恰好一台智能终端 + 一个未融合过的可融合终端） */
     @Override
     public boolean matches(CraftingInput input, Level level) {
         return this.locate(input) != null;
     }
 
+    /** 产物 = 智能终端本体 + 追加融合清单条目（存物品 CUSTOM_DATA 随堆走） */
     @Override
     public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
         var pair = this.locate(input);
@@ -43,16 +46,19 @@ public class SmartTerminalFusionRecipe extends CustomRecipe {
                 : FusableTerminals.withFusedIdAdded(pair.smart(), pair.entry().id());
     }
 
+    /** 特殊配方不限网格尺寸 */
     @Override
     public boolean canCraftInDimensions(int width, int height) {
         return true;
     }
 
+    /** 配方书展示用产物：智能样板管理终端 */
     @Override
     public ItemStack getResultItem(HolderLookup.Provider registries) {
         return new ItemStack(AE2Intelligence.SMART_PATTERN_ACCESS_TERMINAL.get());
     }
 
+    /** 序列器（模组 RECIPE_SERIALIZERS 注册处引用） */
     @Override
     public RecipeSerializer<?> getSerializer() {
         return SERIALIZER;

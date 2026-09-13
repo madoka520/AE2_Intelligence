@@ -17,6 +17,30 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.function.Consumer;
+import io.github.madoka520.ae2intelligence.network.records.ToggleTruncation;
+import io.github.madoka520.ae2intelligence.network.records.TogglePatternExpand;
+import io.github.madoka520.ae2intelligence.network.records.ToggleMachineBlacklist;
+import io.github.madoka520.ae2intelligence.network.records.ToggleBlacklist;
+import io.github.madoka520.ae2intelligence.network.records.TakePattern;
+import io.github.madoka520.ae2intelligence.network.records.SwitchPatternTerminal;
+import io.github.madoka520.ae2intelligence.network.records.SwitchEncodingTerminal;
+import io.github.madoka520.ae2intelligence.network.records.StorageItems;
+import io.github.madoka520.ae2intelligence.network.records.SetTarget;
+import io.github.madoka520.ae2intelligence.network.records.SetCacheScroll;
+import io.github.madoka520.ae2intelligence.network.records.SelectRecipe;
+import io.github.madoka520.ae2intelligence.network.records.ReturnToTree;
+import io.github.madoka520.ae2intelligence.network.records.ReturnToManager;
+import io.github.madoka520.ae2intelligence.network.records.RequestStorage;
+import io.github.madoka520.ae2intelligence.network.records.RequestPatternList;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternEditor;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternCache;
+import io.github.madoka520.ae2intelligence.network.records.ExternalRecipes;
+import io.github.madoka520.ae2intelligence.network.records.EditExistingPattern;
+import io.github.madoka520.ae2intelligence.network.records.CycleWutTerminal;
+import io.github.madoka520.ae2intelligence.network.records.ChemicalRecipes;
+import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 
 /**
  * C2S 载荷的服务端处理（从 {@link PartSmartPatternEncodingTerminal} 抽出，
@@ -172,7 +196,7 @@ public final class SmartTreeHandlers {
         withPart(player, payload.pos(), payload.side(), part -> {
             // 材料截断：itemId 为自描述材料键（"键空间:id"），权威状态同样在记忆
             // （截断集合是字符串，材料键直接共存），无物品镜像（材料没有 Item 对象）
-            if (io.github.madoka520.ae2intelligence.crafting.MaterialSpec.isMaterialKey(payload.itemId())) {
+            if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(payload.itemId())) {
                 if (player.getServer() != null) {
                     SmartTreeMemory.get(player.getServer()).toggleTruncation(payload.itemId());
                 }
@@ -229,7 +253,7 @@ public final class SmartTreeHandlers {
             // 材料（化学品等）的配方选择：itemId 载荷承载自描述材料键
             // （"键空间:id"，按形态路由——不靠注册表嗅探，材料 id 撞物品 id 也不会误路由）。
             // 选择写入全局记忆（与物品同一 selections 存储，跨终端共享），无物品镜像
-            if (io.github.madoka520.ae2intelligence.crafting.MaterialSpec.isMaterialKey(payload.itemId())) {
+            if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(payload.itemId())) {
                 if (player.getServer() != null) {
                     var memory = SmartTreeMemory.get(player.getServer());
                     memory.setSelection(payload.itemId(), payload.recipeId());
@@ -307,7 +331,7 @@ public final class SmartTreeHandlers {
                 // 收割→重发→收割 的无限乒乓，客户端渲染线程被吃死）。
                 // 合并时顺带按稳定键压缩既有列表：清掉 equals 时代已积累的重复条目
                 String key = materialKey(def);
-                var unique = new java.util.LinkedHashMap<String, io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef>();
+                var unique = new java.util.LinkedHashMap<String, io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef>();
                 for (var existing : list) {
                     unique.putIfAbsent(materialKey(existing), existing);
                 }
@@ -376,9 +400,9 @@ public final class SmartTreeHandlers {
     }
 
     /** 材料配方的稳定键（与 externalKey 同理：含 ItemStack 的 record NEVER 用 equals 去重）；
-     *  逻辑已下沉为 {@link io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef#stableKey}
+     *  逻辑已下沉为 {@link io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef#stableKey}
      *  （化学品合成 id 同源，保持一致） */
-    private static String materialKey(io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef def) {
+    private static String materialKey(io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef def) {
         return def.stableKey();
     }
 

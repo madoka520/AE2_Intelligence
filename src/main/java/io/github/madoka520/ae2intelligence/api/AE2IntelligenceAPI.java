@@ -8,6 +8,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 
 import java.util.function.Supplier;
+import io.github.madoka520.ae2intelligence.network.records.SetTarget;
 
 /**
  * AE2 Intelligence 对外 API（其它模组可调用；注册类入口建议在模组构造器里调，

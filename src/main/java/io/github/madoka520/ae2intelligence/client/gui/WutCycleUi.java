@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
-import io.github.madoka520.ae2intelligence.network.CycleWutTerminal;
+import io.github.madoka520.ae2intelligence.network.records.CycleWutTerminal;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -25,6 +25,7 @@ import java.util.List;
  */
 public final class WutCycleUi {
 
+    /** 工具类只放静态成员，禁止实例化 */
     private WutCycleUi() {
     }
 

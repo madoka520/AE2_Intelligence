@@ -1,8 +1,8 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
 import net.neoforged.fml.loading.FMLEnvironment;
-import io.github.madoka520.ae2intelligence.network.StorageItems;
-import io.github.madoka520.ae2intelligence.network.TreeDataPayload;
+import io.github.madoka520.ae2intelligence.network.records.StorageItems;
+import io.github.madoka520.ae2intelligence.network.records.TreeDataPayload;
 /**
  * S2C 载荷进入客户端屏幕的钩子。独立成类以隔离客户端类加载，
  * 服务端不会触碰 SmartTreeScreen。

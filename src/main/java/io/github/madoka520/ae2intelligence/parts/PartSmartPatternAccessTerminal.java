@@ -25,11 +25,12 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import io.github.madoka520.ae2intelligence.network.OpenPatternManager;
-import io.github.madoka520.ae2intelligence.network.PatternDef;
-import io.github.madoka520.ae2intelligence.network.PatternLink;
-import io.github.madoka520.ae2intelligence.network.PatternGraph;
-import io.github.madoka520.ae2intelligence.network.RequestPatternList;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
+import io.github.madoka520.ae2intelligence.network.records.PatternDef;
+import io.github.madoka520.ae2intelligence.network.records.PatternLink;
+import io.github.madoka520.ae2intelligence.network.records.PatternGraph;
+import io.github.madoka520.ae2intelligence.network.records.RequestPatternList;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 /**
  * 智能样板管理终端的部件本体。
  * <p>
@@ -59,7 +60,7 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
     /** 收割暂存（SmartTreeHost 契约要求；本视图不消费，保持空实现） */
     private final Map<Item, List<io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver.ExternalRecipe>>
             externalRecipes = new LinkedHashMap<>();
-    private final Map<String, Map<String, List<io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef>>>
+    private final Map<String, Map<String, List<io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef>>>
             materialRecipes = new LinkedHashMap<>();
 
     /**
@@ -184,6 +185,7 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         }
     }
 
+    /** 载入部件 NBT：融合清单（世界里走部件存储，物品形态在物品组件） */
     @Override
     public void readFromNBT(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         super.readFromNBT(tag, registries);
@@ -193,6 +195,7 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         }
     }
 
+    /** 写出部件 NBT：融合清单 */
     @Override
     public void writeToNBT(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         super.writeToNBT(tag, registries);
@@ -239,16 +242,19 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         }
     }
 
+    /** 客户端收割的外部机器配方暂存（SmartTreeHost 契约，按产出物品分组） */
     @Override
     public Map<Item, List<io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver.ExternalRecipe>> externalRecipes() {
         return this.externalRecipes;
     }
 
+    /** 客户端收割的材料配方暂存（键空间 → 材料键两级分组） */
     @Override
-    public Map<String, Map<String, List<io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef>>> materialRecipes() {
+    public Map<String, Map<String, List<io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef>>> materialRecipes() {
         return this.materialRecipes;
     }
 
+    /** 重发样板关系图（编辑/取出后的即时刷新走这里） */
     @Override
     public void resendTree(ServerPlayer player) {
         this.sendPatternGraph(player, true);

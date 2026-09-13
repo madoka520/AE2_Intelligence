@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
 
 /**
  * 节点手势资格的单一权威：哪个节点允许哪些手势（拉黑/双击/选分支），

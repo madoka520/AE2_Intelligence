@@ -28,6 +28,7 @@ public final class PatternTypeInference {
     public record Match(String typeId, @Nullable String recipeId) {
     }
 
+    /** 处理样板不存配方 id：按产物 + 输入物品集合在 RecipeSource 反查配方与类型（类型只进 tooltip） */
     @Nullable
     public static Match infer(Level level, Item output, Set<Item> inputItems) {
         if (level.getServer() == null) {

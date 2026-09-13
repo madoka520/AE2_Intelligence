@@ -16,11 +16,13 @@ import net.minecraft.world.entity.player.Inventory;
  */
 public class SmartPatternEditScreen extends PatternEncodingTermScreen<SmartPatternEditMenu> {
 
+    /** 常规容器屏构造（样式用 AE2 原版 JSON） */
     public SmartPatternEditScreen(SmartPatternEditMenu menu, Inventory playerInventory,
                                   Component title, ScreenStyle style) {
         super(menu, playerInventory, title, style);
     }
 
+    /** init 后把 encode 按钮提示词换成就地编辑语义（按钮实例不可直取，识别方式见体内注释） */
     @Override
     public void init() {
         super.init();

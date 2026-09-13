@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 
 /**
  * 候选配方溯源：从原版配方索引 + JEI 收割的外部配方中取出某产物的全部候选，

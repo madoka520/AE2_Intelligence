@@ -68,22 +68,27 @@ public class CanvasComponent extends BaseComponent {
         this.content = content;
     }
 
+    /** 视口宽（像素）——画布内容在此范围内裁剪/适配 */
     public int viewWidth() {
         return this.viewWidth;
     }
 
+    /** 视口高（像素） */
     public int viewHeight() {
         return this.viewHeight;
     }
 
+    /** 当前缩放倍率（滚轮调整，有下限） */
     public double zoom() {
         return this.zoom;
     }
 
+    /** 当前平移 X（像素，零钳制自由拖拽） */
     public int panX() {
         return this.panX;
     }
 
+    /** 当前平移 Y（像素） */
     public int panY() {
         return this.panY;
     }

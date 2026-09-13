@@ -2,13 +2,14 @@ package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.client.gui.UiStyle;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
 
 /**
  * 树节点种类：判定顺序与状态色的单一权威。
  * 判定在 {@link TreeEntries} 组装时完成（行数据 + 选择记忆 + 子行结构），
  * 结果随 {@link SmartNodeData#kind()} 供绘制取色与悬停提示共用同一份。
  */
-enum NodeKind {
+public enum NodeKind {
     /** 截断：金 */
     TRUNCATED(UiStyle.TRUNCATED),
     /** 黑名单：深红（树上不会出现，仅语义完整） */

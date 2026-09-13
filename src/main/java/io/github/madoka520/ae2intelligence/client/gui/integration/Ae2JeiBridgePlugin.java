@@ -55,6 +55,7 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
     /** 第三方 AE2↔JEI 桥的 modid（它在场时本桥让位，只补 ExtendedAE 并列机器） */
     private static final String AE2_JEI_INTEGRATION_MODID = "ae2jeiintegration";
 
+    /** 插件 uid（见 PLUGIN_UID） */
     @Override
     public ResourceLocation getPluginUid() {
         return PLUGIN_UID;
@@ -66,6 +67,7 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
                 && !ModList.get().isLoaded(AE2_JEI_INTEGRATION_MODID);
     }
 
+    /** 注册补桥的三类配方分类：仅 EMI 与 AE2 JEI Integration 都不在场时（shouldBridge 门控） */
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
         if (!shouldBridge()) {

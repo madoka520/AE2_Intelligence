@@ -3,6 +3,7 @@ package io.github.madoka520.ae2intelligence.crafting;
 import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nullable;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 
 /**
  * 化学品配方的确定性合成 id（{@code ae2intelligence:chem/<内容哈希>}）的单一权威。

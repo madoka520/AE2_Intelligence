@@ -1,4 +1,6 @@
 /**
+ * 归属：〔共用〕——合成树屏与样板管理总览共用（布局/组块框/滑移动画两侧同源）。
+ * <p>
  * 通用界面组件（与业务无关）：可平移/缩放的画布（{@link io.github.madoka520.ae2intelligence.client.gui.widget.CanvasComponent}，
  * 平移不钳制、滚轮缩放、点击仲裁）与绘制其上的通用树组件
  * （{@link io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph}，

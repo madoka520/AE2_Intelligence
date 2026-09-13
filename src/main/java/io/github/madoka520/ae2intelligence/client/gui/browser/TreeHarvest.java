@@ -1,7 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.browser;
 
-import io.github.madoka520.ae2intelligence.crafting.ExternalRecipeDef;
-import io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef;
+import io.github.madoka520.ae2intelligence.crafting.records.ExternalRecipeDef;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -16,8 +16,9 @@ import java.util.ArrayDeque;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import io.github.madoka520.ae2intelligence.network.ExternalRecipes;
-import io.github.madoka520.ae2intelligence.network.ChemicalRecipes;
+import io.github.madoka520.ae2intelligence.network.records.ExternalRecipes;
+import io.github.madoka520.ae2intelligence.network.records.ChemicalRecipes;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 /**
  * 收割编排（查看器无关）：树到达后按需收割——树上出现"无配方/无材料"节点时，
  * 从当前查看器（{@link RecipeBrowsers}，EMI/JEI）收割任意模组机器配方发给服务端重解析。
@@ -270,7 +271,7 @@ public final class TreeHarvest {
                 // 收割它的生产配方（溶解室/洗矿机…），下一轮树会展开成完整材料链。
                 // 是否有可上溯的配方源由键空间描述符声明（化学品 true，流体暂无）
                 if (!row.material().isEmpty()) {
-                    var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(row.material());
+                    var spec = io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.parse(row.material());
                     if (spec != null && MaterialKinds
                             .of(spec.kind()).harvestUpstream()) {
                         var next = i + 1 < rows.size() ? rows.get(i + 1) : null;

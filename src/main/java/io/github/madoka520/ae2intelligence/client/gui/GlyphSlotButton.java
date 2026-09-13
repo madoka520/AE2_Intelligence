@@ -58,6 +58,7 @@ public class GlyphSlotButton extends BaseComponent {
         this.mouseLeave().subscribe(() -> this.hovering = false);
     }
 
+    /** 自绘：底色/描边/居中单字（drawText 墨迹补偿 +1，与 owo 布局解耦） */
     @Override
     public void draw(OwoUIDrawContext context, int mouseX, int mouseY, float partialTick, float delta) {
         int x = this.x;

@@ -1,7 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.browser;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-import io.github.madoka520.ae2intelligence.crafting.ExternalRecipeDef;
+import io.github.madoka520.ae2intelligence.crafting.records.ExternalRecipeDef;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;

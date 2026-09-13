@@ -18,11 +18,13 @@ final class SmartTreeDummyMenu extends AbstractContainerMenu {
         super(null, 0);
     }
 
+    /** 空菜单无槽可移：恒 EMPTY */
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         return ItemStack.EMPTY;
     }
 
+    /** 恒有效：空壳菜单只为让屏幕成为容器屏（EMI 集成硬约束） */
     @Override
     public boolean stillValid(Player player) {
         return true;

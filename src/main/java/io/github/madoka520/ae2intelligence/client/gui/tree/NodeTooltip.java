@@ -1,13 +1,15 @@
 package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds;
-import io.github.madoka520.ae2intelligence.crafting.MaterialSpec;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
 
 /**
  * 悬停提示组装（业务侧）：纯文字组合，不碰绘制状态。

@@ -3,8 +3,8 @@ package io.github.madoka520.ae2intelligence.client.gui;
 import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.IconButton;
 import appeng.menu.AEBaseMenu;
-import io.github.madoka520.ae2intelligence.network.ReturnToManager;
-import io.github.madoka520.ae2intelligence.network.ReturnToTree;
+import io.github.madoka520.ae2intelligence.network.records.ReturnToManager;
+import io.github.madoka520.ae2intelligence.network.records.ReturnToTree;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -38,6 +38,7 @@ import java.util.List;
  */
 public final class TerminalBackButtonHook {
 
+    /** 工具类只放静态成员，禁止实例化 */
     private TerminalBackButtonHook() {
     }
 

@@ -11,7 +11,7 @@ import appeng.menu.locator.MenuLocators;
 import appeng.menu.me.items.PatternEncodingTermMenu;
 import appeng.parts.AEBasePart;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-import io.github.madoka520.ae2intelligence.network.OpenPatternManager;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -79,6 +79,7 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
     @Nullable
     private EditSession session;
 
+    /** 构造：服务端按玩家 UUID 取走 PENDING_SESSIONS 会话（原样板与回切上下文） */
     public SmartPatternEditMenu(MenuType<?> menuType, int id, Inventory playerInv,
                                 IPatternTerminalMenuHost host) {
         super(menuType, id, playerInv, host, true);

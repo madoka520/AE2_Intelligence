@@ -6,8 +6,8 @@ import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.recipe.EmiRecipeManager;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
-import io.github.madoka520.ae2intelligence.crafting.ExternalRecipeDef;
-import io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef;
+import io.github.madoka520.ae2intelligence.crafting.records.ExternalRecipeDef;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 
 /**
  * EMI 实现：收割走 byOutput 烘焙索引（免逐条构建布局），分类查询/工作台位/流体渲染
@@ -203,7 +204,7 @@ public class EmiBrowser implements RecipeBrowser {
         List<MaterialRecipeDef> result = new ArrayList<>();
         for (String key : chemicalKeys) {
             EmiStack target = chemicalIndex.get(key);
-            String kind = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.CHEMICAL;
+            String kind = io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.CHEMICAL;
             if (target == null) {
                 // 流体键（收割索引只收化学品）：流体注册表反查建 EmiStack——
                 // 热力膨胀熔融体系等"有机器配方的流体"同样上溯
@@ -212,7 +213,7 @@ public class EmiBrowser implements RecipeBrowser {
                         : net.minecraft.core.registries.BuiltInRegistries.FLUID.get(fluidId);
                 if (fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
                     target = EmiStack.of(fluid, 1000);
-                    kind = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.FLUID;
+                    kind = io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.FLUID;
                 }
             }
             if (target == null) {
@@ -254,6 +255,7 @@ public class EmiBrowser implements RecipeBrowser {
     /** 分类 id → 工作台位图标列表 */
     private final Map<ResourceLocation, List<ItemStack>> workstations = new ConcurrentHashMap<>();
 
+    /** 按配方 id（优先）或类型 uid 解析 EMI 分类 → 机器显示名/图标（带缓存） */
     @Override
     @Nullable
     public MethodInfo byRecipe(ResourceLocation recipeId, String typeUid) {

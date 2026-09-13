@@ -112,6 +112,7 @@ public class AE2Intelligence {
             WT_ITEMS.registerItem("wireless_smart_pattern_access_terminal",
                     props -> new io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminalItem());
 
+    /** 模组构造：总线注册 + EMI/JEI 二选一前置强制检查（缺失进 NeoForge 报错屏） */
     public AE2Intelligence(IEventBus modEventBus, net.neoforged.fml.ModContainer modContainer) {
         // 前置二选一强制检查：NeoForge 依赖声明不支持"或"关系（emi/jei 只能声明 optional），
         // 都没装时在此拒绝加载——异常消息会显示在 NeoForge 加载错误屏上。

@@ -11,6 +11,9 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
 
 /**
  * 行 → 展示条目 的组装（从 SmartTreeScreen 抽出）：
@@ -59,7 +62,7 @@ public final class TreeEntries {
             String itemId = BuiltInRegistries.ITEM.getKey(row.stack().getItem()).toString();
             String key = itemId;
             if (!row.material().isEmpty()) {
-                var spec = io.github.madoka520.ae2intelligence.crafting.MaterialSpec.parse(row.material());
+                var spec = io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.parse(row.material());
                 key = spec != null ? spec.truncationKey() : itemId;
             } else if (!row.label().isEmpty() && !row.machines().isEmpty() && row.recipeId() != null
                     && parentKey != null) {
