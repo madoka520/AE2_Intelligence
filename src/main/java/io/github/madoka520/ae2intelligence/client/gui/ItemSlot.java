@@ -28,6 +28,10 @@ public class ItemSlot extends ItemComponent {
     /** 树画布拖拽进行中的判定（注入；非空且为 true = 画布平移而非查看器拖放） */
     @Nullable
     private BooleanSupplier treePanning;
+    /** 右上角警告角标（红底白叹号）：样板存量归零等需要即时注意的状态 */
+    private boolean warningBadge;
+    /** 悬停高亮（鼠标覆盖半透明白，AE2 槽位观感）；无子件遮挡，enter/leave 天然可靠 */
+    private boolean hovering;
 
     /** 建格子：固定 18px、悬停显示物品 tooltip、左键触发回调 */
     public ItemSlot(@Nullable ItemStack stack, int frameColor) {
@@ -35,6 +39,8 @@ public class ItemSlot extends ItemComponent {
         this.frameColor = frameColor;
         this.sizing(Sizing.fixed(SIZE), Sizing.fixed(SIZE));
         this.setTooltipFromStack(true);
+        this.mouseEnter().subscribe(() -> this.hovering = true);
+        this.mouseLeave().subscribe(() -> this.hovering = false);
         this.mouseDown().subscribe((x, y, button) -> {
             if (button == 0 && this.onLeftClick != null) {
                 this.onLeftClick.run();
@@ -70,7 +76,12 @@ public class ItemSlot extends ItemComponent {
                 minecraft.options.advancedItemTooltips
                         ? net.minecraft.world.item.TooltipFlag.ADVANCED
                         : net.minecraft.world.item.TooltipFlag.NORMAL);
-        this.tooltip(lines.stream().filter(c -> !isDeadKeyHint(c)).toList());
+        var shown = lines.stream().filter(c -> !isDeadKeyHint(c)).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+        if (this.warningBadge) {
+            shown.add(net.minecraft.network.chat.Component.literal("⚠ 网络中没有空白样板——批量编码将全部跳过")
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+        }
+        this.tooltip(shown);
     }
 
     /** 是否为"按键提示"行：按住 [键]/Hold [key] 类文案——这些按键在本模组界面无效 */
@@ -79,6 +90,12 @@ public class ItemSlot extends ItemComponent {
         return (text.contains("按住") && text.contains("["))
                 || text.startsWith("Hold ") || text.startsWith("hold ")
                 || text.startsWith("按住");
+    }
+
+    /** 设置警告角标（流式设值；tooltip 同时追加一行红字说明） */
+    public ItemSlot warningBadge(boolean on) {
+        this.warningBadge = on;
+        return this;
     }
 
     /** 设置左键回调（流式设值） */
@@ -135,5 +152,21 @@ public class ItemSlot extends ItemComponent {
         // 数量（右下角）
         var font = Minecraft.getInstance().font;
         StackSizeRenderer.render(context, font, x, y, this.stack.getCount());
+
+        // 警告角标（右上角，略出血盖住描边）：红底 8×8 + 白色叹号居中
+        //（叹号宽 1px，与 GlyphSlotButton 同款墨迹补偿思路：字格居中 +1）
+        if (this.warningBadge) {
+            int bx = x + SIZE - 7;
+            int by = y - 1;
+            context.fill(bx, by, bx + 8, by + 8, 0xFFFF3B30);
+            String mark = "!";
+            context.drawString(font, mark, bx + (8 - font.width(mark)) / 2 + 1, by + 1,
+                    0xFFFFFFFF, true);
+        }
+
+        // 悬停高亮：半透明白覆盖整格（AE2 槽位观感，画在图标之后不遮数量角标可读性）
+        if (this.hovering) {
+            context.fill(x, y, x + SIZE, y + SIZE, 0x40FFFFFF);
+        }
     }
 }

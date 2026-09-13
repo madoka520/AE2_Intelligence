@@ -4,7 +4,7 @@ import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.AEItemKey;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.crafting.PatternCacheData;
-import io.github.madoka520.ae2intelligence.network.SetCacheScroll;
+import io.github.madoka520.ae2intelligence.network.records.SetCacheScroll;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
@@ -62,6 +62,7 @@ public class PatternCacheMenu extends AbstractContainerMenu {
     /** 总格数经 DataSlot 自动同步（客户端滚动条比例用） */
     private final DataSlot totalData;
 
+    /** 构造：记录锚点部件位置与维度（stillValid 按锚点存活，距离/维度不设限） */
     public PatternCacheMenu(int containerId, Inventory playerInv, BlockPos pos, Direction side) {
         super(AE2Intelligence.PATTERN_CACHE_MENU.get(), containerId);
         this.pos = pos;
@@ -106,6 +107,7 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         return this.pos;
     }
 
+    /** 锚点部件朝向（C2S 返回/操作定位用） */
     public Direction side() {
         return this.side;
     }
@@ -122,6 +124,7 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         return this.scrollRows;
     }
 
+    /** 最大可滚行数 = 总行数 − 可视行数（下限 0） */
     public int maxScroll() {
         int totalRows = (this.totalSlots() + 8) / 9;
         return Math.max(0, totalRows - VISIBLE_SLOTS / 9);
@@ -298,19 +301,49 @@ public class PatternCacheMenu extends AbstractContainerMenu {
          *  按栈实例缓存解码结果——同一格每帧重渲染不重复解析样板 NBT */
         @Nullable
         public ItemStack getDisplayStack() {
-            ItemStack source = this.getItem();
-            if (this.cachedSource != source) {
-                this.cachedSource = source;
-                this.displayCache = null;
-                if (!source.isEmpty()) {
-                    var details = PatternDetailsHelper.decodePattern(source, this.level);
-                    var output = details == null ? null : details.getPrimaryOutput();
-                    if (output != null && output.what() instanceof AEItemKey key && output.amount() > 0) {
-                        this.displayCache = key.toStack((int) Math.min(output.amount(), Integer.MAX_VALUE));
-                    }
-                }
-            }
+            this.refreshDisplay();
             return this.displayCache;
+        }
+
+        /** 材料产物缓存（化学品/流体样板输出——物品替身表达不了）；与物品替身共用实例失效 */
+        @Nullable
+        private io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec materialCache;
+
+        /** 栈实例变化时重算两种替身（物品/材料共用一个失效点，getter 各自取所需） */
+        private void refreshDisplay() {
+            ItemStack source = this.getItem();
+            if (this.cachedSource == source) {
+                return;
+            }
+            this.cachedSource = source;
+            this.displayCache = null;
+            this.materialCache = null;
+            if (source.isEmpty()) {
+                return;
+            }
+            var details = PatternDetailsHelper.decodePattern(source, this.level);
+            var output = details == null ? null : details.getPrimaryOutput();
+            if (output == null || output.amount() <= 0) {
+                return;
+            }
+            if (output.what() instanceof AEItemKey key) {
+                this.displayCache = key.toStack((int) Math.min(output.amount(), Integer.MAX_VALUE));
+            } else {
+                // 非物品产物（appmek 化学品 / AE2 流体）→ 材料键（图标按材料渲染）
+                this.materialCache = io.github.madoka520.ae2intelligence.compat.AmCompatibility
+                        .materialSpecOf(output.what(), output.amount());
+            }
+        }
+
+        /**
+         * 显示替身的材料形态：样板产物是非物品键时给出自描述材料键，
+         * 缓存槽按材料渲染（查看器渲染器 + 色块兜底）。
+         * 物品产物/非样板返回 null（调用方走 {@link #getDisplayStack()}）。
+         */
+        @Nullable
+        public io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec getDisplayMaterial() {
+            this.refreshDisplay();
+            return this.materialCache;
         }
     }
 }

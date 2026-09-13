@@ -87,9 +87,42 @@ public final class AmCompatibility {
         }
     }
 
+    /**
+     * AE2 键空间的材料产物 → 自描述材料键（样板缓存槽的图标渲染用）：
+     * AEFluidKey → fluid 键空间（无需联动）；appmek 的 MekanismKey → chem 键空间
+     * （需 AM 在场）；物品键/未知键空间返回 null（调用方按物品替身/原样渲染）。
+     */
+    public static io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec materialSpecOf(
+            appeng.api.stacks.AEKey key, long amount) {
+        if (key instanceof appeng.api.stacks.AEFluidKey fluid) {
+            return new io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec(
+                    io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.FLUID,
+                    net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(fluid.getFluid()).toString(),
+                    amount);
+        }
+        if (!ENABLED) {
+            return null;
+        }
+        try {
+            return Holder.materialSpec(key, amount);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     /** AM/Mekanism 类的隔离加载点：只在两个模组都已加载时被触碰 */
     private static final class Holder {
         static final boolean PROBE = true;
+
+        static io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec materialSpec(
+                appeng.api.stacks.AEKey key, long amount) {
+            if (key instanceof me.ramidzkh.mekae2.ae2.MekanismKey chemical) {
+                return new io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec(
+                        io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.CHEMICAL,
+                        chemical.getId().toString(), amount);
+            }
+            return null;
+        }
 
         static ResourceLocation chemicalIdOf(Object value) {
             // Mekanism 10.5+ 化学品类已去泛型（ChemicalStack 不再带类型参数）；

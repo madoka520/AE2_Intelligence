@@ -2,7 +2,7 @@ package io.github.madoka520.ae2intelligence.parts;
 
 import appeng.api.stacks.GenericStack;
 import appeng.parts.encoding.EncodingMode;
-import io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.RecipeSource;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,6 +15,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
 import javax.annotation.Nullable;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 
 /**
  * 处理样板编辑的打开与预填（从部件类抽出，部件只保留入口）：
@@ -228,7 +229,7 @@ final class PartPatternEditor {
      * 材料节点路径的样板填充（双击材料节点，如 洗矿机/溶解室配方）：
      * 按 recipeId（ae2intelligence:chem/<hash>）反查收割的材料配方——输入照常
      * （物品合并数量 + 流体/化学品按 MaterialSpec 编码），输出 = 材料本身
-     * （统一经 {@link io.github.madoka520.ae2intelligence.crafting.MaterialSpec#toGenericStack}
+     * （统一经 {@link io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec#toGenericStack}
      * 按键空间编码——未来新键空间的输出无需再改这里；未装联动/查不到配方直接不开编辑）。
      */
     private static void fillFromChemicalRecipe(PartSmartPatternEncodingTerminal part,
@@ -246,7 +247,7 @@ final class PartPatternEditor {
                     "[双击] 化学配方未命中: 期望 {}，暂存共 {} 条", recipeId, total);
             return;
         }
-        var output = new io.github.madoka520.ae2intelligence.crafting.MaterialSpec(
+        var output = new io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec(
                 def.kind(), def.chemicalKey(), def.outputAmount()).toGenericStack();
         if (output == null) {
             io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
@@ -283,7 +284,7 @@ final class PartPatternEditor {
 
     /** 按材料配方的确定性合成 id（ae2intelligence:chem/<hash>，单一权威 ChemRecipeIds）
      *  在按键空间分组暂存的配方表里反查定义 */
-    private static MaterialRecipeDef findChemicalRecipe(
+    static MaterialRecipeDef findChemicalRecipe(
             PartSmartPatternEncodingTerminal part, String recipeId) {
         for (var byKey : part.materialRecipes.values()) {
             for (var defs : byKey.values()) {

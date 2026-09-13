@@ -1,7 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.menu.PatternCacheMenu;
-import io.github.madoka520.ae2intelligence.network.ReturnToManager;
+import io.github.madoka520.ae2intelligence.network.records.ReturnToManager;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -28,6 +28,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
     /** 正在拖拽滚动条滑块 */
     private boolean draggingBar;
 
+    /** 构造：原版 6 行箱子同规格窗口（176×222），标签位对齐缓存区/玩家背包区 */
     public PatternCacheScreen(PatternCacheMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 176;
@@ -38,6 +39,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         this.inventoryLabelY = this.imageHeight - 94;   // 128：玩家背包首行(139)上方
     }
 
+    /** 界面初始化：注入右上返回按钮（回管理总览，与终端注入按钮同工厂同观感） */
     @Override
     protected void init() {
         super.init();
@@ -57,28 +59,33 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         return this.topPos + 18;
     }
 
+    /** 滚动轨道高 = 可视行数 × 行高（6 行窗口） */
     private int barTrackH() {
         return (PatternCacheMenu.VISIBLE_SLOTS / 9) * 18;
     }
 
+    /** 滑块高按"可视行/总行"比例缩放轨道，下限 12px 保可抓 */
     private int thumbH() {
         int totalRows = (this.menu.totalSlots() + 8) / 9;
         return Math.max(12, (int) Math.round(this.barTrackH() * Math.min(1.0,
                 (double) (PatternCacheMenu.VISIBLE_SLOTS / 9) / Math.max(1, totalRows))));
     }
 
+    /** 滑块纵坐标：当前滚动行在最大滚动中的占比映射到轨道行程 */
     private int thumbY() {
         int travel = this.barTrackH() - this.thumbH();
         return this.barTrackY() + (this.menu.maxScroll() == 0 ? 0
                 : (int) Math.round(travel * (this.menu.scrollRows() / (double) this.menu.maxScroll())));
     }
 
+    /** 命中测试：鼠标是否在滚动条热区（轨道两侧各放宽 2px 便于抓取） */
     private boolean insideBar(double mouseX, double mouseY) {
         int x = this.leftPos + BAR_X;
         return mouseX >= x - 2 && mouseX < x + BAR_W + 2
                 && mouseY >= this.barTrackY() && mouseY < this.barTrackY() + this.barTrackH();
     }
 
+    /** 左键点中滚动条 → 进入拖拽并立即跳到点击处；其余交超类（槽位点击） */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0 && this.insideBar(mouseX, mouseY)) {
@@ -89,6 +96,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    /** 拖拽中滑块跟随鼠标纵向位置滚动 */
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (this.draggingBar) {
@@ -98,6 +106,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
+    /** 释放：结束拖拽 */
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         this.draggingBar = false;
@@ -115,6 +124,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         this.menu.clientScrollTo(rows);
     }
 
+    /** 滚轮整行滚动（一行 9 格；菜单层负责同步服务端偏移） */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (scrollY != 0) {
@@ -126,6 +136,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
 
     // ---------- 渲染 ----------
 
+    /** 全屏暗化渐变打底（不用原版 panorama），其余交超类并补 tooltip */
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         // 与样板管理界面同款的全屏暗化背景（不用原版 panorama/blur）
@@ -134,9 +145,10 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         this.renderTooltip(guiGraphics, mouseX, mouseY);
     }
 
-    /** 缓存槽上的样板显示为<b>产物物品</b>图标（样板纸千篇一律看不出是什么配方）——
+    /** 缓存槽上的样板显示为<b>产物</b>图标（样板纸千篇一律看不出是什么配方）——
      *  消费槽位自己的显示替身（{@link PatternCacheMenu.CacheSlot#getDisplayStack()}，
-     *  AE2 PatternSlot 同款语义）；悬停 tooltip 仍是样板本体（输入/输出清单） */
+     *  AE2 PatternSlot 同款语义）；材料产物（化学品/流体）走查看器渲染器 + 色块兜底；
+     *  悬停 tooltip 仍是样板本体（输入/输出清单） */
     @Override
     protected void renderSlot(GuiGraphics guiGraphics, Slot slot) {
         if (slot instanceof PatternCacheMenu.CacheSlot cache) {
@@ -149,10 +161,35 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
                 guiGraphics.pose().popPose();
                 return;
             }
+            var material = cache.getDisplayMaterial();
+            if (material != null) {
+                // 查看器渲染器画在 pose 原点（JEI 的 render 无坐标参数）——先 translate 到
+                // 槽位再传 (0,0)（与 MaterialKinds.paint 同款定位；z=100 与物品替身同层）
+                guiGraphics.pose().pushPose();
+                guiGraphics.pose().translate(slot.x, slot.y, 100.0F);
+                boolean rendered;
+                if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.FLUID.equals(material.kind())) {
+                    var fluid = net.minecraft.core.registries.BuiltInRegistries.FLUID.get(
+                            net.minecraft.resources.ResourceLocation.tryParse(material.id()));
+                    rendered = fluid != net.minecraft.world.level.material.Fluids.EMPTY
+                            && io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers.get()
+                                    .renderFluid(guiGraphics, 0, 0, fluid, (int) Math.max(1, material.amount()));
+                } else {
+                    rendered = io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers.get()
+                            .renderChemical(guiGraphics, 0, 0, material.id(), material.amount());
+                }
+                if (!rendered) {
+                    // 兜底色块：查看器不可用/未索引时的保底可见（半透明铺满 16×16）
+                    guiGraphics.fill(0, 0, 16, 16, 0x309F6BFF);
+                }
+                guiGraphics.pose().popPose();
+                return;
+            }
         }
         super.renderSlot(guiGraphics, slot);
     }
 
+    /** 自绘面板：底色+主题紫描边、槽位 18×18 状态色框（缓存绿/背包灰）、溢出时滚动条 */
     @Override
     protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
         int x = this.leftPos;
@@ -189,6 +226,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         guiGraphics.fill(x + 17, y, x + 18, y + 18, frameColor);
     }
 
+    /** 标题与玩家背包标签（主题紫/暗灰） */
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int x, int y) {
         guiGraphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, UiStyle.FLUIX, false);

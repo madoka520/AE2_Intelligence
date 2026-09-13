@@ -4,7 +4,7 @@ import appeng.api.networking.IGridNode;
 import appeng.api.stacks.AEItemKey;
 import appeng.parts.encoding.PatternEncodingTerminalPart;
 import io.github.madoka520.ae2intelligence.SmartTreeConfig;
-import io.github.madoka520.ae2intelligence.crafting.MaterialRecipeDef;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
@@ -32,10 +32,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import io.github.madoka520.ae2intelligence.network.OpenScreen;
-import io.github.madoka520.ae2intelligence.network.StorageItems;
+import io.github.madoka520.ae2intelligence.network.records.OpenScreen;
+import io.github.madoka520.ae2intelligence.network.records.StorageItems;
 import io.github.madoka520.ae2intelligence.crafting.RecipeNode;
-import io.github.madoka520.ae2intelligence.crafting.ResolverResult;/**
+import io.github.madoka520.ae2intelligence.crafting.records.ResolverResult;/**
+import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
  * 智能样板编码终端的部件本体。
  * <p>
  * 继承 AE2 的样板编码终端部件（编码逻辑与样板库存保留，供阶段 C 批量编码）。
@@ -226,11 +228,13 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         return this.externalRecipes;
     }
 
+    /** 客户端收割的材料配方暂存（键空间 → 材料键两级分组，化学品链上溯用） */
     @Override
     public Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes() {
         return this.materialRecipes;
     }
 
+    /** 重解析目标并整树重发（超长由 SmartTreeNetwork 分块） */
     @Override
     public void resendTree(ServerPlayer player) {
         SmartTreeNetwork.sendTreeData(player, this.serializeTree());
@@ -293,7 +297,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             if (recipeId == null) {
                 continue;
             }
-            if (io.github.madoka520.ae2intelligence.crafting.MaterialSpec.isMaterialKey(entry.getKey())) {
+            if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(entry.getKey())) {
                 outMaterialSelections.put(entry.getKey(), recipeId);   // 材料选择（自描述键）
                 continue;
             }
@@ -304,7 +308,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             }
         }
         for (String id : memory.truncationsView()) {
-            if (io.github.madoka520.ae2intelligence.crafting.MaterialSpec.isMaterialKey(id)) {
+            if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(id)) {
                 outMaterialTruncations.add(id);   // 材料截断（自描述键）
                 continue;
             }
@@ -383,9 +387,13 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     /** 批量编码样板（阶段 C）：编码投放后重发树（新生效的样板物品变绿） */
     public void batchEncodePatterns(ServerPlayer player,
-                                    java.util.List<io.github.madoka520.ae2intelligence.network.BatchEncodePatterns.Entry> entries) {
+                                    java.util.List<io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns.Entry> entries) {
         PatternBatchEncoder.run(this, player, entries);
         this.getHost().markForSave();
         io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.sendTreeData(player, this.serializeTree());
+        // 批量会消耗空白样板并向网络投放——顺带推存储清单，空白样板格/底部物品栏即时刷新
+        //（不等树屏的 2s 轮询；其余交互不改变存储，不走这条）
+        PacketDistributor.sendToPlayer(player,
+                new io.github.madoka520.ae2intelligence.network.records.StorageItems(this.collectStorage()));
     }
 }

@@ -9,7 +9,7 @@ import appeng.blockentity.crafting.MolecularAssemblerBlockEntity;
 import appeng.helpers.patternprovider.PatternContainer;
 import io.github.madoka520.ae2intelligence.SmartTreeConfig;
 import io.github.madoka520.ae2intelligence.crafting.RecipeSource;
-import io.github.madoka520.ae2intelligence.network.BatchEncodePatterns;
+import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -99,12 +99,75 @@ final class PatternBatchEncoder {
         int skippedCache = 0;
         int skippedNoBlank = 0;
         int skippedInvalid = 0;
+        int skippedNoCompat = 0;
         var namesAssembler = new java.util.ArrayList<String>();
         var namesProvider = new java.util.ArrayList<String>();
         var namesCache = new java.util.ArrayList<String>();
         var namesPlayer = new java.util.ArrayList<String>();
 
         for (var entry : entries) {
+            // 材料配方（化学品/流体输出的机器配方）：itemId 为自描述材料键（"键空间:id"）——
+            // 按稳定配方 id 反查收割暂存，输出经 MaterialSpec.toGenericStack 构造（化学品需
+            // Applied Mekanistics；缺联动跳过并计数）。判重按 AEKey（网络可合成查询），
+            // 缓存判重不适用（缓存槽索引按物品产物建）
+            if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(entry.itemId())) {
+                var def = PartPatternEditor.findChemicalRecipe(part, entry.recipeId());
+                if (def == null) {
+                    skippedInvalid++;
+                    io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                            "[批量诊断] {} @ {} → 跳过(材料配方未命中暂存)", entry.itemId(), entry.recipeId());
+                    continue;
+                }
+                var output = new io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec(
+                        def.kind(), def.chemicalKey(), Math.max(1, def.outputAmount())).toGenericStack();
+                if (output == null) {
+                    skippedNoCompat++;
+                    io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                            "[批量诊断] {} @ {} → 跳过(材料输出无法编码:联动缺失/键查不到)",
+                            entry.itemId(), entry.recipeId());
+                    continue;
+                }
+                if (grid.getCraftingService().isCraftable(output.what())) {
+                    skippedExisting++;
+                    io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                            "[批量诊断] {} @ {} → 跳过(已有样板)", entry.itemId(), entry.recipeId());
+                    continue;
+                }
+                ItemStack pattern = encodeMaterialRecipe(def);
+                if (pattern.isEmpty()) {
+                    skippedInvalid++;
+                    continue;
+                }
+                if (!consumeBlank(player, grid)) {
+                    skippedNoBlank++;
+                    continue;
+                }
+                String where = placeProcessing(level, providers, pattern, entry.machineItemId(), player);
+                crafted++;
+                var name = def.chemicalKey();
+                if (where == null) {
+                    toPlayer++;
+                    namesPlayer.add(name);
+                } else {
+                    switch (where) {
+                        case "assembler" -> {
+                            toAssembler++;
+                            namesAssembler.add(name);
+                        }
+                        case "cache" -> {
+                            toCache++;
+                            namesCache.add(name);
+                        }
+                        default -> {
+                            toProvider++;
+                            namesProvider.add(name);
+                        }
+                    }
+                }
+                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                        "[批量诊断] {} @ {} → {} → {}", entry.itemId(), entry.recipeId(), where, name);
+                continue;
+            }
             var itemLoc = ResourceLocation.tryParse(entry.itemId());
             Item item = itemLoc == null ? null : BuiltInRegistries.ITEM.get(itemLoc);
             if (item == null || item == Items.AIR) {
@@ -223,6 +286,10 @@ final class PatternBatchEncoder {
             report = report.copy().append(Component.literal("，缺空白样板 " + skippedNoBlank + " 条")
                     .withStyle(ChatFormatting.YELLOW));
         }
+        if (skippedNoCompat > 0) {
+            report = report.copy().append(Component.literal("，缺联动跳过 " + skippedNoCompat + " 条（装 Applied Mekanistics 可解）")
+                    .withStyle(ChatFormatting.YELLOW));
+        }
         if (skippedInvalid > 0) {
             report = report.copy().append(Component.literal("，配方失效 " + skippedInvalid + " 条")
                     .withStyle(ChatFormatting.RED));
@@ -249,6 +316,37 @@ final class PatternBatchEncoder {
     }
 
     // ---------- 编码 ----------
+
+    /**
+     * 材料配方（化学品/流体输出的机器配方）→ 处理样板：物品输入按同类合并数量叠加
+     * （与收割配方路径同语义），流体/化学品输入经 {@link MaterialSpec#toGenericStack}
+     * 进输入列，输出 = 材料本体（化学品需 Applied Mekanistics，联动缺失返回 EMPTY）。
+     */
+    private static ItemStack encodeMaterialRecipe(
+            io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef def) {
+        var output = new io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec(
+                def.kind(), def.chemicalKey(), Math.max(1, def.outputAmount())).toGenericStack();
+        if (output == null) {
+            return ItemStack.EMPTY;
+        }
+        var inputs = new ArrayList<GenericStack>();
+        var merged = new LinkedHashMap<Item, Integer>();
+        for (ItemStack stack : def.inputs()) {
+            if (!stack.isEmpty()) {
+                merged.merge(stack.getItem(), 1, Integer::sum);
+            }
+        }
+        for (var e : merged.entrySet()) {
+            inputs.add(GenericStack.fromItemStack(new ItemStack(e.getKey(), e.getValue())));
+        }
+        for (var spec : RecipeSource.parseMaterials(def.fluidInputs(), def.chemicalInputs())) {
+            var materialStack = spec.toGenericStack();
+            if (materialStack != null) {
+                inputs.add(materialStack);
+            }
+        }
+        return PatternDetailsHelper.encodeProcessingPattern(inputs, List.of(output));
+    }
 
     /** 编码一条：合成配方 → 合成样板；其余（原版机器配方/收割配方）→ 处理样板；失败返回 EMPTY */
     @Nullable

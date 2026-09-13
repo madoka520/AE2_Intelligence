@@ -97,32 +97,17 @@ final class ScreenWidgets {
         });
         searchRow.child(blButton);
         // 批量编码按钮（阶段 C）：为树上还没有样板的物品节点批量生成样板
-        //（合成样板 → 分子装配室；处理样板 → 贴着对应机器的供应器）
-        var batchButton = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
-        batchButton.horizontalAlignment(HorizontalAlignment.CENTER);
-        batchButton.verticalAlignment(VerticalAlignment.CENTER);
-        var batchIcon = Components.item(new ItemStack(
-                        BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:processing_pattern"))))
-                .sizing(Sizing.fixed(16), Sizing.fixed(16));
-        batchButton.child(batchIcon);
+        //（合成样板 → 分子装配室；处理样板 → 贴着对应机器的供应器）。
+        // ItemSlot 与标题行其它按钮同款样式（18px 槽位+描边+图标内缩）——无子件遮挡，
+        // 悬停天然工作（旧"容器装图案"结构的双侧订阅换肤已随之删除）
+        var batchButton = new ItemSlot(new ItemStack(
+                BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:processing_pattern"))), UiStyle.PATTERN);
         batchButton.tooltip(java.util.List.of(
                 Component.literal("批量编码样板").withStyle(net.minecraft.ChatFormatting.YELLOW),
                 Component.literal("为树上还没有样板的物品节点生成样板").withStyle(net.minecraft.ChatFormatting.GRAY),
                 Component.literal("合成样板→分子装配室；处理样板→供应器/缓存").withStyle(net.minecraft.ChatFormatting.GRAY),
                 Component.literal("多配方物品需先左键点选分支").withStyle(net.minecraft.ChatFormatting.GRAY)));
-        // owo 悬停只认 childAt 最深层命中：16px 图标盖住的区域不触发容器 mouseEnter，
-        // 悬停换肤要同时订阅容器与图标子件（边缘 1px 环 + 图标本体都生效）
-        batchButton.mouseEnter().subscribe(() -> batchButton.surface(Surface.flat(0x3066C489)));
-        batchIcon.mouseEnter().subscribe(() -> batchButton.surface(Surface.flat(0x3066C489)));
-        batchButton.mouseLeave().subscribe(() -> batchButton.surface(Surface.flat(0x00000000)));
-        batchIcon.mouseLeave().subscribe(() -> batchButton.surface(Surface.flat(0x00000000)));
-        batchButton.mouseDown().subscribe((mx, my, btn) -> {
-            if (btn == 0) {
-                screen.onBatchEncode();
-                return true;
-            }
-            return false;
-        });
+        batchButton.onLeftClick(screen::onBatchEncode);
         searchRow.child(batchButton);
         return searchRow;
     }
