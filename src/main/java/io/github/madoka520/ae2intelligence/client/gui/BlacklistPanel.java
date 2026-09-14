@@ -35,6 +35,8 @@ public final class BlacklistPanel {
     private OverlayContainer<FlowLayout> overlay;
     @Nullable
     private FlowLayout rows;
+    /** 搜索词（小写；空 = 不过滤）——纯客户端视图过滤，黑名单数据不受影响 */
+    private String searchQuery = "";
     private boolean open;
 
     /** @param screen 宿主屏幕（读黑名单数据、借 uiRoot 挂载 overlay） */
@@ -75,6 +77,24 @@ public final class BlacklistPanel {
                 Component.literal("黑名单管理").withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX)));
         content.child(titleRow);
 
+        // 搜索框（与树屏/管理终端同款做法）：vanilla EditBox 边框各溢出 1px，
+        // 外包 18px 裁剪容器；文本变化即时重筛（纯视图层）
+        var searchBox = io.wispforest.owo.ui.component.Components.textBox(
+                io.wispforest.owo.ui.core.Sizing.fixed(206));
+        searchBox.setHint(Component.translatable("gui.ae2intelligence.search"));
+        ((io.wispforest.owo.ui.core.Component) (Object) searchBox).verticalSizing(
+                io.wispforest.owo.ui.core.Sizing.fixed(16));
+        searchBox.onChanged().subscribe(q -> {
+            this.searchQuery = q == null ? "" : q.toLowerCase();
+            this.rebuildRows();
+        });
+        var searchClip = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(18));
+        searchClip.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
+        searchClip.verticalAlignment(VerticalAlignment.CENTER);
+        searchClip.child((io.wispforest.owo.ui.core.Component) (Object) searchBox);
+        searchClip.margins(Insets.top(2));
+        content.child(searchClip);
+
         // 条目列表：最多 8 行可见，超出滚动（物品条目 + 机器条目分区）
         this.rows = Containers.verticalFlow(Sizing.content(), Sizing.content());
         this.rows.gap(2);
@@ -101,6 +121,7 @@ public final class BlacklistPanel {
         }
         this.overlay = null;
         this.rows = null;
+        this.searchQuery = "";
     }
 
     /** 重建条目（打开时、服务端黑名单变化后调用） */
@@ -114,7 +135,12 @@ public final class BlacklistPanel {
                     Component.literal("（黑名单为空）").withStyle(ChatFormatting.GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
             return;
         }
+        int shown = 0;
         for (String itemId : this.screen.blacklistItems) {
+            if (!this.matches(itemId)) {
+                continue;
+            }
+            shown++;
             ItemStack stack = ItemStack.EMPTY;
             String name = itemId;
             try {
@@ -139,16 +165,45 @@ public final class BlacklistPanel {
             });
             this.rows.child(row);
         }
-        if (!this.screen.machineBlacklistItems.isEmpty()) {
+        if (this.screen.machineBlacklistItems.stream().anyMatch(this::matches)) {
             this.rows.child(Components.label(
                     Component.literal("—— 机器 ——").withStyle(ChatFormatting.DARK_GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
-            this.appendMachineRows();
+            shown += this.appendMachineRows();
+        }
+        if (shown == 0 && !this.searchQuery.isEmpty()) {
+            this.rows.child(Components.label(
+                    Component.literal("（无匹配）").withStyle(ChatFormatting.GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
         }
     }
 
+    /** 条目是否命中搜索词：物品 id / 显示名（机器键可解析成物品的用显示名），小写包含 */
+    private boolean matches(String itemIdOrKey) {
+        if (this.searchQuery.isEmpty()) {
+            return true;
+        }
+        if (itemIdOrKey.toLowerCase().contains(this.searchQuery)) {
+            return true;
+        }
+        try {
+            var id = ResourceLocation.tryParse(itemIdOrKey);
+            var item = id == null ? null : BuiltInRegistries.ITEM.get(id);
+            if (item != null && item != net.minecraft.world.item.Items.AIR) {
+                return new ItemStack(item).getHoverName().getString().toLowerCase()
+                        .contains(this.searchQuery);
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
     /** 机器黑名单条目（key = 配方 id 或工作台位物品 id）：物品 id 出图标+名，其余出原始键文本 */
-    private void appendMachineRows() {
+    private int appendMachineRows() {
+        int shown = 0;
         for (String key : this.screen.machineBlacklistItems) {
+            if (!this.matches(key)) {
+                continue;
+            }
+            shown++;
             ItemStack stack = ItemStack.EMPTY;
             try {
                 var id = ResourceLocation.tryParse(key);
@@ -180,5 +235,6 @@ public final class BlacklistPanel {
             });
             this.rows.child(row);
         }
+        return shown;
     }
 }
