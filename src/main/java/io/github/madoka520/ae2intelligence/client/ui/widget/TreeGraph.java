@@ -1059,10 +1059,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         // 连线先画，转角被上层方框盖住更干净；单子节点走整段直线（见 drawConnector）
         boolean onlyChild = node.children.size() == 1;
         for (TreeNode<T> child : node.children) {
-            if (!offscreen) {
-                // 可见父节点照画到子节点的连线（子节点可能在屏外，线的可见段仍要画）
-                this.drawConnector(context, sx, sy, bw, size, child, onlyChild);
-            }
+            // 连线自剔除（drawConnector 内按整条线的包围范围判屏外）：父节点滚出屏时
+            // 屏内子节点的入线可见段照画——不在此处按父可见性误杀（2026-09-14 用户实锤
+            // "节点移动到屏幕外连线就不渲染了"）
+            this.drawConnector(context, sx, sy, bw, size, child, onlyChild);
             this.drawNode(context, child, mouseX, mouseY);
         }
         if (offscreen) {
@@ -1564,6 +1564,18 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             // 推让动画期间父子竖向次序会短暂倒挂（子节点还在下滑半路、暂时高于父底边）：
             // 肘线的 midY 会落到错误位置、横段横穿整片树（2026-09-14 用户实锤"线条乱飞"）。
             // 倒挂帧不画这条连线——节点各自归位后线自然接上，比乱线干净
+            return;
+        }
+        // 视口剔除（连线自剔除）：整条线的包围范围（含肘线横段）都在屏外才跳过——
+        // 父节点滚出屏而子节点还在屏内时，入线的可见段必须照画（此前在调用侧按
+        // "父出屏就跳"误杀，屏内子节点的连线凭空消失，2026-09-14 用户实锤）
+        int lvx = this.canvas.x();
+        int lvy = this.canvas.y();
+        int lvr = lvx + this.canvas.width();
+        int lvb = lvy + this.canvas.height();
+        int lineL = Math.min(parentBottomX, childTopX) - 1;
+        int lineR = Math.max(parentBottomX, childTopX) + 1;
+        if (lineR < lvx - 40 || lineL > lvr + 40 || childTopY + 1 < lvy - 40 || parentBottomY > lvb + 40) {
             return;
         }
         if (onlyChild || Math.abs(parentBottomX - childTopX) <= 1) {
