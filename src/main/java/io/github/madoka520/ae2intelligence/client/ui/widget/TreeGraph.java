@@ -1033,6 +1033,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int parentBottomY = sy + size;          // 父方框底边（外沿下一行）
         int childTopX = csx + cbw / 2;
         int childTopY = csy - 1;                // 子方框顶边（外沿行）
+        if (childTopY <= parentBottomY) {
+            // 推让动画期间父子竖向次序会短暂倒挂（子节点还在下滑半路、暂时高于父底边）：
+            // 肘线的 midY 会落到错误位置、横段横穿整片树（2026-09-14 用户实锤"线条乱飞"）。
+            // 倒挂帧不画这条连线——节点各自归位后线自然接上，比乱线干净
+            return;
+        }
         if (onlyChild || Math.abs(parentBottomX - childTopX) <= 1) {
             int straightX = Math.min(parentBottomX, childTopX);
             context.fill(straightX, parentBottomY, straightX + 1, childTopY + 1, this.style.line);
