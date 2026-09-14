@@ -142,6 +142,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     public static final long DOUBLE_CLICK_MS = 400;
     /** 分支导航阈值：子分支数超过它的节点，悬停弹出分支列表（快速跳转） */
     private static final int BRANCH_NAV_THRESHOLD = 6;
+    /** 分支导航行高（JEI 风格配方行：图标 16px + 上下余量）——绘制与点击命中共用 */
+    private static final int BRANCH_NAV_ITEM_H = 20;
     /** 分支导航列表所属节点（null = 不显示）；鼠标移入列表本体时保持 */
     @Nullable
     private TreeNode<T> branchNavNode;
@@ -612,7 +614,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         if (button == 0 && this.branchNavRect != null && this.branchNavNode != null) {
             int[] r = this.branchNavRect;
             if (gx >= r[0] && gx < r[0] + r[2] && gy >= r[1] && gy < r[1] + r[3]) {
-                int idx = (int) ((gy - r[1] - 2) / 16);
+                int idx = (int) ((gy - r[1] - 2) / BRANCH_NAV_ITEM_H);
                 var children = this.branchNavNode.children;
                 if (idx >= 0 && idx < children.size()) {
                     this.flyToSubtree(children.get(idx));
@@ -1142,9 +1144,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         TreeNode<T> navNode = null;
         if (this.hoveredNode != null && this.hoveredNode.children.size() > BRANCH_NAV_THRESHOLD) {
             navNode = this.hoveredNode;
-        } else if (this.branchNavNode != null && this.branchNavRect != null
-                && mouseX >= this.branchNavRect[0] && mouseX < this.branchNavRect[0] + this.branchNavRect[2]
-                && mouseY >= this.branchNavRect[1] && mouseY < this.branchNavRect[1] + this.branchNavRect[3]) {
+        } else if (this.branchNavNode != null && this.insideBranchNav(mouseX, mouseY)) {
             navNode = this.branchNavNode;   // 移入列表本体：保持显示
         }
         this.branchNavNode = navNode;
@@ -1152,14 +1152,13 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.branchNavRect = null;
             return;
         }
-        var font = Minecraft.getInstance().font;
-        int itemH = 16;
+        int itemH = BRANCH_NAV_ITEM_H;
+        // 宽度按"最宽配方行"自适应：机器18 + 材料×17 + 箭头10 + 产物18（材料上限 9 个）
         int w = 64;
         for (var child : navNode.children) {
-            String label = this.presenter.text(child.data);
-            w = Math.max(w, font.width(label) + 24);
+            w = Math.max(w, 26 + branchInputCount(child) * 17 + 10 + 18 + 6);
         }
-        w = Math.min(w, 150);
+        w = Math.min(w, 230);
         int x = this.screenX(navNode) + this.boxWidth(navNode) + 10;
         int y = this.screenY(navNode) - 2;
         int h = navNode.children.size() * itemH + 4;
@@ -1177,18 +1176,86 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             if (itemHover) {
                 context.fill(x + 1, iy, x + w - 1, iy + itemH, 0x30FFFFFF);
             }
-            var pose = context.pose();
-            pose.pushPose();
-            pose.translate(x + 3, iy, 0);
-            context.renderItem(child.icon, 0, 0);
-            pose.popPose();
+            this.drawNavRecipeRow(context, child, navNode, x, iy, w, itemH);
+        }
+    }
+
+    /** 一个分支行的材料图标数（空图标子节点跳过；上限 9——超出的材料本行放不下） */
+    private static int branchInputCount(TreeNode<?> child) {
+        int n = 0;
+        for (var material : child.children) {
+            if (!material.icon.isEmpty()) {
+                n++;
+            }
+            if (n >= 9) {
+                break;
+            }
+        }
+        return Math.max(n, 1);
+    }
+
+    /**
+     * 分支导航行 = <b>JEI 风格迷你合成表</b>（2026-09-14 用户定稿"显示 jei 的那种合成表"）：
+     * [机器图标] [材料图标…] → [产物图标]——机器取分支首个机器选项，材料取分支子节点物品，
+     * 产物取悬停 hub 的物品；无机器选项/无材料的分支回退文字行（图标信息不足时名称更有用）
+     */
+    private void drawNavRecipeRow(OwoUIDrawContext context, TreeNode<T> child, TreeNode<T> hub,
+                                  int x, int iy, int w, int itemH) {
+        var pose = context.pose();
+        boolean hasMachine = !child.options.isEmpty() && !child.options.get(0).icon().isEmpty();
+        boolean hasInputs = false;
+        for (var material : child.children) {
+            if (!material.icon.isEmpty()) {
+                hasInputs = true;
+                break;
+            }
+        }
+        if (!hasMachine && !hasInputs) {
             String label = this.presenter.text(child.data);
             if (label == null || label.isEmpty()) {
                 label = "·";
             }
-            context.drawText(Component.literal(label),
-                    x + 21, iy + (itemH - 8 * 0.75f) / 2.0f, 0.75f,
-                    itemHover ? 0xFFE6E6F0 : 0xFFA8A8B8);
+            context.drawText(Component.literal(label), x + 4, iy + (itemH - 8 * 0.75f) / 2.0f,
+                    0.75f, 0xFFA8A8B8);
+            return;
+        }
+        int cx = x + 2;
+        // 机器图标（16px，悬停高亮行内以状态色描 1px 底）
+        if (hasMachine) {
+            context.fill(cx - 1, iy + 1, cx + 16, iy + 17, 0x26FFFFFF);
+            pose.pushPose();
+            pose.translate(cx, iy + 2, 0);
+            context.renderItem(child.options.get(0).icon(), 0, 0);
+            pose.popPose();
+            cx += 18;
+        }
+        // 材料图标（17px 间距，最多 9 个）
+        for (var material : child.children) {
+            if (material.icon.isEmpty()) {
+                continue;
+            }
+            pose.pushPose();
+            pose.translate(cx, iy + 2, 0);
+            context.renderItem(material.icon, 0, 0);
+            pose.popPose();
+            cx += 17;
+            if (cx > x + w - 38) {
+                break;
+            }
+        }
+        // 箭头 →（尾杆 + 三角头，右对齐到产物前）
+        int ax = x + w - 18 - 11;
+        int mid = iy + itemH / 2;
+        context.fill(ax, mid - 1, ax + 6, mid + 1, 0xFFA8A8B8);
+        context.fill(ax + 6, mid - 3, ax + 7, mid + 3, 0xFFA8A8B8);
+        context.fill(ax + 7, mid - 2, ax + 8, mid + 2, 0xFFA8A8B8);
+        context.fill(ax + 8, mid - 1, ax + 9, mid + 1, 0xFFA8A8B8);
+        // 产物图标（= 悬停 hub 的物品，JEI 合成表的输出位）
+        if (!hub.icon.isEmpty()) {
+            pose.pushPose();
+            pose.translate(x + w - 18, iy + 2, 0);
+            context.renderItem(hub.icon, 0, 0);
+            pose.popPose();
         }
     }
 

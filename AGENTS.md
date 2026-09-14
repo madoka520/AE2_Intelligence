@@ -365,9 +365,10 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
         （focusDefinition）才放行+重排+飞过去（revealedDefs 按 nodeId 记忆,跨树更新保留）；返回按钮
         （←图标）改画在**跳转落地定义框的右上角**（HUD 定位钮左侧版已删;锚=jumpTargetNodeId 跨 relayout
         重绑,后退栈空清锚）,Alt+← 仍在。
-19. **分支导航下拉（2026-09-14 用户新增）**：子分支 > 6 的节点悬停时右侧弹出全部分支列表
-        （TreeGraph.BRANCH_NAV_THRESHOLD；图标+presenter.text 名称），点击条目 flyToSubtree 视口飞到该
-        分支子树中心（缩放不变）；鼠标移入列表本体保持显示、离开即隐；命中优先于节点手势。
+19. **分支导航下拉（2026-09-14 用户新增，同日升级 JEI 风格）**：子分支 > 6 的节点悬停时右侧弹出
+        全部分支列表（BRANCH_NAV_THRESHOLD）——行 = **JEI 风格迷你合成表**[机器图标][材料图标…]→[产物]，
+        机器取分支首选项/材料取子节点物品/产物取 hub（无图标信息的分支回退文字行）；点击条目
+        flyToSubtree 飞到分支子树中心；列表矩形=顶层冻结区（下层节点不悬停不展开,画布 tooltip 让位）。
 16. **函数折叠（S-42，定义组独立于主树）**：同类型物品的子树从主树上摘下（`detachDefinitions` 收尾：定义 fn="d" 作为独立根排在主树后，协议里同为 depth 0 行，客户端多根还原），主树上全部出现（含首次位置）都是引用节点（fn="r"，品红色、无文字标注，左键视口跳转定义、不发包——视口中心对准定义框整个子树包围盒中心，且定义框呼吸灯高亮 3 秒；**跳转前视口入后退栈**（TreeGraph.jumpBack,上限16）——HUD"返回"按钮(定位钮左侧,栈空不画)+Alt+← 飞回跳转前视口(2026-09-14 用户实锤"跳转后没法返回")（正弦脉动边框，重建按 nodeId 重绑）。判定源 = `doResolve` 的 expandedOnce（物品）/ `materialNode` 的 expandedMaterials（材料，自描述键）——两通道对称，化学品链（氢气/硫酸）与有配方的流体（热力膨胀熔融末影等——`EmiBrowser.harvestChemicals` 对非化学品键做流体注册表反查）同样折叠；查无配方的流体收割不到自然保持终端叶子。祖先路径重复仍按环处理（visiting 优先）。引用节点不参与选择/拉黑/双击/收割（TreeHarvest 形态1 跳过 fn="r"）。树协议第 16 列 fn；`resolve` 返回 `Result(root, definitions)`。
 11. **化学品链上溯 + 材料选择同构**（用户验收"Mek 配方完美兼容"）：材料叶子不是终端——`TreeHarvest` 发现未展开的材料叶子（`MaterialKinds.of(kind).harvestUpstream()` 门控）→ `RecipeBrowser.harvestChemicals`（EMI 经索引反查 EmiStack + getRecipesByOutput；**JEI 暂为空实现**）→ C2S `ChemicalRecipes`（载荷带 kind 列，定义记录 = crafting/`MaterialRecipeDef`）→ `part.materialRecipes`（键空间→材料键两级分组）暂存 → 解析器 `materialNode` 按 `spec.kind()` 查表展开为 材料节点+机器行+材料（物品走 doResolve 正常递归、材料递归带 visitingMaterials 环守卫）。铀链实例：铀晶体→结晶器→纯净浆液→洗矿机(水+脏浆液)→溶解室→铀矿石。材料节点/机器行与物品**同构**：右键截断（同一记忆集合）、左键选择收拢（`materialSelections`，#sel 同格式下发）、selectionLocked 点击解锁、单配方/已选节点带 recipeId 可双击编辑（输出=化学品 GenericStack 经 `toGenericStack`，需 AM；配方行 id `ae2intelligence:chem/<hash>`）。
 
