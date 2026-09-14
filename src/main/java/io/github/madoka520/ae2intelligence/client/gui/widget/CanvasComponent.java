@@ -18,7 +18,7 @@ import java.util.List;
  * 未命中则进入拖拽平移——<b>平移增量完全不钳制</b>，内容可以拖出到视口外的任意位置。
  * 缩放以视口中心为锚点（0.5~2.5 倍）。
  * <p>
- * 坐标服务：内容坐标（逻辑像素）→ 全屏坐标 的换算经 {@link #toScreenX} 与
+ * 坐标服务：内容坐标（逻辑像素）与全屏坐标的换算字段（zoom/panX/origin），
  * origin/pan/zoom 访问器；纵向几何（如树的层级级距）由内容自持，不强制线性映射。
  */
 public class CanvasComponent extends BaseComponent {
@@ -101,11 +101,6 @@ public class CanvasComponent extends BaseComponent {
     /** 组件原点 Y（内容坐标换算的基准之一） */
     public int originY() {
         return this.y;
-    }
-
-    /** 内容 X（逻辑像素）→ 全屏 X：× 缩放 + 平移 + 组件原点 */
-    public int toScreenX(double contentX) {
-        return this.x + (int) Math.round(contentX * this.zoom) + this.panX;
     }
 
     // ---------- 输入（屏幕以全屏坐标调用） ----------

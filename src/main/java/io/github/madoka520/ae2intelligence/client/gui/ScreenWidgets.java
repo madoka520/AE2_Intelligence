@@ -52,7 +52,8 @@ final class ScreenWidgets {
      *  2026-09-12 实锤，本模组运行环境（owo 0.12.15.5-beta.1+1.21）里把 fill 子件放进
      *  横向流后，同排后续按钮被推出面板外消失（MountingHelper.inflateWithExpand 的
      *  字节码已逐条核验、算法无缺陷，真实成因未定）——右侧贴边布局一律改用
-     *  "标题定宽占满左侧"的全定宽方案（PatternManageScreen 标题行），当前无使用方 */
+     *  "标题定宽占满左侧"的全定宽方案（PatternManageScreen 标题行）。当前使用方：
+     *  BlacklistPanel 标题行（弹窗场景实测正常）；常规面板行内 NEVER 引入 */
     static io.wispforest.owo.ui.core.Component spacer() {
         return Containers.verticalFlow(Sizing.fill(), Sizing.fixed(1));
     }

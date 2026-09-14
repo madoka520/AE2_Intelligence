@@ -108,21 +108,13 @@ public class JeiBrowser implements RecipeBrowser {
         manager.getIngredientRenderer(ingredient.getType()).render(context, value);
     }
 
-    /** 泛型桥：通配符材料两次使用会被捕获成不同类型，必须经单一类型变量转发。
-     *  按类型取渲染器、传底层成分值——JEI 的 getIngredientRenderer 认的是成分类型，
-     *  传 ITypedIngredient 包装对象会 Unknown ingredient class 直接抛（2026-09-13
-     *  JEI 模式实锤：含化学品输入的类目整类目收割归零的根因） */
-    private static <T> void renderTyped(mezz.jei.api.runtime.IIngredientManager manager,
-                                        net.minecraft.client.gui.GuiGraphics context,
-                                        ITypedIngredient<T> ingredient) {
-        manager.getIngredientRenderer(ingredient.getType()).render(context, ingredient.getIngredient());
-    }
-
     /**
      * 泛型桥：同上，tooltip 首行（化学品键 = 显示名）。
      * JEI 19.52 起两参/收集式的 getTooltip 均已弃用待移除，走四参重载
      * （Item.TooltipContext + Player；其默认实现仅委托旧路径，行为一致）。
-     * 按类型取渲染器、传底层成分值（理由同 renderTyped）。
+     * 按类型取、传底层成分值——渲染/tooltip 一律如此：JEI 的 getIngredientRenderer/
+     * getTooltip 认的是成分类型，传 ITypedIngredient 包装对象会 Unknown ingredient
+     * class 直接抛（2026-09-13 JEI 模式实锤：含化学品输入的类目整类目收割归零的根因）。
      */
     private static <T> java.util.List<net.minecraft.network.chat.Component> tooltipTyped(
             mezz.jei.api.runtime.IIngredientManager manager, ITypedIngredient<T> ingredient) {
