@@ -140,6 +140,14 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
     /** 双击判定窗口（毫秒）：同身份连点间隔小于此值视为双击 */
     public static final long DOUBLE_CLICK_MS = 400;
+    /** 分支导航阈值：子分支数超过它的节点，悬停弹出分支列表（快速跳转） */
+    private static final int BRANCH_NAV_THRESHOLD = 6;
+    /** 分支导航列表所属节点（null = 不显示）；鼠标移入列表本体时保持 */
+    @Nullable
+    private TreeNode<T> branchNavNode;
+    /** 分支导航列表的屏幕矩形（draw 时更新；命中用） */
+    @Nullable
+    private int[] branchNavRect;
     /** 离开展开行的收起宽限（毫秒）：立即缩回太突兀，稍作停留再收 */
     private static final long EXPAND_GRACE_MS = 500;
     /** 跳转定义后的呼吸灯高亮时长（毫秒）与呼吸周期（毫秒） */
@@ -575,6 +583,20 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 return true;
             }
         }
+        // 分支导航列表：点条目 = 视口飞到该分支子树中心（宽 hub 快速导航）
+        if (button == 0 && this.branchNavRect != null && this.branchNavNode != null) {
+            int[] r = this.branchNavRect;
+            if (gx >= r[0] && gx < r[0] + r[2] && gy >= r[1] && gy < r[1] + r[3]) {
+                int idx = (int) ((gy - r[1] - 2) / 16);
+                var children = this.branchNavNode.children;
+                if (idx >= 0 && idx < children.size()) {
+                    this.flyToSubtree(children.get(idx));
+                    this.branchNavNode = null;
+                    this.branchNavRect = null;
+                }
+                return true;
+            }
+        }
         // 右下角"定位"按钮：平滑飞回（顶级节点居中 + 缩放回 100%，平移缩放同时插值）
         if (button == 0 && this.locateBtn != null) {
             int[] r = this.locateBtn;
@@ -814,6 +836,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         float hs = 0.75f;
         float zw = font.width(zoomText) * hs;
         context.drawText(Component.literal(zoomText), btnX - 8 - zw, btnY + (hh - 8 * hs) / 2.0f, hs, 0xFFA8A8B8);
+        this.drawBranchNav(context, mouseX, mouseY);
         if (this.hoveredNode != null) {
             this.canvas.setTooltip(this.presenter.tooltip(this.hoveredNode.data, this.hoveredOption));
         } else if (this.hoveredGroup != null) {
@@ -1042,6 +1065,80 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
         double[] view = this.jumpBack.pop();
         this.animateViewportTo(view[0], (int) view[1], (int) view[2], PAN_ANIM_MS);
+    }
+
+    /**
+     * 分支导航列表（2026-09-14 用户新增）：悬停"子分支 > {@link #BRANCH_NAV_THRESHOLD}"的
+     * 节点时，在其右侧弹出全部分支列表（图标 + 名称）；点击条目 = 视口飞到该分支子树中心。
+     * 鼠标从节点移入列表本体时保持显示（离开两者即消失）——列表绘制在节点之上、tooltip 之下
+     */
+    private void drawBranchNav(OwoUIDrawContext context, int mouseX, int mouseY) {
+        TreeNode<T> navNode = null;
+        if (this.hoveredNode != null && this.hoveredNode.children.size() > BRANCH_NAV_THRESHOLD) {
+            navNode = this.hoveredNode;
+        } else if (this.branchNavNode != null && this.branchNavRect != null
+                && mouseX >= this.branchNavRect[0] && mouseX < this.branchNavRect[0] + this.branchNavRect[2]
+                && mouseY >= this.branchNavRect[1] && mouseY < this.branchNavRect[1] + this.branchNavRect[3]) {
+            navNode = this.branchNavNode;   // 移入列表本体：保持显示
+        }
+        this.branchNavNode = navNode;
+        if (navNode == null) {
+            this.branchNavRect = null;
+            return;
+        }
+        var font = Minecraft.getInstance().font;
+        int itemH = 16;
+        int w = 64;
+        for (var child : navNode.children) {
+            String label = this.presenter.text(child.data);
+            w = Math.max(w, font.width(label) + 24);
+        }
+        w = Math.min(w, 150);
+        int x = this.screenX(navNode) + this.boxWidth(navNode) + 10;
+        int y = this.screenY(navNode) - 2;
+        int h = navNode.children.size() * itemH + 4;
+        this.branchNavRect = new int[]{x, y, w, h};
+        // 面板：半透明底 + 1px 描边（与 HUD 按钮同族配色）
+        context.fill(x, y, x + w, y + h, 0xF20E1116);
+        context.fill(x, y, x + w, y + 1, 0xFF4A5568);
+        context.fill(x, y + h - 1, x + w, y + h, 0xFF4A5568);
+        context.fill(x, y, x + 1, y + h, 0xFF4A5568);
+        context.fill(x + w - 1, y, x + w, y + h, 0xFF4A5568);
+        for (int i = 0; i < navNode.children.size(); i++) {
+            var child = navNode.children.get(i);
+            int iy = y + 2 + i * itemH;
+            boolean itemHover = mouseX >= x && mouseX < x + w && mouseY >= iy && mouseY < iy + itemH;
+            if (itemHover) {
+                context.fill(x + 1, iy, x + w - 1, iy + itemH, 0x30FFFFFF);
+            }
+            var pose = context.pose();
+            pose.pushPose();
+            pose.translate(x + 3, iy, 0);
+            context.renderItem(child.icon, 0, 0);
+            pose.popPose();
+            String label = this.presenter.text(child.data);
+            if (label == null || label.isEmpty()) {
+                label = "·";
+            }
+            context.drawText(Component.literal(label),
+                    x + 21, iy + (itemH - 8 * 0.75f) / 2.0f, 0.75f,
+                    itemHover ? 0xFFE6E6F0 : 0xFFA8A8B8);
+        }
+    }
+
+    /** 视口飞到某节点整个子树包围盒的中心（缩放不变；分支导航/通用跳转共用） */
+    private void flyToSubtree(TreeNode<T> node) {
+        int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        this.subtreeBounds(node, bounds);
+        int bcx = (bounds[0] + bounds[2]) / 2;
+        int bcy = (bounds[1] + bounds[3]) / 2;
+        int w = this.canvas.width() > 0 ? this.canvas.width() : this.canvas.viewWidth();
+        int h = this.canvas.height() > 0 ? this.canvas.height() : this.canvas.viewHeight();
+        int vcx = this.canvas.originX() + w / 2;
+        int vcy = this.canvas.originY() + h / 2;
+        this.animateViewportTo(this.canvas.zoom(),
+                this.canvas.panX() - (bcx - vcx),
+                this.canvas.panY() - (bcy - vcy), PAN_ANIM_MS);
     }
 
     /** 呼吸灯：定义框边框透明度正弦脉动（叠加在普通定义框之上，画在节点后可见）。
