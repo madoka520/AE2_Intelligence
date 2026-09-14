@@ -66,8 +66,15 @@ final class TreeLayout<T> {
      *  否则走原有路径（主树 + 定义带）——无分组的图（合成树）完全不受影响 */
     private final boolean anyGrouped;
 
-    /** 由（已快照的）节点序列构建父子树（深度栈还原）并完成两遍法布局 */
-    TreeLayout(List<TreeNode<T>> nodes, int viewWidth, int optionWrap, @Nullable T expanded) {
+    /**
+     * 由（已快照的）节点序列构建父子树（深度栈还原）并完成两遍法布局。
+     *
+     * @param collapseTest 子树折叠判定（null = 全不折叠）：组装完父子后、布局前对每个
+     *                     有子节点调用；命中则暂存全部子节点（{@link TreeNode#allChildren}，
+     *                     布局/绘制/命中不再含其子树，但分支导航等仍可读取）
+     */
+    TreeLayout(List<TreeNode<T>> nodes, int viewWidth, int optionWrap, @Nullable T expanded,
+               @Nullable java.util.function.Predicate<TreeNode<T>> collapseTest) {
         this.viewWidth = viewWidth;
         this.optionWrap = optionWrap;
         this.expanded = expanded;
@@ -93,6 +100,17 @@ final class TreeLayout<T> {
                 stack.set(d, node);
             }
             this.flat.add(node);
+        }
+        // 子树折叠（2026-09-14 用户定稿"分支 >5 的节点往下默认收起"）：命中判定的节点
+        // 暂存全部子节点——布局/绘制/命中只认 children（折叠后为空），后代标 hidden
+        // （未摆放、坐标是残留值，命中测试必须跳过）；allChildren 保留完整数据供
+        // 分支导航列表与展开恢复使用
+        if (collapseTest != null) {
+            for (TreeNode<T> node : this.flat) {
+                if (!node.children.isEmpty() && collapseTest.test(node)) {
+                    node.stashChildren();
+                }
+            }
         }
         this.anyGrouped = this.roots.stream().anyMatch(r -> r.group != null);
         this.layout();
@@ -322,6 +340,12 @@ final class TreeNode<T> {
     final T data;
     final int depth;
     final List<TreeNode<T>> children = new ArrayList<>();
+    /** 折叠暂存的全部子节点（null = 未折叠）：折叠时 children 清空、完整列表挪到这里；
+     *  分支导航列表/展开恢复读它，布局/绘制/命中只认 children */
+    @Nullable
+    List<TreeNode<T>> allChildren;
+    /** 折叠隐藏的节点（未参与布局摆放，坐标是残留值）：命中测试跳过 */
+    boolean hidden;
 
     // ---------- Presenter 快照（构建时一次取值） ----------
     /** 物品图标（空 = 自绘/文字回退节点） */
@@ -363,5 +387,20 @@ final class TreeNode<T> {
         this.branchGroup = presenter.branchGroup(this.data);
         this.boxed = presenter.boxed(this.data);
         this.group = presenter.groupTitle(this.data);
+    }
+
+    /** 折叠子树：children 完整挪到 allChildren（含全部后代标 hidden）——展开走
+     *  重新 relayout（按折叠集合重建），不反向恢复实例 */
+    void stashChildren() {
+        this.allChildren = new ArrayList<>(this.children);
+        this.children.clear();
+        this.markHidden(this.allChildren);
+    }
+    /** 递归标记折叠后代为 hidden（命中测试跳过未摆放节点） */
+    private void markHidden(List<TreeNode<T>> nodes) {
+        for (TreeNode<T> node : nodes) {
+            node.hidden = true;
+            node.markHidden(node.children);
+        }
     }
 }

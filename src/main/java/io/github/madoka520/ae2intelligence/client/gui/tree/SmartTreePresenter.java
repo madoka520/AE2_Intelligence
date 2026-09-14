@@ -127,6 +127,27 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return "d".equals(data.fn());
     }
 
+    /**
+     * 子树默认折叠（2026-09-14 用户定稿"配方种类超过 5 个的节点，往下默认收起不展开"）：
+     * 只折多配方 hub（NodeKind.HUB = 有子行且未选配方的物品/材料节点）——机器行的
+     * 子节点是材料（同一条配方的输入），再多也不折；单配方/已锁定节点只有一条分支，
+     * 天然不命中。纯视图层，手动展开经 TreeGraph 折叠集合记忆
+     */
+    @Override
+    public boolean collapseChildrenByDefault(SmartNodeData data, int childCount) {
+        return data.kind() == NodeKind.HUB && childCount > BRANCH_COLLAPSE_THRESHOLD;
+    }
+
+    /** 折叠态悬停提示：怎么展开、折了多少条分支 */
+    @Override
+    public List<Component> collapsedHint(SmartNodeData data, int hiddenChildCount) {
+        return List.of(Component.literal("[左键] 展开 " + hiddenChildCount + " 条配方分支")
+                .withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+
+    /** 子树默认折叠的分支数阈值（超过才折；用户口径"超过 5 个"） */
+    private static final int BRANCH_COLLAPSE_THRESHOLD = 5;
+
 
     // ---------- 辅助 ----------
 
