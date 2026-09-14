@@ -56,27 +56,14 @@ public final class BlacklistPanel {
 
         // 标题行（全定宽）：标题定宽占满左侧余量 + X 贴右缘——与 PatternManageScreen
         // 标题行同款方案（fill 弹簧在常规面板行内实锤翻车，勿再引入）
+        // 标题行只有标题——关闭走 ESC（SmartTreeScreen.keyPressed 弹窗打开时消费）。
+        // 曾经的"14×14 容器 + 居中红字 X"关闭热区从未可见（容器装居中 label 的
+        // 渲染偏移实锤，GlyphSlotButton 教训同源），2026-09-14 用户实锤"根本没有
+        // X 按钮"后整段删除
         var titleRow = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(18));
-        titleRow.gap(2);
         titleRow.verticalAlignment(VerticalAlignment.CENTER);
         titleRow.child(Components.label(
-                Component.literal("黑名单管理").withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX))
-                .horizontalSizing(Sizing.fixed(208 - 14 - 2)));
-        // 纯 owo 的关闭热区（14×14 容器 + 居中红字 X），不用 vanilla Button——
-        // vanilla 按钮经 wrapper 同步位置，曾出现视觉与命中区错位
-        var closeArea = Containers.horizontalFlow(Sizing.fixed(14), Sizing.fixed(14));
-        closeArea.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
-        closeArea.verticalAlignment(VerticalAlignment.CENTER);
-        closeArea.child(Components.label(
-                Component.literal("X").withStyle(ChatFormatting.RED)).color(Color.ofRgb(0xFF6A6A)));
-        closeArea.mouseDown().subscribe((mx, my, btn) -> {
-            if (btn == 0) {
-                this.close();
-                return true;
-            }
-            return false;
-        });
-        titleRow.child(closeArea);
+                Component.literal("黑名单管理").withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX)));
         content.child(titleRow);
 
         // 条目列表：最多 8 行可见，超出滚动（物品条目 + 机器条目分区）
