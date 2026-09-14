@@ -193,11 +193,16 @@ public final class SmartTreeHandlers {
     }
 
     /** C2S 切换某物品/材料的手动截断（右键材料节点；与"依次截断"的深度机制相互独立） */
-    /** C2S 展开某物品的更多配方分支（S-52 分页：可见数 +5，权威状态在全局记忆，重发树） */
+    /** C2S 展开/收起某物品的更多配方分支（S-52 分页：左键 +5 / 右键 -5，权威状态在全局记忆，重发树） */
     public static void handleExpandBranches(ServerPlayer player, ExpandBranches payload) {
         withPart(player, payload.pos(), payload.side(), part -> {
             if (player.getServer() != null) {
-                SmartTreeMemory.get(player.getServer()).expandBranches(payload.itemId());
+                var memory = SmartTreeMemory.get(player.getServer());
+                if (payload.collapse()) {
+                    memory.collapseBranches(payload.itemId());
+                } else {
+                    memory.expandBranches(payload.itemId());
+                }
             }
             resendTree(player, part);
         });

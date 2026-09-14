@@ -138,6 +138,22 @@ public class SmartTreeMemory extends SavedData {
         this.setDirty();
     }
 
+    /** 收起某物品的展开分支（S-52 右键）：可见数 -5，回到下限 8 时删除记忆条目
+     *  （无条目 = 默认 8 条；收起到底不再留冗余记录） */
+    public void collapseBranches(String itemId) {
+        int current = this.branchExpands.getOrDefault(itemId, 0);
+        if (current <= 0) {
+            return;
+        }
+        int next = current - 5;
+        if (next > 8) {
+            this.branchExpands.put(itemId, next);
+        } else {
+            this.branchExpands.remove(itemId);
+        }
+        this.setDirty();
+    }
+
     // ---------- 机器黑名单（TREE_SPEC S-20） ----------
 
     /** 只读视图（解析树过滤 + #mbl 头行编码用） */

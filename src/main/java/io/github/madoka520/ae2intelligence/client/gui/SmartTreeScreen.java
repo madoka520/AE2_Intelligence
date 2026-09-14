@@ -825,6 +825,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.branchExpandedHubs.add(itemId);
     }
 
+    /** 撤销"刚展开"标记（S-52 右键收起时调用）：重发后的新实例回到 S-51 自然折叠态 */
+    public void forgetBranchExpand(String itemId) {
+        this.branchExpandedHubs.remove(itemId);
+    }
+
     // ---------- 视图折叠（"收"按钮：纯视图控制，不发包、不持久化、不影响截断标记） ----------
 
     /**

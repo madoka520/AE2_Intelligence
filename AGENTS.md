@@ -453,8 +453,9 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   "超出 8 个出现展开节点，一次展开 5 条"）**：超限不丢弃——末位挂"展开节点"（fn="x"，
   NodeKind.EXPAND，深青，label=剩余 N 条；TreeEntries 按 父键#expand 给身份、pickParent 指
   父 hub——stack 恒空，裸 id 是 minecraft:air 会互相撞），左键 = C2S ExpandBranches → 记忆
-  branchExpands（物品 id→可见数，+5 一击，NBT 持久化跨终端共享）→ 重发树；批量编码/收割/拉黑
-  全跳过该伪节点；刚展开的 hub 经屏幕层 branchExpandedHubs 并进 Carry——不被 S-51 立刻折回。
+  branchExpands（物品 id→可见数，NBT 持久化跨终端共享）→ 重发树；**右键 = 收回 5 条**（下限 8，
+  回到下限删记忆条目；载荷带 collapse 方向位）；批量编码/收割/拉黑全跳过该伪节点；刚展开的 hub
+  经屏幕层 branchExpandedHubs 并进 Carry 不被 S-51 折回，右键收起时 forgetBranchExpand 撤销。
   **教训：需求含糊先确认语义再动手——"超过 N 个默认收起"既像 bug 描述又像功能请求**。
 - **定义组惰性渲染的装配死案（2026-09-14 当晚破案，勿重蹈）**：relayout 跳过未揭示 boxed 根时
   **必须整段子树一起跳过**（skipBelow 状态机）——只跳根行会让子树行成孤儿，TreeLayout 深度栈

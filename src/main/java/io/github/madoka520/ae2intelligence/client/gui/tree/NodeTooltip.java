@@ -116,6 +116,7 @@ final class NodeTooltip {
                 lines.add(Component.literal("剩余 " + hovered.amount() + " 条配方分支未显示")
                         .withStyle(ChatFormatting.GRAY));
                 lines.add(Component.literal("[左键] 再展开 5 条").withStyle(ChatFormatting.YELLOW));
+                lines.add(Component.literal("[右键] 收起 5 条").withStyle(ChatFormatting.GRAY));
             }
             case FUNCTION -> {
                 lines.add(Component.literal("[函数] 同类型物品/材料的子树只在定义框展开")

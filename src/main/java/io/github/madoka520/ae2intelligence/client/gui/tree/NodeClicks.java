@@ -95,7 +95,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
                 this.screen.markUserAction();
                 this.screen.rememberBranchExpand(hit.pickParentItemId());
                 PacketDistributor.sendToServer(new io.github.madoka520.ae2intelligence.network.records.ExpandBranches(
-                        this.screen.pos, this.screen.side, hit.pickParentItemId()));
+                        this.screen.pos, this.screen.side, hit.pickParentItemId(), false));
             }
             return true;
         }
@@ -154,6 +154,16 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
     /** 右键：绿色样板节点 = 展开/收起子树；普通节点 = 截断；材料节点（流体/化学品）= 截断（同一语义）；配方节点不响应 */
     @Override
     public void onNodeRightClick(SmartNodeData hit) {
+        // 展开节点（S-52 分页）：右键 = 收回 5 条（下限 8；对称左键展开）
+        if (hit.kind() == NodeKind.EXPAND) {
+            if (hit.pickParentItemId() != null) {
+                this.screen.markUserAction();
+                this.screen.forgetBranchExpand(hit.pickParentItemId());
+                PacketDistributor.sendToServer(new io.github.madoka520.ae2intelligence.network.records.ExpandBranches(
+                        this.screen.pos, this.screen.side, hit.pickParentItemId(), true));
+            }
+            return;
+        }
         // 非物品材料节点：与物品材料同语义的手动截断（金色叶子，可再右键取消）——
         // 身份键直接用 key（材料键，与物品截断同一记忆集合）
         if (!hit.material().isEmpty()) {
