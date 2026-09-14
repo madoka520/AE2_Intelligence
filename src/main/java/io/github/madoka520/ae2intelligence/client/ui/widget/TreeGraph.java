@@ -795,8 +795,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         // 分组定义框（Presenter.boxed）：子树包围盒外的半透明底 + 描边，
         // 先于全部节点/连线绘制（后画的盖在其上）；嵌套定义按 DFS 序外框先画、内框后画
         this.backBtn = null;
+        int fvx = this.canvas.x(), fvy = this.canvas.y();
+        int fvr = fvx + this.canvas.width(), fvb = fvy + this.canvas.height();
         for (TreeNode<T> node : this.flat) {
             if (node.boxed) {
+                // 定义框剔除：包围盒与视口不相交则整框不画（返回按钮锚也一样跳过——
+                // 屏外的框本来不可见）
+                int[] fb = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+                this.subtreeBounds(node, fb);
+                if (fb[0] > fvr || fb[2] < fvx || fb[1] > fvb || fb[3] < fvy) {
+                    continue;
+                }
                 this.drawFunctionBox(context, node);
                 // 跳转落地的定义框：右上角画返回按钮（后退栈非空才有；HUD 版已移除）
                 if (node == this.jumpTargetNode && !this.jumpBack.isEmpty()) {
@@ -922,11 +931,28 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int sx = this.screenX(node);          // 方框左上
         int sy = this.screenY(node);
 
+        // 视口剔除（懒渲染，2026-09-14 用户定稿"屏幕外面的先不渲染"）：屏幕外的节点
+        // 不画本体（物品 3D 渲染是最大开销）、不参与悬停；子树恒在本节点<b>下方</b>——
+        // 底部出界可整枝剪掉递归，上/左/右出界仍递归（子节点可能进屏）
+        int vx = this.canvas.x(), vy = this.canvas.y();
+        int vr = vx + this.canvas.width(), vb = vy + this.canvas.height();
+        final int margin = 40;
+        if (sy - margin > vb) {
+            return;   // 整枝在视口下方：子孙全在更下方
+        }
+        boolean offscreen = sx + bw < vx - margin || sx > vr + margin || sy + size < vy - margin;
+
         // 连线先画，转角被上层方框盖住更干净；单子节点走整段直线（见 drawConnector）
         boolean onlyChild = node.children.size() == 1;
         for (TreeNode<T> child : node.children) {
-            this.drawConnector(context, sx, sy, bw, size, child, onlyChild);
+            if (!offscreen) {
+                // 可见父节点照画到子节点的连线（子节点可能在屏外，线的可见段仍要画）
+                this.drawConnector(context, sx, sy, bw, size, child, onlyChild);
+            }
             this.drawNode(context, child, mouseX, mouseY);
+        }
+        if (offscreen) {
+            return;
         }
 
         // 状态色方框（半透明底贴满内沿 + 1px 描边——最初的无缝观感，
