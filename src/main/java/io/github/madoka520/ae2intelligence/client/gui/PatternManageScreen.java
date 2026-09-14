@@ -195,12 +195,17 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         titleRow.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
                 .color(Color.ofRgb(UiStyle.FLUIX))
                 .horizontalSizing(Sizing.fixed(labelW)));
-        // SearchBox（ui 组件）：未聚焦 72px，聚焦平滑伸长到 110（外层恒定占位，
-        // 三段式标题行的居中/占位宽计算不受动画影响）；文本变化即时重筛（纯客户端）
-        var search = io.github.madoka520.ae2intelligence.client.ui.SearchBox.of(72, searchW, searchClipW);
-        this.searchBox = search.box();
-        search.box().onChanged().subscribe(this::onSearchChanged);
-        titleRow.child(search.container());
+        // 搜索框：与树屏同款做法——vanilla EditBox 边框向四周溢出 1px，外包 18px 高
+        // 裁剪容器居中放置，视觉高度与按钮严格一致；文本变化即时重筛（纯客户端）
+        this.searchBox = Components.textBox(Sizing.fixed(searchW));
+        this.searchBox.setHint(Component.translatable("gui.ae2intelligence.search"));
+        ((io.wispforest.owo.ui.core.Component) (Object) this.searchBox).verticalSizing(Sizing.fixed(16));
+        this.searchBox.onChanged().subscribe(this::onSearchChanged);
+        var searchClip = Containers.horizontalFlow(Sizing.fixed(searchClipW), Sizing.fixed(18));
+        searchClip.horizontalAlignment(HorizontalAlignment.CENTER);
+        searchClip.verticalAlignment(VerticalAlignment.CENTER);
+        searchClip.child((io.wispforest.owo.ui.core.Component) (Object) this.searchBox);
+        titleRow.child(searchClip);
         // 居中搜索框与右缘按钮组之间的定宽占位（无内容无事件，纯撑开）
         titleRow.child(Containers.horizontalFlow(Sizing.fixed(spacerW), Sizing.fixed(18)));
         if (!this.switchable.isEmpty()) {
