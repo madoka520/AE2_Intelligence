@@ -1,5 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
+import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.github.madoka520.ae2intelligence.network.records.CycleWutTerminal;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;

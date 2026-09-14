@@ -1,7 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
-import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
+import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;

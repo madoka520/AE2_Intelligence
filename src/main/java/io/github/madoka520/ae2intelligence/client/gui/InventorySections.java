@@ -1,5 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.wispforest.owo.ui.container.Containers;
 import io.wispforest.owo.ui.container.FlowLayout;
 import io.wispforest.owo.ui.core.Sizing;

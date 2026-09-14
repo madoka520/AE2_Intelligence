@@ -1,5 +1,8 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
+import io.github.madoka520.ae2intelligence.client.ui.GlyphSlotButton;
+import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import io.wispforest.owo.ui.component.Components;
 import io.wispforest.owo.ui.container.Containers;

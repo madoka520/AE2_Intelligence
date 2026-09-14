@@ -1,5 +1,8 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
+import io.github.madoka520.ae2intelligence.client.ui.GlyphSlotButton;
+import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.math.Axis;
 import io.wispforest.owo.ui.base.BaseComponent;

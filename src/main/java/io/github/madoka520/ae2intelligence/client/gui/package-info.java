@@ -9,8 +9,8 @@
  * 黑名单弹窗 {@link io.github.madoka520.ae2intelligence.client.gui.BlacklistPanel}〔编码〕、
  * 网格铺格 {@link io.github.madoka520.ae2intelligence.client.gui.InventorySections}〔编码〕、
  * 空容器菜单 {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeDummyMenu}〔编码〕（EMI 只认容器屏）、
- * 通用格子 {@link io.github.madoka520.ae2intelligence.client.gui.ItemSlot}〔共用〕、
- * 视觉常量 {@link io.github.madoka520.ae2intelligence.client.gui.UiStyle}〔共用〕、
+ * 通用格子 {@link io.github.madoka520.ae2intelligence.client.ui.ItemSlot}〔共用〕、
+ * 视觉常量 {@link io.github.madoka520.ae2intelligence.client.ui.UiStyle}〔共用〕、
  * 返回按钮注入 TerminalBackButtonHook〔跨侧——管理回总览/编码回树屏〕、
  * WUT 循环切换 WutCycleUi〔跨侧〕、单字槽位按钮 GlyphSlotButton〔共用〕、
  * S2C 载荷投递 {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreenHooks}〔编码〕。

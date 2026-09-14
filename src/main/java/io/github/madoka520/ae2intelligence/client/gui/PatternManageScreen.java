@@ -1,8 +1,11 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
+import io.github.madoka520.ae2intelligence.client.ui.HoloPanelDecor;
+import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
-import io.github.madoka520.ae2intelligence.client.gui.widget.CanvasComponent;
-import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
+import io.github.madoka520.ae2intelligence.client.ui.widget.CanvasComponent;
+import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
 import io.wispforest.owo.ui.base.BaseOwoHandledScreen;
 import io.wispforest.owo.ui.component.Components;

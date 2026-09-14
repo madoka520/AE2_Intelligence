@@ -1,6 +1,6 @@
-package io.github.madoka520.ae2intelligence.client.gui;
+package io.github.madoka520.ae2intelligence.client.ui;
 
-import io.github.madoka520.ae2intelligence.client.gui.widget.StackSizeRenderer;
+import io.github.madoka520.ae2intelligence.client.ui.widget.StackSizeRenderer;
 import io.wispforest.owo.ui.component.ItemComponent;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import io.wispforest.owo.ui.core.Sizing;

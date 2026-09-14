@@ -1,5 +1,9 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
+import io.github.madoka520.ae2intelligence.client.ui.HoloPanelDecor;
+import io.github.madoka520.ae2intelligence.client.ui.GlyphSlotButton;
+import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.wispforest.owo.ui.component.Components;
 import io.wispforest.owo.ui.container.Containers;
 import io.wispforest.owo.ui.container.FlowLayout;
@@ -48,11 +52,16 @@ public final class BlacklistPanel {
         if (this.open) {
             return;
         }
-        var content = Containers.verticalFlow(Sizing.fixed(220), Sizing.content());
-        content.surface(Surface.flat(UiStyle.POPUP_BG).and(Surface.outline(UiStyle.PANEL_BORDER))
-                .and(HoloPanelDecor.holo()));
-        content.padding(Insets.of(6));
-        content.gap(2);
+        // UI.Modal 收口弹窗结构性配置（主题底/遮罩/点击外部关闭），slot 只填内容
+        var overlay = io.github.madoka520.ae2intelligence.client.ui.UI.Modal(
+                this::buildContent, 220, this::close);
+        this.screen.uiRoot().child(overlay);
+        this.overlay = overlay;
+        this.open = true;
+    }
+
+    /** 弹窗内容（UI.Modal 的 slot）：标题行 + 可滚动条目列表 + 底部提示 */
+    private void buildContent(io.wispforest.owo.ui.container.FlowLayout content) {
 
         // 标题行（全定宽）：标题定宽占满左侧余量 + X 贴右缘——与 PatternManageScreen
         // 标题行同款方案（fill 弹簧在常规面板行内实锤翻车，勿再引入）
@@ -78,25 +87,6 @@ public final class BlacklistPanel {
         content.child(Components.label(
                 Component.literal("点击条目移除 · 点击外部或 ESC 关闭").withStyle(ChatFormatting.GRAY))
                 .color(Color.ofRgb(UiStyle.DIM_TEXT)).margins(Insets.top(4)));
-
-        // 全屏 overlay：遮罩 + 内容自动居中。zIndex=301 盖住物品图标（z=100/200）；
-        // 弹窗内物品 tooltip 渲染在 300+400=700，仍在弹窗之上
-        // 链式配置：通用方法（surface/zIndex）会把链类型收窄成 Component，故
-        // OverlayContainer 专属的 closeOnClick 单独在前、变量保持容器类型
-        var overlay = Containers.overlay(content).closeOnClick(false);
-        overlay.surface(Surface.flat(UiStyle.OVERLAY_DIM)).zIndex(300);
-        // 事件订阅返回 EventSource 不可链，单独一条
-        overlay.mouseDown().subscribe((mx, my, btn) -> {
-            // 子组件已处理的点击（条目行）不会走到这里；走到这里的一律消费：
-            // 内容外 → 关闭，内容内空白 → 挡住，绝不穿透到底下 UI
-            if (btn == 0 && !content.isInBoundingBox(mx, my)) {
-                this.close();
-            }
-            return true;
-        });
-        this.screen.uiRoot().child(overlay);
-        this.overlay = overlay;
-        this.open = true;
     }
 
     /** 关闭并卸载 overlay（同步复位 open 标记） */

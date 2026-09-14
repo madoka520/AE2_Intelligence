@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.client.gui.widget;
+package io.github.madoka520.ae2intelligence.client.ui.widget;
 
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import net.minecraft.client.Minecraft;
@@ -11,8 +11,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
-import static io.github.madoka520.ae2intelligence.client.gui.widget.TreeLayout.LEVEL_H;
-import static io.github.madoka520.ae2intelligence.client.gui.widget.TreeLayout.NODE;
+import static io.github.madoka520.ae2intelligence.client.ui.widget.TreeLayout.LEVEL_H;
+import static io.github.madoka520.ae2intelligence.client.ui.widget.TreeLayout.NODE;
 
 /**
  * 通用树组件（与业务无关）：族谱式布局 + 多分支展开，绘制在

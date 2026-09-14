@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.client.gui.widget;
+package io.github.madoka520.ae2intelligence.client.ui.widget;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;

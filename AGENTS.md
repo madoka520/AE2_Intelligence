@@ -372,6 +372,11 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   会把底部内容顶进它（"底部UI错乱"实锤）——`ScreenWidgets.viewerBottomReserve()`：EMI 在场=24px、
   JEI/无查看器=0（JEI 搜索在自家右侧栏不占共享空间）；面板高=guiHeight-4-预留，树视口/画布从面板高
   推导自动吸收。EMI 侧栏贴真面板靠 addScreenBoundsProvider（树屏+管理总览都注册了 getGuiBounds）。
+- **通用 UI 组件包 client/ui（2026-09-14 定稿，Vue 式）**：ItemSlot/GlyphSlotButton/HoloPanelDecor/
+  UiStyle 从 gui 迁入，widget/（画布+树）一并归位——一组件一文件；`UI` 门面提供 props+slot 声明式
+  构造（Panel/Modal/Row/Col/Divider，签名如 `UI.Modal(slot, width, onClose)`），业务屏幕经门面组装。
+  **owo 链式坑**：通用方法（surface/padding/gap/zIndex）返回接口类型会截断链，容器专属方法
+  （closeOnClick 等）须在前或配置分语句（BlacklistPanel 曾踩）。BlacklistPanel 已迁移 UI.Modal 做范式。
 - **GUI 行内对齐：流式 + 全定宽，NEVER 手工 Positioning.absolute 算坐标、NEVER 用
   Sizing.fill() 弹簧占位**：owo FlowLayout 本就是 flexbox（行/列+gap+对齐），但
   `ScreenWidgets.spacer()`（fill 宽空容器做 space-between）2026-09-12 实锤翻车——

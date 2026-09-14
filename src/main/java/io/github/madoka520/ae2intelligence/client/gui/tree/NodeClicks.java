@@ -1,7 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
-import io.github.madoka520.ae2intelligence.client.gui.widget.TreeGraph;
+import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
 import net.neoforged.neoforge.network.PacketDistributor;
 
