@@ -372,6 +372,9 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   会把底部内容顶进它（"底部UI错乱"实锤）——`ScreenWidgets.viewerBottomReserve()`：EMI 在场=24px、
   JEI/无查看器=0（JEI 搜索在自家右侧栏不占共享空间）；面板高=guiHeight-4-预留，树视口/画布从面板高
   推导自动吸收。EMI 侧栏贴真面板靠 addScreenBoundsProvider（树屏+管理总览都注册了 getGuiBounds）。
+- **owo 运行时尺寸动画此路不通（2026-09-14 实锤）**：AnimatableProperty<Sizing>.animate 在已挂载
+  组件上不触发父容器重排——聚焦变长搜索框做了整版无视觉效果，已整体回滚勿再试；要动效只能像
+  TreeGraph 那样自绘每帧重算。
 - **通用 UI 组件包 client/ui（2026-09-14 定稿，Vue 式）**：ItemSlot/GlyphSlotButton/HoloPanelDecor/
   UiStyle 从 gui 迁入，widget/（画布+树）一并归位——一组件一文件；`UI` 门面提供 props+slot 声明式
   构造（Panel/Modal/Row/Col/Divider，签名如 `UI.Modal(slot, width, onClose)`），业务屏幕经门面组装。
