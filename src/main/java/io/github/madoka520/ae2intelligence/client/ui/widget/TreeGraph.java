@@ -147,6 +147,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private static final long PULSE_MS = 1200;
     /** 跳转平移动画时长（毫秒，ease-out cubic） */
     private static final long PAN_ANIM_MS = 300;
+    /** 函数跳转的后退栈（跳转定义前的视口快照 {zoom,panX,panY}；浏览器后退语义，上限 16） */
+    private final java.util.ArrayDeque<double[]> jumpBack = new java.util.ArrayDeque<>();
+    /** 右下角"返回"按钮的屏幕矩形（draw 时更新；栈空 = null 不画） */
+    @Nullable
+    private int[] backBtn;
     /** 右下角定位按钮的图标材质（MDI crosshairs-gps 烘焙，16×16，Apache-2.0） */
     private static final net.minecraft.resources.ResourceLocation LOCATE_ICON =
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
@@ -562,6 +567,14 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      */
     @Override
     public boolean onMouseClicked(double gx, double gy, int button) {
+        // 返回按钮（函数跳转后退）：飞回跳转前视口
+        if (button == 0 && this.backBtn != null) {
+            int[] r = this.backBtn;
+            if (gx >= r[0] && gx < r[0] + r[2] && gy >= r[1] && gy < r[1] + r[3]) {
+                this.goBack();
+                return true;
+            }
+        }
         // 右下角"定位"按钮：平滑飞回（顶级节点居中 + 缩放回 100%，平移缩放同时插值）
         if (button == 0 && this.locateBtn != null) {
             int[] r = this.locateBtn;
@@ -768,6 +781,25 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int btnY = this.canvas.originY() + this.canvas.height() - 6 - hh;
         boolean btnHover = mouseX >= btnX && mouseX < btnX + bw && mouseY >= btnY && mouseY < btnY + hh;
         this.locateBtn = new int[]{btnX, btnY, bw, hh};
+        // 返回按钮（函数跳转后退栈非空才有）：定位按钮左侧同款 16×16，←箭头自绘
+        if (!this.jumpBack.isEmpty()) {
+            int bkX = btnX - 6 - bw;
+            boolean bkHover = mouseX >= bkX && mouseX < bkX + bw && mouseY >= btnY && mouseY < btnY + hh;
+            this.backBtn = new int[]{bkX, btnY, bw, hh};
+            context.fill(bkX, btnY, bkX + bw - 1, btnY + hh - 1, bkHover ? 0xFF3D4759 : 0xFF262B36);
+            context.fill(bkX - 1, btnY - 1, bkX + bw, btnY, bkHover ? 0xFF9FB6D9 : 0xFF4A5568);
+            context.fill(bkX - 1, btnY + hh - 1, bkX + bw, btnY + hh, bkHover ? 0xFF9FB6D9 : 0xFF4A5568);
+            context.fill(bkX - 1, btnY, bkX, btnY + hh - 1, bkHover ? 0xFF9FB6D9 : 0xFF4A5568);
+            context.fill(bkX + bw - 1, btnY, bkX + bw, btnY + hh - 1, bkHover ? 0xFF9FB6D9 : 0xFF4A5568);
+            // ←箭头：三角头 + 尾杆（2px 线，白灰）
+            int col = bkHover ? 0xFFE6E6F0 : 0xFFA8A8B8;
+            for (int i = 0; i <= 3; i++) {
+                context.fill(bkX + 3 + i, btnY + 4 + i, bkX + 4 + i, btnY + 11 - i, col);
+            }
+            context.fill(bkX + 5, btnY + 7, bkX + 12, btnY + 9, col);
+        } else {
+            this.backBtn = null;
+        }
         context.fill(btnX, btnY, btnX + bw - 1, btnY + hh - 1, btnHover ? 0xFF3D4759 : 0xFF262B36);
         context.fill(btnX - 1, btnY - 1, btnX + bw, btnY, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         context.fill(btnX - 1, btnY + hh - 1, btnX + bw, btnY + hh, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
@@ -970,6 +1002,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 // "点引用 → 落地后紧接着点定义"不该被误判成定义节点的双击
                 this.lastClickId = null;
                 this.pendingClick = null;
+                // 后退栈：记起飞前的视口（跳过去之后没法回原来的地方，2026-09-14
+                // 用户实锤——返回按钮/Alt+← 从这里取快照）
+                if (this.jumpBack.size() >= 16) {
+                    this.jumpBack.removeLast();
+                }
+                this.jumpBack.push(new double[]{this.canvas.zoom(), this.canvas.panX(), this.canvas.panY()});
                 // 视口中心 = 函数实现（定义框整个子树包围盒）的中心：平移量按当前
                 // 屏幕几何直接算（包围盒中心 → 视口中心的差值从 pan 里扣）
                 int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
@@ -994,6 +1032,16 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             }
         }
         return false;
+    }
+
+    /** 后退一步：回到上一次函数跳转前的视口（平移+缩放同插值飞回；栈空无动作）。
+     *  入口 = HUD 返回按钮 / Alt+←（SmartTreeScreen.keyPressed） */
+    public void goBack() {
+        if (this.jumpBack.isEmpty()) {
+            return;
+        }
+        double[] view = this.jumpBack.pop();
+        this.animateViewportTo(view[0], (int) view[1], (int) view[2], PAN_ANIM_MS);
     }
 
     /** 呼吸灯：定义框边框透明度正弦脉动（叠加在普通定义框之上，画在节点后可见）。

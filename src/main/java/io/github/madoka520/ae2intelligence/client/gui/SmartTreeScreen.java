@@ -845,6 +845,12 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             this.onClose();
             return true;
         }
+        // Alt+← = 返回上一次函数跳转前的视口（浏览器后退习惯；HUD 返回按钮同款）
+        if (keyCode == GLFW.GLFW_KEY_LEFT && (modifiers & GLFW.GLFW_MOD_ALT) != 0
+                && this.tree != null) {
+            this.tree.goBack();
+            return true;
+        }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 }
