@@ -398,19 +398,16 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         toolbar.margins(Insets.bottom(4));
         panel.child(toolbar);
 
-        // 树视口 + 悬浮按钮覆盖层：与树区同尺寸、锚在父容器原点的层，"收"/WUT
-        // 按钮绝对定位住在层里（原点与树区相同，零坐标心算，视觉位置不变）。
-        // 覆盖层不影响画布输入：树视口的点击/拖拽/滚轮全走 NodeClicks 屏幕级
-        // 直路由（mouseClicked 等覆写），不经 owo childAt 派发
+        // 树视口 + 悬浮按钮：全部<b>绝对定位直接挂树区</b>，不套覆盖层——全尺寸
+        // 容器层会被 owo 的 tooltip 候选链当作"最深的悬停目标"截断（候选遍历按
+        // isInBoundingBox 而非 childAt，盖在画布上的层永远排在链末端），树节点的
+        // tooltip 全部渲染不到（2026-09-14 实锤两次：childAt 穿透无效）。悬浮件
+        // 各自 18px 小区域，天然不挡画布；树视口的点击/拖拽/滚轮走 NodeClicks
+        // 屏幕级直路由（mouseClicked 等覆写），不经 owo childAt 派发
         var treeArea = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         this.treeFlow = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         treeArea.child(this.treeFlow);
-        // 覆盖层用 HitThroughOverlay：空白区不吞命中——普通全尺寸容器会把 owo 的悬停/
-        // tooltip 派发挡在自己身上，树画布的节点 tooltip 全部消失（2026-09-14 实锤）
-        var overlay = new io.github.madoka520.ae2intelligence.client.gui.widget.HitThroughOverlay(
-                Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
-        overlay.positioning(Positioning.absolute(0, 0));
-        overlay.child(ScreenWidgets.collapseButton(this));
+        treeArea.child(ScreenWidgets.collapseButton(this));
         // 万能终端切换（仅经 WUT 会话）：悬浮在"收"按钮正下方——左侧一列，2026-09-12
         // 用户定稿"和别的无线终端的按钮一样放左边"（早前误读截图挪过右侧，已否决）；
         // 外包 tooltip 容器（画布悬浮位 ItemSlot 自带 tooltip 不显示，实锤），
@@ -422,7 +419,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             wutHolder.positioning(Positioning.absolute(2, 22));   // "收"(2,2) 的下一行
             wutHolder.tooltip(WutCycleUi.floatingTooltip());
             this.wutBtnRef = wutHolder;
-            overlay.child(wutHolder);
+            treeArea.child(wutHolder);
         }
         // 检查卡（inspector hover card，2026-09-13 用户构想）：18px 小方框（与工具行
         // 按钮同尺寸），绝对定位贴树区右缘——x = 树区宽-右距6-框宽18，右缘与工具行
@@ -434,7 +431,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 this.contentW + 2 - 6 - InspectorCard.COLLAPSED, 2));
         this.inspectorRef = inspector;
         treeArea.child(inspector);
-        treeArea.child(overlay);
         panel.child(treeArea);
 
         panel.child(centered(ScreenWidgets.legendRow(this)));
