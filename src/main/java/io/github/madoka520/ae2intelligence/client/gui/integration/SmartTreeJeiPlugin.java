@@ -109,9 +109,59 @@ public class SmartTreeJeiPlugin implements IModPlugin {
                 }
             };
         });
+        // 样板管理总览同款注册（曾漏——JEI 按空壳菜单的假想 176×166 盒子定位，
+        // 物品栏直接叠进大面板，2026-09-14 用户实锤"JEI 界面侵入"）
+        registration.addGuiScreenHandler(
+                io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.class,
+                screen -> guiProperties(screen, screen.getGuiBounds()));
 
         // 从 JEI 拖拽物品到目标格 → 设为合成树目标
         registration.addGhostIngredientHandler(SmartTreeScreen.class, new GhostHandler());
+    }
+
+    /** 屏幕真实面板边界 → JEI 的 IGuiProperties（物品书贴真面板避让）；边界无效返回 null */
+    @Nullable
+    private static mezz.jei.api.gui.handlers.IGuiProperties guiProperties(
+            net.minecraft.client.gui.screens.Screen screen, @Nullable Rect2i bounds) {
+        if (bounds == null || bounds.getWidth() <= 0 || bounds.getHeight() <= 0) {
+            return null;
+        }
+        return new mezz.jei.api.gui.handlers.IGuiProperties() {
+            @Override
+            public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() {
+                return screen.getClass();
+            }
+
+            @Override
+            public int guiLeft() {
+                return bounds.getX();
+            }
+
+            @Override
+            public int guiTop() {
+                return bounds.getY();
+            }
+
+            @Override
+            public int guiXSize() {
+                return bounds.getWidth();
+            }
+
+            @Override
+            public int guiYSize() {
+                return bounds.getHeight();
+            }
+
+            @Override
+            public int screenWidth() {
+                return screen.width;
+            }
+
+            @Override
+            public int screenHeight() {
+                return screen.height;
+            }
+        };
     }
 
     /**
