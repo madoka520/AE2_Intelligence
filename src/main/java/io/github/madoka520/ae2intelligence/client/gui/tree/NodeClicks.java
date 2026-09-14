@@ -18,7 +18,7 @@ import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
  * 树节点的事件语义（从 SmartTreeScreen 抽出）：实现通用树组件的
  * {@link TreeGraph.Listener}，把手势回调翻译成 C2S 载荷。
  * <p>
- * 身份键（截断/选择/解锁/拉黑）统一用 {@link SmartNodeData#key}（组装时算好）；
+ * 身份键（截断/选择/解锁/拉黑）统一用 {@link SmartNodeData}（组装时算好）；
  * 手势资格（哪个节点允许哪个手势）统一经 {@link NodeGestures}；
  * 化学品配方 id 判定统一经 {@link ChemRecipeIds}。
  * 输入路由（屏幕层守卫 → 画布）也经本类委托：黑名单弹窗打开时输入让位给 owo

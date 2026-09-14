@@ -405,7 +405,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         var treeArea = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         this.treeFlow = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         treeArea.child(this.treeFlow);
-        var overlay = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
+        // 覆盖层用 HitThroughOverlay：空白区不吞命中——普通全尺寸容器会把 owo 的悬停/
+        // tooltip 派发挡在自己身上，树画布的节点 tooltip 全部消失（2026-09-14 实锤）
+        var overlay = new io.github.madoka520.ae2intelligence.client.gui.widget.HitThroughOverlay(
+                Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         overlay.positioning(Positioning.absolute(0, 0));
         overlay.child(ScreenWidgets.collapseButton(this));
         // 万能终端切换（仅经 WUT 会话）：悬浮在"收"按钮正下方——左侧一列，2026-09-12
