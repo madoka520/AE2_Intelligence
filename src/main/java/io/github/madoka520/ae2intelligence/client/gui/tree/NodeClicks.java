@@ -170,6 +170,26 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
                     this.screen.pos, this.screen.side, slot.key()));
             return;
         }
+        // 机器行整体中键 = 拉黑该行当前机器（选中者优先，否则首台）：单机器行永远不进
+        // 展开态（无选择余地不展开），图标级命中只在展开态生效——不补这条单机器就
+        // 无法拉黑（2026-09-14 实锤）；顺带覆盖多机器收起态不想精确悬图标的场景
+        if (!hit.label().isEmpty() && !hit.machines().isEmpty()) {
+            var slots = hit.machines();
+            MachineSlot pick = null;
+            for (MachineSlot slot : slots) {
+                if (slot.selected()) {
+                    pick = slot;
+                    break;
+                }
+            }
+            if (pick == null) {
+                pick = slots.get(0);
+            }
+            this.screen.markUserAction();
+            PacketDistributor.sendToServer(new ToggleMachineBlacklist(
+                    this.screen.pos, this.screen.side, pick.key()));
+            return;
+        }
         if (!NodeGestures.blacklistable(hit)) {
             return;
         }
