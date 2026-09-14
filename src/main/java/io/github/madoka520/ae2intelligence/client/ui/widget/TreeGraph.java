@@ -189,6 +189,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /** 最近一次跳转落地的定义组（返回按钮画在它的框右上角；nodeId 跨 relayout 重绑） */
     @Nullable
     private String jumpTargetNodeId;
+    /** 待起飞的跳转（S-42 两段式，2026-09-14 用户定稿"等函数生成了再跳转"）：
+     *  点击引用只做 揭示+重排+记后退栈，布局动画落定后由 draw 起飞+呼吸灯 */
+    @Nullable
+    private String pendingFlyNodeId;
     @Nullable
     private TreeNode<T> jumpTargetNode;
     /** 右下角"返回"按钮的屏幕矩形（draw 时更新；栈空 = null 不画） */
@@ -876,6 +880,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             }
             this.layoutAnimating = !done;
         }
+        // 挂起的函数跳转起飞（两段式第二段）：布局动画落定后才飞——
+        // 立刻飞会朝未落定的布局出发，落地偏移（2026-09-14 用户定稿）
+        if (this.pendingFlyNodeId != null && !this.layoutAnimating) {
+            this.launchPendingFly();
+        }
         // 分组定义框（Presenter.boxed）：子树包围盒外的半透明底 + 描边，
         // 先于全部节点/连线绘制（后画的盖在其上）；嵌套定义按 DFS 序外框先画、内框后画
         this.backBtn = null;
@@ -895,8 +904,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 if (node == this.jumpTargetNode && !this.jumpBack.isEmpty()) {
                     int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
                     this.subtreeBounds(node, bounds);
-                    int bx = bounds[2] - 16;
-                    int by = bounds[1];
+                    // 按钮住进定义框顶部题条带（框绘制侧同公式扩出 strip——与节点行
+                    // 永不重叠，2026-09-14 用户定稿；旧版画在子树包围盒右上=压住首个节点）
+                    int pad = Math.max(1, (int) Math.round(TreeLayout.BOX_PAD * this.canvas.zoom()));
+                    int strip = Math.max(17 - pad, (int) Math.round(12 * this.canvas.zoom()));
+                    int bx = bounds[2] + pad - 16;
+                    int by = bounds[1] - pad - strip + 1;
                     boolean hov = mouseX >= bx && mouseX < bx + 16 && mouseY >= by && mouseY < by + 16;
                     this.backBtn = new int[]{bx, by, 16, 16};
                     // 科幻角标按钮（2026-09-14 用户实锤旧版"灰底满框像补丁"后重做）：
@@ -1119,8 +1132,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         // 若用恒定屏幕像素，0.5 倍下预留 2.5px 撑不住 5px 的框边距 → 重叠）。
         // 布局侧 BOX_RESERVE 比本值多 2px 余量（覆盖框线与取整），任意缩放不重叠
         int pad = Math.max(1, (int) Math.round(TreeLayout.BOX_PAD * this.canvas.zoom()));
+        // 顶部题条带（2026-09-14 用户定稿"返回按钮不得压节点"）：框向上扩展一条
+        // strip 高的空带住按钮，空间取自组件间隙（COMPONENT_GAP_ROWS=1 行 ≥26px）；
+        // strip 下限保证 17px（按钮 16px + 1px 余量）——低倍率下 pad 变小也不重叠
+        int strip = Math.max(17 - pad, (int) Math.round(12 * this.canvas.zoom()));
         int x0 = bounds[0] - pad;
-        int y0 = bounds[1] - pad;
+        int y0 = bounds[1] - pad - strip;
         int x1 = bounds[2] + pad;
         int y1 = bounds[3] + pad;
         int color = this.style.functionBox();
@@ -1229,6 +1246,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             }
             this.revealedDefs.add(key);
             this.relayout(true);
+            // 定义组此刻生成——重排触发推让动画，起飞推迟到布局落定（launchPendingFly）
         }
         for (TreeNode<T> node : this.flat) {
             if (node.boxed && key.equals(this.presenter.nodeId(node.data))) {
@@ -1236,12 +1254,32 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 // "点引用 → 落地后紧接着点定义"不该被误判成定义节点的双击
                 this.lastClickId = null;
                 this.pendingClick = null;
-                // 后退栈：记起飞前的视口（跳过去之后没法回原来的地方，2026-09-14
-                // 用户实锤——返回按钮/Alt+← 从这里取快照）
+                // 后退栈：记起飞前的视口（点击时刻即"原来"，飞行动画不改变语义；
+                // 2026-09-14 用户实锤"跳过去之后没法回原来的地方"）
                 if (this.jumpBack.size() >= 16) {
                     this.jumpBack.removeLast();
                 }
                 this.jumpBack.push(new double[]{this.canvas.zoom(), this.canvas.panX(), this.canvas.panY()});
+                // 两段式（用户定稿"等函数生成了再跳转"）：此刻只挂起目标，
+                // 布局动画落定后由 draw 起飞 + 呼吸灯（launchPendingFly）
+                this.jumpTargetNodeId = key;
+                this.pendingFlyNodeId = key;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 挂起跳转的起飞段（draw 头部在布局动画落定后调用）：视口飞到定义框
+     *  子树包围盒中心 + 呼吸灯高亮 + 返回按钮锚定 */
+    private void launchPendingFly() {
+        String key = this.pendingFlyNodeId;
+        this.pendingFlyNodeId = null;
+        if (key == null) {
+            return;
+        }
+        for (TreeNode<T> node : this.flat) {
+            if (node.boxed && key.equals(this.presenter.nodeId(node.data))) {
                 // 视口中心 = 函数实现（定义框整个子树包围盒）的中心：平移量按当前
                 // 屏幕几何直接算（包围盒中心 → 视口中心的差值从 pan 里扣）
                 int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
@@ -1254,20 +1292,16 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 // 漏掉原点会让框落在中心偏左上正好一个画布局偏移的位置）
                 int vcx = this.canvas.originX() + w / 2;
                 int vcy = this.canvas.originY() + h / 2;
-                // 平移动画飞过去（缩放不变）：从当前 pan 滑到目标 pan；
-                // 用户中途拖拽/缩放会让位（见 draw 头部的中止检测）
+                // 平移动画飞过去（缩放不变）；用户中途拖拽/缩放会让位（draw 头部中止检测）
                 this.animateViewportTo(this.canvas.zoom(),
                         this.canvas.panX() - (bcx - vcx),
                         this.canvas.panY() - (bcy - vcy), PAN_ANIM_MS);
-                // 呼吸灯高亮该定义框，几秒后自动消失；同时作为返回按钮的锚（框右上角）
                 this.highlightNode = node;
                 this.highlightUntil = System.currentTimeMillis() + HIGHLIGHT_MS;
-                this.jumpTargetNodeId = key;
                 this.jumpTargetNode = node;
-                return true;
+                return;
             }
         }
-        return false;
     }
 
     /** 后退一步：回到上一次函数跳转前的视口（平移+缩放同插值飞回；栈空无动作）。
