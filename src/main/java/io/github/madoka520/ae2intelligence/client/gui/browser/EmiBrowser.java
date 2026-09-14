@@ -147,6 +147,12 @@ public class EmiBrowser implements RecipeBrowser {
         if (inputs.isEmpty() && fluidInputs.isEmpty() && chemicalInputs.isEmpty()) {
             return 3;
         }
+        if ("emi".equals(recipe.getCategory().id.getNamespace())) {
+            // EMI 自家的合成伪配方（世界交互/燃料/堆肥/标签解析/材料页等，id 全在 emi:
+            // 命名空间）：没有真实机器、无法编码样板——收割成假分支纯污染
+            // （2026-09-14 实锤：花复制/锄地/流体交互混进树，"emi:empty"空栈漏成假化学品键）
+            return 4;
+        }
         if (isBlacklistedCategory(recipe.getCategory().id.toString(),
                 recipe.getCategory().getName().getString())) {
             return 4;   // 类别黑名单：任务奖励等伪配方整类跳过（2026-09-14 生产实锤）
@@ -170,6 +176,9 @@ public class EmiBrowser implements RecipeBrowser {
                 continue;
             }
             EmiStack first = ingredient.getEmiStacks().get(0);
+            if (first.isEmpty()) {
+                continue;   // 空栈（id=emi:empty）：曾漏进化学品清单成假键"emi:empty"（2026-09-14 实锤 83 条）
+            }
             // 流体材料：AE2 样板可直接编码（GenericStack(AEFluidKey, mB)），树上挂流体叶子
             var fluid = first.getKeyOfType(net.minecraft.world.level.material.Fluid.class);
             if (fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
@@ -224,7 +233,8 @@ public class EmiBrowser implements RecipeBrowser {
                 continue;   // 既不在化学品索引也不是注册流体：没有可反查的 EmiStack
             }
             for (EmiRecipe recipe : manager.getRecipesByOutput(target)) {
-                if ("minecraft".equals(recipe.getId().getNamespace()) || !recipe.supportsRecipeTree()) {
+                if ("minecraft".equals(recipe.getId().getNamespace()) || !recipe.supportsRecipeTree()
+                        || "emi".equals(recipe.getCategory().id.getNamespace())) {
                     continue;
                 }
                 long outputAmount = 0;
