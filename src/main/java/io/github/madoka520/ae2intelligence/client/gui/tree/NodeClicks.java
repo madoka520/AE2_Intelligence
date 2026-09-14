@@ -58,8 +58,12 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
     }
 
-    /** 树视口内的滚轮 = 缩放（画布以视口中心为锚点）；弹窗打开时不抢 */
+    /** 树视口内的滚轮 = 缩放（画布以视口中心为锚点）；弹窗打开时不抢；
+     *  分支导航列表内 = 滚列表并拦截（不透传给画布缩放，2026-09-14 用户定稿） */
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        if (this.screen.tree != null && this.screen.tree.onMouseScrolled(mouseX, mouseY, scrollY)) {
+            return true;
+        }
         return !this.screen.blacklistPanel.isOpen() && this.screen.canvas != null
                 && this.screen.canvas.mouseScrolled(mouseX, mouseY, scrollY);
     }

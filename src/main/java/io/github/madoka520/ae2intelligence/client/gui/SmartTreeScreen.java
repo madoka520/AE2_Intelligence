@@ -147,9 +147,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 树画布（行数据到达后由 rebuildTree 重建；视口状态/拖拽/缩放归它） */
     @Nullable
     public CanvasComponent canvas;
-    /** 画布上的通用树组件（呈现/事件经 SmartTreePresenter/NodeClicks 注入） */
+    /** 画布上的通用树组件（呈现/事件经 SmartTreePresenter/NodeClicks 注入；
+     *  public：NodeClicks（gui.tree 子包）滚轮拦截等要访问） */
     @Nullable
-    TreeGraph<SmartNodeData> tree;
+    public TreeGraph<SmartNodeData> tree;
     /** 树视区的输入路由（点击语义/拖拽平移/双击判定） */
     private final NodeClicks nodeClicks = new NodeClicks(this);
     private String lastInvSignature = "";

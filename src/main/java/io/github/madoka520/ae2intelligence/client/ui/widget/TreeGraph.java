@@ -144,6 +144,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private static final int BRANCH_NAV_THRESHOLD = 6;
     /** 分支导航行高（JEI 风格配方行：图标 16px + 上下余量）——绘制与点击命中共用 */
     private static final int BRANCH_NAV_ITEM_H = 20;
+    /** 分支导航最多同时可见的行数（超出滚动） */
+    private static final int BRANCH_NAV_MAX_ROWS = 10;
+    /** 分支导航的滚动偏移（像素，向下为正）；列表换目标节点时复位 */
+    private int branchNavScroll;
     /** 分支导航列表所属节点（null = 不显示）；鼠标移入列表本体时保持 */
     @Nullable
     private TreeNode<T> branchNavNode;
@@ -614,14 +618,14 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         if (button == 0 && this.branchNavRect != null && this.branchNavNode != null) {
             int[] r = this.branchNavRect;
             if (gx >= r[0] && gx < r[0] + r[2] && gy >= r[1] && gy < r[1] + r[3]) {
-                int idx = (int) ((gy - r[1] - 2) / BRANCH_NAV_ITEM_H);
+                int idx = (int) ((gy - r[1] - 2 + this.branchNavScroll) / BRANCH_NAV_ITEM_H);
                 var children = this.branchNavNode.children;
                 if (idx >= 0 && idx < children.size()) {
                     this.flyToSubtree(children.get(idx));
                     this.branchNavNode = null;
                     this.branchNavRect = null;
                 }
-                return true;
+                return true;   // 面板内任意点击都消费（含空白与滚动条），不穿透
             }
         }
         // 右下角"定位"按钮：平滑飞回（顶级节点居中 + 缩放回 100%，平移缩放同时插值）
@@ -1136,6 +1140,33 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /**
+     * 滚轮：指针在分支导航列表内 = 滚动列表（<b>拦截</b>，不透传给画布缩放——
+     * 悬着列表想翻页却把整棵树缩放了是事故，2026-09-14 用户定稿）；返回是否消费
+     */
+    public boolean onMouseScrolled(double gx, double gy, double delta) {
+        if (!this.insideBranchNav(gx, gy)) {
+            return false;
+        }
+        if (this.branchNavNode != null) {
+            this.branchNavScroll = this.clampNavScroll(
+                    this.branchNavScroll - (int) Math.signum(delta) * BRANCH_NAV_ITEM_H);
+        }
+        return true;
+    }
+
+    /** 列表滚动偏移的合法范围钳制（总高不足一屏 = 恒 0） */
+    private int clampNavScroll(int value) {
+        if (this.branchNavNode == null) {
+            return 0;
+        }
+        int total = this.branchNavNode.children.size() * BRANCH_NAV_ITEM_H;
+        int visible = Math.min(this.branchNavNode.children.size(), BRANCH_NAV_MAX_ROWS)
+                * BRANCH_NAV_ITEM_H;
+        int max = Math.max(0, total - visible);
+        return Math.max(0, Math.min(max, value));
+    }
+
+    /**
      * 分支导航列表（2026-09-14 用户新增）：悬停"子分支 > {@link #BRANCH_NAV_THRESHOLD}"的
      * 节点时，在其右侧弹出全部分支列表（图标 + 名称）；点击条目 = 视口飞到该分支子树中心。
      * 鼠标从节点移入列表本体时保持显示（离开两者即消失）——列表绘制在节点之上、tooltip 之下
@@ -1146,6 +1177,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             navNode = this.hoveredNode;
         } else if (this.branchNavNode != null && this.insideBranchNav(mouseX, mouseY)) {
             navNode = this.branchNavNode;   // 移入列表本体：保持显示
+        }
+        if (navNode != this.branchNavNode) {
+            this.branchNavScroll = 0;   // 换目标节点：滚动复位
         }
         this.branchNavNode = navNode;
         if (navNode == null) {
@@ -1161,7 +1195,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         w = Math.min(w, 230);
         int x = this.screenX(navNode) + this.boxWidth(navNode) + 10;
         int y = this.screenY(navNode) - 2;
-        int h = navNode.children.size() * itemH + 4;
+        int rows = navNode.children.size();
+        int visibleRows = Math.min(rows, BRANCH_NAV_MAX_ROWS);
+        int h = visibleRows * itemH + 4;
         this.branchNavRect = new int[]{x, y, w, h};
         // 面板：半透明底 + 1px 描边（与 HUD 按钮同族配色）
         context.fill(x, y, x + w, y + h, 0xF20E1116);
@@ -1169,14 +1205,30 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.fill(x, y + h - 1, x + w, y + h, 0xFF4A5568);
         context.fill(x, y, x + 1, y + h, 0xFF4A5568);
         context.fill(x + w - 1, y, x + w, y + h, 0xFF4A5568);
-        for (int i = 0; i < navNode.children.size(); i++) {
+        for (int i = 0; i < rows; i++) {
+            int iy = y + 2 + i * itemH - this.branchNavScroll;
+            // 滚动窗口外的行不画（不裁剪的部分行会溢出面板边框）
+            if (iy < y + 2 || iy + itemH > y + h - 2) {
+                continue;
+            }
             var child = navNode.children.get(i);
-            int iy = y + 2 + i * itemH;
             boolean itemHover = mouseX >= x && mouseX < x + w && mouseY >= iy && mouseY < iy + itemH;
             if (itemHover) {
                 context.fill(x + 1, iy, x + w - 1, iy + itemH, 0x30FFFFFF);
             }
             this.drawNavRecipeRow(context, child, navNode, x, iy, w, itemH);
+        }
+        // 滚动条（右侧内缘；行数超可见上限才有）
+        if (rows > visibleRows) {
+            int trackX = x + w - 4;
+            int trackY = y + 3;
+            int trackH = h - 6;
+            double ratio = (double) visibleRows / rows;
+            int thumbH = Math.max(10, (int) (trackH * ratio));
+            int scrollMax = Math.max(1, (rows - visibleRows) * itemH);
+            int thumbY = trackY + (int) ((double) this.branchNavScroll / scrollMax * (trackH - thumbH));
+            context.fill(trackX, trackY, trackX + 2, trackY + trackH, 0x33FFFFFF);
+            context.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xFF6A7A96);
         }
     }
 
