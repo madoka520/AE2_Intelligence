@@ -360,12 +360,20 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             }
         }
         var nodes = new ArrayList<TreeNode<T>>(this.seeds.size());
+        int skipBelow = -1;   // 跳过中的定义子树：>=0 = 连同子孙整段跳到下一个不深于根的行
         for (Seed<T> seed : this.seeds) {
+            if (skipBelow >= 0) {
+                if (seed.depth() > skipBelow) {
+                    continue;   // 未揭示定义组的子孙一起跳过（血泪：只跳根行会让整棵
+                }               // 子树成孤儿，深度栈把它们嫁接到主树根下=树上凭空多出
+                skipBelow = -1; // 别的物品的配方分支，2026-09-14 用户实锤"配方错乱"）
+            }
             var node = new TreeNode<>(seed, this.presenter);
-            // 函数定义组默认不渲染：未揭示（从未点击过其引用）的 boxed 根整体跳过——
+            // 函数定义组默认不渲染：未揭示（从未点击过其引用）的 boxed 根整段跳过——
             // 布局/绘制/命中全都不存在，主树独占画面（2026-09-14 用户定稿）
             String id = this.presenter.nodeId(seed.data());
             if (node.boxed && (id == null || !this.revealedDefs.contains(id))) {
+                skipBelow = seed.depth();
                 continue;
             }
             nodes.add(node);
