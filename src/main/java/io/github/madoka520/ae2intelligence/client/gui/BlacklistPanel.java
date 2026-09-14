@@ -81,12 +81,13 @@ public final class BlacklistPanel {
 
         // 全屏 overlay：遮罩 + 内容自动居中。zIndex=301 盖住物品图标（z=100/200）；
         // 弹窗内物品 tooltip 渲染在 300+400=700，仍在弹窗之上
-        var overlay = Containers.overlay(content);
-        overlay.surface(Surface.flat(UiStyle.OVERLAY_DIM));
-        overlay.zIndex(300);
-        overlay.closeOnClick(false);
+        // 链式配置：通用方法（surface/zIndex）会把链类型收窄成 Component，故
+        // OverlayContainer 专属的 closeOnClick 单独在前、变量保持容器类型
+        var overlay = Containers.overlay(content).closeOnClick(false);
+        overlay.surface(Surface.flat(UiStyle.OVERLAY_DIM)).zIndex(300);
+        // 事件订阅返回 EventSource 不可链，单独一条
         overlay.mouseDown().subscribe((mx, my, btn) -> {
-            // 子组件已处理的点击（条目行、X）不会走到这里；走到这里的一律消费：
+            // 子组件已处理的点击（条目行）不会走到这里；走到这里的一律消费：
             // 内容外 → 关闭，内容内空白 → 挡住，绝不穿透到底下 UI
             if (btn == 0 && !content.isInBoundingBox(mx, my)) {
                 this.close();
