@@ -157,6 +157,14 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private static final long PAN_ANIM_MS = 300;
     /** 函数跳转的后退栈（跳转定义前的视口快照 {zoom,panX,panY}；浏览器后退语义，上限 16） */
     private final java.util.ArrayDeque<double[]> jumpBack = new java.util.ArrayDeque<>();
+    /** 已渲染的函数定义组（nodeId 集合）——定义组默认不渲染，首次点击其引用才放行
+     *  （2026-09-14 用户定稿；跨树数据更新保留，同 id 的定义组保持已渲染） */
+    private final java.util.HashSet<String> revealedDefs = new java.util.HashSet<>();
+    /** 最近一次跳转落地的定义组（返回按钮画在它的框右上角；nodeId 跨 relayout 重绑） */
+    @Nullable
+    private String jumpTargetNodeId;
+    @Nullable
+    private TreeNode<T> jumpTargetNode;
     /** 右下角"返回"按钮的屏幕矩形（draw 时更新；栈空 = null 不画） */
     @Nullable
     private int[] backBtn;
@@ -347,7 +355,14 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
         var nodes = new ArrayList<TreeNode<T>>(this.seeds.size());
         for (Seed<T> seed : this.seeds) {
-            nodes.add(new TreeNode<>(seed, this.presenter));
+            var node = new TreeNode<>(seed, this.presenter);
+            // 函数定义组默认不渲染：未揭示（从未点击过其引用）的 boxed 根整体跳过——
+            // 布局/绘制/命中全都不存在，主树独占画面（2026-09-14 用户定稿）
+            String id = this.presenter.nodeId(seed.data());
+            if (node.boxed && (id == null || !this.revealedDefs.contains(id))) {
+                continue;
+            }
+            nodes.add(node);
         }
         var layout = new TreeLayout<>(nodes, this.canvas.viewWidth(), this.style.optionWrap(), this.expandedForLayout);
         this.roots.clear();
@@ -356,6 +371,16 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.flat.addAll(layout.flat);
         this.maxRow = layout.maxRow;
         this.graphWidth = layout.graphWidth;
+        // 跳转落地目标重绑（relayout 重建全部节点实例，按 nodeId 找回）
+        this.jumpTargetNode = null;
+        if (this.jumpTargetNodeId != null) {
+            for (TreeNode<T> node : this.flat) {
+                if (node.boxed && this.jumpTargetNodeId.equals(this.presenter.nodeId(node.data))) {
+                    this.jumpTargetNode = node;
+                    break;
+                }
+            }
+        }
         if (animate) {
             for (TreeNode<T> node : this.flat) {
                 String id = this.presenter.nodeId(node.data);
@@ -755,9 +780,30 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
         // 分组定义框（Presenter.boxed）：子树包围盒外的半透明底 + 描边，
         // 先于全部节点/连线绘制（后画的盖在其上）；嵌套定义按 DFS 序外框先画、内框后画
+        this.backBtn = null;
         for (TreeNode<T> node : this.flat) {
             if (node.boxed) {
                 this.drawFunctionBox(context, node);
+                // 跳转落地的定义框：右上角画返回按钮（后退栈非空才有；HUD 版已移除）
+                if (node == this.jumpTargetNode && !this.jumpBack.isEmpty()) {
+                    int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+                    this.subtreeBounds(node, bounds);
+                    int bx = bounds[2] - 16;
+                    int by = bounds[1];
+                    boolean hov = mouseX >= bx && mouseX < bx + 16 && mouseY >= by && mouseY < by + 16;
+                    this.backBtn = new int[]{bx, by, 16, 16};
+                    context.fill(bx, by, bx + 15, by + 15, hov ? 0xFF3D4759 : 0xFF262B36);
+                    context.fill(bx - 1, by - 1, bx + 16, by, hov ? 0xFF9FB6D9 : 0xFF4A5568);
+                    context.fill(bx - 1, by + 15, bx + 16, by + 16, hov ? 0xFF9FB6D9 : 0xFF4A5568);
+                    context.fill(bx - 1, by, bx, by + 15, hov ? 0xFF9FB6D9 : 0xFF4A5568);
+                    context.fill(bx + 15, by, bx + 16, by + 15, hov ? 0xFF9FB6D9 : 0xFF4A5568);
+                    // ←箭头：三角头 + 尾杆
+                    int col = hov ? 0xFFE6E6F0 : 0xFFA8A8B8;
+                    for (int i = 0; i <= 3; i++) {
+                        context.fill(bx + 3 + i, by + 4 + i, bx + 4 + i, by + 11 - i, col);
+                    }
+                    context.fill(bx + 5, by + 7, bx + 12, by + 9, col);
+                }
             }
         }
         // 组块框（Presenter.groupTitle）：同组连续根的并集包围盒 + 顶题条，
@@ -803,25 +849,6 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int btnY = this.canvas.originY() + this.canvas.height() - 6 - hh;
         boolean btnHover = mouseX >= btnX && mouseX < btnX + bw && mouseY >= btnY && mouseY < btnY + hh;
         this.locateBtn = new int[]{btnX, btnY, bw, hh};
-        // 返回按钮（函数跳转后退栈非空才有）：定位按钮左侧同款 16×16，←箭头自绘
-        if (!this.jumpBack.isEmpty()) {
-            int bkX = btnX - 6 - bw;
-            boolean bkHover = mouseX >= bkX && mouseX < bkX + bw && mouseY >= btnY && mouseY < btnY + hh;
-            this.backBtn = new int[]{bkX, btnY, bw, hh};
-            context.fill(bkX, btnY, bkX + bw - 1, btnY + hh - 1, bkHover ? 0xFF3D4759 : 0xFF262B36);
-            context.fill(bkX - 1, btnY - 1, bkX + bw, btnY, bkHover ? 0xFF9FB6D9 : 0xFF4A5568);
-            context.fill(bkX - 1, btnY + hh - 1, bkX + bw, btnY + hh, bkHover ? 0xFF9FB6D9 : 0xFF4A5568);
-            context.fill(bkX - 1, btnY, bkX, btnY + hh - 1, bkHover ? 0xFF9FB6D9 : 0xFF4A5568);
-            context.fill(bkX + bw - 1, btnY, bkX + bw, btnY + hh - 1, bkHover ? 0xFF9FB6D9 : 0xFF4A5568);
-            // ←箭头：三角头 + 尾杆（2px 线，白灰）
-            int col = bkHover ? 0xFFE6E6F0 : 0xFFA8A8B8;
-            for (int i = 0; i <= 3; i++) {
-                context.fill(bkX + 3 + i, btnY + 4 + i, bkX + 4 + i, btnY + 11 - i, col);
-            }
-            context.fill(bkX + 5, btnY + 7, bkX + 12, btnY + 9, col);
-        } else {
-            this.backBtn = null;
-        }
         context.fill(btnX, btnY, btnX + bw - 1, btnY + hh - 1, btnHover ? 0xFF3D4759 : 0xFF262B36);
         context.fill(btnX - 1, btnY - 1, btnX + bw, btnY, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
         context.fill(btnX - 1, btnY + hh - 1, btnX + bw, btnY + hh, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
@@ -1019,6 +1046,30 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      * 纵向与 screenY 同口径（层级 × 屏幕级距），横向与 screenX 同口径（布局 x × 横向间距）
      */
     public boolean focusDefinition(String key) {
+        // 定义组默认不渲染：该组还没被点击过（不在渲染中）时，先放行 + 重排再找——
+        // 首次点击引用 = 渲染它并跳过去（2026-09-14 用户定稿）
+        boolean rendering = false;
+        for (TreeNode<T> node : this.flat) {
+            if (node.boxed && key.equals(this.presenter.nodeId(node.data))) {
+                rendering = true;
+                break;
+            }
+        }
+        if (!rendering) {
+            boolean known = false;
+            for (Seed<T> seed : this.seeds) {
+                if (this.presenter.boxed(seed.data())
+                        && key.equals(this.presenter.nodeId(seed.data()))) {
+                    known = true;
+                    break;
+                }
+            }
+            if (!known) {
+                return false;
+            }
+            this.revealedDefs.add(key);
+            this.relayout(true);
+        }
         for (TreeNode<T> node : this.flat) {
             if (node.boxed && key.equals(this.presenter.nodeId(node.data))) {
                 // 跳转 = 场景切换：清掉双击窗口——引用与定义共享点击身份，
@@ -1048,9 +1099,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 this.animateViewportTo(this.canvas.zoom(),
                         this.canvas.panX() - (bcx - vcx),
                         this.canvas.panY() - (bcy - vcy), PAN_ANIM_MS);
-                // 呼吸灯高亮该定义框，几秒后自动消失
+                // 呼吸灯高亮该定义框，几秒后自动消失；同时作为返回按钮的锚（框右上角）
                 this.highlightNode = node;
                 this.highlightUntil = System.currentTimeMillis() + HIGHLIGHT_MS;
+                this.jumpTargetNodeId = key;
+                this.jumpTargetNode = node;
                 return true;
             }
         }
@@ -1065,6 +1118,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
         double[] view = this.jumpBack.pop();
         this.animateViewportTo(view[0], (int) view[1], (int) view[2], PAN_ANIM_MS);
+        if (this.jumpBack.isEmpty()) {
+            this.jumpTargetNodeId = null;
+            this.jumpTargetNode = null;
+        }
     }
 
     /**

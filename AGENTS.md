@@ -360,6 +360,11 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 14. **材料键 = 自描述前缀形态（v7 起）**：`MaterialSpec.truncationKey()` 返回 `"键空间:id"`（如 `chem:mekanism:hydrogen`，≥2 冒号）；物品 id 恒单冒号——服务端凭形态路由物品/材料通道（`MaterialSpec.isMaterialKey`，`ToggleTruncation` 已去 boolean、`handleSelectRecipe`/`applyMemory` 不再注册表嗅探），材料 id 撞物品 id 不会误路由。旧存档未加前缀的化学品截断/选择键按"既非材料键也非注册物品"**一次性作废**（有意为之）。材料配方暂存 = `part.materialRecipes`（键空间→材料键两级分组），`materialNode` 按 `spec.kind()` 查表上溯。
 15. **机器黑名单（SPEC S-20，协议 v8）**：交互 = 悬停机器图标中键（`ToggleMachineBlacklist`，键 = 配方 id 或工作台位物品 id；**机器行整体中键=拉黑当前机器**——单机器行永不展开、图标级命中只在展开态生效，不补这条单机器无法拉黑 2026-09-14 实锤）；过滤层三处——服务端 `eligibleCandidates`（整组拉黑 = 配方组消失）+ `materialNode` 化学品机器行 + 客户端 `appendWorkstations`；存储 = 记忆 `machine_blacklist`（#mbl 头行下发）；移除 = 黑名单弹窗 toggle（顶部搜索框按物品名/id 即时过滤，纯视图层）；拉黑**不清**选择记忆（选择回退配方级高亮）。
 10. **SmartTreeScreen 必须是容器屏**（`BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu>` + 空菜单）：EMI 1.1.24 NeoForge 的侧边栏初始化/渲染/输入全部硬编码只认 `AbstractContainerScreen`（ScreenMixin/ContainerScreenEvent/MouseMixin 都有 instanceof 检查，bounds provider 注册了也白搭——非容器屏 addWidgets 根本不会被调）。（历史坑：基类内部类 `SlotComponent` 曾遮蔽同包的 ours 逼出全限定引用——已改名为 `ItemSlot` 根治。）
+20. **函数定义组惰性渲染 + 返回钮移位（2026-09-14 用户定稿）**：定义组（boxed 根）默认**不渲染**
+        （relayout 过滤未揭示的 boxed 种子——布局/绘制/命中全无，主树独占画面），**首次点击其引用**
+        （focusDefinition）才放行+重排+飞过去（revealedDefs 按 nodeId 记忆,跨树更新保留）；返回按钮
+        （←图标）改画在**跳转落地定义框的右上角**（HUD 定位钮左侧版已删;锚=jumpTargetNodeId 跨 relayout
+        重绑,后退栈空清锚）,Alt+← 仍在。
 19. **分支导航下拉（2026-09-14 用户新增）**：子分支 > 6 的节点悬停时右侧弹出全部分支列表
         （TreeGraph.BRANCH_NAV_THRESHOLD；图标+presenter.text 名称），点击条目 flyToSubtree 视口飞到该
         分支子树中心（缩放不变）；鼠标移入列表本体保持显示、离开即隐；命中优先于节点手势。
