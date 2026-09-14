@@ -76,7 +76,7 @@ public final class BlacklistPanel {
         this.rebuildRows();
 
         content.child(Components.label(
-                Component.literal("点击条目移除 · 点击外部关闭").withStyle(ChatFormatting.GRAY))
+                Component.literal("点击条目移除 · ESC 关闭").withStyle(ChatFormatting.GRAY))
                 .color(Color.ofRgb(UiStyle.DIM_TEXT)).margins(Insets.top(4)));
 
         // 全屏 overlay：遮罩 + 内容自动居中。zIndex=301 盖住物品图标（z=100/200）；
