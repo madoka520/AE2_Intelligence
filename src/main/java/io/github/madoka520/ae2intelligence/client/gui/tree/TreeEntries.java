@@ -67,13 +67,17 @@ public final class TreeEntries {
             } else if (!row.label().isEmpty() && !row.machines().isEmpty() && row.recipeId() != null
                     && parentKey != null) {
                 key = parentKey + "#" + row.recipeId();
+            } else if ("x".equals(row.fn()) && parentKey != null) {
+                key = parentKey + "#expand";   // 展开节点：stack 恒空（air 会撞），按父键唯一
             }
             // 父为多配方 hub（recipeId 空）时，本节点就是一条可点选的配方分支；
             // 配方节点（label 非空且带机器列表）的父物品始终可点选——点机器图标为父物品选用该机器。
             // 注意材料叶子（流体/化学品）虽然 label 非空但没有机器列表，不得给点选标记；
             // 材料父节点的机器行/配方行照常给点选标记——父键 = 父行身份键（选择记忆同构）
             String pickParent = null;
-            if (row.branchRecipe() != null && parent != null
+            if ("x".equals(row.fn()) && parentKey != null) {
+                pickParent = parentKey;   // 展开节点（S-52）：点击目标 = 父 hub 物品
+            } else if (row.branchRecipe() != null && parent != null
                     && !"r".equals(row.fn())
                     && !parent.truncated() && !parent.cycle() && !parent.blacklisted()
                     && (parent.recipeId() == null || !row.machines().isEmpty())) {

@@ -449,8 +449,12 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   stash（TreeNode.allChildren 暂存完整子树/hidden 跳过命中，**数据不过滤——分支导航列表靠
   allChildren 在折叠态展示全部分支**）；展开=hub 左键（onNodeClicked 快速路径，即时不吃双击窗口）
   或导航列表点条目（先展开重排再按 nodeId 找回目标飞入）；手动展开经 `TreeGraph.Carry.
-  expandedHubs` 跨树重发保留；框底 ∧ 角标 + tooltip 提示。分支上限 MAX_BRANCHES=8 仍在位
-  （当晚"删上限"提交被用户定稿丢弃；藏起来的选项问题待折叠稳定后再议是否放开）。
+  expandedHubs` 跨树重发保留；框底 ∧ 角标 + tooltip 提示。**分支上限由 S-52 分页接管（同日定稿
+  "超出 8 个出现展开节点，一次展开 5 条"）**：超限不丢弃——末位挂"展开节点"（fn="x"，
+  NodeKind.EXPAND，深青，label=剩余 N 条；TreeEntries 按 父键#expand 给身份、pickParent 指
+  父 hub——stack 恒空，裸 id 是 minecraft:air 会互相撞），左键 = C2S ExpandBranches → 记忆
+  branchExpands（物品 id→可见数，+5 一击，NBT 持久化跨终端共享）→ 重发树；批量编码/收割/拉黑
+  全跳过该伪节点；刚展开的 hub 经屏幕层 branchExpandedHubs 并进 Carry——不被 S-51 立刻折回。
   **教训：需求含糊先确认语义再动手——"超过 N 个默认收起"既像 bug 描述又像功能请求**。
 - **定义组惰性渲染的装配死案（2026-09-14 当晚破案，勿重蹈）**：relayout 跳过未揭示 boxed 根时
   **必须整段子树一起跳过**（skipBelow 状态机）——只跳根行会让子树行成孤儿，TreeLayout 深度栈

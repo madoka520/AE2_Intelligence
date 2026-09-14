@@ -77,6 +77,15 @@ public final class RecipeTreeResolver {
                 false, false, label, inputsSummary);
     }
 
+    /** "展开更多配方"节点（S-52 分页）：fn="x"，label 提示剩余条数，amount=剩余数 */
+    private static RecipeNode expandMore(int remaining) {
+        RecipeNode node = new RecipeNode(ItemStack.EMPTY, null, null, remaining,
+                false, false, false, false, false, false,
+                "…还有 " + remaining + " 条配方", "");
+        node.fn = "x";
+        return node;
+    }
+
     /** 截断的非物品材料叶子（金色，label=键 门控展示层；material 字段由调用方补上） */
     private static RecipeNode truncatedMaterial(String key) {
         return new RecipeNode(ItemStack.EMPTY, null, null, 1, false, true, false, false,
@@ -112,6 +121,8 @@ public final class RecipeTreeResolver {
         /** 材料的配方选择（自描述材料键 → 选中配方；多配方材料收拢到选中分支，与物品选择同构） */
         final Map<String, ResourceLocation> materialSelections;
         final Map<Item, List<RecipeOption>> multiRecipes;
+        /** 配方分支展开量（S-52 分页）：物品 → 可见分支数；未展开的按 MAX_BRANCHES 截断 */
+        final Map<Item, Integer> branchExpands;
         /** 递归路径上的物品（环检测；进入时加入、离开时移除） */
         final LinkedHashSet<Item> visiting = new LinkedHashSet<>();
         /** 递归路径上的材料键（材料空间的环检测，如 自增殖化学品配方） */
@@ -121,7 +132,8 @@ public final class RecipeTreeResolver {
                Set<String> machineBlacklist, Set<String> bannedMods,
                Map<Item, ResourceLocation> selections,
                Map<String, ResourceLocation> materialSelections,
-               Map<Item, List<RecipeOption>> multiRecipes) {
+               Map<Item, List<RecipeOption>> multiRecipes,
+               Map<Item, Integer> branchExpands) {
             this.truncations = truncations;
             this.materialTruncations = materialTruncations;
             this.blacklist = blacklist;
@@ -130,6 +142,7 @@ public final class RecipeTreeResolver {
             this.selections = selections;
             this.materialSelections = materialSelections;
             this.multiRecipes = multiRecipes;
+            this.branchExpands = branchExpands;
         }
     }
 
@@ -177,7 +190,8 @@ public final class RecipeTreeResolver {
                                  Map<Item, List<RecipeOption>> multiRecipes,
                                  Map<Item, List<ExternalRecipe>> externalRecipes) {
         return resolve(recipes, registryAccess, target, truncations, Set.of(), blacklist, Set.of(),
-                bannedMods, selections, Map.of(), multiRecipes, externalRecipes, Map.of(), PatternState.EMPTY);
+                bannedMods, selections, Map.of(), multiRecipes, externalRecipes, Map.of(),
+                PatternState.EMPTY, Map.of());
     }
 
     /**
@@ -210,13 +224,14 @@ public final class RecipeTreeResolver {
                                Map<Item, List<RecipeOption>> multiRecipes,
                                Map<Item, List<ExternalRecipe>> externalRecipes,
                                Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes,
-                               PatternState patterns) {
+                               PatternState patterns,
+                               Map<Item, Integer> branchExpands) {
         var resolver = new RecipeTreeResolver();
         resolver.source = new RecipeSource(recipes, registryAccess, externalRecipes);
         resolver.materialRecipes = materialRecipes;
         resolver.patterns = patterns;
         var params = new Params(truncations, materialTruncations, blacklist, machineBlacklist,
-                bannedMods, selections, materialSelections, multiRecipes);
+                bannedMods, selections, materialSelections, multiRecipes, branchExpands);
         RecipeNode root = resolver.doResolve(params, target, null, 1, 0);
         // 收尾：出现过引用的物品/材料 → 定义节点标记 "d" 并从主树上摘下成为独立组
         //（原位换成引用节点——同类型物品的全部出现都是引用，定义独立于主树，S-42）
@@ -362,12 +377,21 @@ public final class RecipeTreeResolver {
             // 点击配方节点/机器图标可为该物品选用配方（锁定后 hub 收拢为该组）
             RecipeNode hub = node(stack, null, branchRecipe, amount, false, this.patterns.isCovered(target));
             this.defNodes.put(target, hub);
-            int branches = 0;
+            // 分支分页（S-52，2026-09-14 用户定稿"超出 8 个出现展开节点，一次展开 5 条"）：
+            // 默认只显示 MAX_BRANCHES 条，超出不丢弃——挂"展开节点"（fn="x"），
+            // 点击每击再放 5 条（记忆 branchExpands 跨终端共享）直到全部显示
+            int allowance = Math.max(MAX_BRANCHES, p.branchExpands.getOrDefault(target, MAX_BRANCHES));
+            int total = groups.size();
+            int shown = 0;
             for (var group : groups.values()) {
-                if (branches++ >= MAX_BRANCHES) {
+                if (shown >= allowance) {
                     break;
                 }
+                shown++;
                 hub.children.add(this.methodNode(p, group, group.get(0), depth + 1));
+            }
+            if (total > shown) {
+                hub.children.add(expandMore(total - shown));
             }
             return hub;
         } finally {

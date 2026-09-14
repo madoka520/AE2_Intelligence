@@ -28,6 +28,7 @@ public class SmartTreeMemory extends SavedData {
     private static final String TAG_MACHINES = "machines";
     private static final String TAG_TRUNCATIONS = "truncations";
     private static final String TAG_PATTERN_EXPANDS = "pattern_expands";
+    private static final String TAG_BRANCH_EXPANDS = "branch_expands";
     private static final String TAG_MACHINE_BLACKLIST = "machine_blacklist";
     private static final String TAG_ITEM = "item";
     private static final String TAG_RECIPE = "recipe";
@@ -39,6 +40,8 @@ public class SmartTreeMemory extends SavedData {
     private final Set<String> truncations = new HashSet<>();
     /** 网络已有样板的物品中，被用户手动展开的（其余折叠为绿色节点） */
     private final Set<String> patternExpands = new HashSet<>();
+    /** 配方分支展开量（S-52 分页）：物品 id → 可见分支数（每击"展开节点"+5；跨终端共享） */
+    private final Map<String, Integer> branchExpands = new HashMap<>();
     /** 机器黑名单（机器键 = 配方 id 或工作台位物品 id，见 TREE_SPEC S-20）：命中的机器不进树 */
     private final Set<String> machineBlacklist = new HashSet<>();
 
@@ -121,6 +124,20 @@ public class SmartTreeMemory extends SavedData {
         this.setDirty();
     }
 
+    // ---------- 配方分支展开量（S-52 分页：每击展开节点再放 5 条） ----------
+
+    /** 只读视图（解析树放行分支数用） */
+    public Map<String, Integer> branchExpandsView() {
+        return Map.copyOf(this.branchExpands);
+    }
+
+    /** 展开某物品的更多配方分支：可见数 +5（上限 200 防御值，实际由分组数收敛） */
+    public void expandBranches(String itemId) {
+        int next = Math.min(this.branchExpands.getOrDefault(itemId, 0) + 5, 200);
+        this.branchExpands.put(itemId, next);
+        this.setDirty();
+    }
+
     // ---------- 机器黑名单（TREE_SPEC S-20） ----------
 
     /** 只读视图（解析树过滤 + #mbl 头行编码用） */
@@ -175,6 +192,15 @@ public class SmartTreeMemory extends SavedData {
         }
         tag.put(TAG_MACHINES, mach);
 
+        ListTag be = new ListTag();
+        for (var entry : this.branchExpands.entrySet()) {
+            var c = new CompoundTag();
+            c.putString(TAG_ITEM, entry.getKey());
+            c.putInt("count", entry.getValue());
+            be.add(c);
+        }
+        tag.put(TAG_BRANCH_EXPANDS, be);
+
         ListTag mbl = new ListTag();
         for (String key : this.machineBlacklist) {
             mbl.add(StringTag.valueOf(key));
@@ -223,6 +249,15 @@ public class SmartTreeMemory extends SavedData {
             String key = mbl.getString(i);
             if (!key.isEmpty()) {
                 memory.machineBlacklist.add(key);
+            }
+        }
+        ListTag be = tag.getList(TAG_BRANCH_EXPANDS, Tag.TAG_COMPOUND);
+        for (int i = 0; i < be.size(); i++) {
+            var c = be.getCompound(i);
+            String item = c.getString(TAG_ITEM);
+            int count = c.getInt("count");
+            if (!item.isEmpty() && count > 0) {
+                memory.branchExpands.put(item, count);
             }
         }
         return memory;

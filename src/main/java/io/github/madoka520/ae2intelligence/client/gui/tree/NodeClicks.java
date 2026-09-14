@@ -89,6 +89,16 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             this.screen.focusFunctionDefinition(hit.key());
             return true;
         }
+        // 展开节点（S-52 分页）：左键 = 该物品的分支再放 5 条（记忆跨终端共享，服务端重发树）
+        if (hit.kind() == NodeKind.EXPAND) {
+            if (hit.pickParentItemId() != null) {
+                this.screen.markUserAction();
+                this.screen.rememberBranchExpand(hit.pickParentItemId());
+                PacketDistributor.sendToServer(new io.github.madoka520.ae2intelligence.network.records.ExpandBranches(
+                        this.screen.pos, this.screen.side, hit.pickParentItemId()));
+            }
+            return true;
+        }
         if (option != null) {
             // 机器图标点选（两段式，S-43：必须先选配方才能选机器——首次点击只触发配方选择）：
             // 单配方组例外——没有配方可选，机器图标直接是机器级选择；

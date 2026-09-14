@@ -112,6 +112,11 @@ final class NodeTooltip {
             }
             case CYCLE -> lines.add(Component.literal("[环] 该材料在树上层已出现，此处不重复展开")
                     .withStyle(ChatFormatting.BLUE));
+            case EXPAND -> {
+                lines.add(Component.literal("剩余 " + hovered.amount() + " 条配方分支未显示")
+                        .withStyle(ChatFormatting.GRAY));
+                lines.add(Component.literal("[左键] 再展开 5 条").withStyle(ChatFormatting.YELLOW));
+            }
             case FUNCTION -> {
                 lines.add(Component.literal("[函数] 同类型物品/材料的子树只在定义框展开")
                         .withStyle(ChatFormatting.LIGHT_PURPLE));

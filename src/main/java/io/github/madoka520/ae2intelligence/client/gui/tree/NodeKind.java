@@ -21,6 +21,8 @@ public enum NodeKind {
     CYCLE(UiStyle.CYCLE),
     /** 函数引用（同类型物品折叠，子树在首次出现处的定义框展开）：品红 */
     FUNCTION(UiStyle.FUNCTION),
+    /** 展开更多配方（S-52 分页：分支超上限时挂载，左键再放 5 条）：深青 */
+    EXPAND(UiStyle.LINE),
     /** 配方/方式节点（机器行）：蓝灰 */
     MACHINE(UiStyle.MACHINE),
     /** 已锁定配方：紫（主题色） */
@@ -60,6 +62,9 @@ public enum NodeKind {
         }
         if ("r".equals(e.fn())) {
             return FUNCTION;
+        }
+        if ("x".equals(e.fn())) {
+            return EXPAND;
         }
         if (!e.label().isEmpty() && e.recipeId() != null) {
             return MACHINE;

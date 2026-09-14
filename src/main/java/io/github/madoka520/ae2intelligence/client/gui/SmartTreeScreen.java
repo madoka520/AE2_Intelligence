@@ -169,6 +169,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     boolean pendingViewportFit = false;
     /** 收割级联进行中（上次树更新派发了收割，服务端还会重发）：期间保持顶级节点居中（SPEC S-30） */
     private boolean harvestCascade = false;
+    /** 刚点过"展开节点"的 hub 物品 id（S-52）：树重发后的新组件实例预置为已展开——
+     *  用户刚要求看更多分支，S-51 的 >5 默认折叠不应立刻又把它折回去 */
+    private final java.util.Set<String> branchExpandedHubs = new java.util.HashSet<>();
     /** 用户动作（选配方/选机器/截断/拉黑…）触发的树更新在途：到达时不重定位视口。
      *  收割级联标记会在服务端"全部已知不重发"后滞留 true——若不区分动作来源，
      *  之后每次点选机器/切换选择都会被误判成收割重发而拉回居中（视口重置回归的根因） */
@@ -517,9 +520,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         var unselected = new ArrayList<String>();
         for (int i = 0; i < this.rows.size(); i++) {
             var row = this.rows.get(i);
-            if ("r".equals(row.fn())
+            if ("r".equals(row.fn()) || "x".equals(row.fn())
                     || (!row.label().isEmpty() && !row.machines().isEmpty())) {
-                continue;   // 函数引用 / 机器行（机器行物品是占位空气，只作下面物品行的配方与机器提示来源）
+                continue;   // 函数引用 / 展开节点（S-52 伪节点不可编码）/ 机器行（机器行物品是占位空气，只作下面物品行的配方与机器提示来源）
             }
             // 材料配方（化学品/流体输出）与物品同构参与批量：单配方/已选直接编，
             // 多配方未选走同一闸门；Entry.itemId 用自描述材料键（服务端按键空间路由），
@@ -672,6 +675,13 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 重建换的是全新树组件实例，不带走的话选完机器重发一来，展开的框就塌了
         TreeGraph.Carry prevCarry = this.tree == null
                 ? TreeGraph.Carry.EMPTY : this.tree.carryState();
+        if (!this.branchExpandedHubs.isEmpty()) {
+            // S-52：刚展开分支的 hub 并进携带集合（新实例不折回）
+            var merged = new java.util.HashSet<>(prevCarry.expandedHubs());
+            merged.addAll(this.branchExpandedHubs);
+            prevCarry = new TreeGraph.Carry(prevCarry.expandedNodeId(), prevCarry.highlightNodeId(),
+                    prevCarry.highlightDeadline(), merged);
+        }
         this.canvas = new CanvasComponent(this.contentW + 2, this.treeViewportH);
         this.tree = new TreeGraph<>(this.canvas, SmartTreePresenter.INSTANCE, TREE_STYLE);
         this.tree.setListener(this.nodeClicks);
@@ -808,6 +818,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    /** 记录刚展开分支的 hub 物品 id（S-52：NodeClicks 展开节点点击时调用） */
+    public void rememberBranchExpand(String itemId) {
+        this.branchExpandedHubs.add(itemId);
     }
 
     // ---------- 视图折叠（"收"按钮：纯视图控制，不发包、不持久化、不影响截断标记） ----------

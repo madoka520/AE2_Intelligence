@@ -269,13 +269,23 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             }
         }
 
-        var effectiveMachineBlacklist = SmartTreeMemory.get(level.getServer()).machineBlacklistView();
+        var memory = SmartTreeMemory.get(level.getServer());
+        var effectiveMachineBlacklist = memory.machineBlacklistView();
+        // 配方分支展开量（S-52 分页）：记忆按物品 id 存，解析器按 Item 取
+        var effectiveBranchExpands = new LinkedHashMap<Item, Integer>();
+        for (var entry : memory.branchExpandsView().entrySet()) {
+            var rl = ResourceLocation.tryParse(entry.getKey());
+            if (rl != null) {
+                effectiveBranchExpands.put(BuiltInRegistries.ITEM.get(rl), entry.getValue());
+            }
+        }
         ResolverResult resolved = RecipeTreeResolver.resolve(
                 level.getServer().getRecipeManager(), level.registryAccess(), this.target,
                 effectiveTruncations, effectiveMaterialTruncations, effectiveItems,
                 effectiveMachineBlacklist, effectiveMods,
                 effectiveSelections, effectiveMaterialSelections, multiRecipes,
-                this.externalRecipes, this.materialRecipes, this.buildPatternState(level));
+                this.externalRecipes, this.materialRecipes, this.buildPatternState(level),
+                effectiveBranchExpands);
         return new ResolvedTree(resolved.root(), resolved.definitions(),
                 effectiveSelections, effectiveMaterialSelections);
     }
