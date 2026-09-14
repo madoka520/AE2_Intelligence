@@ -899,17 +899,27 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                     int by = bounds[1];
                     boolean hov = mouseX >= bx && mouseX < bx + 16 && mouseY >= by && mouseY < by + 16;
                     this.backBtn = new int[]{bx, by, 16, 16};
-                    context.fill(bx, by, bx + 15, by + 15, hov ? 0xFF3D4759 : 0xFF262B36);
-                    context.fill(bx - 1, by - 1, bx + 16, by, hov ? 0xFF9FB6D9 : 0xFF4A5568);
-                    context.fill(bx - 1, by + 15, bx + 16, by + 16, hov ? 0xFF9FB6D9 : 0xFF4A5568);
-                    context.fill(bx - 1, by, bx, by + 15, hov ? 0xFF9FB6D9 : 0xFF4A5568);
-                    context.fill(bx + 15, by, bx + 16, by + 15, hov ? 0xFF9FB6D9 : 0xFF4A5568);
-                    // ←箭头：三角头 + 尾杆
-                    int col = hov ? 0xFFE6E6F0 : 0xFFA8A8B8;
-                    for (int i = 0; i <= 3; i++) {
-                        context.fill(bx + 3 + i, by + 4 + i, bx + 4 + i, by + 11 - i, col);
+                    // 科幻角标按钮（2026-09-14 用户实锤旧版"灰底满框像补丁"后重做）：
+                    // 深空微透底 + 四角 L 形 1px 角标（只画四角不画满框）+ 细线人字 ← 箭头，
+                    // 配色走主题青（常态暗青描边色、悬停主题亮青），与全息面板同源
+                    int accent = hov ? this.style.selectedTint() : this.style.line();
+                    context.fill(bx + 1, by + 1, bx + 15, by + 15, hov ? 0xD0121A24 : 0xA00E141C);
+                    for (int c = 0; c < 4; c++) {
+                        int cx0 = (c % 2 == 0) ? bx + 1 : bx + 14;
+                        int cy0 = (c < 2) ? by + 1 : by + 14;
+                        int dx = (c % 2 == 0) ? 1 : -1;
+                        int dy = (c < 2) ? 1 : -1;
+                        for (int i = 0; i < 4; i++) {
+                            context.fill(cx0, cy0 + dy * i, cx0 + 1, cy0 + dy * i + 1, accent);
+                            context.fill(cx0 + dx * i, cy0, cx0 + dx * i + 1, cy0 + 1, accent);
+                        }
                     }
-                    context.fill(bx + 5, by + 7, bx + 12, by + 9, col);
+                    // ← 细线箭头：1px 人字头 + 1px 尾杆
+                    for (int k = 0; k < 3; k++) {
+                        context.fill(bx + 5 + k, by + 8 - k, bx + 6 + k, by + 9 - k, accent);
+                        context.fill(bx + 5 + k, by + 8 + k, bx + 6 + k, by + 9 + k, accent);
+                    }
+                    context.fill(bx + 7, by + 8, bx + 12, by + 9, accent);
                 }
             }
         }
