@@ -32,7 +32,7 @@ public final class SearchBox {
     private final int collapsedW;
     private final int expandedW;
 
-    private SearchBox(int collapsedW, int expandedW) {
+    private SearchBox(int collapsedW, int expandedW, int containerW) {
         this.collapsedW = collapsedW;
         this.expandedW = expandedW;
         this.box = Components.textBox(Sizing.fixed(collapsedW));
@@ -40,7 +40,7 @@ public final class SearchBox {
         var boxComponent = (Component) (Object) this.box;
         boxComponent.verticalSizing(Sizing.fixed(16));
         // 恒定占位的裁剪容器：宽度永远是展开宽（宿主行布局不动），输入框在其中伸缩
-        this.container = Containers.horizontalFlow(Sizing.fixed(expandedW), Sizing.fixed(18));
+        this.container = Containers.horizontalFlow(Sizing.fixed(containerW), Sizing.fixed(18));
         this.container.horizontalAlignment(HorizontalAlignment.LEFT);
         this.container.verticalAlignment(VerticalAlignment.CENTER);
         this.container.child(boxComponent);
@@ -53,11 +53,12 @@ public final class SearchBox {
     }
 
     /**
-     * @param collapsedW 未聚焦宽（输入框本体；收起态视觉）
-     * @param expandedW  聚焦展开宽（= 裁剪容器宽，也是本组件在宿主行里的恒定占位宽）
+     * @param collapsedW  未聚焦宽（输入框本体；收起态视觉）
+     * @param expandedW   聚焦展开宽（输入框本体）
+     * @param containerW  外层恒定占位宽（宿主行按它做布局数学；含边框溢出的余量由调用方给）
      */
-    public static SearchBox of(int collapsedW, int expandedW) {
-        return new SearchBox(collapsedW, expandedW);
+    public static SearchBox of(int collapsedW, int expandedW, int containerW) {
+        return new SearchBox(collapsedW, expandedW, containerW);
     }
 
     /** 恒定宽容器（挂进宿主行；别改它的宽度——行布局按 expandedW 算好的） */

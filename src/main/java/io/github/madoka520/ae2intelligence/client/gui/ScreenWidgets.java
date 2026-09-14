@@ -58,7 +58,7 @@ final class ScreenWidgets {
         int searchW = Math.max(65, innerW - 3 * (ItemSlot.SIZE + 4));
         // SearchBox（ui 组件）：未聚焦 96px，聚焦平滑伸长吃满剩余宽度（恒定占位，
         // 工具行布局不动）；文本变化即时过滤
-        var search = io.github.madoka520.ae2intelligence.client.ui.SearchBox.of(96, searchW);
+        var search = io.github.madoka520.ae2intelligence.client.ui.SearchBox.of(96, searchW - 2, searchW);
         screen.searchBox = search.box();
         search.box().onChanged().subscribe(screen::onSearchChanged);
         toolbar.child(search.container());

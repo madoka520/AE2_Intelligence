@@ -197,7 +197,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 .horizontalSizing(Sizing.fixed(labelW)));
         // SearchBox（ui 组件）：未聚焦 72px，聚焦平滑伸长到 110（外层恒定占位，
         // 三段式标题行的居中/占位宽计算不受动画影响）；文本变化即时重筛（纯客户端）
-        var search = io.github.madoka520.ae2intelligence.client.ui.SearchBox.of(72, searchW);
+        var search = io.github.madoka520.ae2intelligence.client.ui.SearchBox.of(72, searchW, searchClipW);
         this.searchBox = search.box();
         search.box().onChanged().subscribe(this::onSearchChanged);
         titleRow.child(search.container());
