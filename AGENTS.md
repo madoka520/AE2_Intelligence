@@ -444,11 +444,15 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   大小写不敏感,默认 ftbquests/heracles/betterquesting/quest/任务）；EMI 侧在 harvestRecipe 逐配方
   判、JEI 侧在 harvestCategory 整类入口判（共用 EmiBrowser.isBlacklistedCategory）。
 - **收割 = 客户端不动点闭包（勿恢复轮次级联）**：`TreeHarvest` 从树的未解析集合出发，收割 → 从收割结果发现新材料（输入物品/化学品输入）→ 继续收割，visited 去重 + 内容预算封顶（外部配方 240/物品 64/材料配方 200），一次性发送、服务端一轮合并重发即收敛。历史教训：逐轮级联每轮只向下暴露 2 层（要等服务器重发树才"看见"下一层），轮次上限会把深树掐死在半路（铜链 15 层卡在第 4 棵树），且轮数按根物品记账会被选择/截断交互烧光——整个机制已删。另外**形态2 必须跳过化学品配方行**（`ChemRecipeIds.is`）：其输入是流体/化学品叶子不进物品摘要（空摘要是正常形态），父行又是材料节点，深度回溯会收割到无关物品。
-- **多分支 hub 默认折叠（S-51，2026-09-14 用户定稿"配方种类超过 5 个的节点往下默认收起不展开"）**：
+- **多分支 hub 默认折叠（S-51，2026-09-14 用户定稿并澄清"不是节点不能展开，是底下的
+  子节点不能展开"）**：
   纯视图层实现——`SmartTreePresenter.collapseChildrenByDefault`（HUB && 分支>5）+ TreeGraph 布局层
   stash（TreeNode.allChildren 暂存完整子树/hidden 跳过命中，**数据不过滤——分支导航列表靠
-  allChildren 在折叠态展示全部分支**）；展开=hub 左键（onNodeClicked 快速路径，即时不吃双击窗口）
-  或导航列表点条目（先展开重排再按 nodeId 找回目标飞入）；手动展开经 `TreeGraph.Carry.
+  allChildren 在折叠态展示全部分支**）。**折叠下移一层：分支行（机器行）照常显示，收起的是
+  各分支行的材料子树**——folded 标在触发 hub（∧/左键切换/提示消费），stash 落在分支行上；
+  导航列表材料图标读 navChildren（折叠态分支行 children 已清空）、点被收起的分支=先展开
+  整 hub 再按 nodeId 找回飞入；展开=hub 左键（onNodeClicked 快速路径，即时不吃双击窗口）；
+  手动展开经 `TreeGraph.Carry.
   expandedHubs` 跨树重发保留；框底 ∧ 角标 + tooltip 提示。**分支上限由 S-52 分页接管（同日定稿
   "超出 8 个出现展开节点，一次展开 5 条"）**：超限不丢弃——末位挂"展开节点"（fn="x"，
   NodeKind.EXPAND，深青，label=剩余 N 条；TreeEntries 按 父键#expand 给身份、pickParent 指

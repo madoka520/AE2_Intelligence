@@ -91,8 +91,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
 
         /**
-         * 子树默认折叠判定（视图层，随树数据重建复位）：返回 true = 该节点的全部
-         * 子节点默认收起（布局/绘制/命中不含，但分支导航列表仍可读取全部分支）；
+         * 子树默认折叠判定（视图层，随树数据重建复位）：返回 true = 该节点触发折叠
+         * ——直接子节点（配方分支行）保持可见，各分支行自己的子树默认收起
+         * （布局/绘制/命中不含，但分支导航列表仍可读取暂存的完整子树）；
          * 业务按"分支数超过阈值才折叠"等语义实现，默认全不折叠。
          *
          * @param childCount 组装后的子节点数（分支导航同一口径）
@@ -673,9 +674,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 var children = navChildren(this.branchNavNode);
                 if (idx >= 0 && idx < children.size()) {
                     var target = children.get(idx);
-                    if (this.branchNavNode.allChildren != null) {
-                        // 折叠 hub 的分支：先展开重排（分支子树拿到布局位置），再按
-                        // nodeId 从新 flat 找回目标飞过去（relayout 重建了全部实例）
+                    if (target.allChildren != null) {
+                        // 目标分支行的子树被折叠收起（2026-09-14 澄清语义：分支行可见、
+                        // 材料层收起）：先展开整个 hub 重排，再按 nodeId 找回目标飞过去
                         String hid = this.presenter.nodeId(this.branchNavNode.data);
                         if (hid != null) {
                             this.expandedHubs.add(hid);
@@ -742,7 +743,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      *  调用后节点实例已随 relayout 重建，调用方不得继续使用传入实例 */
     private boolean toggleCollapsedChildren(TreeNode<T> node) {
         String id = this.presenter.nodeId(node.data);
-        if (node.allChildren != null) {
+        if (node.folded) {
             if (id != null) {
                 this.expandedHubs.add(id);
             }
@@ -999,10 +1000,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.canvas.setTooltip(List.of());
         } else if (this.hoveredNode != null) {
             var tip = new ArrayList<>(this.presenter.tooltip(this.hoveredNode.data, this.hoveredOption));
-            if (this.hoveredNode.allChildren != null) {
-                // 折叠态附加操作提示（业务文案，如"[左键] 展开 N 个配方分支"）
+            if (this.hoveredNode.folded) {
+                // 折叠态附加操作提示（业务文案，如"[左键] 展开分支材料"）
                 tip.addAll(this.presenter.collapsedHint(this.hoveredNode.data,
-                        this.hoveredNode.allChildren.size()));
+                        this.hoveredNode.children.size()));
             }
             this.canvas.setTooltip(tip);
         } else if (this.hoveredGroup != null) {
@@ -1093,10 +1094,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         var font = Minecraft.getInstance().font;
         StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.badge);
 
-        // 折叠 hub 的收起指示（子树默认收起、左键展开）：框底中央小 ∧（1px 细线
-        // 轮廓折叠箭头，与"收"按钮图标同语义）——没有它折叠态与普通叶子节点无法区分；
-        // 常态用节点状态色（全透明度，resting 半透明色会看不见），悬停换主题选中色
-        if (node.allChildren != null) {
+        // 折叠 hub 的收起指示（分支行可见、其子树默认收起，左键展开）：框底中央
+        // 小 ∧（1px 细线轮廓折叠箭头，与"收"按钮图标同语义）——没有它折叠态与
+        // 普通叶子节点无法区分；常态用节点状态色，悬停换主题选中色
+        if (node.folded) {
             int ch = Math.max(3, (int) Math.round(3 * this.iconZoom()));
             int cw = ch * 2;
             int cx0 = sx + bw / 2 - cw / 2;
@@ -1427,10 +1428,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
     }
 
-    /** 一个分支行的材料图标数（空图标子节点跳过；上限 9——超出的材料本行放不下） */
+    /** 一个分支行的材料图标数（空图标子节点跳过；上限 9——超出的材料本行放不下；
+     *  折叠态分支行的子树已 stash，读 navChildren 暂存） */
     private static int branchInputCount(TreeNode<?> child) {
         int n = 0;
-        for (var material : child.children) {
+        for (var material : navChildren(child)) {
             if (!material.icon.isEmpty()) {
                 n++;
             }
@@ -1451,7 +1453,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         var pose = context.pose();
         boolean hasMachine = !child.options.isEmpty() && !child.options.get(0).icon().isEmpty();
         boolean hasInputs = false;
-        for (var material : child.children) {
+        for (var material : navChildren(child)) {
             if (!material.icon.isEmpty()) {
                 hasInputs = true;
                 break;
@@ -1476,8 +1478,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             pose.popPose();
             cx += 18;
         }
-        // 材料图标（17px 间距，最多 9 个）
-        for (var material : child.children) {
+        // 材料图标（17px 间距，最多 9 个；折叠态读暂存子树）
+        for (var material : navChildren(child)) {
             if (material.icon.isEmpty()) {
                 continue;
             }

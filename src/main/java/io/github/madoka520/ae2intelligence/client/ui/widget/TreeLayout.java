@@ -108,7 +108,16 @@ final class TreeLayout<T> {
         if (collapseTest != null) {
             for (TreeNode<T> node : this.flat) {
                 if (!node.children.isEmpty() && collapseTest.test(node)) {
-                    node.stashChildren();
+                    // 折叠下移一层（2026-09-14 用户澄清"不是节点不能展开，是底下的
+                    // 子节点不能展开"）：配方分支行（直接子节点）保持可见——玩家能看到
+                    // 有哪些配方；收起的是每个分支行自己的子树（材料层及更深）。
+                    // folded 标在 hub 上（∧ 角标/左键切换/提示消费），stash 在分支行上
+                    node.folded = true;
+                    for (TreeNode<T> branch : node.children) {
+                        if (!branch.children.isEmpty()) {
+                            branch.stashChildren();
+                        }
+                    }
                 }
             }
         }
@@ -346,6 +355,9 @@ final class TreeNode<T> {
     List<TreeNode<T>> allChildren;
     /** 折叠隐藏的节点（未参与布局摆放，坐标是残留值）：命中测试跳过 */
     boolean hidden;
+    /** 本节点触发折叠（分支超限 hub 的标记，2026-09-14 澄清语义）：直接子节点
+     *  （配方分支行）可见，各分支行的子树已 stash——∧ 角标/左键切换/提示消费 */
+    boolean folded;
 
     // ---------- Presenter 快照（构建时一次取值） ----------
     /** 物品图标（空 = 自绘/文字回退节点） */

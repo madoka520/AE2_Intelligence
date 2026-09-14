@@ -128,21 +128,25 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
     }
 
     /**
-     * 子树默认折叠（2026-09-14 用户定稿"配方种类超过 5 个的节点，往下默认收起不展开"）：
-     * 只折多配方 hub（NodeKind.HUB = 有子行且未选配方的物品/材料节点）——机器行的
-     * 子节点是材料（同一条配方的输入），再多也不折；单配方/已锁定节点只有一条分支，
-     * 天然不命中。纯视图层，手动展开经 TreeGraph 折叠集合记忆
+     * 子树默认折叠（2026-09-14 用户定稿并澄清"不是节点不能展开，是底下的子节点
+     * 不能展开"）：只折多配方 hub（NodeKind.HUB = 有子行且未选配方的物品/材料节点），
+     * 折叠下移一层——配方分支行（机器行）照常显示，收起的是各分支行的材料子树；
+     * 机器行自身子节点再多也不折（那是同一条配方的输入）；单配方/已锁定节点只有
+     * 一条分支，天然不命中。纯视图层，手动展开经 TreeGraph 折叠集合记忆
      */
     @Override
     public boolean collapseChildrenByDefault(SmartNodeData data, int childCount) {
         return data.kind() == NodeKind.HUB && childCount > BRANCH_COLLAPSE_THRESHOLD;
     }
 
-    /** 折叠态悬停提示：怎么展开、折了多少条分支 */
+    /** 折叠态悬停提示：分支行可见、其材料层收起，怎么展开 */
     @Override
     public List<Component> collapsedHint(SmartNodeData data, int hiddenChildCount) {
-        return List.of(Component.literal("[左键] 展开 " + hiddenChildCount + " 条配方分支")
-                .withStyle(net.minecraft.ChatFormatting.GRAY));
+        return List.of(
+                Component.literal("分支材料已收起（" + hiddenChildCount + " 条配方分支）")
+                        .withStyle(net.minecraft.ChatFormatting.GRAY),
+                Component.literal("[左键] 展开各分支的材料")
+                        .withStyle(net.minecraft.ChatFormatting.YELLOW));
     }
 
     /** 子树默认折叠的分支数阈值（超过才折；用户口径"超过 5 个"） */
