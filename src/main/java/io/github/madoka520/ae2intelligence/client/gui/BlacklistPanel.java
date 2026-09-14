@@ -54,13 +54,14 @@ public final class BlacklistPanel {
         content.padding(Insets.of(6));
         content.gap(2);
 
-        // 标题行：标题居左 + 弹性占位 + 右侧 X——纯流式 space-between（ScreenWidgets.spacer），
-        // 不再手工算右缘坐标（208-14 硬编码已删）
+        // 标题行（全定宽）：标题定宽占满左侧余量 + X 贴右缘——与 PatternManageScreen
+        // 标题行同款方案（fill 弹簧在常规面板行内实锤翻车，勿再引入）
         var titleRow = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(18));
+        titleRow.gap(2);
         titleRow.verticalAlignment(VerticalAlignment.CENTER);
         titleRow.child(Components.label(
-                Component.literal("黑名单管理").withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX)));
-        titleRow.child(ScreenWidgets.spacer());
+                Component.literal("黑名单管理").withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX))
+                .horizontalSizing(Sizing.fixed(208 - 14 - 2)));
         // 纯 owo 的关闭热区（14×14 容器 + 居中红字 X），不用 vanilla Button——
         // vanilla 按钮经 wrapper 同步位置，曾出现视觉与命中区错位
         var closeArea = Containers.horizontalFlow(Sizing.fixed(14), Sizing.fixed(14));

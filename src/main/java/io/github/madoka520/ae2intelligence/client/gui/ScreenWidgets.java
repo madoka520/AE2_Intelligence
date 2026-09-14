@@ -42,23 +42,6 @@ final class ScreenWidgets {
     }
 
     /**
-     * 弹性占位（flex spacer）：水平流里吸收剩余宽度——"标题居左 + 按钮组靠右"的
-     * space-between 惯用法（owo 的 FlowLayout 本就是 flexbox，缺的只是占位件）。
-     * 行内对齐<b>NEVER</b>再手工 {@code Positioning.absolute} 算坐标
-     * （"右缘 = 宽度-按钮宽"的心算两次实锤：PatternManage 两按钮重叠、BlacklistPanel
-     * 的 208-14 硬编码）；绝对定位仅限画布角落悬浮这类单元素覆盖（见 collapseButton）
-     */
-    /** 弹性占位（{@code Sizing.fill()} 弹簧，等价 CSS flex 弹性中间件）。<b>⚠️ 暂勿使用</b>：
-     *  2026-09-12 实锤，本模组运行环境（owo 0.12.15.5-beta.1+1.21）里把 fill 子件放进
-     *  横向流后，同排后续按钮被推出面板外消失（MountingHelper.inflateWithExpand 的
-     *  字节码已逐条核验、算法无缺陷，真实成因未定）——右侧贴边布局一律改用
-     *  "标题定宽占满左侧"的全定宽方案（PatternManageScreen 标题行）。当前使用方：
-     *  BlacklistPanel 标题行（弹窗场景实测正常）；常规面板行内 NEVER 引入 */
-    static io.wispforest.owo.ui.core.Component spacer() {
-        return Containers.verticalFlow(Sizing.fill(), Sizing.fixed(1));
-    }
-
-    /**
      * 工具行（2026-09-13 布局重排，取代旧"搜索行"）：搜索框占满左侧余量 +
      * 操作按钮组贴右缘，全宽一行——旧版是 162px 窄列居中（搜索框仅 65px 宽，
      * 宽面板两侧大片留白）。构建时赋值到 screen 字段。
