@@ -864,7 +864,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         float zw = font.width(zoomText) * hs;
         context.drawText(Component.literal(zoomText), btnX - 8 - zw, btnY + (hh - 8 * hs) / 2.0f, hs, 0xFFA8A8B8);
         this.drawBranchNav(context, mouseX, mouseY);
-        if (this.hoveredNode != null) {
+        if (this.branchNavRect != null) {
+            // 分支导航列表展示期间：tooltip 让位（节点 tooltip 渲染在一切之上，会盖住列表）
+            this.canvas.setTooltip(List.of());
+        } else if (this.hoveredNode != null) {
             this.canvas.setTooltip(this.presenter.tooltip(this.hoveredNode.data, this.hoveredOption));
         } else if (this.hoveredGroup != null) {
             this.canvas.setTooltip(this.presenter.groupTooltip(this.hoveredGroup));
@@ -937,7 +940,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         var font = Minecraft.getInstance().font;
         StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.badge);
 
-        if (inFrame(mouseX, mouseY, sx, sy, bw, size)) {
+        if (inFrame(mouseX, mouseY, sx, sy, bw, size) && !this.insideBranchNav(mouseX, mouseY)) {
             context.fill(sx - 2, sy - 2, sx + bw + 1, sy + size + 1, this.style.hoverTint);
             this.hoveredNode = node;
             // 只有多于一台机器才展开：单机器无选择余地（唯一机器默认选中），
@@ -1122,6 +1125,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.jumpTargetNodeId = null;
             this.jumpTargetNode = null;
         }
+    }
+
+    /** 指针是否落在分支导航列表内（上一帧矩形；悬停冻结与点击命中共用） */
+    private boolean insideBranchNav(double gx, double gy) {
+        int[] r = this.branchNavRect;
+        return r != null && gx >= r[0] && gx < r[0] + r[2] && gy >= r[1] && gy < r[1] + r[3];
     }
 
     /**
