@@ -67,6 +67,17 @@ public final class SmartTreeConfig {
                     "Tree rows show such ingredients as 任意<物品>.")
             .define("allowTagSubstitution", true);
 
+    /**
+     * 收割类别黑名单：命中 id（前缀匹配）或本地化标题（包含匹配）的查看器类别整类跳过——
+     * 用于"从任务获取"这类任务奖励伪配方（任务模组的 EMI/JEI 集成把任务奖励登记成
+     * "配方"，会被收割进合成树成假分支；2026-09-14 生产环境实锤）。大小写不敏感。
+     */
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> HARVEST_CATEGORY_BLACKLIST = BUILDER
+            .comment("Harvest category blacklist: viewer categories matching any entry (id prefix OR localized title contains, case-insensitive) are skipped entirely, e.g. quest-reward pseudo recipes.")
+            .defineListAllowEmpty("harvestCategoryBlacklist",
+                    java.util.List.of("ftbquests", "heracles", "betterquesting", "quest", "任务"),
+                    o -> o instanceof String);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     /** 工具类只放静态成员，禁止实例化 */

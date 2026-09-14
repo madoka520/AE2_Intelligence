@@ -147,6 +147,10 @@ public class EmiBrowser implements RecipeBrowser {
         if (inputs.isEmpty() && fluidInputs.isEmpty() && chemicalInputs.isEmpty()) {
             return 3;
         }
+        if (isBlacklistedCategory(recipe.getCategory().id.toString(),
+                recipe.getCategory().getName().getString())) {
+            return 4;   // 类别黑名单：任务奖励等伪配方整类跳过（2026-09-14 生产实锤）
+        }
         out.add(new ExternalRecipeDef(
                 target.builtInRegistryHolder().key().location().toString(),
                 (int) Math.min(Integer.MAX_VALUE, outputCount), inputs,
@@ -279,6 +283,23 @@ public class EmiBrowser implements RecipeBrowser {
 
     /** 分类 id → 分类信息（带缓存；空结果同样缓存，避免反复遍历） */
     @Nullable
+    /** 类别是否命中收割黑名单：id 前缀 或 本地化标题包含（大小写不敏感；配置项可扩展） */
+    static boolean isBlacklistedCategory(String categoryId, String categoryTitle) {
+        var blacklist = io.github.madoka520.ae2intelligence.SmartTreeConfig.HARVEST_CATEGORY_BLACKLIST.get();
+        if (blacklist == null || blacklist.isEmpty()) {
+            return false;
+        }
+        String id = categoryId.toLowerCase();
+        String title = categoryTitle.toLowerCase();
+        for (String entry : blacklist) {
+            String e = entry.toLowerCase();
+            if (id.startsWith(e) || title.contains(e)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private MethodInfo byCategory(ResourceLocation categoryId) {
         return cache.computeIfAbsent(categoryId, id -> Optional.ofNullable(lookup(id))).orElse(null);
     }

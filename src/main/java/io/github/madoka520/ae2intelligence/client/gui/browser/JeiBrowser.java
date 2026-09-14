@@ -226,6 +226,11 @@ public class JeiBrowser implements RecipeBrowser {
     private <R> void harvestCategory(IRecipeManager recipeManager, IRecipeCategory<R> category,
                                      IFocusGroup focus, Map<Item, List<ExternalRecipeDef>> out,
                                      Map<String, List<io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef>> chemOut) {
+        // 类别黑名单：任务奖励等伪配方整类跳过（与 EMI 侧同款，2026-09-14 生产实锤）
+        if (EmiBrowser.isBlacklistedCategory(
+                category.getRecipeType().getUid().toString(), category.getTitle().getString())) {
+            return;
+        }
         var type = category.getRecipeType();
         if ("minecraft".equals(type.getUid().getNamespace())) {
             return;
