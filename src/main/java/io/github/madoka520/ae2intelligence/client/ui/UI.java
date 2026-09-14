@@ -24,14 +24,20 @@ public final class UI {
     private UI() {
     }
 
-    /** 竖排<b>面板</b>（主题底+描边+全息动效+内边距8+间距2）——两大终端的同款外壳 */
+    /** 竖排<b>面板</b>（内边距 8）：见 {@link #Panel(int, int, Insets, Consumer)} */
     public static FlowLayout Panel(int width, int height, Consumer<FlowLayout> slot) {
+        return Panel(width, height, Insets.of(8), slot);
+    }
+
+    /** 竖排<b>面板</b>（主题底+描边+全息动效+间距2；内边距可覆盖——个别屏幕有定稿的
+     *  个性化边距，如树屏顶部收窄）：props 前置，slot 填充内容 */
+    public static FlowLayout Panel(int width, int height, Insets padding, Consumer<FlowLayout> slot) {
         // owo 的通用方法（surface/padding）返回接口类型会截断链，配置分语句保住 FlowLayout
         var panel = Containers.verticalFlow(Sizing.fixed(width), Sizing.fixed(height));
         panel.surface(Surface.flat(UiStyle.PANEL_BG)
                 .and(Surface.outline(UiStyle.PANEL_BORDER))
                 .and(HoloPanelDecor.holo()));
-        panel.padding(Insets.of(8));
+        panel.padding(padding);
         panel.gap(2);
         slot.accept(panel);
         return panel;

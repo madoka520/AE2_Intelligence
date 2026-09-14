@@ -161,12 +161,19 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         // 与编码终端同款面板：同尺寸/底色描边/标题样式；高度扣掉查看器底部预留
         //（EMI 搜索条避让，见 ScreenWidgets.viewerBottomReserve——JEI/无查看器不预留）
         int panelH = Math.max(200, guiHeight - 4 - ScreenWidgets.viewerBottomReserve());
-        FlowLayout panel = Containers.verticalFlow(
-                Sizing.fixed(contentW + 12), Sizing.fixed(panelH));
-        panel.gap(2);
-        panel.surface(Surface.flat(UiStyle.PANEL_BG).and(Surface.outline(UiStyle.PANEL_BORDER))
-                .and(HoloPanelDecor.holo()));
-        panel.padding(Insets.of(8));
+        // 面板经 UI 门面构造（主题底/描边/全息动效/间距收口在组件），内容在 buildBody
+        FlowLayout panel = io.github.madoka520.ae2intelligence.client.ui.UI.Panel(
+                contentW + 12, panelH, Insets.of(8),
+                body -> this.buildBody(body, contentW, panelH));
+        root.child(panel);
+
+        PacketDistributor.sendToServer(
+                new RequestPatternList(this.pos, this.side, false));
+    }
+
+    /** 面板内容（UI.Panel 的 slot）：标题行（三段式）→ 样板总览画布（WUT 悬浮件）
+     *  （contentW/panelH 是 build() 的局部量，经 lambda 传入） */
+    private void buildBody(FlowLayout panel, int contentW, int panelH) {
 
         // 标题行（三段式）：标题占左 + 搜索框<b>相对整个面板水平居中</b>（2026-09-12
         // 用户定稿；起点 = (innerW-搜索宽)/2，标题定宽占其左）+ 按钮组贴行右缘——
@@ -285,10 +292,6 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
             this.wutBtnRef = wutHolder;
         }
         panel.child(treeArea);
-        root.child(panel);
-
-        PacketDistributor.sendToServer(
-                new RequestPatternList(this.pos, this.side, false));
     }
 
     /** 活性刷新：界面开着时每 {@link #POLL_INTERVAL_MS} 轮询一次——网络里增删/修改样板后

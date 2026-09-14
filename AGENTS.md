@@ -376,7 +376,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   UiStyle 从 gui 迁入，widget/（画布+树）一并归位——一组件一文件；`UI` 门面提供 props+slot 声明式
   构造（Panel/Modal/Row/Col/Divider，签名如 `UI.Modal(slot, width, onClose)`），业务屏幕经门面组装。
   **owo 链式坑**：通用方法（surface/padding/gap/zIndex）返回接口类型会截断链，容器专属方法
-  （closeOnClick 等）须在前或配置分语句（BlacklistPanel 曾踩）。BlacklistPanel 已迁移 UI.Modal 做范式。
+  （closeOnClick 等）须在前或配置分语句（BlacklistPanel 曾踩）。BlacklistPanel 已迁移 UI.Modal 做范式；两大终端屏幕面板亦走 UI.Panel（build() 只算布局量+挂载,主体在 buildBody slot 方法里,局部量经 lambda 传参——slot 签名单参,方法引用带不动参数）。
 - **GUI 行内对齐：流式 + 全定宽，NEVER 手工 Positioning.absolute 算坐标、NEVER 用
   Sizing.fill() 弹簧占位**：owo FlowLayout 本就是 flexbox（行/列+gap+对齐），但
   `ScreenWidgets.spacer()`（fill 宽空容器做 space-between）2026-09-12 实锤翻车——

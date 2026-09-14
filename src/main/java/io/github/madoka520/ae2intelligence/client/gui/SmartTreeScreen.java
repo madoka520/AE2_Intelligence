@@ -357,13 +357,24 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         int treeH = Math.max(36, panelH - fixedBudget);
         this.treeViewportH = treeH;
 
-        FlowLayout panel = Containers.verticalFlow(
-                Sizing.fixed(this.contentW + 12), Sizing.fixed(panelH));
-        panel.gap(2);
-        panel.surface(Surface.flat(UiStyle.PANEL_BG)
-                .and(Surface.outline(UiStyle.PANEL_BORDER))
-                .and(HoloPanelDecor.holo()));
-        panel.padding(Insets.of(3, 8, 8, 8));   // 顶部收窄：标题贴近视口顶（2026-09-13 用户定稿）
+        // 面板经 UI 门面构造（主题底/描边/全息动效/间距收口在组件）；顶部内边距收窄
+        // 是本屏定稿的个性化覆盖（标题贴近视口顶，2026-09-13）
+        FlowLayout panel = io.github.madoka520.ae2intelligence.client.ui.UI.Panel(
+                this.contentW + 12, panelH, Insets.of(3, 8, 8, 8),
+                body -> this.buildBody(body, treeH));
+        root.child(panel);
+
+        this.rebuildGrid();
+        this.rebuildTree();
+        this.rebuildPlayerInv();
+        if (this.storageItems.isEmpty()) {
+            PacketDistributor.sendToServer(new RequestStorage(this.pos, this.side));
+        }
+    }
+
+    /** 面板内容（UI.Panel 的 slot）：标题行 → 工具行 → 树区（悬浮件绝对定位）→ 图例 → 底部作业坞
+     *  （treeH/innerW 是 build() 按窗口算出的局部量，经 lambda 传入） */
+    private void buildBody(FlowLayout panel, int treeH) {
 
         // 标题行：标题定宽占满左侧余量 + "切换终端"按钮贴行右缘（与管理终端标题行同款
         // 观感/布局，2026-09-12 用户定稿"参考管理终端的切换"）——固定单一目标：
@@ -442,15 +453,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 网络存储 + 玩家背包并排成对（窄窗回退堆叠），树画布换来约 50px 高度
         panel.child(ScreenWidgets.holoDivider(innerW));
         panel.child(ScreenWidgets.bottomDock(this, innerW));
-
-        root.child(panel);
-
-        this.rebuildGrid();
-        this.rebuildTree();
-        this.rebuildPlayerInv();
-        if (this.storageItems.isEmpty()) {
-            PacketDistributor.sendToServer(new RequestStorage(this.pos, this.side));
-        }
     }
 
     /** UI 根容器（供 BlacklistPanel 等同包协作者挂/卸 overlay） */
