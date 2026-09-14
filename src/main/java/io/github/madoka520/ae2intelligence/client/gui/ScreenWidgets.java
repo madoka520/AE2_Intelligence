@@ -56,18 +56,12 @@ final class ScreenWidgets {
         // 目标格已并入检查卡（2026-09-13 用户定稿"合并掉"——两者都展示当前目标，
         // 重复；检查卡收起态接管目标格职能：显示目标缩略图 + EMI/JEI 拖放投放区）
         int searchW = Math.max(65, innerW - 3 * (ItemSlot.SIZE + 4));
-        screen.searchBox = Components.textBox(Sizing.fixed(searchW - 2));
-        // 占位文案（复活 gui.ae2intelligence.search 语言键；owo TextBox 是 vanilla EditBox 子类）
-        screen.searchBox.setHint(Component.translatable("gui.ae2intelligence.search"));
-        // vanilla EditBox 的边框向四周各溢出 1px（部件 16px → 视觉 18px），
-        // 再包一个 18px 高的裁剪容器居中放置，保证视觉高度与格子严格一致
-        ((io.wispforest.owo.ui.core.Component) (Object) screen.searchBox).verticalSizing(Sizing.fixed(16));
-        screen.searchBox.onChanged().subscribe(screen::onSearchChanged);
-        var searchClip = Containers.horizontalFlow(Sizing.fixed(searchW), Sizing.fixed(18));
-        searchClip.horizontalAlignment(HorizontalAlignment.CENTER);
-        searchClip.verticalAlignment(VerticalAlignment.CENTER);
-        searchClip.child((io.wispforest.owo.ui.core.Component) (Object) screen.searchBox);
-        toolbar.child(searchClip);
+        // SearchBox（ui 组件）：未聚焦 96px，聚焦平滑伸长吃满剩余宽度（恒定占位，
+        // 工具行布局不动）；文本变化即时过滤
+        var search = io.github.madoka520.ae2intelligence.client.ui.SearchBox.of(96, searchW);
+        screen.searchBox = search.box();
+        search.box().onChanged().subscribe(screen::onSearchChanged);
+        toolbar.child(search.container());
         screen.blankPatternSlot = screen.slotItem(net.minecraft.world.item.ItemStack.EMPTY, null);
         screen.blankPatternSlot.frameColor(UiStyle.FLUIX);
         toolbar.child(screen.blankPatternSlot);
