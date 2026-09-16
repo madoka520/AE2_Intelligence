@@ -396,6 +396,27 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   构造（Panel/Modal/Row/Col/Divider，签名如 `UI.Modal(slot, width, onClose)`），业务屏幕经门面组装。
   **owo 链式坑**：通用方法（surface/padding/gap/zIndex）返回接口类型会截断链，容器专属方法
   （closeOnClick 等）须在前或配置分语句（BlacklistPanel 曾踩）。BlacklistPanel 已迁移 UI.Modal 做范式；两大终端屏幕面板亦走 UI.Panel（build() 只算布局量+挂载,主体在 buildBody slot 方法里,局部量经 lambda 传参——slot 签名单参,方法引用带不动参数）。
+- **LoadingIndicator 加载动画（2026-09-16 视频复刻定稿，圆环之理）**：首开空窗过渡指示器。
+  **定稿规格唯一权威 = docs/loading-analysis/final/FINAL_SPEC.md**（含最终 HTML 效果、生成器
+  video_replica.py、几何数据、全部用户定稿语义与被否决项清单——移植组件时照它实现，勿凭记忆）。
+  要点速览：16 同心圆簇完整正圆无缺口；中心圆=最小簇 G9 整体淡入；波次=连线图 BFS 从 G9 三紧邻
+  [G6,G12,G11] 外扩(320ms/波)，各环从面向中心角顺时针 sweep；**簇间线 53 条=SVG 原样几何，
+  "寻找"动画=每条由较早的圆在成形六成时(wave+230ms)向空白处勾勒 420ms，线尖到哪下一波圆在哪
+  绽开**；圆内线 9 条(两端点同簇且在最外环 80% 内)随圆同步出现并 45° 刚体旋转入位(easeOutCubic
+  1100ms)；**到达 SVG 终态全幅静止**(无呼吸)，静止 1s→淡出 400ms→循环 4300ms；渲染均色无渐变，
+  线与圆同亮度(用户实锤"颜色不能暗淡")，粉 255,92,150/白芯 255,236,244。
+  **被否决项(勿再犯)**：断弧、车轮辐条、骑环亮弧、呼吸、环境渐变光晕、线沿程渐变、曲线化/删线、
+  线暗于圆、旋转幅度≠45°、线中起笔、中心区先画线。
+  **过程教训**：①参考图跑偏根因=无法亲眼看图——后经 Read 工具上传 CDN+视觉模型分析视频联系表
+  破局；②等间距辐条+匀速旋转=频闪伪静止(差分实测仅 1.3%)，均匀结构+连续运动会互相抵消；
+  ③"路径打错自动建影子目录"(madoka-law-cycles 少 of)曾引发"文件全丢"乌龙——同名长路径要 ls 验证；
+  ④MC 移植验证走 Python 模拟器复刻 draw 渲染帧条(PIL 分层必须 alpha_composite；MC fill 是真 ARGB)。
+  **挂载与显隐**：SmartTreeScreen 开屏挂树画布
+  中央一次常驻（绝对定位单元素悬浮件——NEVER 套覆盖层，tooltip 候选链实锤），显隐走组件自管的
+  setLoading(boolean)（false 时 draw 直接返回），首棵树数据到达即关闭；游戏内预览=测试物品
+  ae2intelligence:loading_test 右键开 LoadingPreviewScreen（三档尺寸 44/66/110px 常驻循环，
+  **本模组首个非容器屏** BaseOwoScreen——树屏走容器屏是 EMI 只认 AbstractContainerScreen 所迫）。
+
 - **GUI 行内对齐：流式 + 全定宽，NEVER 手工 Positioning.absolute 算坐标、NEVER 用
   Sizing.fill() 弹簧占位**：owo FlowLayout 本就是 flexbox（行/列+gap+对齐），但
   `ScreenWidgets.spacer()`（fill 宽空容器做 space-between）2026-09-12 实锤翻车——

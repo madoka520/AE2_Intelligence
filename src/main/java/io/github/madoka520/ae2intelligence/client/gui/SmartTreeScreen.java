@@ -3,6 +3,7 @@ package io.github.madoka520.ae2intelligence.client.gui;
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.HoloPanelDecor;
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
+import io.github.madoka520.ae2intelligence.client.ui.LoadingIndicator;
 import io.github.madoka520.ae2intelligence.client.gui.browser.TreeHarvest;
 import io.github.madoka520.ae2intelligence.client.gui.tree.NodeClicks;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
@@ -122,6 +123,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      *  输入让位守卫同"收"按钮（NodeClicks.insideCollapseButton） */
     @Nullable
     public io.wispforest.owo.ui.core.Component inspectorRef;
+    /** 加载指示器（圆环之理星座动画）：开屏挂树画布中央常驻，首棵树数据到达后
+     *  setLoading(false) 关闭（显隐归组件自管） */
+    @Nullable
+    private LoadingIndicator loadingIndicator;
 
     // ---------- 检查卡数据（refreshInspectorData 维护，InspectorCard 读取） ----------
 
@@ -272,6 +277,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                     .mapToInt(ItemStack::getCount).findFirst().orElse(0);
             this.statusLabel.text(Component.literal(
                     "::NODES:" + parsed.rows().size() + " BLANK:" + blanks + " SYNC-OK"));
+        }
+        // 首棵树到达：关掉加载指示器（显隐归组件自管，常驻不卸载；换目标/收割
+        // 重发期间树上已有内容，不再盖加载动画——指示器只属于"开屏空窗"这一段）
+        if (this.loadingIndicator != null) {
+            this.loadingIndicator.setLoading(false);
         }
         this.rows.clear();
         this.blacklistItems.clear();
@@ -449,6 +459,15 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 this.contentW + 2 - 6 - InspectorCard.COLLAPSED, 2));
         this.inspectorRef = inspector;
         treeArea.child(inspector);
+        // 加载指示器（圆环之理星座动画）：开屏期树画布中央悬浮，首棵树数据到达
+        // （onTreeData）即卸下——与"收"/WUT/检查卡同为绝对定位单元素悬浮件（不套
+        // 覆盖层，同前述 tooltip 候选链教训）；无输入无 tooltip，不与画布交互冲突
+        var loading = new LoadingIndicator();
+        loading.positioning(Positioning.absolute(
+                (this.contentW + 2 - LoadingIndicator.DEFAULT_W) / 2,
+                (treeH - LoadingIndicator.DEFAULT_H) / 2));
+        this.loadingIndicator = loading;
+        treeArea.child(loading);
         panel.child(treeArea);
 
         panel.child(centered(ScreenWidgets.legendRow(this)));
@@ -648,8 +667,12 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         }
         this.treeFlow.clearChildren();
         if (this.rows.isEmpty()) {
-            this.treeFlow.child(Components.label(
-                    Component.literal("（空）点击下方物品设为目标").withStyle(ChatFormatting.GRAY)));
+            // 开屏加载期间（首棵树数据未到）不显示"（空）"占位——树区只留中央加载动画；
+            // 空提示属于"确认无目标"之后的状态（首次数据到达、动画已关时才出现）
+            if (this.loadingIndicator == null || !this.loadingIndicator.isLoading()) {
+                this.treeFlow.child(Components.label(
+                        Component.literal("（空）点击下方物品设为目标").withStyle(ChatFormatting.GRAY)));
+            }
             this.canvas = null;
             this.tree = null;
             return;

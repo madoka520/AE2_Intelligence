@@ -32,6 +32,8 @@ public final class UiStyle {
 
     /** 连线颜色（青暗，低亮度不与内容争抢） */
     public static final int LINE = 0xFF1B6E68;
+    /** 加载指示连线（中青）：加载动画是瞬时焦点元素，连线比树连线(LINE)亮一档、仍弱于主色 */
+    public static final int LOADING_LINE = 0xFF2E9C93;
     /** 节点/机器槽悬停高亮（半透明青） */
     public static final int HOVER_TINT = 0x4000E5D0;
     /** 状态色半透明底的 alpha 前缀 */

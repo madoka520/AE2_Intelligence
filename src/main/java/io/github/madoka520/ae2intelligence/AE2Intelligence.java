@@ -65,6 +65,11 @@ public class AE2Intelligence {
     public static final DeferredItem<Item> NEURAL_PROCESSOR =
             ITEMS.registerSimpleItem("neural_processor", new Item.Properties());
 
+    // 加载动画测试物品（开发期验收用）：右键开加载动画预览屏——见 item/LoadingTestItem
+    public static final DeferredItem<Item> LOADING_TEST =
+            ITEMS.registerItem("loading_test",
+                    props -> new io.github.madoka520.ae2intelligence.item.LoadingTestItem(props));
+
     // 智能样板编码终端：可放置到 AE2 线缆上的部件物品（右键打开样板编码界面），
     // "智能"功能待定，当前行为与原版样板编码终端一致
     public static final DeferredItem<PartItem<PartSmartPatternEncodingTerminal>> SMART_PATTERN_ENCODING_TERMINAL =
@@ -87,6 +92,7 @@ public class AE2Intelligence {
                     .withSearchBar()
                     .displayItems((parameters, output) -> {
                         output.accept(NEURAL_PROCESSOR.get());
+                        output.accept(LOADING_TEST.get());
                         output.accept(SMART_PATTERN_ENCODING_TERMINAL.get());
                         output.accept(SMART_PATTERN_ACCESS_TERMINAL.get());
                         if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
