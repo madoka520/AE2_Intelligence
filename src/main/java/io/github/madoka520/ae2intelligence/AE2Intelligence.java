@@ -65,10 +65,15 @@ public class AE2Intelligence {
     public static final DeferredItem<Item> NEURAL_PROCESSOR =
             ITEMS.registerSimpleItem("neural_processor", new Item.Properties());
 
-    // 加载动画测试物品（开发期验收用）：右键开加载动画预览屏——见 item/LoadingTestItem
+    // 加载动画测试物品（开发期验收用）：右键开加载动画预览屏——见 item/LoadingTestItem。
+    // **仅开发环境注册**（2026-09-16 用户定稿"只对开发模式可见"）：FMLEnvironment.production
+    // 是运行期常量——同一 jar 在 dev 注册、在用户环境整体缺席（无物品/无创造页/无 /give）；
+    // 生产环境此字段为 null，引用处必须判空（创造页已守卫）
     public static final DeferredItem<Item> LOADING_TEST =
-            ITEMS.registerItem("loading_test",
-                    props -> new io.github.madoka520.ae2intelligence.item.LoadingTestItem(props));
+            net.neoforged.fml.loading.FMLEnvironment.production
+                    ? null
+                    : ITEMS.registerItem("loading_test",
+                            props -> new io.github.madoka520.ae2intelligence.item.LoadingTestItem(props));
 
     // 智能样板编码终端：可放置到 AE2 线缆上的部件物品（右键打开样板编码界面），
     // "智能"功能待定，当前行为与原版样板编码终端一致
@@ -92,7 +97,9 @@ public class AE2Intelligence {
                     .withSearchBar()
                     .displayItems((parameters, output) -> {
                         output.accept(NEURAL_PROCESSOR.get());
-                        output.accept(LOADING_TEST.get());
+                        if (LOADING_TEST != null) {
+                            output.accept(LOADING_TEST.get());   // 仅开发环境在场（生产为 null）
+                        }
                         output.accept(SMART_PATTERN_ENCODING_TERMINAL.get());
                         output.accept(SMART_PATTERN_ACCESS_TERMINAL.get());
                         if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
