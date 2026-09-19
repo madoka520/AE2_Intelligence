@@ -249,12 +249,22 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         this.tree.setListener(new TreeGraph.Listener<>() {
             @Override
             public boolean onNodeLeftClick(PatternNode data, @Nullable TreeGraph.NodeOption option, boolean shift) {
-                return false;   // 左键不动作（单击若动作须经 400ms 双击窗口挂起——取出延迟的
-                // 来源，2026-09-12 用户实锤"还是需要花点时间"；取出移到右键立即送达）
+                if (data.isReference()) {
+                    // 引用节点左键 = 视口跳转到定义框（树屏 fn="r" 同语义；立即直达
+                    // 不吃双击窗口——跳转不是编辑动作）。目标 nodeId = 本身份 + "d"
+                    PatternManageScreen.this.tree.focusDefinition(
+                            "pattern:" + data.def().outputItemId() + "/" + data.def().typeId()
+                                    + "#" + data.ordinal() + "d");
+                }
+                return false;   // 普通节点左键不动作（单击若动作须经 400ms 双击窗口挂起
+                // ——取出延迟的来源，2026-09-12 用户实锤"还是需要花点时间"；取出移到右键立即送达）
             }
 
             @Override
             public void onNodeRightClick(PatternNode data) {
+                if (data.isReference()) {
+                    return;   // 引用节点无实体操作（取出/编辑在定义框做）
+                }
                 // 右键 = 取出该条样板（供应器移除 → 入背包）：右键不参与双击判定，
                 // 按下立即送达——延迟只剩网络往返，与双击编辑天然不冲突
                 PacketDistributor.sendToServer(new TakePattern(
@@ -525,19 +535,26 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 ordinals[i] = seen.merge(key, 1, Integer::sum) - 1;
             }
         }
+        // 函数折叠（S-42 同语义，2026-09-19 补）：DAG 展开成树时同一条样板会作为
+        // 多条链的输入重复出现——先数出现次数，多次出现的样板在原地全部换成引用节点
+        //（品红、左键跳转），它的模组组内额外挂一条独立定义根（定义框 + 完整输入链）
+        var occurrence = new int[defs.size()];
+        for (var entry : byMod.entrySet()) {
+            var roots = rootsOf(entry.getValue(), referenced);
+            for (int root : roots) {
+                countChain(root, childrenOf, occurrence, new LinkedHashSet<>());
+            }
+        }
         var seeds = new ArrayList<TreeGraph.Seed<PatternNode>>();
         for (var entry : byMod.entrySet()) {
-            var roots = new ArrayList<Integer>();
+            for (int root : rootsOf(entry.getValue(), referenced)) {
+                appendChain(seeds, root, defs, ordinals, childrenOf, occurrence, new LinkedHashSet<>(), 0);
+            }
+            // 多次出现的样板：定义根挂在本模组组内（引用出现在消费链的位置，跨组也成立）
             for (int idx : entry.getValue()) {
-                if (!referenced.contains(idx)) {
-                    roots.add(idx);
+                if (occurrence[idx] > 1) {
+                    appendChain(seeds, idx, defs, ordinals, childrenOf, occurrence, new LinkedHashSet<>(), 0, true);
                 }
-            }
-            if (roots.isEmpty() && !entry.getValue().isEmpty()) {
-                roots.add(entry.getValue().get(0));   // 组内全被引用（环）：退取首个做根
-            }
-            for (int root : roots) {
-                appendChain(seeds, root, defs, ordinals, childrenOf, new LinkedHashSet<>(), 0);
             }
         }
         this.tree.setData(seeds);
@@ -569,17 +586,63 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return best;
     }
 
-    /** 递归挂链：同一条祖先路径上出现过的样板直接停（保险，正常是 DAG） */
-    private void appendChain(List<TreeGraph.Seed<PatternNode>> seeds, int idx,
-                             List<PatternDef> defs, int[] ordinals,
-                             Map<Integer, List<Integer>> childrenOf, Set<Integer> path, int depth) {
-        seeds.add(new TreeGraph.Seed<>(depth, PatternNode.of(defs.get(idx), idx, ordinals[idx])));
+    /** 组内根集合：未被引用（非任何样板的输入）的样板为根；组内全被引用（环）退取首个 */
+    private static List<Integer> rootsOf(List<Integer> groupIdx, Set<Integer> referenced) {
+        var roots = new ArrayList<Integer>();
+        for (int idx : groupIdx) {
+            if (!referenced.contains(idx)) {
+                roots.add(idx);
+            }
+        }
+        if (roots.isEmpty() && !groupIdx.isEmpty()) {
+            roots.add(groupIdx.get(0));
+        }
+        return roots;
+    }
+
+    /** 计数遍历（与 appendChain 同路径语义）：同一条祖先路径上出现过的样板直接停（保险） */
+    private static void countChain(int idx, Map<Integer, List<Integer>> childrenOf,
+                                   int[] occurrence, Set<Integer> path) {
+        occurrence[idx]++;
         if (path.contains(idx)) {
             return;
         }
         path.add(idx);
         for (int child : childrenOf.getOrDefault(idx, List.of())) {
-            appendChain(seeds, child, defs, ordinals, childrenOf, path, depth + 1);
+            countChain(child, childrenOf, occurrence, path);
+        }
+        path.remove(idx);
+    }
+
+    /**
+     * 递归挂链：多次出现的样板（occurrence > 1）在原地全部是引用节点（无子树），
+     * 定义根（definitionRoot = true 的那次调用，挂在本模组组内）带完整输入链。
+     * 同一条祖先路径上出现过的样板直接停（保险，正常是 DAG）
+     */
+    private void appendChain(List<TreeGraph.Seed<PatternNode>> seeds, int idx,
+                             List<PatternDef> defs, int[] ordinals,
+                             Map<Integer, List<Integer>> childrenOf, int[] occurrence,
+                             Set<Integer> path, int depth) {
+        this.appendChain(seeds, idx, defs, ordinals, childrenOf, occurrence, path, depth, false);
+    }
+
+    private void appendChain(List<TreeGraph.Seed<PatternNode>> seeds, int idx,
+                             List<PatternDef> defs, int[] ordinals,
+                             Map<Integer, List<Integer>> childrenOf, int[] occurrence,
+                             Set<Integer> path, int depth, boolean definitionRoot) {
+        boolean multi = occurrence[idx] > 1;
+        // 多次出现的样板：定义根带 "d"（boxed 定义框），其余出现位置一律引用（"r"，无子树）
+        String fn = multi ? (definitionRoot ? "d" : "r") : "";
+        seeds.add(new TreeGraph.Seed<>(depth, PatternNode.of(defs.get(idx), idx, ordinals[idx], fn)));
+        if (multi && !definitionRoot) {
+            return;   // 引用节点无子树——子树只在定义框里展开一次
+        }
+        if (path.contains(idx)) {
+            return;
+        }
+        path.add(idx);
+        for (int child : childrenOf.getOrDefault(idx, List.of())) {
+            appendChain(seeds, child, defs, ordinals, childrenOf, occurrence, path, depth + 1);
         }
         path.remove(idx);
     }
@@ -609,13 +672,24 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
      *  （类型/产物×数量/输入，tooltip 与双击编辑载荷共用）。index = 清单全序列下标
      *  （服务端匹配用，增删会移位）；ordinal = 同内容样板的区分序号（nodeId 用，
      *  增删只影响同组后续，身份基本稳定——重建布局动画依赖它接续旧位置） */
-    record PatternNode(ItemStack icon, int index, String modId, PatternDef def, int ordinal) {
+    record PatternNode(ItemStack icon, int index, String modId, PatternDef def, int ordinal, String fn) {
 
         static PatternNode of(PatternDef def, int index, int ordinal) {
+            return of(def, index, ordinal, "");
+        }
+
+        /** fn = 函数折叠标记（S-42 同语义，2026-09-19 补）："" 普通节点 / "r" 引用
+         *  （多位置出现之一的替身，左键跳转定义，品红）/ "d" 定义（独立定义框根） */
+        static PatternNode of(PatternDef def, int index, int ordinal, String fn) {
             var id = ResourceLocation.tryParse(def.outputItemId());
             var item = id != null ? BuiltInRegistries.ITEM.get(id) : Items.AIR;
             return new PatternNode(new ItemStack(item), index,
-                    id != null ? id.getNamespace() : "unknown", def, ordinal);
+                    id != null ? id.getNamespace() : "unknown", def, ordinal, fn);
+        }
+
+        /** 引用/定义标记（树屏的 fn 列同语义；普通节点空串） */
+        boolean isReference() {
+            return "r".equals(this.fn);
         }
     }
 
@@ -648,7 +722,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
 
         @Override
         public int color(PatternNode data) {
-            return UiStyle.PATTERN;
+            return data.isReference() ? UiStyle.FUNCTION : UiStyle.PATTERN;
         }
 
         @Override
@@ -665,6 +739,12 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         @Override
         public String groupTitle(PatternNode data) {
             return data.modId();
+        }
+
+        /** 函数折叠（S-42 同语义）：fn="d" 的节点子树画进独立定义框 */
+        @Override
+        public boolean boxed(PatternNode data) {
+            return "d".equals(data.fn());
         }
 
         /** 组块框顶题自绘：物品图标（模组创造物品栏图标，原版=草方块）→ logo → 名字文字 三级回退 */
@@ -712,6 +792,15 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         @Override
         public List<Component> tooltip(PatternNode data, @Nullable TreeGraph.NodeOption hoveredOption) {
             var lines = new ArrayList<Component>();
+            if (data.isReference()) {
+                // 引用节点：名称 + 跳转提示（树屏 FUNCTION 同款文案键）
+                lines.add(data.icon().getHoverName());
+                lines.add(Component.translatable("tooltip.ae2intelligence.tree.function")
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
+                lines.add(Component.translatable("tooltip.ae2intelligence.tree.jump_definition")
+                        .withStyle(ChatFormatting.GRAY));
+                return lines;
+            }
             lines.add(data.icon().getHoverName());
             lines.add(Component.translatable("tooltip.ae2intelligence.pattern.type",
                             PatternManageScreen.this.typeTitle(data.def().typeId()))
@@ -731,7 +820,8 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
 
         @Override
         public boolean doubleClickCapable(PatternNode data) {
-            return true;   // 节点 = 网络里真实存在的样板，条条可编辑
+            // 引用节点不参与编辑（树屏 fn="r" 同语义）——要编辑跳到定义框再双击
+            return !data.isReference();   // 节点 = 网络里真实存在的样板，条条可编辑
         }
 
         @Override
@@ -739,7 +829,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
             // 身份 = 产物+类型+同内容序号：清单增删只重排 index，内容身份不动——
             // 重建布局动画（TreeGraph 按 nodeId 接续旧位置）与双击身份都靠它稳定
             return "pattern:" + data.def().outputItemId() + "/" + data.def().typeId()
-                    + "#" + data.ordinal();
+                    + "#" + data.ordinal() + data.fn();
         }
     }
 

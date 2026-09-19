@@ -183,7 +183,12 @@
         按宿主部件类型分派:管理终端→ReturnToManager/编码终端→ReturnToTree→closeContainer+reopenTree 重走
         开树三连,WUT 会话标记经 viaWutViewers 记忆保持按钮可见性)或关掉重右键;**自家 SmartPatternEditMenu
         必须排除**(宿主同为智能编码终端但有专属会话回切语义,注入会劫持编辑流程)。
-关系图:   PatternManageScreen(样板管理终端,2026-09-10 定稿)：**节点=每条样板**(图标=产物,
+关系图:   PatternManageScreen(样板管理终端,2026-09-10 定稿)：**函数折叠(2026-09-19 补,S-42 同语义——
+        DAG 展开成树时同一条样板作为多条链的输入会重复出现)：rebuild 两遍法——countChain 先数出现次数,
+        occurrence>1 的样板原地全部换引用节点(fn="r",品红/左键 focusDefinition 跳定义/无子树/无取出编辑操作),
+        其模组组内额外挂一条定义根(fn="d",boxed 定义框+完整输入链,Presenter.boxed=true);nodeId 追加 fn 后缀
+        (引用身份=基础id+"r",定义=基础id+"d",左键按定义 id 跳转),tooltip 复用树屏 FUNCTION 文案键;
+        跳转/落地增辉/返回按钮经 TreeGraph 通用机制(Session 后退栈)自动获得**。**节点=每条样板**(图标=产物,
         tooltip 类型/输入/产物)，**分组=产物模组**(每模组一框,框顶只画图标=该模组创造
         物品栏注册序号getId最小的iconStack——NEVER用Registry.entrySet取首(底层HashMap
         哈希序,AE2曾取错facades);原版=草方块;无自建栏回退logo(ModLogos懒加载
