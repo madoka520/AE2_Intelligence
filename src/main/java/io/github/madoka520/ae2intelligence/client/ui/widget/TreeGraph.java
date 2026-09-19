@@ -465,7 +465,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             }
         }
         // 展开状态重绑（relayout 重建全部节点实例）：悬停目标与位移场锚点按 nodeId
-        // 找回并重算作用集（拓扑可能已变）；找不回（折叠/数据变化吞掉了该行）丢弃
+        // 找回并重算作用集（拓扑可能已变）；找不回（数据变化吞掉了该行）丢弃
         // ——仍在悬停的话下一帧 drawNode 会重新建场
         if (this.expandedOptionNode != null) {
             String expandId = this.presenter.nodeId(this.expandedOptionNode.data);
@@ -681,8 +681,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return gx >= sx - 1 && gx < sx + bw && gy >= sy - 1 && gy < sy + size;
     }
 
-    /** 视口内坐标命中测试：遍历全部节点方框（几何与绘制完全一致，含 1px 描边余量）；
-     *  折叠隐藏的节点跳过（未摆放，坐标是残留值） */
+    /** 视口内坐标命中测试：遍历全部节点方框（几何与绘制完全一致，含 1px 描边余量） */
     @Nullable
     private TreeNode<T> hitNode(double gx, double gy) {
         for (TreeNode<T> node : this.flat) {
@@ -788,7 +787,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             this.computeDisplacement();
         }
 
-        /** 重算位移作用集（启动时与 relayout 重绑后；按当前可见拓扑——折叠 stash 的子树不参与） */
+        /** 重算位移作用集（启动时与 relayout 重绑后；按当前可见拓扑） */
         void computeDisplacement() {
             this.flank.clear();
             this.descendants.clear();
@@ -1735,7 +1734,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             pose.popPose();
             cx += 18;
         }
-        // 材料图标（17px 间距，最多 9 个；折叠态读暂存子树）
+        // 材料图标（17px 间距，最多 9 个）
         for (var material : child.children) {
             if (material.icon.isEmpty()) {
                 continue;

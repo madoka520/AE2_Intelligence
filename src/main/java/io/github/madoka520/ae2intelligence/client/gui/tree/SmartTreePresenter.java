@@ -127,10 +127,8 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return "d".equals(data.fn());
     }
 
-    // S-51"分支 >5 默认收起材料子树"已撤销（2026-09-18 用户实锤"我没有这么要求过"——
-    // 当年把含糊的"超过 N 个默认收起"理解错了方向）：材料恒随分支显示，多分支的
-    // 收纳由 S-52 分页接管（>5 只显示 5 条 + 展开节点，服务端 MAX_BRANCHES=5）。
-    // collapseChildrenByDefault/collapsedHint 不再覆写（组件默认恒不折叠）。
+    // S-51 折叠机制已撤销并整删（2026-09-18，历史见 AGENTS"多分支收纳"条）：
+    // 材料恒随分支显示，多分支收纳由 S-52 分页接管（服务端 MAX_BRANCHES=5）
 
 
     // ---------- 辅助 ----------
