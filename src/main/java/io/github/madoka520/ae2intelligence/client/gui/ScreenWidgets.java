@@ -3,6 +3,7 @@ package io.github.madoka520.ae2intelligence.client.gui;
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.GlyphSlotButton;
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
+import io.github.madoka520.ae2intelligence.client.ui.ScaledLabel;
 import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import io.wispforest.owo.ui.component.Components;
 import io.wispforest.owo.ui.container.Containers;
@@ -193,28 +194,37 @@ final class ScreenWidgets {
 
     /**
      * 常驻图例（一排小色块+说明）：只列需要解释的特殊状态——
-     * 青(普通配方)/蓝灰(配方节点)一眼可辨，深红(黑名单)在树上根本不会出现，均不列
+     * 青(普通配方)/蓝灰(配方节点)一眼可辨，深红(黑名单)在树上根本不会出现，均不列。
+     * 行宽定死 = innerW：原 content 自适应在状态文本从占位 {@code ::BOOT} 换成真实
+     * 数据（{@code ::NODES:n BLANK:n} 长约 3 倍）后横向溢出面板右缘（2026-09-18
+     * 用户实锤）——状态标签吃掉余量并按 maxWidth 截断带省略号，行恒不溢出
      */
-    static FlowLayout legendRow(SmartTreeScreen screen) {
-        var legendRow = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(7);
+    static FlowLayout legendRow(SmartTreeScreen screen, int innerW) {
+        var legendRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.content()).gap(7);
         legendRow.verticalAlignment(VerticalAlignment.CENTER);
-        legendPair(legendRow, UiStyle.HUB, "多配方");
-        legendPair(legendRow, UiStyle.TRUNCATED, "截断");
-        legendPair(legendRow, UiStyle.PATTERN, "已有样板");
-        legendPair(legendRow, UiStyle.FLUIX, "已锁定");
-        legendPair(legendRow, UiStyle.CYCLE, "环");
-        legendPair(legendRow, UiStyle.FUNCTION, "函数");
-        legendPair(legendRow, UiStyle.RAW, "原料");
+        int legendW = legendPair(legendRow, UiStyle.HUB, "多配方");
+        legendW += 7 + legendPair(legendRow, UiStyle.TRUNCATED, "截断");
+        legendW += 7 + legendPair(legendRow, UiStyle.PATTERN, "已有样板");
+        legendW += 7 + legendPair(legendRow, UiStyle.FLUIX, "已锁定");
+        legendW += 7 + legendPair(legendRow, UiStyle.CYCLE, "环");
+        legendW += 7 + legendPair(legendRow, UiStyle.FUNCTION, "函数");
+        legendW += 7 + legendPair(legendRow, UiStyle.RAW, "原料");
         // 系统状态行（图例尾端，:: 终端风）：真实数据（树行数/空白样板）——叙事内一致，
-        // cosmicbroth 式监控数据流；屏幕在树数据到达时刷新
-        screen.statusLabel = Components.label(Component.literal("::BOOT"));
-        screen.statusLabel.color(Color.ofRgb(UiStyle.DIM_TEXT));
+        // cosmicbroth 式监控数据流；屏幕在树数据到达时刷新。宽度 = 行内余量（全定宽
+        // 模式，同标题行"定宽占满左侧余量"，NEVER fill 弹簧——实锤翻车在案）；
+        // ScaledLabel 溢出时等比缩小字号完整显示一行（NEVER 截断省略号——数据不能丢，
+        // 2026-09-18 用户定稿"必须在一行内"）
+        int statusW = Math.max(40, innerW - legendW - 7);
+        screen.statusLabel = new ScaledLabel()
+                .text(Component.literal("::BOOT"))
+                .color(UiStyle.DIM_TEXT);
+        screen.statusLabel.horizontalSizing(Sizing.fixed(statusW));
         legendRow.child(screen.statusLabel);
         return legendRow;
     }
 
-    /** 图例单元：6×6 色块 + 说明文字 */
-    private static void legendPair(FlowLayout parent, int color, String text) {
+    /** 图例单元：6×6 色块 + 说明文字；返回单元宽（色块 6 + 对内 gap 3 + 字宽），供状态标签算余量 */
+    private static int legendPair(FlowLayout parent, int color, String text) {
         var pair = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(3);
         pair.verticalAlignment(VerticalAlignment.CENTER);
         var swatch = Containers.horizontalFlow(Sizing.fixed(6), Sizing.fixed(6));
@@ -222,5 +232,6 @@ final class ScreenWidgets {
         pair.child(swatch);
         pair.child(Components.label(Component.literal(text)));
         parent.child(pair);
+        return 6 + 3 + net.minecraft.client.Minecraft.getInstance().font.width(text);
     }
 }

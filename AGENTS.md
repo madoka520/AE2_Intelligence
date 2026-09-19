@@ -248,7 +248,11 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
         主题=UiStyle 全换全息青(FLUIX 0xFF00E5D0/PANEL_BG 近实底 0xF00A0E14/PANEL_BORDER 青暗
         0xFF0E7A72/LINE/HOVER_TINT/DIM_TEXT 青灰;**节点状态色是信息层不动**——绿样板/黄hub/
         金截断/品红函数等语义色保留)。标题=`::`前缀+加粗+主题青;图例行尾带 ::NODES:n BLANK:n
-        ::BOOT 式状态流(statusLabel,真实数据);批量按钮 tooltip 尾行 `::encode_all(batch)`。
+        ::BOOT 式状态流(statusLabel,真实数据;SYNC-OK 后缀 2026-09-18 用户定稿删除);批量按钮 tooltip 尾行 `::encode_all(batch)`。
+        **图例行定宽=innerW+状态标签缩字号一行(2026-09-18 用户实锤横向溢出面板右缘,次轮定稿"不会缩小字体吗,必须在一行内")**:
+        行原为 Sizing.content 自适应,构建时占位::BOOT 刚好放下,树数据到达换成 ::NODES:n BLANK:n(长约3倍)整行溢出——legendRow(screen,innerW)
+        行宽定死,legendPair 返回实测宽,状态标签=client/ui/ScaledLabel(自绘无子件,同 GlyphSlotButton 范式;放得下原字号,溢出等比缩小
+        drawText scale,NEVER 截断省略号丢数据)吃余量 fixed 定宽(全定宽模式同标题行,NEVER fill 弹簧)。
         **面板背景=Surface 链 flat+outline+HoloPanelDecor.holo()**(owo Surface.draw 保证铺满整个
         组件——组件子件方案因布局/覆盖问题实锤失败多层,勿再用;绝对定位装饰层会被 vanilla 容器屏
         背景层盖住)。HoloPanelDecor=checkerboard 网格交互(1:1 复刻 cosmicbroth/checkerboard 的
@@ -309,6 +313,17 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
         标志全删),展开检查卡=draw() 里的**纯绘制层**(悬停小框时向左下画,只画不收输入,卡片右上角=小框
         右上角);悬停判定直接用 draw 的 mouseX/mouseY 对自身 26px 取内含(不依赖 owo mouseEnter);
         拖放期间(左键按住且非画布平移)不画卡,投放区=自身边界恒稳。renderModel 带 baseX/baseY 绘制基点参数(小框/卡各传各的基点)。
+        **悬浮件绘制层抬升 z=300(2026-09-18 两连实锤:检查卡展开①被节点物品盖住②数量角标浮在卡上)**:树画布的物品
+        3D 模型写深度(前向面 z>0),悬浮件的 2D 填充/文字在 z≈0 会被底下重叠的节点图标穿透压住("物品靠 3D 深度幸存"
+        教训的背面);数量角标 StackSizeRenderer 固定 z=200(沿袭原版/AE2"装饰文字在物品上方 200"惯例)——抬 200 会
+        与之撞层(同深下文字后落盘,角标反浮卡上)。GuiGraphics.fill/drawText 都吃 pose 矩阵(含 z 平移,源码 301 行实锤),
+        draw 开头 pushPose+translate(0,0,300) 全组件生效。**GUI z 层表:0=2D 树内容 / ±30=物品模型 / 200=数量角标 /
+        300=树区悬浮件 / 400=tooltip**。树区其它悬浮件(收/WUT 按钮)若同症状照方抓药(角标压不到它们,但物品模型会)。
+        **展开卡交互占位(2026-09-18 用户实锤"卡底下的组件还能交互"后补上,评审遗留项清账)**:纯绘制层的卡没有组件边界,
+        占位由 InspectorCard.interactBounds() 对外声明(展开=卡矩形,收起=18px 小框)——①NodeClicks.insideCollapseButton
+        (点击让位守卫)与 mouseScrolled 都改用该区域(展开时卡底下不可点/不可缩放,顺带"收"/WUT 上滚轮也不再瞎缩);
+        ②TreeGraph.setHoverBlock(屏幕供给矩形,复用 branchNav 同款阻断模式)卡底下不触发节点悬停/机器框展开/分支导航/tooltip。
+        拖拽从卡外起手拖过卡区照常平移(拖拽状态由起点点击建立,起点已被守卫挡住)。
         **小框尺寸终稿=ItemSlot.SIZE 18px**(用户实锤"框比按钮大一圈还放同样位置肯定出去了"——26px 独大是
         越界观感根源):图标 16px 内缩 1px 同 ItemSlot 观感,小框括号缩短(5px,大卡 8px——drawFrame 按宽自适应);
         右边距 6=小框右缘对齐工具行最右按钮右缘(treeArea 比 innerW 宽 6)。**overlay 流式右对齐实锤失效**(拆分后
@@ -338,19 +353,18 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
         horizontalAlignment(RIGHT) 一并删除——矛盾注释堆叠会误导下个会话,本项目注释即单一权威;
         ④PatternCacheScreen/HoloPanelDecor 内同包类全限定名改短名。**评审遗留 Optional(未做,见此勿重复
         发现)**:空白样板/存量计数三处近重复(updateBlankPatternSlot/refreshInspectorData/状态行)+
-        状态行 BLANK 不随 2s 存储轮询刷新(槽位图标每 2s 变、状态行滞后);展开态检查卡是纯绘制层,
-        其视觉区域点击会穿透到树下节点(让位守卫只盖 18px 小框);InspectorCard.draw 每帧重设 tooltip
+        状态行 BLANK 不随 2s 存储轮询刷新(槽位图标每 2s 变、状态行滞后);InspectorCard.draw 每帧重设 tooltip
         (小分配,可改为状态变化时更新)。
         本地发布包:./gradlew build → build/libs/ae2intelligence-0.1.0.jar(localRuntime 联调依赖
         不进产物已验证);定位诊断日志已随定稿删除,勿再往发布构建里留临时日志。
 
 ## 关键设计决定（血泪换来的不变量，勿轻易推翻）
 
-1. **机器行 = 同材料配方分组**（dedupeKey：材料+产物+数量）+ **EMI 分类工作台位并列**（并查本行**全部**类别，如熔炼+高炉，Mek 熔炉只登记在熔炼类别）。机器框**默认收起只显示选中/首台**，悬浮整行展开全部（每 3 个一行折行；宽+高真实布局推让、子树行偏移下移、500ms 宽限、禁浮层）：选择是**两段式（S-43）**：配方未选定时点机器图标或框空白都只发配方级选择（收拢到该组）；#sel 指向本行任一候选后才升级——再点机器图标发机器级选择（`NodeClicks.rowRecipeSelected` 判定）。收起态点击那一台机器 = 第一步选配方（与 S-43 自洽）。**单配方组例外**（`SmartNodeData.singleRecipeGroup` = 父节点带 recipeId）：没有配方可选——机器图标直接机器级选择、空白无事件。
+1. **机器行 = 同材料配方分组**（dedupeKey：材料+产物+数量）+ **EMI 分类工作台位并列**（并查本行**全部**类别，如熔炼+高炉，Mek 熔炉只登记在熔炼类别）。机器框**默认收起只显示选中/首台**，悬浮整行展开全部（每 3 个一行折行；500ms 宽限、禁浮层；**展开 = 位移覆盖而非重排，2026-09-18 用户实锤"节点乱飞/线乱跳闪烁"后定稿**：布局恒为收起态规范几何——`TreeLayout` 已删展开参数，展开/收起 NEVER 触发 relayout；位移场 `TreeGraph.expandAnims`（ExpandAnim：ΔW/ΔRows + 右翼/后代两个集合）由单一进度 p（160ms ease-out）驱动——右翼邻居 x+=ΔW·p、展开行后代 rowOffset+=ΔRows·p、其余节点零位移，框体宽高（boxWidth/boxHeight 插值）与格位可见性（slotVisible）同一 p——空间腾多少框长多少，任意瞬间几何自洽：不压邻居、框底与子行永不倒挂（连线倒挂守卫不触发）；悬停换行=旧场回收+新场铺开同帧纯函数叠加；carry 命中重建 p=1 稳态场不播过渡。**勿复活重排方案**（对称重定心级联=大量无关节点移动、框体瞬跳 vs 邻居缓动=过渡期压叠、子行在框内起步=连线被倒挂守卫藏掉闪烁——三重乱源两轮实测实锤；锚定坐标架的第一版修补也不够，已随重排一起删）；参考 Moen 轮廓法/incremental layout（yFiles/GoJS 的 partial layout 同思想，无可引入的 Java 库——ELK 是全量 Sugiyama 反而更乱））：选择是**两段式（S-43）**：配方未选定时点机器图标或框空白都只发配方级选择（收拢到该组）；#sel 指向本行任一候选后才升级——再点机器图标发机器级选择（`NodeClicks.rowRecipeSelected` 判定）。收起态点击那一台机器 = 第一步选配方（与 S-43 自洽）。**单配方组例外**（`SmartNodeData.singleRecipeGroup` = 父节点带 recipeId）：没有配方可选——机器图标直接机器级选择、空白无事件。
 2. **选择双层**：配方级（分支收拢）+ 机器级（`#sel` 第4列，`SelectRecipe.machineId`，协议 v4）。优先级：显式机器选择 > 唯一机器默认/配方级高亮。换配方自动清机器选择。**单配方组 NEVER 写配方选择**（空语义；点机器只记机器选择，写了节点会误挂"左键恢复全部配方"提示——2026-09-10 实锤，`RecipeSource.groupCount` 判组）。
 3. **"收"按钮 = 纯客户端视图折叠**：按配方层收起（物品偶数层/机器行奇数层 → 上限恒落奇数层），不发包不持久化、新树数据到达即复位。**历史上曾做成服务端 viewDepth 截断（持久化+金色截断态+会卡死在0），已整删——勿恢复**。
 4. **全局记忆(SmartTreeMemory) = 唯一权威**（配方选择/机器选择/截断/样板展开/机器黑名单）；部件 NBT 字段只是处理器同步写入的镜像。**禁止恢复"播种"机制**（会把部件旧数据复活进记忆）。截断取消必须按记忆 toggle 结果整体设置两侧（防"取消要按两次"）。
-5. **视口**：换目标（根物品变化）→ 重置+整树适配；同树更新 → 携带旧视口；拖拽**完全自由不钳制**（用户要求）。用户动作（选配方/选机器/截断/拉黑）触发的重发**不重定位**（`SmartTreeScreen.markUserAction`，各发包点调用）——收割级联标记会在服务端"全部已知不重发"后滞留 true，不区分来源会把每次点选误判成收割重发而拉回居中（用户实锤过的回归）。
+5. **视口**：换目标（根物品变化）→ 重置+整树适配；同树更新 → 携带旧视口；拖拽**完全自由不钳制**（用户要求）。用户动作（选配方/选机器/截断/拉黑）触发的重发**不重定位，结构变化类才锚定到被操作节点**（`markUserAction(anchorViewport)`——**机器级选择传 false**：行集合不变、节点不动，锚定纯属把行中心拽去点击位的多余拖拽，2026-09-18 用户实锤"选择机器不应触发重置视图"后与 pendingUserUpdate 拆成两个标志；结构变化类[选配方首击/截断/拉黑/解锁/展开分支]保留锚定：收拢后布局坐标大漂移，裸携带旧 pan 指向空白——`TreeGraph` 记最近点击锚点 ClickAnchor[nodeId+点击屏幕坐标，onMouseClicked 全部真实点击路径 recordClick]，rebuildTree 在 !rootReset && pendingUserAnchor[只窥读，消费仍在 onTreeData] 时把旧实例锚点交新实例 `requestAnchorViewport`，下一帧 draw 平移补偿把节点中心拉回点击位置；锚点不在新树=保底携带 pan）——收割级联标记会在服务端"全部已知不重发"后滞留 true，不区分来源会把每次点选误判成收割重发而拉回居中（用户实锤过的回归）。
 6. 服务器配方索引全局缓存（按 RecipeManager/RegistryAccess 引用失效，数据包重载自动重建）。
 7. **查看器二选一分派（client/gui/browser）**：EMI > JEI > Noop；`RecipeBrowsers` 的 holder 内部类隔离类加载（缺谁不加载谁的类，防 NoClassDefFoundError）。收割编排 `TreeHarvest` 与查看器无关、两实现**共享一份判定**（备份分支旧版有"物品行无摘要误判"缺陷，勿复活）。JEI 侧无 byOutput 索引 → 首次收割全类目扫描建"产出→配方"全量缓存，由 `RecipesUpdatedEvent` 失效（进世界//reload 重建；JEI reload 不换 runtime 实例，按实例失效不够）。外部配方 id 前缀 `jei/` 是历史命名，EMI 实现也在用，**勿改协议**。
 8. **转化配方的流体环境 = AE2 一等流体材料（禁止水桶化）**：AEKey 空间里物品与流体平级，处理样板原生支持流体输入（GenericStack(AEFluidKey.of(fluid), 1000mB)，AE2 样板终端能直接显示/编码）。树协议第 15 列 `fluid` 标记该叶子（stack=空、label=流体id 仅作展示层门控），客户端按真实流体贴图+tint 渲染、tooltip 显示流体名；双击配方节点编码样板时 `PartPatternEditor` 追加流体输入槽。**水就是水流体，与水桶无关——任何"转桶形态/展开桶获取链"的方案都被用户明确否决过，勿再做**。收割的机器配方同样收流体输入（ExternalDef.fluidInputs "流体id 毫桶数"）→ 流体叶子 + 样板输入（如 Mek PRC 的 10mB 水）。
@@ -362,9 +376,26 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 10. **SmartTreeScreen 必须是容器屏**（`BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu>` + 空菜单）：EMI 1.1.24 NeoForge 的侧边栏初始化/渲染/输入全部硬编码只认 `AbstractContainerScreen`（ScreenMixin/ContainerScreenEvent/MouseMixin 都有 instanceof 检查，bounds provider 注册了也白搭——非容器屏 addWidgets 根本不会被调）。（历史坑：基类内部类 `SlotComponent` 曾遮蔽同包的 ours 逼出全限定引用——已改名为 `ItemSlot` 根治。）
 20. **函数定义组惰性渲染 + 返回钮移位（2026-09-14 用户定稿）**：定义组（boxed 根）默认**不渲染**
         （relayout 过滤未揭示的 boxed 种子——布局/绘制/命中全无，主树独占画面），**首次点击其引用**
-        （focusDefinition）才放行+重排+飞过去（revealedDefs 按 nodeId 记忆,跨树更新保留）；返回按钮
-        （←图标）改画在**跳转落地定义框的右上角**（HUD 定位钮左侧版已删;锚=jumpTargetNodeId 跨 relayout
-        重绑,后退栈空清锚）,Alt+← 仍在。
+        （focusDefinition）才放行+重排+飞过去（revealedDefs 按 nodeId 记忆——**已进 Carry 跨重建携带**,2026-09-18
+        用户实锤"在函数块里选机器配方导致函数块隐藏":树屏重发换新 TreeGraph 实例,reveal 集合不带走=定义组全部回到未揭示
+        被藏掉,与 expandedHubs 同款携带,须在 relayout 前就位）；**首次揭示=场景变化:
+        relayout(false) 整段落位不播推让动画,下一帧立即起飞(2026-09-18 用户实锤"首次点函数画面乱跳"——
+        播变形动画时 lerp 与展开位移场各写各的 x 互相覆写,layoutAnimating 完成检测被叠加量糊住永不收敛,
+        pendingFly 死等到宽限过期+展开收回才起飞,画面三段乱跳;配套统一收敛:draw 头部先算 overlayDx/overlayRow
+        叠加量(TreeNode 字段),lerp 朝"规范+叠加"逼近,非动画但叠加在场则直写合成位,relayout(false) 显式终止在途动画)**；
+        返回按钮（←图标）改画在**跳转落地定义框的右上角**（HUD 定位钮左侧版已删;锚=jumpTargetNodeId 跨 relayout
+        重绑,后退栈空清锚）,Alt+← 仍在。**后退按钮随落点重锚(2026-09-18 用户实锤"二级跳转后退按钮该出现在一级函数框上")**:
+        后退栈条目 JumpBackEntry=视口快照{zoom,panX,panY}+跳转前所在定义框id(null=主树)——goBack 弹栈后按条目的
+        fromBoxId 重锚按钮(退到哪个框锚到哪个框;退回主树清锚),多级 A→B 后退一步按钮正确落在一级框 A 上。
+        **返回按钮终稿=10px小角标住定义框header带右端(2026-09-18用户明确要求"函数块里要有header块,把返回按钮放在里面")**:
+        header带=functionHeaderH(≥12px,空间取组件间隙行,框内节点不让位)+本色稍浓底(**无底缘分隔线——2026-09-18用户定稿删,
+        浓淡对比分隔即可;无文字标签,用户否决"::定义"字样——自作主张加的,谁让加的删了;Lesson:装饰性文字标签别自作主张加)**;
+        16px满按钮住隐形题条带版/挂框外版/无header骑框角版均被否。
+        **落地高亮终稿=框体自增辉 drawHighlightFlash(前4秒恒亮+最后1秒淡出,共5秒,2026-09-18用户定稿"持续5秒")**:框底叠本色
+        增辉(~40%透明)+描边叠白(白热),GitHub锚点闪高形态——不加任何新形状/动效。**被否决史勿回退**:①2px粗品红满框矩形脉动(错位+丑
+        ——错位根因是三处各算各的框几何,已收敛单一权威functionBoxScreenBounds:绘制/按钮锚定/高亮三方共用);②对齐后1px外沿光环正弦呼吸
+        (仍丑——脉动本身的问题);③目标锁定角标收拢+扫描线(丑——新形状+动效是<b>加戏</b>;Lesson:高亮只改"已有元素的亮度",NEVER引入新形状);
+        ④1600ms短衰减自增辉("和没有一样根本看不出来")。
 19. **分支导航下拉（2026-09-14 用户新增，同日升级 JEI 风格）**：子分支 > 6 的节点悬停时右侧弹出
         全部分支列表（BRANCH_NAV_THRESHOLD）——行 = **JEI 风格迷你合成表**[机器图标][材料图标…]→[产物]，
         机器取分支首选项/材料取子节点物品/产物取 hub（无图标信息的分支回退文字行）；点击条目
@@ -380,6 +411,13 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   AE2 Shift 展开/Mekanism 描述等，随物品 tooltip 组装进来）在本模组界面里按键全部无效——
   ItemSlot 覆写 updateTooltipForStack 组装时过滤（isDeadKeyHint：含"按住"+[ 或 Hold 开头）。
   **按钮 tooltip 保持原样勿动**（noStackTooltip 方案已整体撤销）。
+- **tooltip/聊天文案定稿（2026-09-18 用户实锤"废话全删，用最简单的语言写"+次日"专业一点,什么叫网络已有"）**：NEVER 写机制说明句
+  （"xx联动""双击可自动填入样板""可与物品一同编码进样板"全删——双击动作提示由 NodeTooltip 的
+  [双击] 行统一给且随资格出现）；统一格式：状态行"[标签] 完整事实"（如"[样板] 此配方已编码"）、
+  动作行"[按键] 动词+宾语"（如"[左键] 选用此配方"），禁止解释为什么/怎么实现的句子；**最简≠截肢——
+  主语/宾语不能丢（"网络已有"这种没主语的残句实锤不专业），用本领域的准确术语（"已编码"而非"已有"）**；
+  依赖提示只说事实（"[化学品] 无法编码（需 Applied Mekanistics）"、批量报告"跳过 N 条（需 Applied
+  Mekanistics）"——"缺联动"这类词勿用）。
 - **查看器底部预留（2026-09-12 响应式定稿）**：EMI 的搜索条贴屏幕底部渲染，两个终端面板做满窗口高
   会把底部内容顶进它（"底部UI错乱"实锤）——`ScreenWidgets.viewerBottomReserve()`：EMI 在场=24px、
   JEI/无查看器=0（JEI 搜索在自家右侧栏不占共享空间）；面板高=guiHeight-4-预留，树视口/画布从面板高
@@ -411,11 +449,17 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   破局；②等间距辐条+匀速旋转=频闪伪静止(差分实测仅 1.3%)，均匀结构+连续运动会互相抵消；
   ③"路径打错自动建影子目录"(madoka-law-cycles 少 of)曾引发"文件全丢"乌龙——同名长路径要 ls 验证；
   ④MC 移植验证走 Python 模拟器复刻 draw 渲染帧条(PIL 分层必须 alpha_composite；MC fill 是真 ARGB)。
-  **挂载与显隐**：SmartTreeScreen 开屏挂树画布
-  中央一次常驻（绝对定位单元素悬浮件——NEVER 套覆盖层，tooltip 候选链实锤），显隐走组件自管的
-  setLoading(boolean)（false 时 draw 直接返回），首棵树数据到达即关闭；游戏内预览=测试物品
-  ae2intelligence:loading_test 右键开 LoadingPreviewScreen（三档尺寸 44/66/110px 常驻循环，
-  **本模组首个非容器屏** BaseOwoScreen——树屏走容器屏是 EMI 只认 AbstractContainerScreen 所迫）。
+ **挂载与显隐**：SmartTreeScreen 开屏挂树画布
+        中央一次常驻（绝对定位单元素悬浮件——NEVER 套覆盖层，tooltip 候选链实锤），显隐走组件自管的
+        setLoading(boolean)（false 时 draw 直接返回），首棵树数据到达即关闭；**到达标记落屏幕字段
+        treeLoaded（2026-09-18 实锤"树渲染后动画还在"）——resize() 置空适配器整体重建会 new 新指示器
+        （默认 loading=true），首棵树的 onTreeData 早已消费不会再发，不带状态动画就在已渲染的树上复活
+        （搜索文字同款跨重建携带模式，build 时 setLoading(!treeLoaded) 恢复）；**不可见也必须不命中
+        （同日实锤"节点提示没了"）——loading=false 只是 draw 不画，130×180 组件包围盒仍压在树画布正中央，
+        owo tooltip 候选链按 isInBoundingBox 纯几何遍历会把画布的节点 tooltip 截断（root 恰居中央重灾区）；
+        覆写 isInBoundingBox 非加载态恒 false（同 2026-09-14 全尺寸覆盖层教训一族）**；游戏内预览=测试物品
+        ae2intelligence:loading_test 右键开 LoadingPreviewScreen（三档尺寸 44/66/110px 常驻循环，
+        **本模组首个非容器屏** BaseOwoScreen——树屏走容器屏是 EMI 只认 AbstractContainerScreen 所迫）。
 
 - **GUI 行内对齐：流式 + 全定宽，NEVER 手工 Positioning.absolute 算坐标、NEVER 用
   Sizing.fill() 弹簧占位**：owo FlowLayout 本就是 flexbox（行/列+gap+对齐），但
@@ -465,23 +509,26 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   大小写不敏感,默认 ftbquests/heracles/betterquesting/quest/任务）；EMI 侧在 harvestRecipe 逐配方
   判、JEI 侧在 harvestCategory 整类入口判（共用 EmiBrowser.isBlacklistedCategory）。
 - **收割 = 客户端不动点闭包（勿恢复轮次级联）**：`TreeHarvest` 从树的未解析集合出发，收割 → 从收割结果发现新材料（输入物品/化学品输入）→ 继续收割，visited 去重 + 内容预算封顶（外部配方 240/物品 64/材料配方 200），一次性发送、服务端一轮合并重发即收敛。历史教训：逐轮级联每轮只向下暴露 2 层（要等服务器重发树才"看见"下一层），轮次上限会把深树掐死在半路（铜链 15 层卡在第 4 棵树），且轮数按根物品记账会被选择/截断交互烧光——整个机制已删。另外**形态2 必须跳过化学品配方行**（`ChemRecipeIds.is`）：其输入是流体/化学品叶子不进物品摘要（空摘要是正常形态），父行又是材料节点，深度回溯会收割到无关物品。
-- **多分支 hub 默认折叠（S-51，2026-09-14 用户定稿并澄清"不是节点不能展开，是底下的
-  子节点不能展开"）**：
-  纯视图层实现——`SmartTreePresenter.collapseChildrenByDefault`（HUB && 分支>5）+ TreeGraph 布局层
-  stash（TreeNode.allChildren 暂存完整子树/hidden 跳过命中，**数据不过滤——分支导航列表靠
-  allChildren 在折叠态展示全部分支**）。**折叠下移一层：分支行（机器行）照常显示，收起的是
-  各分支行的材料子树**——folded 标在触发 hub（∧/左键切换/提示消费），stash 落在分支行上；
-  导航列表材料图标读 navChildren（折叠态分支行 children 已清空）、点被收起的分支=先展开
-  整 hub 再按 nodeId 找回飞入；展开=hub 左键（onNodeClicked 快速路径，即时不吃双击窗口）；
-  手动展开经 `TreeGraph.Carry.
-  expandedHubs` 跨树重发保留；框底 ∧ 角标 + tooltip 提示。**分支上限由 S-52 分页接管（同日定稿
-  "超出 8 个出现展开节点，一次展开 5 条"）**：超限不丢弃——末位挂"展开节点"（fn="x"，
-  NodeKind.EXPAND，深青，label=剩余 N 条；TreeEntries 按 父键#expand 给身份、pickParent 指
-  父 hub——stack 恒空，裸 id 是 minecraft:air 会互相撞），左键 = C2S ExpandBranches → 记忆
-  branchExpands（物品 id→可见数，NBT 持久化跨终端共享）→ 重发树；**右键 = 收回 5 条**（下限 8，
-  回到下限删记忆条目；载荷带 collapse 方向位）；批量编码/收割/拉黑全跳过该伪节点；刚展开的 hub
-  经屏幕层 branchExpandedHubs 并进 Carry 不被 S-51 折回，右键收起时 forgetBranchExpand 撤销。
-  **教训：需求含糊先确认语义再动手——"超过 N 个默认收起"既像 bug 描述又像功能请求**。
+- **多分支收纳（S-51 已撤销 + S-52 分页，2026-09-18 用户定稿）**：**S-51"分支>5 默认收起材料子树"
+  整体撤销**——用户实锤"配方的种类超过一定数量之后底下的材料就不显示了，我没有这么要求过"（当年把
+  "超过 N 个默认收起"的含糊需求理解错了方向；SmartTreePresenter 不再覆写 collapseChildrenByDefault/
+  collapsedHint，TreeGraph 折叠机制保留为通用件能力但业务无人使用，expandedHubs/branchExpandedHubs 携带
+  成为无害残留）。**材料恒随分支显示；多分支收纳由 S-52 分页接管（阈值 8→5，用户原话"超过 5 个配方分支
+  隐藏其他的，出现一个展开/隐藏分支按钮"）**：hub 分支默认 5 条（RecipeTreeResolver.MAX_BRANCHES=5），
+  超限不丢弃——末位挂"展开节点"（fn="x"，NodeKind.EXPAND，深青，label=剩余 N 条；TreeEntries 按 父键#expand
+  给身份、pickParent 指父 hub——stack 恒空，裸 id 是 minecraft:air 会互相撞），左键 = C2S ExpandBranches →
+  记忆 branchExpands（物品 id→可见数，NBT 持久化跨终端共享）→ 重发树；**右键 = 收回 5 条（下限 5，回到下限
+  删记忆条目；SmartTreeMemory.collapseBranches）**；批量编码/收割/拉黑全跳过该伪节点；右键收起时
+  forgetBranchExpand 撤销屏幕层记忆；**按钮常驻（2026-09-18 补，实锤"超过 5 个依旧全部显示"——旧阈值时代
+  残留的大额记忆值 ≥ 分支数 → allowance=max(5,大值)=全显，且旧版全显后节点消失无法收回=永久钉死）：分支数>5
+  时恒有按钮，全显态也挂 amount=0 的收起节点（label=已显示全部分支，右键收起至 5）**。**材料节点同款分页（2026-09-18 补，
+  实锤"Mek 化学配方超过 5 个依旧全显"）：materialNode 的化学品配方分支同样 >5 分页+展开节点（选中收拢时不挂——选择
+  语义优先）；记忆键=材料自描述键，与物品共用 branchExpands 表，部件侧按 MaterialSpec.isMaterialKey 拆两张表传解析器
+  （Params.branchExpands[Item] / materialBranchExpands[String]）**。**策略收敛为单一权威 paginateBranches（同日用户实锤
+  "两条路径不符合程序设计原则"后重构）："多配方分支"是同一概念，分页/按钮判定一处实现（emit 发射器 + 按钮形态判定），
+  物品 doResolve 与材料 materialNode 两条遍历路径消费同一份——同构从此靠结构不靠纪律；材料机器行体抽出
+  chemicalMethodRow 供选择收拢/分页两条发射路径共用。**教训：需求含糊先确认
+  语义再动手——"超过 N 个默认收起"既像 bug 描述又像功能请求**。
 - **定义组惰性渲染的装配死案（2026-09-14 当晚破案，勿重蹈）**：relayout 跳过未揭示 boxed 根时
   **必须整段子树一起跳过**（skipBelow 状态机）——只跳根行会让子树行成孤儿，TreeLayout 深度栈
   把整棵定义子树**嫁接到主树根下**：树上凭空多出别的物品的配方分支（石砖挂食物链、"配方错乱"
@@ -506,7 +553,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 - Git Bash heredoc 里 `\\n` 会被吞成真换行 → 多行替换**用脚本文件**（Write 一个 .py 再执行），别 heredoc（本会话又踩：python replace MISS 无告警，看起来像"改了"其实没改）。
 - **Mekanism 10.5+ 化学品 API 已去泛型**（`ChemicalStack`/`Chemical` 不带类型参数，写 `<>` 编译报"不带有参数"）；统一注册表 `MekanismAPI.CHEMICAL_REGISTRY`（DefaultedRegistry，查空回空化学品，用 `stack.isEmpty()` 判）。
 - 流体/化学品图标的 vanilla `GuiGraphics.blit(sprite, tint)` 在 owo 管线内**不显示**（fill 正常）——所以流体/化学品渲染一律先走查看器渲染器（EmiStack.render / JEI 材料渲染器，pose push+scale 16px 基准），手绘只做兜底且必须先铺 tint 色块保底可见。
-- **下载/解压的参考源码（AE2/NeoForge/vanilla/EMI/JEI/owo…）一律放 C:\Users\Administrator\AppData\Local\.zcode\repos**（用户规则）：已有 Applied-Energistics-2(1.21.1 分支浅克隆,与依赖 19.2.17 同源,1428 java)/AdvancedAE/ExtendedAE 的 git 克隆——查 AE2 源码优先用这份克隆而非解压 jar，解压**只按需提取目标文件**（一个类/一个常量就提那几个），按 `_extracted/<来源-主题>` 归档小片段（现有 ae2-pattern-*/ae2-creative-tabs/minecraft-decompiled/neoforge-sources/owo-lib-classes 共 60 文件）；**NEVER 整包/整棵包树解压**（emi-classes 451 文件、emi_x/owo_x/owo-src/ae2r 四份全量解压已删——全部可从 gradle 缓存秒级复现），**NEVER 再落系统 Temp（/tmp）**。
+- **下载/解压的参考源码（AE2/NeoForge/vanilla/EMI/JEI/owo…）一律放 C:\Users\Administrator\AppData\Local\.zcode\repos**（用户规则）：已有 Applied-Energistics-2(1.21.1 分支浅克隆,与依赖 19.2.17 同源,1428 java)/AdvancedAE/ExtendedAE 的 git 克隆——查 AE2 源码优先用这份克隆而非解压 jar，解压**只按需提取目标文件**（一个类/一个常量就提那几个），**用完即删、NEVER 归档**（2026-09-18 用户定稿：`_extracted` 归档惯例已废——repos 内 442M 归档片段含加载动画 437M 工作素材全删，项目内 `_extracted` 同删；一切片段可从 gradle 缓存/git 克隆秒级重取，加载动画唯一权威=docs/loading-analysis/final/FINAL_SPEC.md 在项目里）；**NEVER 整包/整棵包树解压**（emi-classes 451 文件、emi_x/owo_x/owo-src/ae2r 四份全量解压已删——全部可从 gradle 缓存秒级复现），**NEVER 再落系统 Temp（/tmp）**。
 - **日志规范（2026-09-12 专业度定稿）**：正常路径一律 `LOGGER.debug`（默认日志零噪音，排障时开 debug 可见——收割合并/批量诊断/清单扫描等全在 debug）；`info` 只许一次性初始化/环境声明（loaded、查看器检测、JEI 桥注册）；已有聊天提示反馈的路径不再写日志；版本日期注释式的引擎说明 NEVER 进日志（实锤"引擎 2026-09-09.d"这种掉专业感）。
 - 调试方法论：加定点 LOGGER（**用 debug 级**）→ 用户复现一次 → 读 `run/logs/latest.log`。存档状态直接 python 解析 `run/saves/*/data/ae2intelligence_smart_tree_memory.dat`（gzip NBT）。**用户规则：未经允许禁止截屏，画面情况只询问用户；不许用 sleep+轮询日志的方式干等（用户等不起）——要用户操作/要读日志就直接说，用户回话后立刻查**。
 

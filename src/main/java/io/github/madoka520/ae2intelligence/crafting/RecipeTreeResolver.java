@@ -33,8 +33,9 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
  */
 public final class RecipeTreeResolver {
 
-    /** 每个物品最多展开的配方分支数 */
-    private static final int MAX_BRANCHES = 8;
+    /** 每个物品最多展开的配方分支数（S-52 首页 5 条——2026-09-18 用户定稿
+     *  "超过 5 个配方分支隐藏其余的，出现展开/收起分支按钮"；旧值 8 作废） */
+    private static final int MAX_BRANCHES = 5;
     /** 整棵树的节点预算 */
     private static final int NODE_BUDGET = 2000;
     /** 递归深度硬上限（也是"依次截断"的满展开值） */
@@ -79,11 +80,44 @@ public final class RecipeTreeResolver {
 
     /** "展开更多配方"节点（S-52 分页）：fn="x"，label 提示剩余条数，amount=剩余数 */
     private static RecipeNode expandMore(int remaining) {
+        // remaining == 0 = 全部已显示（amount 0），节点转为收起入口（右键收回）——
+        // 2026-09-18 用户定稿"展开/隐藏分支按钮"常驻：旧版全显后节点消失，测试期
+        // 残留的大额 branchExpands 记忆把"超过 5 条全部显示"永久钉死且无法收回，实锤
         RecipeNode node = new RecipeNode(ItemStack.EMPTY, null, null, remaining,
                 false, false, false, false, false, false,
-                "…还有 " + remaining + " 条配方", "");
+                remaining > 0 ? "…还有 " + remaining + " 条配方" : "已显示全部分支", "");
         node.fn = "x";
         return node;
+    }
+
+    /**
+     * S-52 分支分页的<b>单一权威</b>：按记忆算可见分支数并在截断/全显超页时挂
+     * 展开/收起按钮。物品（doResolve）与材料（materialNode）两条解析路径共用——
+     * "多配方分支"是同一个概念，分页策略必须一处实现（2026-09-18 实锤：曾只加
+     * 物品路径，化学品材料节点超 5 条全显——同构靠纪律维持必失手，靠结构才可靠）。
+     *
+     * @param total      全部分支数
+     * @param remembered 记忆的展开量（null = 未展开过，按首页 MAX_BRANCHES）
+     * @param emit       分支发射器（对 0..可见数-1 逐条调用；返回 null 的条目跳过——
+     *                   预算耗尽等场景）
+     * @param children   挂按钮的子列表（物品 hub / 材料节点）
+     */
+    private static void paginateBranches(int total, Integer remembered,
+                                         java.util.function.IntFunction<RecipeNode> emit,
+                                         List<RecipeNode> children) {
+        int shown = Math.min(total, Math.max(MAX_BRANCHES, remembered == null ? MAX_BRANCHES : remembered));
+        for (int i = 0; i < shown; i++) {
+            RecipeNode branch = emit.apply(i);
+            if (branch != null) {
+                children.add(branch);
+            }
+        }
+        if (total > shown) {
+            children.add(expandMore(total - shown));
+        } else if (total > MAX_BRANCHES) {
+            // 全部已显示且仍超首页：保留按钮作收起入口（fn="x" amount=0）
+            children.add(expandMore(0));
+        }
     }
 
     /** 截断的非物品材料叶子（金色，label=键 门控展示层；material 字段由调用方补上） */
@@ -123,6 +157,8 @@ public final class RecipeTreeResolver {
         final Map<Item, List<RecipeOption>> multiRecipes;
         /** 配方分支展开量（S-52 分页）：物品 → 可见分支数；未展开的按 MAX_BRANCHES 截断 */
         final Map<Item, Integer> branchExpands;
+        /** 配方分支展开量（材料自描述键 → 可见数）：化学品材料节点的分页同款（2026-09-18 补） */
+        final Map<String, Integer> materialBranchExpands;
         /** 递归路径上的物品（环检测；进入时加入、离开时移除） */
         final LinkedHashSet<Item> visiting = new LinkedHashSet<>();
         /** 递归路径上的材料键（材料空间的环检测，如 自增殖化学品配方） */
@@ -133,7 +169,8 @@ public final class RecipeTreeResolver {
                Map<Item, ResourceLocation> selections,
                Map<String, ResourceLocation> materialSelections,
                Map<Item, List<RecipeOption>> multiRecipes,
-               Map<Item, Integer> branchExpands) {
+               Map<Item, Integer> branchExpands,
+               Map<String, Integer> materialBranchExpands) {
             this.truncations = truncations;
             this.materialTruncations = materialTruncations;
             this.blacklist = blacklist;
@@ -143,6 +180,7 @@ public final class RecipeTreeResolver {
             this.materialSelections = materialSelections;
             this.multiRecipes = multiRecipes;
             this.branchExpands = branchExpands;
+            this.materialBranchExpands = materialBranchExpands;
         }
     }
 
@@ -191,7 +229,7 @@ public final class RecipeTreeResolver {
                                  Map<Item, List<ExternalRecipe>> externalRecipes) {
         return resolve(recipes, registryAccess, target, truncations, Set.of(), blacklist, Set.of(),
                 bannedMods, selections, Map.of(), multiRecipes, externalRecipes, Map.of(),
-                PatternState.EMPTY, Map.of());
+                PatternState.EMPTY, Map.of(), Map.of());
     }
 
     /**
@@ -214,6 +252,9 @@ public final class RecipeTreeResolver {
      * @param externalRecipes      客户端经查看器收割的外部机器配方（按产出物品分组）
      * @param materialRecipes      客户端收割的材料配方（键空间 → 材料键分组，材料叶子上溯展开用）
      * @param patterns             网络样板状态（covered 折叠为绿色节点 / expanded 手动展开）
+     * @param branchExpands        配方分支展开量（物品 → 可见数；未展开的按 MAX_BRANCHES 截断）
+     * @param materialBranchExpands 配方分支展开量（材料自描述键 → 可见数——化学品材料节点
+     *                              的分页同款，2026-09-18 补；与物品共用同一记忆表）
      */
     public static ResolverResult resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                                Set<Item> truncations, Set<String> materialTruncations,
@@ -225,13 +266,14 @@ public final class RecipeTreeResolver {
                                Map<Item, List<ExternalRecipe>> externalRecipes,
                                Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes,
                                PatternState patterns,
-                               Map<Item, Integer> branchExpands) {
+                               Map<Item, Integer> branchExpands,
+                               Map<String, Integer> materialBranchExpands) {
         var resolver = new RecipeTreeResolver();
         resolver.source = new RecipeSource(recipes, registryAccess, externalRecipes);
         resolver.materialRecipes = materialRecipes;
         resolver.patterns = patterns;
         var params = new Params(truncations, materialTruncations, blacklist, machineBlacklist,
-                bannedMods, selections, materialSelections, multiRecipes, branchExpands);
+                bannedMods, selections, materialSelections, multiRecipes, branchExpands, materialBranchExpands);
         RecipeNode root = resolver.doResolve(params, target, null, 1, 0);
         // 收尾：出现过引用的物品/材料 → 定义节点标记 "d" 并从主树上摘下成为独立组
         //（原位换成引用节点——同类型物品的全部出现都是引用，定义独立于主树，S-42）
@@ -377,22 +419,12 @@ public final class RecipeTreeResolver {
             // 点击配方节点/机器图标可为该物品选用配方（锁定后 hub 收拢为该组）
             RecipeNode hub = node(stack, null, branchRecipe, amount, false, this.patterns.isCovered(target));
             this.defNodes.put(target, hub);
-            // 分支分页（S-52，2026-09-14 用户定稿"超出 8 个出现展开节点，一次展开 5 条"）：
-            // 默认只显示 MAX_BRANCHES 条，超出不丢弃——挂"展开节点"（fn="x"），
-            // 点击每击再放 5 条（记忆 branchExpands 跨终端共享）直到全部显示
-            int allowance = Math.max(MAX_BRANCHES, p.branchExpands.getOrDefault(target, MAX_BRANCHES));
-            int total = groups.size();
-            int shown = 0;
-            for (var group : groups.values()) {
-                if (shown >= allowance) {
-                    break;
-                }
-                shown++;
-                hub.children.add(this.methodNode(p, group, group.get(0), depth + 1));
-            }
-            if (total > shown) {
-                hub.children.add(expandMore(total - shown));
-            }
+            // 分支分页（S-52 单一权威 paginateBranches——"多配方分支"与材料路径
+            // 是同一概念，策略一处实现两条路径消费，2026-09-18 实锤收敛）
+            var groupList = new ArrayList<List<Candidate>>(groups.values());
+            paginateBranches(groupList.size(), p.branchExpands.get(target),
+                    i -> this.methodNode(p, groupList.get(i), groupList.get(i).get(0), depth + 1),
+                    hub.children);
             return hub;
         } finally {
             p.visiting.remove(target);
@@ -523,43 +555,63 @@ public final class RecipeTreeResolver {
             RecipeNode node = labelled(ItemStack.EMPTY, nodeRecipeId, null, spec.id(), "");
             node.material = spec;
             this.defMaterialNodes.put(spec.truncationKey(), node);
-            for (var recipe : recipes) {
-                if (selected != null && !chemicalRecipeId(recipe).equals(selected)) {
-                    continue;
-                }
-                if (this.nodeCount >= NODE_BUDGET) {
-                    break;
-                }
-                this.nodeCount++;
-                var recipeId = chemicalRecipeId(recipe);
-                RecipeNode method = labelled(ItemStack.EMPTY, recipeId, recipeId, "机器",
-                        chemicalSummary(recipe));
-                method.machines.add(recipeId + "@" + recipe.category() + "@minecraft:dispenser");
-                // 物品材料：与物品配方同语义的递归（环/截断/样板折叠都在 doResolve 内）
-                var counts = new LinkedHashMap<Item, Integer>();
-                for (ItemStack input : recipe.inputs()) {
-                    if (!input.isEmpty()) {
-                        counts.merge(input.getItem(), 1, Integer::sum);
+            if (selected != null) {
+                // 选择收拢：只保留选中分支（不挂分页按钮——选择语义优先，只此一条）
+                for (var recipe : recipes) {
+                    if (chemicalRecipeId(recipe).equals(selected)) {
+                        RecipeNode row = this.chemicalMethodRow(p, recipe, depth);
+                        if (row != null) {
+                            node.children.add(row);
+                        }
+                        break;
                     }
                 }
-                for (var entry : counts.entrySet()) {
-                    method.children.add(this.doResolve(p, entry.getKey(), recipeId,
-                            entry.getValue(), depth + 1));
-                }
-                // 流体/化学品材料叶子：统一走 RecipeSource.parseMaterials 的收割格式解析（去重）
-                var childMaterials = new LinkedHashMap<String, MaterialSpec>();
-                for (MaterialSpec child : RecipeSource.parseMaterials(recipe.fluidInputs(), recipe.chemicalInputs())) {
-                    childMaterials.putIfAbsent(child.kind() + ":" + child.id(), child);
-                }
-                for (MaterialSpec child : childMaterials.values()) {
-                    method.children.add(this.materialNode(p, child, depth + 1));
-                }
-                node.children.add(method);
+            } else {
+                // 分支分页（S-52 单一权威 paginateBranches——"多配方分支"与物品
+                // 路径是同一概念，策略一处实现两条路径消费，2026-09-18 实锤收敛）
+                paginateBranches(recipes.size(), p.materialBranchExpands.get(spec.truncationKey()),
+                        i -> this.chemicalMethodRow(p, recipes.get(i), depth), node.children);
             }
             return node;
         } finally {
             p.visitingMaterials.remove(spec.truncationKey());
         }
+    }
+
+    /**
+     * 化学品机器行（材料节点的分支体，从 materialNode 抽出供选择/分页两条发射
+     * 路径共用）：行节点 + 物品输入递归（doResolve）+ 材料/流体输入递归
+     * （materialNode）。预算耗尽返回 null（调用方跳过该条）
+     */
+    private RecipeNode chemicalMethodRow(Params p, MaterialRecipeDef recipe, int depth) {
+        if (this.nodeCount >= NODE_BUDGET) {
+            return null;
+        }
+        this.nodeCount++;
+        var recipeId = chemicalRecipeId(recipe);
+        RecipeNode method = labelled(ItemStack.EMPTY, recipeId, recipeId, "机器",
+                chemicalSummary(recipe));
+        method.machines.add(recipeId + "@" + recipe.category() + "@minecraft:dispenser");
+        // 物品材料：与物品配方同语义的递归（环/截断/样板折叠都在 doResolve 内）
+        var counts = new LinkedHashMap<Item, Integer>();
+        for (ItemStack input : recipe.inputs()) {
+            if (!input.isEmpty()) {
+                counts.merge(input.getItem(), 1, Integer::sum);
+            }
+        }
+        for (var entry : counts.entrySet()) {
+            method.children.add(this.doResolve(p, entry.getKey(), recipeId,
+                    entry.getValue(), depth + 1));
+        }
+        // 流体/化学品材料叶子：统一走 RecipeSource.parseMaterials 的收割格式解析（去重）
+        var childMaterials = new LinkedHashMap<String, MaterialSpec>();
+        for (MaterialSpec child : RecipeSource.parseMaterials(recipe.fluidInputs(), recipe.chemicalInputs())) {
+            childMaterials.putIfAbsent(child.kind() + ":" + child.id(), child);
+        }
+        for (MaterialSpec child : childMaterials.values()) {
+            method.children.add(this.materialNode(p, child, depth + 1));
+        }
+        return method;
     }
 
     /** 化学品配方的确定性合成 id（客户端按类型 uid 查机器名/图标，双击按它反查定义）——

@@ -127,30 +127,10 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return "d".equals(data.fn());
     }
 
-    /**
-     * 子树默认折叠（2026-09-14 用户定稿并澄清"不是节点不能展开，是底下的子节点
-     * 不能展开"）：只折多配方 hub（NodeKind.HUB = 有子行且未选配方的物品/材料节点），
-     * 折叠下移一层——配方分支行（机器行）照常显示，收起的是各分支行的材料子树；
-     * 机器行自身子节点再多也不折（那是同一条配方的输入）；单配方/已锁定节点只有
-     * 一条分支，天然不命中。纯视图层，手动展开经 TreeGraph 折叠集合记忆
-     */
-    @Override
-    public boolean collapseChildrenByDefault(SmartNodeData data, int childCount) {
-        return data.kind() == NodeKind.HUB && childCount > BRANCH_COLLAPSE_THRESHOLD;
-    }
-
-    /** 折叠态悬停提示：分支行可见、其材料层收起，怎么展开 */
-    @Override
-    public List<Component> collapsedHint(SmartNodeData data, int hiddenChildCount) {
-        return List.of(
-                Component.literal("分支材料已收起（" + hiddenChildCount + " 条配方分支）")
-                        .withStyle(net.minecraft.ChatFormatting.GRAY),
-                Component.literal("[左键] 展开各分支的材料")
-                        .withStyle(net.minecraft.ChatFormatting.YELLOW));
-    }
-
-    /** 子树默认折叠的分支数阈值（超过才折；用户口径"超过 5 个"） */
-    private static final int BRANCH_COLLAPSE_THRESHOLD = 5;
+    // S-51"分支 >5 默认收起材料子树"已撤销（2026-09-18 用户实锤"我没有这么要求过"——
+    // 当年把含糊的"超过 N 个默认收起"理解错了方向）：材料恒随分支显示，多分支的
+    // 收纳由 S-52 分页接管（>5 只显示 5 条 + 展开节点，服务端 MAX_BRANCHES=5）。
+    // collapseChildrenByDefault/collapsedHint 不再覆写（组件默认恒不折叠）。
 
 
     // ---------- 辅助 ----------

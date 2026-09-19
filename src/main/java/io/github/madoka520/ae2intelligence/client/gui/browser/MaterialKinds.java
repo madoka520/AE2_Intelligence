@@ -34,14 +34,13 @@ public final class MaterialKinds {
         Component title(MaterialSpec spec, String fallbackLabel);
 
         /**
-         * 悬停附加行（数量/可编码性等，跟在标题后）。
+         * 悬停附加行（数量等，跟在标题后）。
          *
-         * @param patternEditable 该节点<b>当前</b>双击是否能进样板编码
-         *                        （NodeGestures 双击资格，由调用方传入）——操作提示行
-         *                        必须跟随此标记出现/隐藏，防止 tooltip 承诺了做不到的动作
-         *                        （多配方材料未选用时 recipeId 为空、双击无效，却曾显示
-         *                        "双击可自动填入样板"）。材料类型层面的说明
-         *                        （如未装 AM 无法编码）与节点状态无关，不受此标记影响。
+         * @param patternEditable 该节点<b>当前</b>双击是否能进样板编码（NodeGestures
+         *                        双击资格，由调用方传入）——材料类型若需随双击资格
+         *                        出现/隐藏动作提示，必须以此标记为准（防 tooltip 承诺
+         *                        做不到的动作）。当前流/化学品的双击提示统一走
+         *                        NodeTooltip 的 [双击] 行，本方法只给数量与状态事实
          */
         List<Component> tooltipExtras(MaterialSpec spec, boolean patternEditable);
 
@@ -90,11 +89,8 @@ public final class MaterialKinds {
             if (spec.amount() > 0) {
                 lines.add(Component.literal("需求 " + spec.amount() + "mB").withStyle(ChatFormatting.GRAY));
             }
-            // 流体是 AE2 一等材料，无需联动即可编码；提示仅在当前真能双击时出现
-            if (patternEditable) {
-                lines.add(Component.literal("[可编码] 双击可自动填入样板")
-                        .withStyle(ChatFormatting.GREEN));
-            }
+            // 双击动作提示由 NodeTooltip 的 [双击] 行统一给（随 patternEditable 出现），
+            // 此处不再重复机制说明文案（2026-09-18 用户定稿：废话全删，最简语言）
             return lines;
         }
 
@@ -162,16 +158,10 @@ public final class MaterialKinds {
             if (spec.amount() > 0) {
                 lines.add(Component.literal("需求 " + spec.amount() + "mB").withStyle(ChatFormatting.GRAY));
             }
-            if (io.github.madoka520.ae2intelligence.compat.AmCompatibility.enabled()) {
-                // 装了 AM 才承诺可编码，且只在当前真能双击时提示动作
-                // （多配方未选用 → recipeId 空 → 双击无效，此时不显示操作提示，
-                //  由 [多配方]/[函数] 状态行指引用户先去选用配方）
-                if (patternEditable) {
-                    lines.add(Component.literal("[可编码] Applied Mekanistics 联动，双击可自动填入样板")
-                            .withStyle(ChatFormatting.GREEN));
-                }
-            } else {
-                lines.add(Component.literal("[气体] AE2 样板无法编码（装 Applied Mekanistics 可解）")
+            if (!io.github.madoka520.ae2intelligence.compat.AmCompatibility.enabled()) {
+                // 状态事实一行说清（最简语言，2026-09-18 用户定稿）；可编码时不再
+                // 重复动作提示——NodeTooltip 的 [双击] 行统一给（随 patternEditable）
+                lines.add(Component.literal("[化学品] 无法编码（需 Applied Mekanistics）")
                         .withStyle(ChatFormatting.DARK_GRAY));
             }
             return lines;

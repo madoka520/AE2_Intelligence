@@ -112,7 +112,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 上次存储清单轮询时间戳 */
     private long lastStoragePollMs;
     /** 系统状态行 label（图例行尾端，:: 终端风数据流——真实数据叙事内一致） */
-    io.wispforest.owo.ui.component.LabelComponent statusLabel;
+    io.github.madoka520.ae2intelligence.client.ui.ScaledLabel statusLabel;
     /** "依次截断"悬浮按钮的热区（左键截断/右键展开，服务端为权威） */
     @Nullable
     public io.wispforest.owo.ui.core.Component collapseBtnRef;
@@ -121,12 +121,16 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     public io.wispforest.owo.ui.core.Component wutBtnRef;
     /** 检查卡（inspector hover card）引用：树视口右上角悬浮，收起 18px/悬停展开；
      *  输入让位守卫同"收"按钮（NodeClicks.insideCollapseButton） */
+    /** 检查卡（inspector hover card）引用：输入让位守卫/悬停阻断/拖放投放区经它取占据区 */
     @Nullable
-    public io.wispforest.owo.ui.core.Component inspectorRef;
+    public InspectorCard inspectorRef;
     /** 加载指示器（圆环之理星座动画）：开屏挂树画布中央常驻，首棵树数据到达后
      *  setLoading(false) 关闭（显隐归组件自管） */
     @Nullable
     private LoadingIndicator loadingIndicator;
+    /** 首棵树数据已到达（跨 resize 重建保留——重建会 new 新指示器且默认 loading=true，
+     *  不带此状态恢复的话加载动画会在已渲染的树上复活，2026-09-18 用户实锤） */
+    private boolean treeLoaded;
 
     // ---------- 检查卡数据（refreshInspectorData 维护，InspectorCard 读取） ----------
 
@@ -181,6 +185,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      *  收割级联标记会在服务端"全部已知不重发"后滞留 true——若不区分动作来源，
      *  之后每次点选机器/切换选择都会被误判成收割重发而拉回居中（视口重置回归的根因） */
     private boolean pendingUserUpdate = false;
+    /** 本次用户动作是否需要视口锚定（结构变化类才有：布局坐标漂移须补偿；机器级
+     *  选择行集合不变，锚了反而把画面拽去点击位——2026-09-18 用户实锤后与
+     *  pendingUserUpdate 拆开单独管理）。rebuildTree 窥读，onTreeData 消费 */
+    private boolean pendingUserAnchor = false;
 
     /** @param payload 服务端的打开指令（携带部件位置，后续 C2S 都定位回这个部件） */
     public SmartTreeScreen(OpenScreen payload) {
@@ -276,10 +284,12 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                     .filter(st -> st.is(BuiltInRegistries.ITEM.get(ResourceLocation.parse(BLANK_PATTERN_ID))))
                     .mapToInt(ItemStack::getCount).findFirst().orElse(0);
             this.statusLabel.text(Component.literal(
-                    "::NODES:" + parsed.rows().size() + " BLANK:" + blanks + " SYNC-OK"));
+                    "::NODES:" + parsed.rows().size() + " BLANK:" + blanks));
         }
         // 首棵树到达：关掉加载指示器（显隐归组件自管，常驻不卸载；换目标/收割
-        // 重发期间树上已有内容，不再盖加载动画——指示器只属于"开屏空窗"这一段）
+        // 重发期间树上已有内容，不再盖加载动画——指示器只属于"开屏空窗"这一段）。
+        // treeLoaded 落字段：resize 整体重建的新指示器按它恢复正确状态
+        this.treeLoaded = true;
         if (this.loadingIndicator != null) {
             this.loadingIndicator.setLoading(false);
         }
@@ -313,6 +323,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 用户动作触发的重发除外——那只是内容微调，视点应该原地不动
         boolean userUpdate = this.pendingUserUpdate;
         this.pendingUserUpdate = false;
+        this.pendingUserAnchor = false;
         if (this.harvestCascade && !userUpdate && this.tree != null) {
             this.tree.requestCenterRoot();
         }
@@ -434,6 +445,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 屏幕级直路由（mouseClicked 等覆写），不经 owo childAt 派发
         var treeArea = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         this.treeFlow = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
+        // 双向居中：空目标占位提示画在树区中心（2026-09-18 用户定稿"未选择物品时
+        // 提示放中心"）——画布子件恒等于容器尺寸，对齐设置对其无影响
+        this.treeFlow.horizontalAlignment(HorizontalAlignment.CENTER);
+        this.treeFlow.verticalAlignment(VerticalAlignment.CENTER);
         treeArea.child(this.treeFlow);
         treeArea.child(ScreenWidgets.collapseButton(this));
         // 万能终端切换（仅经 WUT 会话）：悬浮在"收"按钮正下方——左侧一列，2026-09-12
@@ -463,6 +478,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // （onTreeData）即卸下——与"收"/WUT/检查卡同为绝对定位单元素悬浮件（不套
         // 覆盖层，同前述 tooltip 候选链教训）；无输入无 tooltip，不与画布交互冲突
         var loading = new LoadingIndicator();
+        loading.setLoading(!this.treeLoaded);   // resize 重建恢复正确状态（首开 = 加载中）
         loading.positioning(Positioning.absolute(
                 (this.contentW + 2 - LoadingIndicator.DEFAULT_W) / 2,
                 (treeH - LoadingIndicator.DEFAULT_H) / 2));
@@ -470,7 +486,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         treeArea.child(loading);
         panel.child(treeArea);
 
-        panel.child(centered(ScreenWidgets.legendRow(this)));
+        panel.child(ScreenWidgets.legendRow(this, innerW));
 
         // 底部作业坞（2026-09-13 布局重排）：页脚分隔线与 header 对称，框住底部；
         // 网络存储 + 玩家背包并排成对（窄窗回退堆叠），树画布换来约 50px 高度
@@ -639,9 +655,23 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         }
     }
 
-    /** 标记用户动作：本次重发到达后不重置视口（选择/截断等点击不应拉回居中） */
+    /** 标记用户动作：本次重发到达后不重置视口（选择/截断等点击不应拉回居中），
+     *  且按默认需要视口锚定（结构变化类动作布局坐标会漂移） */
     public void markUserAction() {
+        this.markUserAction(true);
+    }
+
+    /**
+     * 标记用户动作（可关闭视口锚定）。
+     *
+     * @param anchorViewport 重发后是否把视口锚定到被操作节点——机器级选择不改
+     *                      行集合、节点不动，锚定纯属多余的一次拖拽（把行中心拽去
+     *                      点击位，2026-09-18 用户实锤"选择机器不应触发重置视图"），
+     *                      此类动作用 false：纯携带旧视口，画面纹丝不动
+     */
+    public void markUserAction(boolean anchorViewport) {
         this.pendingUserUpdate = true;
+        this.pendingUserAnchor = anchorViewport;
     }
 
     /** 父键（物品 id / 材料键）当前生效的配方选择（#sel 记忆；无选择返回 null） */
@@ -694,6 +724,13 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.pendingViewportFit = false;
         CanvasComponent.ViewState prevView = rootReset || this.canvas == null
                 ? null : this.canvas.viewState();
+        // 用户动作触发的重发：视口锚定到被操作节点（仅结构变化类——选配方收拢分支
+        // 后节点布局坐标大幅漂移，裸携带旧 pan 会把视口留在新布局的空白处，2026-09-18
+        // 用户实锤"视图不知道跑哪去了"；机器级选择行集合不变，经 pendingUserAnchor
+        // 关掉锚定纯携带视口）。换目标不锚定（走顶级居中语义）；两个标志在此只窥读，
+        // 仍由 onTreeData 消费（收割级联的重定位判定不受影响）
+        TreeGraph.ClickAnchor clickAnchor = !rootReset && this.pendingUserAnchor && this.tree != null
+                ? this.tree.lastClickAnchor() : null;
         // 交互状态跨实例携带（与视口同理）：展开中的机器框 + 呼吸灯高亮——
         // 重建换的是全新树组件实例，不带走的话选完机器重发一来，展开的框就塌了
         TreeGraph.Carry prevCarry = this.tree == null
@@ -703,11 +740,12 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             var merged = new java.util.HashSet<>(prevCarry.expandedHubs());
             merged.addAll(this.branchExpandedHubs);
             prevCarry = new TreeGraph.Carry(prevCarry.expandedNodeId(), prevCarry.highlightNodeId(),
-                    prevCarry.highlightDeadline(), merged);
+                    prevCarry.highlightDeadline(), merged, prevCarry.revealedDefs());
         }
         this.canvas = new CanvasComponent(this.contentW + 2, this.treeViewportH);
         this.tree = new TreeGraph<>(this.canvas, SmartTreePresenter.INSTANCE, TREE_STYLE);
         this.tree.setListener(this.nodeClicks);
+        this.tree.setHoverBlock(this::inspectorHoverBlock);
         this.tree.setData(seeds, prevCarry);
         if (prevView != null) {
             this.canvas.applyViewState(prevView);
@@ -716,6 +754,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         } else {
             // 首载/换目标：顶级节点居中——定位推迟到首帧渲染后执行（SPEC S-30）
             this.tree.requestCenterRoot();
+        }
+        if (clickAnchor != null) {
+            // 视口锚定到被操作节点（下一帧 draw 施放；锚点不在新树 = 节点已消失，
+            // 保底保持携带 pan）
+            this.tree.requestAnchorViewport(clickAnchor.nodeId(), clickAnchor.x(), clickAnchor.y());
         }
         this.treeFlow.child(this.canvas);
     }
@@ -744,10 +787,15 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      * 拖放期间卡片保持收起（InspectorCard 内抑制展开），投放目标稳定。
      */
     public net.minecraft.client.renderer.Rect2i getTargetSlotBounds() {
-        if (this.inspectorRef instanceof InspectorCard card) {
-            return card.targetDropBounds();
-        }
-        return null;
+        return this.inspectorRef == null ? null : this.inspectorRef.targetDropBounds();
+    }
+
+    /** 检查卡展开时的悬停阻断区（树组件消费：卡底下不触发节点悬停/机器框展开/
+     *  分支导航/tooltip）；收起时 = null（18px 小框不值得阻断） */
+    @Nullable
+    net.minecraft.client.renderer.Rect2i inspectorHoverBlock() {
+        return this.inspectorRef != null && this.inspectorRef.isCardShown()
+                ? this.inspectorRef.interactBounds() : null;
     }
 
     /** 查看器（EMI/JEI）拖拽物品设为目标 */

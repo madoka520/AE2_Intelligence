@@ -10,7 +10,8 @@ import java.util.List;
 /**
  * 树布局引擎（通用，与业务无关）：深度栈把 (深度, 数据) 序列还原为父子树，
  * 两遍法布局——自底向上算子树保留带宽（宽节点如选项行不越带），再按带摆放、
- * 父子中心对齐。
+ * 父子中心对齐。布局只产<b>收起态</b>规范几何——机器框悬浮展开由组件侧
+ * （TreeGraph 位移覆盖）叠加，不参与布局，避免任何展开/收起引发全局重排。
  * <p>
  * 节点的展示属性（图标/文字/选项行等）在 {@link TreeNode} 构建时经
  * {@link TreeGraph.Presenter} 快照一次，布局只读快照，不回调业务。
@@ -58,10 +59,6 @@ final class TreeLayout<T> {
     private final int viewWidth;
     /** 行内选项每行图标数（超过折行）：布局宽度与行高折算共用 */
     private final int optionWrap;
-    /** 展开中的选项行（按数据身份比较）：收起行只占一台宽/一行高，
-     *  展开行按折行网格占宽占高（把邻居推开，不用浮层遮挡） */
-    @Nullable
-    private final T expanded;
     /** 分组模式（任一根带 Presenter.groupTitle 分组）：组块垂直堆叠布局，
      *  否则走原有路径（主树 + 定义带）——无分组的图（合成树）完全不受影响 */
     private final boolean anyGrouped;
@@ -73,11 +70,10 @@ final class TreeLayout<T> {
      *                     有子节点调用；命中则暂存全部子节点（{@link TreeNode#allChildren}，
      *                     布局/绘制/命中不再含其子树，但分支导航等仍可读取）
      */
-    TreeLayout(List<TreeNode<T>> nodes, int viewWidth, int optionWrap, @Nullable T expanded,
+    TreeLayout(List<TreeNode<T>> nodes, int viewWidth, int optionWrap,
                @Nullable java.util.function.Predicate<TreeNode<T>> collapseTest) {
         this.viewWidth = viewWidth;
         this.optionWrap = optionWrap;
-        this.expanded = expanded;
         // 深度栈还原父子：DFS 序行最近一条 depth-1 即父行
         List<TreeNode<T>> stack = new ArrayList<>();
         for (TreeNode<T> node : nodes) {
@@ -300,28 +296,20 @@ final class TreeLayout<T> {
         return x + total;
     }
 
-    /** 节点占用的行数：普通节点 1 行；机器框收起态 1 行，展开态每多一行折行
-     *  +18 逻辑像素折算成行（18/26）——子树行偏移随展开/收起推让 */
+    /** 节点占用的行数：恒 1——布局只产<b>收起态</b>规范几何，机器框展开的多行占高
+     *  由组件侧位移覆盖叠加到展开节点的后代上（TreeGraph.expandAnims），
+     *  展开不再参与布局（不会引发重定心级联/定义带重排） */
     private double occupiedRows(TreeNode<T> node) {
-        if (node.options.isEmpty() || node.data != this.expanded) {
-            return 1;
-        }
-        int lines = (node.options.size() + this.optionWrap - 1) / this.optionWrap;
-        double height = (lines * (NODE + 2) - 2 + 2 * OPTION_INSET) / (double) LEVEL_H;
-        return Math.max(1, height);
+        return 1;
     }
 
     /**
-     * 节点内容宽（逻辑像素）：机器框收起态占一台宽，展开态按折行后的最宽行占宽
-     * （每行 wrap 个图标）；物品/自绘节点 = 16；无图标文字回退节点 = 文字宽 + 内边距
+     * 节点内容宽（逻辑像素，<b>收起态</b>规范）：机器框 = 单图标宽；自绘/物品 = 16；
+     *  无图标文字回退节点 = 文字宽 + 内边距。机器框展开态宽另见 {@link #expandedOptionWidth}
      */
-    static int nodeContentWidth(TreeNode<?> node, int optionWrap, @Nullable Object expanded) {
+    static int nodeContentWidth(TreeNode<?> node, int optionWrap) {
         if (!node.options.isEmpty()) {
-            if (node.data != expanded) {
-                return NODE;   // 收起态 = 单图标节点，与物品节点同尺寸（图标居中）
-            }
-            int perLine = Math.min(node.options.size(), optionWrap);
-            return perLine * (NODE + 2) - 2 + 2 * OPTION_INSET;   // 末列不留间距 → 内边距左右对称
+            return NODE;   // 收起态 = 单图标节点，与物品节点同尺寸（图标居中）
         }
         if (node.customPaint) {
             // 自绘节点按标准节点宽（text 只是展示层标记，不参与排版）
@@ -333,9 +321,24 @@ final class TreeLayout<T> {
         return Minecraft.getInstance().font.width(node.text) + 8;
     }
 
-    /** 节点内容占宽（文字/图标/行内选项，委托 nodeContentWidth） */
+    /** 机器框<b>展开态</b>内容宽（逻辑像素）：每行 optionWrap 个图标折行后的最宽行
+     *  （末列不留间距 → 内边距左右对称）。供组件侧位移覆盖（ΔW）与框体插值共用 */
+    static int expandedOptionWidth(int optionCount, int optionWrap) {
+        int perLine = Math.min(optionCount, optionWrap);
+        return perLine * (NODE + 2) - 2 + 2 * OPTION_INSET;
+    }
+
+    /** 机器框<b>展开态</b>占用行数（行单位，>=1）：折行行高折算成行。展开多占的
+     *  行数 = 本值 - 1，由组件侧叠加到展开节点后代的行偏移上 */
+    static double expandedOptionRows(int optionCount, int optionWrap) {
+        int lines = (optionCount + optionWrap - 1) / optionWrap;
+        double height = (lines * (NODE + 2) - 2 + 2 * OPTION_INSET) / (double) LEVEL_H;
+        return Math.max(1, height);
+    }
+
+    /** 节点内容占宽（文字/图标/行内选项，委托 nodeContentWidth——收起态规范） */
     private int widthOf(TreeNode<T> node) {
-        return nodeContentWidth(node, this.optionWrap, this.expanded);
+        return nodeContentWidth(node, this.optionWrap);
     }
 }
 
@@ -386,6 +389,11 @@ final class TreeNode<T> {
     double rowOffset;
     /** 行偏移的动画目标（推让动画：x 与行偏移都插值） */
     double targetRow;
+    /** 本帧展开位移场叠加量（draw 头部每帧重算，0 = 无叠加）：位置合成 =
+     *  规范布局 + 叠加；推让动画的收敛目标同样按"规范+叠加"算——否则动画与
+     *  位移场互相覆写、完成检测被叠加量糊住永不收敛（跳转起飞死等的根因） */
+    double overlayDx;
+    double overlayRow;
 
     TreeNode(TreeGraph.Seed<T> seed, TreeGraph.Presenter<T> presenter) {
         this.data = seed.data();

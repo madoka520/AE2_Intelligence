@@ -89,9 +89,35 @@ public class InspectorCard extends BaseComponent {
         return new net.minecraft.client.renderer.Rect2i(this.x, this.y, COLLAPSED, COLLAPSED);
     }
 
+    /** 卡是否处于展开态（屏幕层悬停阻断区判定用） */
+    public boolean isCardShown() {
+        return this.cardShown;
+    }
+
+    /** 当前交互占据区（屏幕层点击/滚轮让位守卫 + 树悬停阻断共用）：展开 = 卡矩形，
+     *  收起 = 小框（= 组件自身边界）。纯绘制层的卡没有组件边界，实际占位由本方法
+     *  对外声明——展开期间底下的画布不可点/不可滚/不可悬停（2026-09-18 用户实锤
+     *  "展开卡底下的组件还能交互"；此前 AGENTS 评审遗留的已知穿透项，此番补上） */
+    public net.minecraft.client.renderer.Rect2i interactBounds() {
+        return this.cardShown
+                ? new net.minecraft.client.renderer.Rect2i(this.x - (WIDTH - COLLAPSED), this.y, WIDTH, HEIGHT)
+                : new net.minecraft.client.renderer.Rect2i(this.x, this.y, COLLAPSED, COLLAPSED);
+    }
+
     @Override
     public void draw(OwoUIDrawContext context, int mouseX, int mouseY, float partialTick, float delta) {
         ItemStack stack = this.screen.inspectorStack;
+        // 绘制层整体抬升（z=300）：树画布的物品 3D 模型<b>写深度</b>（前向面 z>0）、
+        // 数量角标固定画在 z=200（StackSizeRenderer，沿袭原版/AE2"装饰文字在物品
+        // 上方 200"惯例）——本组件的 2D 填充/文字若留在 z≈0 会被底下重叠的节点图标
+        // 压住，抬 200 又与角标撞层（同深下文字后落盘，角标浮在卡上，2026-09-18
+        // 用户实锤"材料数量显示在展开卡上面"）。GuiGraphics.fill/drawText 都吃 pose
+        // 矩阵（含 z 平移），抬 300 全组件生效且严格高于角标；自带模型 +100 → 400
+        // 与原版 tooltip 同层但先画（后画者胜，提示仍盖模型——正确语义）。
+        // 层表：0=2D 树内容 / ±30=物品模型 / 200=数量角标 / 300=树区悬浮件 / 400=tooltip
+        var pose = context.pose();
+        pose.pushPose();
+        pose.translate(0, 0, 300);
         // 小方框（本体）：展开时隐藏（卡接管该区域，2026-09-13 用户定稿）
         if (!this.cardShown) {
             this.drawFrame(context, this.x, this.y, COLLAPSED, COLLAPSED);
@@ -130,6 +156,7 @@ public class InspectorCard extends BaseComponent {
             hint.add(Component.literal("拖入物品设为目标").withStyle(ChatFormatting.GRAY));
             this.tooltip(hint);
         }
+        pose.popPose();
     }
 
     /** 展开检查卡（纯绘制层，向左下铺开：卡片右上角 = 小方框右上角） */

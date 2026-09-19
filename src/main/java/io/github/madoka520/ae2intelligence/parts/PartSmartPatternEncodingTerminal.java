@@ -271,9 +271,16 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
         var memory = SmartTreeMemory.get(level.getServer());
         var effectiveMachineBlacklist = memory.machineBlacklistView();
-        // 配方分支展开量（S-52 分页）：记忆按物品 id 存，解析器按 Item 取
+        // 配方分支展开量（S-52 分页）：记忆按字符串键存，解析器按键形态分表——
+        // 自描述材料键走材料表（化学品材料节点分页用，2026-09-18 补），其余按
+        // 注册物品走物品表
         var effectiveBranchExpands = new LinkedHashMap<Item, Integer>();
+        var effectiveMaterialBranchExpands = new LinkedHashMap<String, Integer>();
         for (var entry : memory.branchExpandsView().entrySet()) {
+            if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(entry.getKey())) {
+                effectiveMaterialBranchExpands.put(entry.getKey(), entry.getValue());
+                continue;
+            }
             var rl = ResourceLocation.tryParse(entry.getKey());
             if (rl != null) {
                 effectiveBranchExpands.put(BuiltInRegistries.ITEM.get(rl), entry.getValue());
@@ -285,7 +292,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
                 effectiveMachineBlacklist, effectiveMods,
                 effectiveSelections, effectiveMaterialSelections, multiRecipes,
                 this.externalRecipes, this.materialRecipes, this.buildPatternState(level),
-                effectiveBranchExpands);
+                effectiveBranchExpands, effectiveMaterialBranchExpands);
         return new ResolvedTree(resolved.root(), resolved.definitions(),
                 effectiveSelections, effectiveMaterialSelections);
     }

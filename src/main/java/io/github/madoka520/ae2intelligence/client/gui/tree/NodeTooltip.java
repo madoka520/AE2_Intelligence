@@ -32,13 +32,13 @@ final class NodeTooltip {
             lines.add(Component.literal("材料: " + hovered.inputsSummary()).withStyle(ChatFormatting.GRAY));
         }
         if (NodeGestures.branchSelectable(hovered)) {
-            lines.add(Component.literal("[分支] 左键选用此配方").withStyle(ChatFormatting.YELLOW));
+            lines.add(Component.literal("[左键] 选用此配方").withStyle(ChatFormatting.YELLOW));
         }
         if (hovered.selectionLocked()) {
-            lines.add(Component.literal("[已锁定] 左键恢复全部配方").withStyle(ChatFormatting.LIGHT_PURPLE));
+            lines.add(Component.literal("[左键] 恢复全部配方").withStyle(ChatFormatting.LIGHT_PURPLE));
         }
         if (NodeGestures.doubleClickCapable(hovered)) {
-            lines.add(Component.literal("[双击] 编辑处理样板").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.literal("[双击] 编辑样板").withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }
@@ -68,8 +68,8 @@ final class NodeTooltip {
                             ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.WHITE));
             if (hintSwitch) {
                 lines.add(hoveredMachine.selected()
-                        ? Component.literal("[已选用] 左键其它图标可更换机器").withStyle(ChatFormatting.LIGHT_PURPLE)
-                        : Component.literal("[左键] 用这台机器处理此配方").withStyle(ChatFormatting.YELLOW));
+                        ? Component.literal("[左键其它图标] 更换机器").withStyle(ChatFormatting.LIGHT_PURPLE)
+                        : Component.literal("[左键] 选用此机器").withStyle(ChatFormatting.YELLOW));
             }
             if (NodeGestures.machineBlacklistable(hovered)) {
                 lines.add(Component.literal("[中键] 拉黑此机器").withStyle(ChatFormatting.DARK_GRAY));
@@ -81,7 +81,7 @@ final class NodeTooltip {
                     .withStyle(slot.selected() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
         }
         if (hintSwitch) {
-            lines.add(Component.literal("[左键] 点击机器图标选用").withStyle(ChatFormatting.YELLOW));
+            lines.add(Component.literal("[左键] 选用机器").withStyle(ChatFormatting.YELLOW));
         }
     }
 
@@ -105,27 +105,32 @@ final class NodeTooltip {
             case TRUNCATED -> lines.add(Component.literal("[截断] 子树不生成样板").withStyle(ChatFormatting.GOLD));
             case BLACKLISTED -> lines.add(Component.literal("[黑名单] 已排除").withStyle(ChatFormatting.DARK_RED));
             case PATTERN -> {
-                lines.add(Component.literal("[样板] 网络已有配方样板").withStyle(ChatFormatting.GREEN));
+                lines.add(Component.literal("[样板] 此配方已编码").withStyle(ChatFormatting.GREEN));
                 lines.add(hovered.patternCollapsed()
                         ? Component.literal("[右键] 展开此子树").withStyle(ChatFormatting.GREEN)
                         : Component.literal("[右键] 收起此子树").withStyle(ChatFormatting.GREEN));
             }
-            case CYCLE -> lines.add(Component.literal("[环] 该材料在树上层已出现，此处不重复展开")
+            case CYCLE -> lines.add(Component.literal("[环] 上层已出现，不重复展开")
                     .withStyle(ChatFormatting.BLUE));
             case EXPAND -> {
-                lines.add(Component.literal("剩余 " + hovered.amount() + " 条配方分支未显示")
-                        .withStyle(ChatFormatting.GRAY));
-                lines.add(Component.literal("[左键] 再展开 5 条").withStyle(ChatFormatting.YELLOW));
-                lines.add(Component.literal("[右键] 收起 5 条").withStyle(ChatFormatting.GRAY));
+                if (hovered.amount() > 0) {
+                    lines.add(Component.literal("剩余 " + hovered.amount() + " 条分支")
+                            .withStyle(ChatFormatting.GRAY));
+                    lines.add(Component.literal("[左键] 再展开 5 条").withStyle(ChatFormatting.YELLOW));
+                    lines.add(Component.literal("[右键] 收起 5 条").withStyle(ChatFormatting.GRAY));
+                } else {
+                    // 全部已显示的收起态（按钮常驻，右键收回）
+                    lines.add(Component.literal("已显示全部分支").withStyle(ChatFormatting.GRAY));
+                    lines.add(Component.literal("[右键] 收起至 5 条").withStyle(ChatFormatting.GRAY));
+                }
             }
             case FUNCTION -> {
-                lines.add(Component.literal("[函数] 同类型物品/材料的子树只在定义框展开")
+                lines.add(Component.literal("[函数] 子树在定义框展开")
                         .withStyle(ChatFormatting.LIGHT_PURPLE));
-                lines.add(Component.literal("[左键] 跳转到定义处").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.literal("[左键] 跳转定义").withStyle(ChatFormatting.GRAY));
             }
             case HUB -> {
-                lines.add(Component.literal("[多配方] 已展开全部材料组").withStyle(ChatFormatting.YELLOW));
-                lines.add(Component.literal("点击配方节点/机器图标选用后收拢").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.literal("[多配方] 已展开全部分支").withStyle(ChatFormatting.YELLOW));
             }
             case RAW -> {
                 if (!labelNode) {

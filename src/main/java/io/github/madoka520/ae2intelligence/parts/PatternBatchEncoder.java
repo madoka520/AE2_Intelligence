@@ -287,7 +287,7 @@ final class PatternBatchEncoder {
                     .withStyle(ChatFormatting.YELLOW));
         }
         if (skippedNoCompat > 0) {
-            report = report.copy().append(Component.literal("，缺联动跳过 " + skippedNoCompat + " 条（装 Applied Mekanistics 可解）")
+            report = report.copy().append(Component.literal("，跳过 " + skippedNoCompat + " 条（需 Applied Mekanistics）")
                     .withStyle(ChatFormatting.YELLOW));
         }
         if (skippedInvalid > 0) {

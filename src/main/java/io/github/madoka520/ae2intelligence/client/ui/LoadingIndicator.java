@@ -76,6 +76,16 @@ public class LoadingIndicator extends BaseComponent {
         return this.loading;
     }
 
+    /** 非加载态不再占据包围盒：owo 的 tooltip 候选链按 isInBoundingBox 几何遍历
+     *  （不看不画不画）——不可见（loading=false，draw 直接返回）的 130×180 盒子
+     *  若仍参与候选，会盖住树画布正中央节点的悬停提示（画布 tooltip 被链截断，
+     *  2026-09-18 用户实锤"鼠标移动到节点上的提示没了"；同 2026-09-14 全尺寸
+     *  覆盖层截断链教训一族：悬浮件不可见也必须不命中） */
+    @Override
+    public boolean isInBoundingBox(double x, double y) {
+        return this.loading && super.isInBoundingBox(x, y);
+    }
+
     private long cycleStart = System.currentTimeMillis();
 
     @Override

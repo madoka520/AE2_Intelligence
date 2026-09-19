@@ -58,21 +58,34 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
     }
 
-    /** 树视口内的滚轮 = 缩放（画布以视口中心为锚点）；弹窗打开时不抢；
+    /** 树视口内的滚轮 = 缩放（画布以视口中心为锚点）；弹窗打开时不抢；悬浮件上
+     *  （含展开的检查卡区域）不缩放——卡底下的树不可见，缩了也是瞎缩；
      *  分支导航列表内 = 滚列表并拦截（不透传给画布缩放，2026-09-14 用户定稿） */
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (this.screen.tree != null && this.screen.tree.onMouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
-        return !this.screen.blacklistPanel.isOpen() && this.screen.canvas != null
+        return !this.screen.blacklistPanel.isOpen() && !this.insideCollapseButton(mouseX, mouseY)
+                && this.screen.canvas != null
                 && this.screen.canvas.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
-    /** 点击是否落在悬浮按钮上（"依次截断"/万能终端切换/检查卡——屏幕层树输入路由让位给 owo 按钮） */
+    /** 点击/滚轮是否落在悬浮件上（"依次截断"/万能终端切换/检查卡——屏幕层树输入
+     *  路由让位。检查卡展开时 = 整卡矩形：纯绘制层没有组件边界，占位由
+     *  {@link InspectorCard#interactBounds()} 声明，底下的画布不可交互） */
     private boolean insideCollapseButton(double mouseX, double mouseY) {
-        return this.screen.collapseBtnRef != null && this.screen.collapseBtnRef.isInBoundingBox(mouseX, mouseY)
-                || this.screen.wutBtnRef != null && this.screen.wutBtnRef.isInBoundingBox(mouseX, mouseY)
-                || this.screen.inspectorRef != null && this.screen.inspectorRef.isInBoundingBox(mouseX, mouseY);
+        if (this.screen.collapseBtnRef != null && this.screen.collapseBtnRef.isInBoundingBox(mouseX, mouseY)) {
+            return true;
+        }
+        if (this.screen.wutBtnRef != null && this.screen.wutBtnRef.isInBoundingBox(mouseX, mouseY)) {
+            return true;
+        }
+        if (this.screen.inspectorRef != null) {
+            var rect = this.screen.inspectorRef.interactBounds();
+            return mouseX >= rect.getX() && mouseX < rect.getX() + rect.getWidth()
+                    && mouseY >= rect.getY() && mouseY < rect.getY() + rect.getHeight();
+        }
+        return false;
     }
 
     // ---------- 节点事件（树组件回调 → C2S 载荷） ----------
@@ -106,8 +119,11 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             //           配方已选定 → 再点机器 = 机器级选择（同配方下用哪台）
             var slot = (MachineSlot) option.tag();
             if (hit.pickParentItemId() != null) {
-                this.screen.markUserAction();
                 boolean machineLevel = hit.singleRecipeGroup() || rowRecipeSelected(hit);
+                // 机器级选择不改行集合、节点不动——关掉视口锚定纯携带视口（2026-09-18
+                // 用户实锤"选择机器不应触发重置视图"）；配方级（首击）会收拢分支，
+                // 布局坐标漂移，保留锚定
+                this.screen.markUserAction(!machineLevel);
                 PacketDistributor.sendToServer(new SelectRecipe(
                         this.screen.pos, this.screen.side, hit.pickParentItemId(),
                         slot.recipeId().toString(), machineLevel ? slot.key() : ""));
@@ -154,7 +170,8 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
     /** 右键：绿色样板节点 = 展开/收起子树；普通节点 = 截断；材料节点（流体/化学品）= 截断（同一语义）；配方节点不响应 */
     @Override
     public void onNodeRightClick(SmartNodeData hit) {
-        // 展开节点（S-52 分页）：右键 = 收回 5 条（下限 8；对称左键展开）
+        // 展开节点（S-52 分页）：右键 = 收回 5 条（下限 5；对称左键展开；全显收起态
+        // 同一入口——按钮常驻）
         if (hit.kind() == NodeKind.EXPAND) {
             if (hit.pickParentItemId() != null) {
                 this.screen.markUserAction();
