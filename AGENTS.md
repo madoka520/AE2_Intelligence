@@ -21,7 +21,8 @@
 ## 架构数据流（一屏）
 
 ```
-服务端: RecipeSource(候选溯源:原版索引缓存+查看器外部配方) → RecipeTreeResolver(递归展开)
+服务端: RecipeSource(候选溯源:原版索引缓存+查看器外部配方) → RecipeTreeResolver(统一遍历引擎 resolveSubject:
+        物品/材料同一条策略链,见关键设计决定 21)
         → TreeData(16列分号行格式 + #bl/#sel头行) --S2C 分块30K--> 客户端
 客户端: gui/SmartTreeScreenHooks(组装) → gui/SmartTreeScreen(壳) → gui/tree/TreeEntries
         (行→SmartNodeData+身份键key+NodeKind+查看器增强) → widget/CanvasComponent(画布:
@@ -371,8 +372,8 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 9. **机器配方的材料三分 + MaterialSpec 统一**：非物品材料一律用材料键 `MaterialSpec("键空间:id 数量")` 贯穿全链路（树协议第15列 material/渲染/tooltip/截断/样板编码/收割），键空间目前 fluid/chem。**新增材料类型的契约（三步，事件/协议/handler/记忆零改动）**：1) `MaterialSpec.KINDS` 登记键空间 + `toGenericStack()` 加编码分支（怎么进样板）；2) 客户端 `gui/browser/MaterialKinds` 注册一个描述符（标题/图标绘制/tooltip 附加行/harvestUpstream）；3) 若有生产配方源：收割侧实现 `RecipeBrowser.harvestChemicals` 对应逻辑发 `ChemicalRecipes`（载荷带 kind 列）。流体 → AEFluidKey；化学品需装 **Applied Mekanistics**（modid **`appmek`**，不是包名 mekae2）——它是 AE2 第三键空间（`MekanismKey extends AEKey`），`compat/AmCompatibility`（holder 隔离降级）构造 GenericStack。ATM10 气体进样板靠 AM，与查看器无关。
 12. **画布/树 = 通用组件（client/gui/widget），与业务无关**：`CanvasComponent`（视口状态+拖拽输入机+滚轮缩放+点击仲裁，平移零钳制）+ `TreeGraph<T>`（深度序列→父子树→保留带布局→绘制/命中/悬停/行内选项展开动画/双击窗口）。业务注入两接口：`Presenter<T>`（图标/文字/颜色/角标/选项/tooltip/paint 自绘/nodeId/doubleClickCapable）+ `Listener<T>`（左/右/中/双击四手势回调，机器图标点选并入左键 option 参数）。widget 包**零 ae2intelligence 业务 import**（只有 MC/owo），业务适配在 `SmartNodeData`（视图模型+身份键 key+NodeKind）/`SmartTreePresenter`/`NodeClicks`。改组件时不得反向 import 业务；改业务呈现只动 Presenter/Listener。
 13. **身份键 + 手势资格 + 合成 id 三个单一权威（防散改漂移）**：`SmartNodeData.key`（TreeEntries 组装时一次算好：物品=物品 id、材料=`spec.truncationKey()`）——截断/选择/解锁/拉黑/双击身份全部消费它，**禁止再在事件代码里重推**；`NodeGestures`（blacklistable/doubleClickCapable/branchSelectable）——点击行为与 tooltip 提示必须共用（历史上 tooltip 双击提示条件与实际资格漂移过）；`ChemRecipeIds`（`ae2intelligence:chem/<hash>` 方案，解析器构建/编辑器反查/客户端嗅探三处共用）。**双击身份 nodeId 对化学品配方机器行 = key+"#"+recipeId**（机器行图标物品相同，不拼配方 id 会误判同节点）。
-14. **材料键 = 自描述前缀形态（v7 起）**：`MaterialSpec.truncationKey()` 返回 `"键空间:id"`（如 `chem:mekanism:hydrogen`，≥2 冒号）；物品 id 恒单冒号——服务端凭形态路由物品/材料通道（`MaterialSpec.isMaterialKey`，`ToggleTruncation` 已去 boolean、`handleSelectRecipe`/`applyMemory` 不再注册表嗅探），材料 id 撞物品 id 不会误路由。旧存档未加前缀的化学品截断/选择键按"既非材料键也非注册物品"**一次性作废**（有意为之）。材料配方暂存 = `part.materialRecipes`（键空间→材料键两级分组），`materialNode` 按 `spec.kind()` 查表上溯。
-15. **机器黑名单（SPEC S-20，协议 v8）**：交互 = 悬停机器图标中键（`ToggleMachineBlacklist`，键 = 配方 id 或工作台位物品 id；**机器行整体中键=拉黑当前机器**——单机器行永不展开、图标级命中只在展开态生效，不补这条单机器无法拉黑 2026-09-14 实锤）；过滤层三处——服务端 `eligibleCandidates`（整组拉黑 = 配方组消失）+ `materialNode` 化学品机器行 + 客户端 `appendWorkstations`；存储 = 记忆 `machine_blacklist`（#mbl 头行下发）；移除 = 黑名单弹窗 toggle（顶部搜索框按物品名/id 即时过滤，纯视图层）；拉黑**不清**选择记忆（选择回退配方级高亮）。
+14. **材料键 = 自描述前缀形态（v7 起）**：`MaterialSpec.truncationKey()` 返回 `"键空间:id"`（如 `chem:mekanism:hydrogen`，≥2 冒号）；物品 id 恒单冒号——服务端凭形态路由物品/材料通道（`MaterialSpec.isMaterialKey`，`ToggleTruncation` 已去 boolean、`handleSelectRecipe`/`applyMemory` 不再注册表嗅探），材料 id 撞物品 id 不会误路由。旧存档未加前缀的化学品截断/选择键按"既非材料键也非注册物品"**一次性作废**（有意为之）。材料配方暂存 = `part.materialRecipes`（键空间→材料键两级分组），解析器材料主体（`MaterialSubject.branches`）按 `spec.kind()` 查表上溯。
+15. **机器黑名单（SPEC S-20，协议 v8）**：交互 = 悬停机器图标中键（`ToggleMachineBlacklist`，键 = 配方 id 或工作台位物品 id；**机器行整体中键=拉黑当前机器**——单机器行永不展开、图标级命中只在展开态生效，不补这条单机器无法拉黑 2026-09-14 实锤）；过滤层三处——服务端 `eligibleCandidates`（整组拉黑 = 配方组消失）+ 材料主体候选源（`MaterialSubject.branches`）的化学品机器行 + 客户端 `appendWorkstations`；存储 = 记忆 `machine_blacklist`（#mbl 头行下发）；移除 = 黑名单弹窗 toggle（顶部搜索框按物品名/id 即时过滤，纯视图层）；拉黑**不清**选择记忆（选择回退配方级高亮）。
 10. **SmartTreeScreen 必须是容器屏**（`BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu>` + 空菜单）：EMI 1.1.24 NeoForge 的侧边栏初始化/渲染/输入全部硬编码只认 `AbstractContainerScreen`（ScreenMixin/ContainerScreenEvent/MouseMixin 都有 instanceof 检查，bounds provider 注册了也白搭——非容器屏 addWidgets 根本不会被调）。（历史坑：基类内部类 `SlotComponent` 曾遮蔽同包的 ours 逼出全限定引用——已改名为 `ItemSlot` 根治。）
 20. **函数定义组惰性渲染 + 返回钮移位（2026-09-14 用户定稿）**：定义组（boxed 根）默认**不渲染**
         （relayout 过滤未揭示的 boxed 种子——布局/绘制/命中全无，主树独占画面），**首次点击其引用**
@@ -400,8 +401,19 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
         全部分支列表（BRANCH_NAV_THRESHOLD）——行 = **JEI 风格迷你合成表**[机器图标][材料图标…]→[产物]，
         机器取分支首选项/材料取子节点物品/产物取 hub（无图标信息的分支回退文字行）；点击条目
         flyToSubtree 飞到分支子树中心；列表矩形=顶层冻结区（下层节点不悬停不展开,画布 tooltip 让位）。
-16. **函数折叠（S-42，定义组独立于主树）**：同类型物品的子树从主树上摘下（`detachDefinitions` 收尾：定义 fn="d" 作为独立根排在主树后，协议里同为 depth 0 行，客户端多根还原），主树上全部出现（含首次位置）都是引用节点（fn="r"，品红色、无文字标注，左键视口跳转定义、不发包——视口中心对准定义框整个子树包围盒中心，且定义框呼吸灯高亮 3 秒；**跳转前视口入后退栈**（TreeGraph.jumpBack,上限16）——HUD"返回"按钮(定位钮左侧,栈空不画)+Alt+← 飞回跳转前视口(2026-09-14 用户实锤"跳转后没法返回")（正弦脉动边框，重建按 nodeId 重绑）。判定源 = `doResolve` 的 expandedOnce（物品）/ `materialNode` 的 expandedMaterials（材料，自描述键）——两通道对称，化学品链（氢气/硫酸）与有配方的流体（热力膨胀熔融末影等——`EmiBrowser.harvestChemicals` 对非化学品键做流体注册表反查）同样折叠；查无配方的流体收割不到自然保持终端叶子。祖先路径重复仍按环处理（visiting 优先）。引用节点不参与选择/拉黑/双击/收割（TreeHarvest 形态1 跳过 fn="r"）。树协议第 16 列 fn；`resolve` 返回 `Result(root, definitions)`。
-11. **化学品链上溯 + 材料选择同构**（用户验收"Mek 配方完美兼容"）：材料叶子不是终端——`TreeHarvest` 发现未展开的材料叶子（`MaterialKinds.of(kind).harvestUpstream()` 门控）→ `RecipeBrowser.harvestChemicals`（EMI 经索引反查 EmiStack + getRecipesByOutput；**JEI 暂为空实现**）→ C2S `ChemicalRecipes`（载荷带 kind 列，定义记录 = crafting/`MaterialRecipeDef`）→ `part.materialRecipes`（键空间→材料键两级分组）暂存 → 解析器 `materialNode` 按 `spec.kind()` 查表展开为 材料节点+机器行+材料（物品走 doResolve 正常递归、材料递归带 visitingMaterials 环守卫）。铀链实例：铀晶体→结晶器→纯净浆液→洗矿机(水+脏浆液)→溶解室→铀矿石。材料节点/机器行与物品**同构**：右键截断（同一记忆集合）、左键选择收拢（`materialSelections`，#sel 同格式下发）、selectionLocked 点击解锁、单配方/已选节点带 recipeId 可双击编辑（输出=化学品 GenericStack 经 `toGenericStack`，需 AM；配方行 id `ae2intelligence:chem/<hash>`）。
+16. **函数折叠（S-42，定义组独立于主树）**：同类型物品的子树从主树上摘下（`detachDefinitions` 收尾：定义 fn="d" 作为独立根排在主树后，协议里同为 depth 0 行，客户端多根还原），主树上全部出现（含首次位置）都是引用节点（fn="r"，品红色、无文字标注，左键视口跳转定义、不发包——视口中心对准定义框整个子树包围盒中心，且定义框呼吸灯高亮 3 秒；**跳转前视口入后退栈**（TreeGraph.jumpBack,上限16）——HUD"返回"按钮(定位钮左侧,栈空不画)+Alt+← 飞回跳转前视口(2026-09-14 用户实锤"跳转后没法返回")（正弦脉动边框，重建按 nodeId 重绑）。判定源 = 统一引擎的 `expandedKeys`（物品/材料同表，键=物品 id/材料自描述键；2026-09-19 前为 doResolve 的 expandedOnce 与 materialNode 的 expandedMaterials 两份平行表）——两通道同构，化学品链（氢气/硫酸）与有配方的流体（热力膨胀熔融末影等——`EmiBrowser.harvestChemicals` 对非化学品键做流体注册表反查）同样折叠；查无配方的流体收割不到自然保持终端叶子。祖先路径重复仍按环处理（visiting 优先）。引用节点不参与选择/拉黑/双击/收割（TreeHarvest 形态1 跳过 fn="r"）。树协议第 16 列 fn；`resolve` 返回 `Result(root, definitions)`。
+11. **化学品链上溯 + 材料选择同构**（用户验收"Mek 配方完美兼容"）：材料叶子不是终端——`TreeHarvest` 发现未展开的材料叶子（`MaterialKinds.of(kind).harvestUpstream()` 门控）→ `RecipeBrowser.harvestChemicals`（EMI 经索引反查 EmiStack + getRecipesByOutput；**JEI 暂为空实现**）→ C2S `ChemicalRecipes`（载荷带 kind 列，定义记录 = crafting/`MaterialRecipeDef`）→ `part.materialRecipes`（键空间→材料键两级分组）暂存 → 解析器材料主体（`MaterialSubject.branches`）按 `spec.kind()` 查表展开为 材料节点+机器行+材料（物品/材料递归都进统一引擎，环守卫共用）。铀链实例：铀晶体→结晶器→纯净浆液→洗矿机(水+脏浆液)→溶解室→铀矿石。材料节点/机器行与物品**同构**：右键截断（同一记忆集合）、左键选择收拢（`materialSelections`，#sel 同格式下发）、selectionLocked 点击解锁、单配方/已选节点带 recipeId 可双击编辑（输出=化学品 GenericStack 经 `toGenericStack`，需 AM；配方行 id `ae2intelligence:chem/<hash>`）。
+21. **解析器统一遍历引擎（2026-09-19 重构）**：物品路径（旧 doResolve）与材料路径（旧 materialNode）两条平行递归
+        收敛为单引擎 `RecipeTreeResolver.resolveSubject`——六套策略（截断/环/选择/函数折叠/节点预算/分支分页）各只实现
+        一份，只消费统一节点键（物品=注册 id 恒单冒号/材料=自描述键 ≥2 冒号，形态互斥不撞——Params 在 resolve 入口把
+        物品键 Map 一次性转字符串键，记忆层本就按这一字符串空间存储）；键空间差异收敛在两个适配器：`Subject`
+        （ItemSubject/MaterialSubject：叶子与节点形态工厂+候选源+样板折叠+失配日志）与 `Branch`（ItemBranch=同材料
+        候选组聚簇/ChemBranch=一行一机：matches/head/emit 分支发射器）。RecipeNode 协议行模型与对外 resolve 签名不变。
+        **保留的键空间口径差异（有意为之勿"顺手统一"）**：物品配方输入的环判定在 appendInputs 先于截断/样板折叠
+        （环优先），化学品机器行输入直接进引擎（截断/折叠优先）——两处历史行为不同；深度口径物品层每级 +2
+        （methodNode 在 depth+1）、材料层每级 +1（机器行与材料节点同 depth）；物品配方行不计节点预算（物品节点数已
+        封顶）、化学品机器行计（纯化学品链无物品节点，漏数曾爆 11 万行）；材料多分支节点形态=朴素材料叶子
+        （recipeId=null）。**新增键空间 = Subject+Branch 各一实现，引擎与策略零改动**。
 
 ## 已知坑（查过/踩过）
 
@@ -522,11 +534,12 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   forgetBranchExpand 撤销屏幕层记忆；**按钮常驻（2026-09-18 补，实锤"超过 5 个依旧全部显示"——旧阈值时代
   残留的大额记忆值 ≥ 分支数 → allowance=max(5,大值)=全显，且旧版全显后节点消失无法收回=永久钉死）：分支数>5
   时恒有按钮，全显态也挂 amount=0 的收起节点（label=已显示全部分支，右键收起至 5）**。**材料节点同款分页（2026-09-18 补，
-  实锤"Mek 化学配方超过 5 个依旧全显"）：materialNode 的化学品配方分支同样 >5 分页+展开节点（选中收拢时不挂——选择
+  实锤"Mek 化学配方超过 5 个依旧全显"）：材料路径的化学品配方分支同样 >5 分页+展开节点（选中收拢时不挂——选择
   语义优先）；记忆键=材料自描述键，与物品共用 branchExpands 表，部件侧按 MaterialSpec.isMaterialKey 拆两张表传解析器
   （Params.branchExpands[Item] / materialBranchExpands[String]）**。**策略收敛为单一权威 paginateBranches（同日用户实锤
   "两条路径不符合程序设计原则"后重构）："多配方分支"是同一概念，分页/按钮判定一处实现（emit 发射器 + 按钮形态判定），
-  物品 doResolve 与材料 materialNode 两条遍历路径消费同一份——同构从此靠结构不靠纪律；材料机器行体抽出
+  物品 doResolve 与材料 materialNode 两条遍历路径消费同一份——同构从此靠结构不靠纪律（2026-09-19 起两条遍历路径
+  本身已并为统一引擎 resolveSubject，见关键设计决定 21）；材料机器行体抽出
   chemicalMethodRow 供选择收拢/分页两条发射路径共用。**教训：需求含糊先确认
   语义再动手——"超过 N 个默认收起"既像 bug 描述又像功能请求**。
 - **定义组惰性渲染的装配死案（2026-09-14 当晚破案，勿重蹈）**：relayout 跳过未揭示 boxed 根时
@@ -534,7 +547,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   把整棵定义子树**嫁接到主树根下**：树上凭空多出别的物品的配方分支（石砖挂食物链、"配方错乱"
   的真正根因；当晚曾误判服务端/收割/合并，三层取证全干净——脏在客户端装配层）。开树首帧
   （定义组全未揭示）必炸，是最高优先回归项。
-- **节点预算必须计入所有节点类型**（实锤爆炸：材料节点/化学品机器行从未计入 NODE_BUDGET，纯化学品链"材料→机器行→材料…"不含物品节点就永远不触发预算；闭包收割一次性合并大量化学品配方后递归分支爆炸到 114536 行，客户端布局冻结）。现在 `materialNode` 自身+每条化学品机器行都 `nodeCount++`，预算 240→2000；客户端 `SmartTreeScreen.MAX_TREE_ROWS=10000` 是最后防线（超限拒绝重建保住画面，日志定位服务端预算失效）。
+- **节点预算必须计入所有节点类型**（实锤爆炸：材料节点/化学品机器行从未计入 NODE_BUDGET，纯化学品链"材料→机器行→材料…"不含物品节点就永远不触发预算；闭包收割一次性合并大量化学品配方后递归分支爆炸到 114536 行，客户端布局冻结）。现在材料节点（引擎内 nodeCount++）+每条化学品机器行（chemicalMethodRow 内）都计数，预算 240→2000；客户端 `SmartTreeScreen.MAX_TREE_ROWS=10000` 是最后防线（超限拒绝重建保住画面，日志定位服务端预算失效）。
 - **闭包预算必须逐条检查 + 发送前按实测字节分块**：一批 16 个收割目标能带回几十条配方（一个化学品由多台机器生产），只在批次间检查预算会瞬间冲破载荷列表上限，编码失败直接踢连接（实锤：123 条 > smart_tree_chemical 上限 64，开树即踢）。`TreeHarvest.chunkByBytes` 用暂存 `RegistryFriendlyByteBuf`（3 参构造，2 参已弃用）逐条实测编码字节数，按"条数上限 + 30000 字节"双重约束分块发送。
 - **机器槽按图标物品去重**（`TreeEntries.machineSlots` 的 slotByIcon）：同一条配方被查看器登记在多个分类下时，收割稳定键含 category → 多条候选 → 多个机器引用，图标相同对玩家就是同一台机器（用户实锤"两个工作台"）。保留首个引用，被并掉的带选中态则转移。**禁止按配方内容在服务端去重外部候选**——熔炼+高炉同材料同产物是两台机器，内容去重会丢。**合成类别不补催化剂（SPEC S-45，2026-09-10 用户定稿）**：CraftingRecipe 的配方行（合成样板）只显示工作台——EMI/JEI 把合成器/分子装配室等催化剂登记进 `minecraft:crafting` 类别（EMI 1.1.24 的 vanilla 合成类别 id 实为 `minecraft:crafting`，不是 `emi:crafting`——只有 anvil_repairing/world_interaction 等无配方类型的特殊类别才用 `emi:` 前缀；已从 jar 字节码实证），`TreeEntries.CRAFTING_CATEGORIES` 按类别 id 过滤该类别的催化剂并入；机器配方类别照常。
 - **选择锁定语义**：左键锁定节点 = 恢复全分支（物品/材料同构，材料键=自描述材料键）。用户曾被自己早前点击留下的"锁在合成配方"状态卡住（树只显示合成分支、以为粉碎机配方丢了）——排查"配方不显示"先想到 stale selection。

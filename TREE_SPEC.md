@@ -50,8 +50,8 @@ tooltip 标题分派（`NodeTooltip.appendTitle`）MUST 与此同序（SPEC S-10
   布局（graphviz packmode=array 式分量打包）：主树在上，定义框在下方打包成
   <b>脚注带</b>——逐个装行、行宽对齐主树宽（下限 240 逻辑像素）、超宽折到下一行，
   带内相邻分量间隔 16px、行间隔一个级距；内容整体在画布逻辑宽内居中。
-- 服务端判定在 `RecipeTreeResolver.doResolve`（物品）/ `materialNode`（材料，键 =
-  自描述材料键）：已展开过的物品/化学品再次出现 → 引用叶子；收尾 `detachDefinitions`
+- 服务端判定在统一遍历引擎 `RecipeTreeResolver.resolveSubject`（物品/材料同一条
+  策略链，键 = 物品注册 id / 材料自描述键）：已展开过的物品/化学品再次出现 → 引用叶子；收尾 `detachDefinitions`
   把被引用者的定义摘下成独立组、原位换引用（材料引用保留材料形态——material 字段 +
   材料渲染）；祖先路径上的重复仍按<b>环</b>处理（visiting 优先于函数折叠）。
   流体同样上溯/折叠（热力膨胀熔融体系等有机器配方的流体；收割端经流体注册表反查
@@ -230,7 +230,7 @@ amount=剩余数）。点击展开节点 = 该物品可见分支数 **+5**（一
 - 展开节点是**伪节点**：不参与拉黑/双击/分支选用/批量编码/收割种子（stack 恒空）；
   身份键 = 父键#expand，点击目标经 pickParentItemId 路由到父 hub。
 - **材料节点同款分页（2026-09-18 补，实锤"Mek 化学配方超过 5 个依旧全显"）**：化学品
-  材料节点（materialNode）的配方分支同样 >5 分页 + 展开节点；记忆键 = 材料自描述键
+  材料节点（材料通道）的配方分支同样 >5 分页 + 展开节点；记忆键 = 材料自描述键
   （与物品共用 branchExpands 表，部件侧按 `MaterialSpec.isMaterialKey` 分表传入）；
   材料选中收拢（materialSelections）时不挂按钮——选择语义优先。
 - NEVER 静默丢弃分支（历史 MAX_BRANCHES 直接 break 丢弃第 9 条起的整条分支，
