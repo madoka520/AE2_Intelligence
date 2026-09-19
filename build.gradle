@@ -77,7 +77,18 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
 }
 
+// 单元测试类路径接入 MC/NeoForge 编译产物（moddev 提供的聚合配置——
+// 测试代码能引用 SavedData 等原版类，但运行时仍是纯 JVM 不引导游戏）
+configurations {
+    testImplementation.extendsFrom(modDevCompileDependencies)
+}
+
 dependencies {
+    // 单元测试
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
     // AE2 完整包（仅编译期）：PartItem、PatternEncodingTerminalPart 等部件基础设施
     // 在内部包（appeng.parts.*），:api 里只有 org.appliedenergistics.api.*，
     // 要把物品做成可放置的 AE2 部件就需要引用内部类（ExtendedAE 同款做法）
@@ -172,4 +183,9 @@ idea {
         downloadSources = true
         downloadJavadoc = true
     }
+}
+
+// 单元测试：JUnit5 平台
+tasks.named('test') {
+    useJUnitPlatform()
 }
