@@ -27,6 +27,12 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
     /** 滚动条轨道 X（面板内右侧）与宽 */
     private static final int BAR_X = 170;
     private static final int BAR_W = 5;
+    /** 材料图标兜底色块（主题紫 19% 透明——查看器不可用/未索引时保底可见） */
+    private static final int FALLBACK_TINT = 0x309F6BFF;
+    /** 滚动条轨道（白 31% 透明） */
+    private static final int SCROLL_TRACK = 0x50FFFFFF;
+    /** 滚动条滑块常态色（悬停走面板描边色） */
+    private static final int SCROLL_THUMB = 0xFF8A8FA3;
 
     /** 正在拖拽滚动条滑块 */
     private boolean draggingBar;
@@ -146,7 +152,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         // 与样板管理界面同款的全屏暗化背景（不用原版 panorama/blur）
-        guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
+        guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.SCREEN_BG_TOP, UiStyle.SCREEN_BG_BOTTOM);
         // 面板棋盘格鼠标点亮特效：坐标每帧喂入装饰层（树屏同款）
         HoloPanelDecor.mouse(mouseX, mouseY);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
@@ -188,7 +194,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
                 }
                 if (!rendered) {
                     // 兜底色块：查看器不可用/未索引时的保底可见（半透明铺满 16×16）
-                    guiGraphics.fill(0, 0, 16, 16, 0x309F6BFF);
+                    guiGraphics.fill(0, 0, 16, 16, FALLBACK_TINT);
                 }
                 guiGraphics.pose().popPose();
                 return;
@@ -221,10 +227,10 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         // 滚动条：轨道 + 滑块（有溢出行才画）
         if (this.menu.maxScroll() > 0) {
             int tx = x + BAR_X;
-            guiGraphics.fill(tx, this.barTrackY(), tx + BAR_W, this.barTrackY() + this.barTrackH(), 0x50FFFFFF);
+            guiGraphics.fill(tx, this.barTrackY(), tx + BAR_W, this.barTrackY() + this.barTrackH(), SCROLL_TRACK);
             boolean hover = this.insideBar(mouseX, mouseY) || this.draggingBar;
             guiGraphics.fill(tx, this.thumbY(), tx + BAR_W, this.thumbY() + this.thumbH(),
-                    hover ? UiStyle.PANEL_BORDER : 0xFF8A8FA3);
+                    hover ? UiStyle.PANEL_BORDER : SCROLL_THUMB);
         }
     }
 

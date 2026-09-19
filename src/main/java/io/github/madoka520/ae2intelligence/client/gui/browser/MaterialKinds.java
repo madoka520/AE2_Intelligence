@@ -56,6 +56,9 @@ public final class MaterialKinds {
             MaterialSpec.FLUID, new FluidKind(),
             MaterialSpec.CHEMICAL, new ChemicalKind());
 
+    /** 兜底色块（气体语义紫——查看器渲染不可用时的保底可见） */
+    private static final int FALLBACK_PURPLE = 0xFF9C6FD8;
+
     /** 工具类只放静态成员，禁止实例化 */
     private MaterialKinds() {
     }
@@ -236,7 +239,7 @@ public final class MaterialKinds {
         int x = (int) Math.round(sx + iconPad(size, zoom));
         int y = (int) Math.round(sy + iconPad(size, zoom));
         int side = Math.max(1, size - 1);
-        context.fill(x, y, x + side, y + side, 0xFF9C6FD8);
+        context.fill(x, y, x + side, y + side, FALLBACK_PURPLE);
     }
 
     /** 图标在方框内沿的居中内边距（16px 图标 × zoom，内沿宽 = size-1）。

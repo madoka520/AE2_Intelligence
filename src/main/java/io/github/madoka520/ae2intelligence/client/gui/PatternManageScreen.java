@@ -326,7 +326,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     @Override
     public void render(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.pollIfDue();
-        guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
+        guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.SCREEN_BG_TOP, UiStyle.SCREEN_BG_BOTTOM);
         // 面板棋盘格鼠标点亮特效：坐标每帧喂入装饰层（树屏同款）
         HoloPanelDecor.mouse(mouseX, mouseY);
         super.render(guiGraphics, mouseX, mouseY, partialTick);

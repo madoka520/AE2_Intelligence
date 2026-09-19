@@ -30,6 +30,16 @@ import javax.annotation.Nullable;
  */
 final class ScreenWidgets {
 
+    /** 禁示红（黑名单按钮底态图标色/描边；悬停提亮） */
+    private static final int PROHIBIT_RED = 0xFFCC5555;
+    private static final int PROHIBIT_RED_HOVER = 0xFFFFB3B3;
+    /** 禁示按钮悬停底色（红 19% 透明） */
+    private static final int PROHIBIT_HOVER_BG = 0x30CC5555;
+    /** 收起按钮悬停底色（HUD 同款深空灰蓝） */
+    private static final int HOVER_BG = 0xFF3D4759;
+    /** 收起角标悬停亮色（近白） */
+    private static final int CHEVRON_HOVER = 0xFFE6E6F0;
+
     /** 工具类只放静态成员，禁止实例化 */
     private ScreenWidgets() {
     }
@@ -75,9 +85,9 @@ final class ScreenWidgets {
         // 黑名单按钮：槽位图标按钮（2026-09-13 文字"禁"换矢量禁示图标 🚫——用户定稿）；
         // 悬停保持红色系身份（红图标+红描边提亮）
         var blButton = new GlyphSlotButton(GlyphSlotButton.PROHIBIT,
-                0xFFCC5555, 0xFFFFB3B3,
+                PROHIBIT_RED, PROHIBIT_RED_HOVER,
                 (UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA, UiStyle.HUB,
-                0x30CC5555, 0xFFCC5555);
+                PROHIBIT_HOVER_BG, PROHIBIT_RED);
         blButton.tooltip(Component.literal("黑名单管理"));
         blButton.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0) {
@@ -174,9 +184,9 @@ final class ScreenWidgets {
         // 18×18 槽位图标按钮（2026-09-13 文字"收"换矢量折叠三角 ▲——用户定稿）：
         // 悬停换肤亮底+青描边+图标提亮白，移开还原 HUB 槽位底
         var collapseBtn = new GlyphSlotButton(GlyphSlotButton.CHEVRON_UP,
-                UiStyle.FLUIX, 0xFFE6E6F0,
+                UiStyle.FLUIX, CHEVRON_HOVER,
                 (UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA, UiStyle.HUB,
-                0xFF3D4759, UiStyle.FLUIX);
+                HOVER_BG, UiStyle.FLUIX);
         collapseBtn.positioning(Positioning.absolute(2, 2));
         collapseBtn.tooltip(java.util.List.of(
                 Component.literal("左键：收起一层（机器行连同材料）"),

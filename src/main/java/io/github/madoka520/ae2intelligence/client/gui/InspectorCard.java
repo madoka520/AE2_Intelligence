@@ -73,6 +73,16 @@ public class InspectorCard extends BaseComponent {
     private static final int DIVIDER_COLOR = 0x660E7A72;
     /** 暗标签（参数两段式的标签段） */
     private static final int LABEL_COLOR = 0xFF5F7480;
+    /** 取景环扫描线底纹（主题青 5% 透明） */
+    private static final int SCANLINE_COLOR = 0x0E00E5D0;
+    /** 取景环四向刻度（青 50% 透明） */
+    private static final int TICK_COLOR = 0x8000E5D0;
+    /** 参数值亮色（近白） */
+    private static final int VALUE_BRIGHT = 0xFFF2F8FA;
+    /** 参数值次级色（灰蓝） */
+    private static final int VALUE_MUTED = 0xFF9FB4BE;
+    /** 页脚 ::SCAN 文字（青 ~69% 透明） */
+    private static final int FOOTER_SCAN_COLOR = 0xB000E5D0;
 
     private final SmartTreeScreen screen;
     /** 展开锁存：进入小框触发展开；展开后鼠标在 小框∪卡 内保持；离开两者才收起——
@@ -199,14 +209,13 @@ public class InspectorCard extends BaseComponent {
         int mx = cardX + MODEL_CX;
         int my = cardY + MODEL_CY;
         for (int sy = my - 31; sy < my + 32; sy += 3) {
-            context.fill(mx - 32, sy, mx + 32, sy + 1, 0x0E00E5D0);
+            context.fill(mx - 32, sy, mx + 32, sy + 1, SCANLINE_COLOR);
         }
         PixelShapes.circle(context, mx, my, RING_R, RING_COLOR);
-        int tick = 0x8000E5D0;
-        context.fill(mx, my - RING_R - 5, mx + 1, my - RING_R - 1, tick);
-        context.fill(mx, my + RING_R + 1, mx + 1, my + RING_R + 5, tick);
-        context.fill(mx - RING_R - 5, my, mx - RING_R - 1, my + 1, tick);
-        context.fill(mx + RING_R + 1, my, mx + RING_R + 5, my + 1, tick);
+        context.fill(mx, my - RING_R - 5, mx + 1, my - RING_R - 1, TICK_COLOR);
+        context.fill(mx, my + RING_R + 1, mx + 1, my + RING_R + 5, TICK_COLOR);
+        context.fill(mx - RING_R - 5, my, mx - RING_R - 1, my + 1, TICK_COLOR);
+        context.fill(mx + RING_R + 1, my, mx + RING_R + 5, my + 1, TICK_COLOR);
         this.renderModel(context, stack, cardX, cardY, MODEL_CX, MODEL_CY, MODEL_PX, angle);
     }
 
@@ -222,11 +231,11 @@ public class InspectorCard extends BaseComponent {
                 {"配方 ", this.screen.inspectorRecipeLocked ? "已锁定" : "自动"},
         };
         int[] valueColors = {
-                0xFFF2F8FA,
-                0xFF9FB4BE,
-                this.screen.inspectorStored > 0 ? UiStyle.PATTERN : 0xFFF2F8FA,
-                0xFFF2F8FA,
-                this.screen.inspectorRecipeLocked ? UiStyle.FLUIX : 0xFF9FB4BE,
+                VALUE_BRIGHT,
+                VALUE_MUTED,
+                this.screen.inspectorStored > 0 ? UiStyle.PATTERN : VALUE_BRIGHT,
+                VALUE_BRIGHT,
+                this.screen.inspectorRecipeLocked ? UiStyle.FLUIX : VALUE_MUTED,
         };
         var font = Minecraft.getInstance().font;
         for (int i = 0; i < rows.length; i++) {
@@ -262,7 +271,7 @@ public class InspectorCard extends BaseComponent {
         context.fill(cardX + 1, cardY + FOOTER_DIV_Y, cardX + WIDTH - 1,
                 cardY + FOOTER_DIV_Y + 1, DIVIDER_COLOR);
         context.drawText(Component.literal("::SCAN OK"),
-                cardX + 6, cardY + FOOTER_DIV_Y + 3, 1.0f, 0xB000E5D0);
+                cardX + 6, cardY + FOOTER_DIV_Y + 3, 1.0f, FOOTER_SCAN_COLOR);
         var font = Minecraft.getInstance().font;
         String rot = block ? String.format("ROT %03d°", (int) angle % 360) : "ROT --";
         context.drawText(Component.literal(rot),

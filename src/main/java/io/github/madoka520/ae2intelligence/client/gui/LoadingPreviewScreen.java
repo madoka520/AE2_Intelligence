@@ -30,6 +30,9 @@ import net.minecraft.network.chat.Component;
  */
 public class LoadingPreviewScreen extends BaseOwoScreen<FlowLayout> {
 
+    /** 预览面板底色（比主面板 PANEL_BG 略透——独立预览窗观感） */
+    private static final int PANEL_BG = 0xC80A0E14;
+
     public LoadingPreviewScreen() {
         super(Component.translatable("gui.ae2intelligence.loading_preview"));
     }
@@ -46,7 +49,7 @@ public class LoadingPreviewScreen extends BaseOwoScreen<FlowLayout> {
 
     @Override
     protected void build(FlowLayout root) {
-        root.surface(Surface.flat(0xC80A0E14));
+        root.surface(Surface.flat(PANEL_BG));
         root.horizontalAlignment(HorizontalAlignment.CENTER);
         root.verticalAlignment(VerticalAlignment.CENTER);
 

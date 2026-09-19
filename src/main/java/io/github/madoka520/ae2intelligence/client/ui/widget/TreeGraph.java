@@ -193,6 +193,33 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
                     "ae2intelligence", "textures/gui/locate.png");
 
+    // ---------- 自绘 HUD/浮层配色（具名常量——魔法数字防漂移，2026-09-18 定稿） ----------
+    /** HUD 按钮常态底色（深空灰蓝） */
+    private static final int HUD_BG = 0xFF262B36;
+    /** HUD 按钮悬停底色 */
+    private static final int HUD_BG_HOVER = 0xFF3D4759;
+    /** HUD 边框/导航面板边线常态色（蓝灰） */
+    private static final int HUD_EDGE = 0xFF4A5568;
+    /** HUD 边框悬停色（亮蓝灰） */
+    private static final int HUD_EDGE_HOVER = 0xFF9FB6D9;
+    /** HUD 次级文字色（缩放读数/迷你合成表箭头） */
+    private static final int HUD_TEXT = 0xFFA8A8B8;
+    /** 分支导航面板底色（近实底） */
+    private static final int NAV_BG = 0xF20E1116;
+    /** 分支导航行悬停高亮（白 19% 透明） */
+    private static final int NAV_ROW_HOVER = 0x30FFFFFF;
+    /** 分支导航迷你合成表的机器位底色（白 15% 透明） */
+    private static final int NAV_MACHINE_BG = 0x26FFFFFF;
+    /** 分支导航滚动条轨道（白 20% 透明） */
+    private static final int NAV_SCROLL_TRACK = 0x33FFFFFF;
+    /** 分支导航滚动条滑块 */
+    private static final int NAV_SCROLL_THUMB = 0xFF6A7A96;
+    /** 返回按钮常态/悬停底色（深空微透） */
+    private static final int BACK_BG = 0xA00E141C;
+    private static final int BACK_BG_HOVER = 0xD0121A24;
+    /** 定义框 header 带的本色增辉 alpha（~31% 透明叠在框体上方） */
+    private static final int HEADER_TINT_ALPHA = 0x50000000;
+
     private final CanvasComponent canvas;
     private final Presenter<T> presenter;
     private final Style style;
@@ -1036,9 +1063,30 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
     // ---------- 绘制 ----------
 
-    /** 每帧绘制入口：挂起单击结算 → 推让动画 → 递归画树（顺带收集悬停目标）→ tooltip */
+    /**
+     * 每帧绘制入口（编排器）：视口结算 → 位置合成 → 定义框/组块/节点 → 落地高亮 →
+     * 展开状态机 → HUD/分支导航 → tooltip 分派。各阶段拆为独立方法（2026-09-18
+     * 用户指出 draw 过长后拆分——顺序即副作用顺序，勿调换）。
+     */
     @Override
     public void draw(OwoUIDrawContext context, CanvasComponent canvas, int mouseX, int mouseY) {
+        this.applyViewportUpdates();
+        this.applyFramePositions();
+        this.drawFunctionLayer(context, mouseX, mouseY);
+        this.hoveredGroup = null;
+        this.drawGroupBoxes(context, mouseX, mouseY);
+        for (TreeNode<T> root : this.roots) {
+            this.drawNode(context, root, mouseX, mouseY);
+        }
+        this.drawHighlight(context);
+        this.updateExpandGrace();
+        this.drawHud(context, mouseX, mouseY);
+        this.drawBranchNav(context, mouseX, mouseY);
+        this.routeTooltip();
+    }
+
+    /** 帧首视口结算：待定位/待锚定 → 挂起单击 → 跳转/定位飞行动画（外部动视口即中止） */
+    private void applyViewportUpdates() {
         // 顶级节点居中的定位点：渲染布局已完成（画布拿到实际尺寸），SPEC S-30
         if (this.pendingCenterRoot) {
             this.pendingCenterRoot = false;
@@ -1081,10 +1129,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 }
             }
         }
+    }
+
+    /**
+     * 帧位置合成：悬停复位 → 展开位移场推进（布局恒为收起态规范几何，叠加量每帧
+     * 重算无残留）→ 推让动画指数逼近"规范+叠加"（收敛目标含叠加量——曾各写各的
+     * 互相覆写、完成检测被叠加量糊住永不收敛，跳转起飞死等，2026-09-18 实锤
+     * "首次点函数画面乱跳"）；非动画但叠加在场 → 直写合成位 → 挂起跳转起飞
+     */
+    private void applyFramePositions() {
         this.hoveredNode = null;
         this.hoveredOption = null;
-        // 展开位移场推进（布局恒为收起态规范几何）：先算每节点本帧叠加量
-        // （无场 = 0，每帧重算保证无残留）——位置合成 = 规范布局 + 叠加
         if (!this.expandAnims.isEmpty()) {
             long nowMs = System.currentTimeMillis();
             var animIter = this.expandAnims.iterator();
@@ -1118,9 +1173,6 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 overlayActive = true;
             }
         }
-        // 位置合成：推让动画 → 指数逼近"规范+叠加"（收敛目标含叠加量——曾各写各的
-        // 互相覆写、完成检测被叠加量糊住永不收敛，跳转起飞死等，2026-09-18 实锤
-        // "首次点函数画面乱跳"）；非动画但叠加在场 → 直写合成位（稳态自洽）
         if (this.layoutAnimating) {
             boolean done = true;
             for (TreeNode<T> node : this.flat) {
@@ -1153,8 +1205,13 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         if (this.pendingFlyNodeId != null && !this.layoutAnimating) {
             this.launchPendingFly();
         }
-        // 分组定义框（Presenter.boxed）：子树包围盒外的半透明底 + 描边，
-        // 先于全部节点/连线绘制（后画的盖在其上）；嵌套定义按 DFS 序外框先画、内框后画
+    }
+
+    /**
+     * 定义框层（先于全部节点/连线，后画的盖其上；嵌套定义按 DFS 序外框先画）：
+     * 视口剔除 + 框体绘制 + 跳转落地框 header 右端的返回按钮（更新 this.backBtn）
+     */
+    private void drawFunctionLayer(OwoUIDrawContext context, int mouseX, int mouseY) {
         this.backBtn = null;
         int fvx = this.canvas.x(), fvy = this.canvas.y();
         int fvr = fvx + this.canvas.width(), fvb = fvy + this.canvas.height();
@@ -1168,39 +1225,38 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                     continue;
                 }
                 this.drawFunctionBox(context, node);
-                // 跳转落地的定义框：右上角画返回按钮（后退栈非空才有；HUD 版已移除）
                 if (node == this.jumpTargetNode && !this.jumpBack.isEmpty()) {
-                    // 返回按钮 = 10px 小角标，住定义框 header 带右端（2026-09-18 用户
-                    // 定稿"函数块里要有 header 块，返回按钮放在里面"）
-                    int[] box = this.functionBoxScreenBounds(node);
-                    int bx = box[2] - 2 - 10;
-                    int by = box[1] + (this.functionHeaderH() - 10) / 2;
-                    boolean hov = mouseX >= bx && mouseX < bx + 10 && mouseY >= by && mouseY < by + 10;
-                    this.backBtn = new int[]{bx, by, 10, 10};
-                    // 深空底 + 1px 描边（常态暗青/悬停亮青）+ ← 人字箭头
-                    int accent = hov ? this.style.selectedTint() : this.style.line();
-                    context.fill(bx + 1, by + 1, bx + 9, by + 9, hov ? 0xD0121A24 : 0xA00E141C);
-                    context.fill(bx, by, bx + 10, by + 1, accent);
-                    context.fill(bx, by + 9, bx + 10, by + 10, accent);
-                    context.fill(bx, by, bx + 1, by + 10, accent);
-                    context.fill(bx + 9, by, bx + 10, by + 10, accent);
-                    // ← 人字头（绕中心 by+5 对称展开）+ 尾杆
-                    for (int k = 0; k < 3; k++) {
-                        context.fill(bx + 3 + k, by + 5 - k, bx + 4 + k, by + 6 - k, accent);
-                        context.fill(bx + 3 + k, by + 5 + k, bx + 4 + k, by + 6 + k, accent);
-                    }
-                    context.fill(bx + 5, by + 5, bx + 8, by + 6, accent);
+                    this.drawBackButton(context, node, mouseX, mouseY);
                 }
             }
         }
-        // 组块框（Presenter.groupTitle）：同组连续根的并集包围盒 + 顶题条，
-        // 同样先于节点绘制（纯装饰层，不参与命中）；顶题条悬停 → 组 tooltip
-        this.hoveredGroup = null;
-        this.drawGroupBoxes(context, mouseX, mouseY);
-        for (TreeNode<T> root : this.roots) {
-            this.drawNode(context, root, mouseX, mouseY);
+    }
+
+    /** 返回按钮 = 10px 小角标，住定义框 header 带右端（2026-09-18 用户定稿
+     *  "函数块里要有 header 块，返回按钮放在里面"）：深空底 + 1px 描边
+     *  （常态暗青/悬停亮青）+ ← 人字箭头；更新 this.backBtn 命中矩形 */
+    private void drawBackButton(OwoUIDrawContext context, TreeNode<T> node, int mouseX, int mouseY) {
+        int[] box = this.functionBoxScreenBounds(node);
+        int bx = box[2] - 2 - 10;
+        int by = box[1] + (this.functionHeaderH() - 10) / 2;
+        boolean hov = mouseX >= bx && mouseX < bx + 10 && mouseY >= by && mouseY < by + 10;
+        this.backBtn = new int[]{bx, by, 10, 10};
+        int accent = hov ? this.style.selectedTint() : this.style.line();
+        context.fill(bx + 1, by + 1, bx + 9, by + 9, hov ? BACK_BG_HOVER : BACK_BG);
+        context.fill(bx, by, bx + 10, by + 1, accent);
+        context.fill(bx, by + 9, bx + 10, by + 10, accent);
+        context.fill(bx, by, bx + 1, by + 10, accent);
+        context.fill(bx + 9, by, bx + 10, by + 10, accent);
+        // ← 人字头（绕中心 by+5 对称展开）+ 尾杆
+        for (int k = 0; k < 3; k++) {
+            context.fill(bx + 3 + k, by + 5 - k, bx + 4 + k, by + 6 - k, accent);
+            context.fill(bx + 3 + k, by + 5 + k, bx + 4 + k, by + 6 + k, accent);
         }
-        // 跳转定义后的锁定高亮（一次性动效）：到期自动熄灭
+        context.fill(bx + 5, by + 5, bx + 8, by + 6, accent);
+    }
+
+    /** 跳转定义后的落地高亮（一次性自增辉）：到期自动熄灭 */
+    private void drawHighlight(OwoUIDrawContext context) {
         if (this.highlightNode != null) {
             long now = System.currentTimeMillis();
             if (now >= this.highlightUntil) {
@@ -1209,7 +1265,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 this.drawHighlightFlash(context, this.highlightNode, now);
             }
         }
-        // 离开机器框：宽限期内不收起（移回即保留），超时才收回一台宽
+    }
+
+    /** 展开状态机：离开机器框的 500ms 宽限收起 + 位移场目标管理（展开/收起/换行过渡） */
+    private void updateExpandGrace() {
         boolean onExpandedRow = this.expandedOptionNode != null && this.hoveredNode == this.expandedOptionNode;
         if (this.expandedOptionNode != null && !onExpandedRow) {
             long lostSince = this.expandLostSince;
@@ -1222,10 +1281,13 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         } else {
             this.expandLostSince = 0;
         }
-        // 展开目标变化（展开/收起/换行）→ 位移场过渡（无重排：右翼平移/后代下移，
-        // 框体同进度生长，见 expandAnims / updateExpandTransitions）
         this.updateExpandTransitions();
-        // 右下角 HUD：定位按钮（顶级节点居中 + 缩放回 100%）+ 缩放百分比（纯数字）
+    }
+
+    /** 右下角 HUD：定位按钮（顶级节点居中 + 缩放回 100%，图标=脚本生成的像素画
+     *  14×14 圆环+四向刻度+中心点——字体烘焙在 16~20px 观感不稳，自绘一步到位）+
+     *  缩放百分比读数；更新 this.locateBtn 命中矩形 */
+    private void drawHud(OwoUIDrawContext context, int mouseX, int mouseY) {
         var font = Minecraft.getInstance().font;
         int hh = 16;
         int bw = 16;
@@ -1233,23 +1295,22 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int btnY = this.canvas.originY() + this.canvas.height() - 6 - hh;
         boolean btnHover = mouseX >= btnX && mouseX < btnX + bw && mouseY >= btnY && mouseY < btnY + hh;
         this.locateBtn = new int[]{btnX, btnY, bw, hh};
-        context.fill(btnX, btnY, btnX + bw - 1, btnY + hh - 1, btnHover ? 0xFF3D4759 : 0xFF262B36);
-        context.fill(btnX - 1, btnY - 1, btnX + bw, btnY, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
-        context.fill(btnX - 1, btnY + hh - 1, btnX + bw, btnY + hh, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
-        context.fill(btnX - 1, btnY, btnX, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
-        context.fill(btnX + bw - 1, btnY, btnX + bw, btnY + hh - 1, btnHover ? 0xFF9FB6D9 : 0xFF4A5568);
-        // 定位图标：脚本生成的像素画（圆环+四向刻度+中心点，构造对称、硬边缘）——
-        // 字体烘焙方案在 16~20px 观感不稳（笔画过细/降采样糊），自绘一步到位；
-        // 纹理 14×14 按 14×14 GUI 像素 1:1 绘制（比 MC 物品图标还小一档），任意 GUI 缩放下整数倍放大不糊
-        context.blit(LOCATE_ICON, btnX + 1, btnY + 1, 14, 14,
-                0, 0, 14, 14, 14, 14);
+        context.fill(btnX, btnY, btnX + bw - 1, btnY + hh - 1, btnHover ? HUD_BG_HOVER : HUD_BG);
+        context.fill(btnX - 1, btnY - 1, btnX + bw, btnY, btnHover ? HUD_EDGE_HOVER : HUD_EDGE);
+        context.fill(btnX - 1, btnY + hh - 1, btnX + bw, btnY + hh, btnHover ? HUD_EDGE_HOVER : HUD_EDGE);
+        context.fill(btnX - 1, btnY, btnX, btnY + hh - 1, btnHover ? HUD_EDGE_HOVER : HUD_EDGE);
+        context.fill(btnX + bw - 1, btnY, btnX + bw, btnY + hh - 1, btnHover ? HUD_EDGE_HOVER : HUD_EDGE);
+        context.blit(LOCATE_ICON, btnX + 1, btnY + 1, 14, 14, 0, 0, 14, 14, 14, 14);
         String zoomText = Math.round(this.canvas.zoom() * 100) + "%";
         float hs = 0.75f;
         float zw = font.width(zoomText) * hs;
-        context.drawText(Component.literal(zoomText), btnX - 8 - zw, btnY + (hh - 8 * hs) / 2.0f, hs, 0xFFA8A8B8);
-        this.drawBranchNav(context, mouseX, mouseY);
+        context.drawText(Component.literal(zoomText), btnX - 8 - zw, btnY + (hh - 8 * hs) / 2.0f, hs, HUD_TEXT);
+    }
+
+    /** 帧尾 tooltip 分派：分支导航展示期间让位（节点 tooltip 渲染在一切之上会盖住
+     *  列表）→ 悬停节点 → 组块题条 → 清空 */
+    private void routeTooltip() {
         if (this.branchNavRect != null) {
-            // 分支导航列表展示期间：tooltip 让位（节点 tooltip 渲染在一切之上，会盖住列表）
             this.canvas.setTooltip(List.of());
         } else if (this.hoveredNode != null) {
             var tip = new ArrayList<>(this.presenter.tooltip(this.hoveredNode.data, this.hoveredOption));
@@ -1393,7 +1454,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int headerH = this.functionHeaderH();
         // header 带（函数块的题头条）：比框体稍浓的本色底，读作独立区块（浓淡对比
         // 分隔，不画底缘线）
-        context.fill(x0, y0, x1, y0 + headerH, (color & 0x00FFFFFF) | 0x50000000);
+        context.fill(x0, y0, x1, y0 + headerH, (color & 0x00FFFFFF) | HEADER_TINT_ALPHA);
         // 框体（内容区）：本色半透明底
         context.fill(x0, y0 + headerH, x1, y1, (color & 0x00FFFFFF) | this.style.statusAlpha());
         // 外框 1px 描边
@@ -1653,11 +1714,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int h = visibleRows * itemH + 4;
         this.branchNavRect = new int[]{x, y, w, h};
         // 面板：半透明底 + 1px 描边（与 HUD 按钮同族配色）
-        context.fill(x, y, x + w, y + h, 0xF20E1116);
-        context.fill(x, y, x + w, y + 1, 0xFF4A5568);
-        context.fill(x, y + h - 1, x + w, y + h, 0xFF4A5568);
-        context.fill(x, y, x + 1, y + h, 0xFF4A5568);
-        context.fill(x + w - 1, y, x + w, y + h, 0xFF4A5568);
+        context.fill(x, y, x + w, y + h, NAV_BG);
+        context.fill(x, y, x + w, y + 1, HUD_EDGE);
+        context.fill(x, y + h - 1, x + w, y + h, HUD_EDGE);
+        context.fill(x, y, x + 1, y + h, HUD_EDGE);
+        context.fill(x + w - 1, y, x + w, y + h, HUD_EDGE);
         for (int i = 0; i < rows; i++) {
             int iy = y + 2 + i * itemH - this.branchNavScroll;
             // 滚动窗口外的行不画（不裁剪的部分行会溢出面板边框）
@@ -1667,7 +1728,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             var child = navItems.get(i);
             boolean itemHover = mouseX >= x && mouseX < x + w && mouseY >= iy && mouseY < iy + itemH;
             if (itemHover) {
-                context.fill(x + 1, iy, x + w - 1, iy + itemH, 0x30FFFFFF);
+                context.fill(x + 1, iy, x + w - 1, iy + itemH, NAV_ROW_HOVER);
             }
             this.drawNavRecipeRow(context, child, navNode, x, iy, w, itemH);
         }
@@ -1680,8 +1741,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             int thumbH = Math.max(10, (int) (trackH * ratio));
             int scrollMax = Math.max(1, (rows - visibleRows) * itemH);
             int thumbY = trackY + (int) ((double) this.branchNavScroll / scrollMax * (trackH - thumbH));
-            context.fill(trackX, trackY, trackX + 2, trackY + trackH, 0x33FFFFFF);
-            context.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xFF6A7A96);
+            context.fill(trackX, trackY, trackX + 2, trackY + trackH, NAV_SCROLL_TRACK);
+            context.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, NAV_SCROLL_THUMB);
         }
     }
 
@@ -1727,7 +1788,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         int cx = x + 2;
         // 机器图标（16px，悬停高亮行内以状态色描 1px 底）
         if (hasMachine) {
-            context.fill(cx - 1, iy + 1, cx + 16, iy + 17, 0x26FFFFFF);
+            context.fill(cx - 1, iy + 1, cx + 16, iy + 17, NAV_MACHINE_BG);
             pose.pushPose();
             pose.translate(cx, iy + 2, 0);
             context.renderItem(child.options.get(0).icon(), 0, 0);
@@ -1751,10 +1812,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         // 箭头 →（尾杆 + 三角头，右对齐到产物前）
         int ax = x + w - 18 - 11;
         int mid = iy + itemH / 2;
-        context.fill(ax, mid - 1, ax + 6, mid + 1, 0xFFA8A8B8);
-        context.fill(ax + 6, mid - 3, ax + 7, mid + 3, 0xFFA8A8B8);
-        context.fill(ax + 7, mid - 2, ax + 8, mid + 2, 0xFFA8A8B8);
-        context.fill(ax + 8, mid - 1, ax + 9, mid + 1, 0xFFA8A8B8);
+        context.fill(ax, mid - 1, ax + 6, mid + 1, HUD_TEXT);
+        context.fill(ax + 6, mid - 3, ax + 7, mid + 3, HUD_TEXT);
+        context.fill(ax + 7, mid - 2, ax + 8, mid + 2, HUD_TEXT);
+        context.fill(ax + 8, mid - 1, ax + 9, mid + 1, HUD_TEXT);
         // 产物图标（= 悬停 hub 的物品，JEI 合成表的输出位）
         if (!hub.icon.isEmpty()) {
             pose.pushPose();

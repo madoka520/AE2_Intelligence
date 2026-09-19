@@ -25,6 +25,9 @@ public final class UiStyle {
     public static final int POPUP_BG = 0xF00A0E14;
     /** 全屏遮罩 */
     public static final int OVERLAY_DIM = 0x90000000;
+    /** 屏幕背景纵向渐变（上/下——三个终端屏幕共用，2026-09-18 从三处重复字面量收敛） */
+    public static final int SCREEN_BG_TOP = 0x900A0A14;
+    public static final int SCREEN_BG_BOTTOM = 0xB80A0A14;
     /** 弱化文字（青灰） */
     public static final int DIM_TEXT = 0xFF8A9BA8;
 

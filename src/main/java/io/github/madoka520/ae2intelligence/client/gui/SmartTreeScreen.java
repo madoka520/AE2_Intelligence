@@ -801,7 +801,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             PacketDistributor.sendToServer(new RequestStorage(this.pos, this.side));
         }
         // 世界背景压暗（仿通量网络的沉浸感）；挂起单击的结算在树组件 draw 里
-        guiGraphics.fillGradient(0, 0, this.width, this.height, 0x900A0A14, 0xB80A0A14);
+        guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.SCREEN_BG_TOP, UiStyle.SCREEN_BG_BOTTOM);
         // 面板棋盘格的鼠标点亮特效：坐标每帧喂入装饰层（cosmicbroth/checkerboard 式交互）
         HoloPanelDecor.mouse(mouseX, mouseY);
         super.render(guiGraphics, mouseX, mouseY, partialTick);

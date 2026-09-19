@@ -20,6 +20,11 @@ import java.util.function.BooleanSupplier;
  */
 public class ItemSlot extends ItemComponent {
 
+    /** 警告角标底色（红） */
+    private static final int WARNING_RED = 0xFFFF3B30;
+    /** 悬停高亮（白 25% 透明覆盖整格） */
+    private static final int HOVER_TINT_WHITE = 0x40FFFFFF;
+
     public static final int SIZE = 18;
 
     private int frameColor = UiStyle.RAW;
@@ -158,7 +163,7 @@ public class ItemSlot extends ItemComponent {
         if (this.warningBadge) {
             int bx = x + SIZE - 7;
             int by = y - 1;
-            context.fill(bx, by, bx + 8, by + 8, 0xFFFF3B30);
+            context.fill(bx, by, bx + 8, by + 8, WARNING_RED);
             String mark = "!";
             context.drawString(font, mark, bx + (8 - font.width(mark)) / 2 + 1, by + 1,
                     0xFFFFFFFF, true);
@@ -166,7 +171,7 @@ public class ItemSlot extends ItemComponent {
 
         // 悬停高亮：半透明白覆盖整格（AE2 槽位观感，画在图标之后不遮数量角标可读性）
         if (this.hovering) {
-            context.fill(x, y, x + SIZE, y + SIZE, 0x40FFFFFF);
+            context.fill(x, y, x + SIZE, y + SIZE, HOVER_TINT_WHITE);
         }
     }
 }

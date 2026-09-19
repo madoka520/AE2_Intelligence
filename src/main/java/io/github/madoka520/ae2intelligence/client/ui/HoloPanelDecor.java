@@ -32,6 +32,10 @@ public final class HoloPanelDecor implements Surface {
 
     /** 静态格描边色（浅灰白——原站 strokeRect 默认 #f3f3f3 + alpha "10"=6%） */
     private static final int RGB = 0x00F3F3F3;
+    /** 静态网格线（RGB 叠 4% 透明） */
+    private static final int GRID_LINE = RGB | 0x0A000000;
+    /** 扫描线（RGB 叠 3% 透明） */
+    private static final int SCAN_LINE = RGB | 0x08000000;
     /** 格子边长（px；原站 block_size=屏短边 5% 的 MC 视觉等价固定值） */
     private static final int GRID = 18;
     /** 点亮衰减速率/秒（源码每帧 -0.03 @60fps） */
@@ -118,7 +122,7 @@ public final class HoloPanelDecor implements Surface {
         // 横线整宽画、竖线<b>分段</b>画（跳过横线已占的 1px 行）——交叉点只涂一层：
         // 两条半透明线整条叠画时每个交叉点双重叠加亮一档，视觉上成了"网格端点
         // 有小点"（2026-09-13 用户实锤）
-        int line = RGB | 0x0A000000;
+        int line = GRID_LINE;
         for (int gy = 0; gy < h; gy += GRID) {
             context.fill(x, y + gy, x + w, Math.min(y + gy + 1, y + h), line);
         }
@@ -164,6 +168,6 @@ public final class HoloPanelDecor implements Surface {
 
         // 慢速扫描线（1px、3% 透明度、4s 周期）
         int scanY = (int) ((now % 4000L) / 4000.0 * h);
-        context.fill(x, y + scanY, x + w, y + scanY + 1, RGB | 0x08000000);
+        context.fill(x, y + scanY, x + w, y + scanY + 1, SCAN_LINE);
     }
 }
