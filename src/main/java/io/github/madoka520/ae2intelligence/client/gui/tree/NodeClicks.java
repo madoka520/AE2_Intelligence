@@ -102,9 +102,11 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             this.screen.focusFunctionDefinition(hit.key());
             return true;
         }
-        // 展开节点（S-52 分页）：左键 = 该物品的分支再放 5 条（记忆跨终端共享，服务端重发树）
+        // 展开节点（S-52 分页）：左键 = 该物品的分支再放 5 条（记忆跨终端共享，服务端重发树）。
+        // 全显收起态（amount=0）左键无操作不发包——tooltip 未承诺左键动作，发包只会
+        // 空涨记忆值（服务端照 +5 直到上限，右键收起要多次空点击才烧得掉，2026-09-19 实锤）
         if (hit.kind() == NodeKind.EXPAND) {
-            if (hit.pickParentItemId() != null) {
+            if (hit.pickParentItemId() != null && hit.amount() > 0) {
                 this.screen.markUserAction();
                 PacketDistributor.sendToServer(new io.github.madoka520.ae2intelligence.network.records.ExpandBranches(
                         this.screen.pos, this.screen.side, hit.pickParentItemId(), false));

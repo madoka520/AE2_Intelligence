@@ -76,6 +76,33 @@ class SmartTreeMemoryTest {
     }
 
     @Test
+    void 记忆收敛_超额压回实际总数() {
+        SmartTreeMemory memory = new SmartTreeMemory();
+        for (int i = 0; i < 8; i++) {
+            memory.expandBranches(ITEM);   // 全显后继续点 → 涨到 45
+        }
+        memory.clampBranchExpand(ITEM, 7); // 实际总数 7 → 压回 7（右键一击即见变化）
+        assertEquals(7, memory.branchExpandsView().get(ITEM));
+        memory.clampBranchExpand(ITEM, 7); // 已等于总数 → 无操作
+        assertEquals(7, memory.branchExpandsView().get(ITEM));
+    }
+
+    @Test
+    void 记忆收敛_总数跌到首页删条目() {
+        SmartTreeMemory memory = new SmartTreeMemory();
+        memory.expandBranches(ITEM);        // 10
+        memory.clampBranchExpand(ITEM, 4);  // 黑名单缩减到 4 ≤ 首页 → 条目无意义删除
+        assertNull(memory.branchExpandsView().get(ITEM));
+    }
+
+    @Test
+    void 记忆收敛_无条目无操作() {
+        SmartTreeMemory memory = new SmartTreeMemory();
+        memory.clampBranchExpand(ITEM, 9);
+        assertNull(memory.branchExpandsView().get(ITEM));
+    }
+
+    @Test
     void 分页常量与步进约定() {
         assertEquals(5, SmartTreeMemory.BRANCH_PAGE);
         assertEquals(5, SmartTreeMemory.BRANCH_STEP);

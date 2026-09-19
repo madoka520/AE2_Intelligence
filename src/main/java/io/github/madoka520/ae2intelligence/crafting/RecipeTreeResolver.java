@@ -115,10 +115,17 @@ public final class RecipeTreeResolver {
      * @param emit       分支发射器（对 0..可见数-1 逐条调用；返回 null 的条目跳过——
      *                   预算耗尽等场景）
      * @param children   挂按钮的子列表（物品 hub / 材料节点）
+     * @param branchTotals 传出：记忆值超过实际总数的键 → 实际总数（部件据此收敛记忆
+     *                    ——超额来自"全显后继续点展开"或黑名单缩减分支，会让右键收起
+     *                    出现多次无可见变化的空点击，2026-09-19 用户实锤）
      */
-    private static void paginateBranches(int total, Integer remembered,
+    private static void paginateBranches(String key, int total, Integer remembered,
                                          IntFunction<RecipeNode> emit,
-                                         List<RecipeNode> children) {
+                                         List<RecipeNode> children,
+                                         Map<String, Integer> branchTotals) {
+        if (remembered != null && remembered > total) {
+            branchTotals.put(key, total);
+        }
         int shown = Math.min(total, Math.max(MAX_BRANCHES, remembered == null ? MAX_BRANCHES : remembered));
         for (int i = 0; i < shown; i++) {
             RecipeNode branch = emit.apply(i);
@@ -184,6 +191,8 @@ public final class RecipeTreeResolver {
         final Map<Item, List<RecipeOption>> multiRecipes;
         /** 配方分支展开量（S-52 分页，统一键 → 可见分支数；未展开的按 MAX_BRANCHES 截断） */
         final Map<String, Integer> branchExpands;
+        /** 传出：记忆展开量超过实际总数的键 → 实际总数（分页收敛回传，见 paginateBranches） */
+        final Map<String, Integer> branchTotals = new LinkedHashMap<>();
         /** 递归路径上的节点键（环检测；进入时加入、离开时移除） */
         final LinkedHashSet<String> visiting = new LinkedHashSet<>();
 
@@ -316,7 +325,7 @@ public final class RecipeTreeResolver {
         }
         var definitions = new ArrayList<RecipeNode>();
         resolver.detachDefinitions(root, definitions);
-        return new ResolverResult(root, definitions);
+        return new ResolverResult(root, definitions, params.branchTotals);
     }
 
     /**
@@ -777,8 +786,8 @@ public final class RecipeTreeResolver {
             this.defNodes.put(s.key(), hub);
             // 分支分页（S-52 单一权威 paginateBranches——所有键空间共用）
             List<Branch> collapsed = visible;
-            paginateBranches(collapsed.size(), p.branchExpands.get(s.key()),
-                    i -> collapsed.get(i).emit(p, selected, depth), hub.children);
+            paginateBranches(s.key(), collapsed.size(), p.branchExpands.get(s.key()),
+                    i -> collapsed.get(i).emit(p, selected, depth), hub.children, p.branchTotals);
             return hub;
         } finally {
             p.visiting.remove(s.key());

@@ -293,6 +293,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
                 effectiveSelections, effectiveMaterialSelections, multiRecipes,
                 this.externalRecipes, this.materialRecipes, this.buildPatternState(level),
                 effectiveBranchExpands, effectiveMaterialBranchExpands);
+        // 分页记忆收敛：记忆展开量超过实际总数的键（全显后继续点过展开 / 黑名单
+        // 缩减分支）压回实际值——否则右键收起要先烧掉多次无可见变化的空点击
+        for (var entry : resolved.branchTotals().entrySet()) {
+            memory.clampBranchExpand(entry.getKey(), entry.getValue());
+        }
         return new ResolvedTree(resolved.root(), resolved.definitions(),
                 effectiveSelections, effectiveMaterialSelections);
     }

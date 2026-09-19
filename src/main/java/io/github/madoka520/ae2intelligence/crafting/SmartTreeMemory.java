@@ -147,6 +147,24 @@ public class SmartTreeMemory extends SavedData {
         this.setDirty();
     }
 
+    /** 收敛展开量到实际分支总数（解析器回传）：总数 ≤ 首页删条目（无意义），
+     *  记忆值 > 总数压回总数——超额来自"全显后继续点展开"（每击 +5 直到 200）或
+     *  黑名单缩减分支，右键收起要逐次烧掉超额才见变化（2026-09-19 用户实锤） */
+    public void clampBranchExpand(String itemId, int total) {
+        Integer current = this.branchExpands.get(itemId);
+        if (current == null) {
+            return;
+        }
+        if (total <= BRANCH_PAGE) {
+            this.branchExpands.remove(itemId);
+        } else if (current > total) {
+            this.branchExpands.put(itemId, total);
+        } else {
+            return;
+        }
+        this.setDirty();
+    }
+
     /** 收起某物品的展开分支（S-52 右键）：可见数 -5，回到下限 5 时删除记忆条目
      *  （无条目 = 默认 5 条；收起到底不再留冗余记录） */
     public void collapseBranches(String itemId) {
