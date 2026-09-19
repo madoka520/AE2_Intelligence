@@ -101,13 +101,11 @@ public class EmiBrowser implements RecipeBrowser {
             for (EmiRecipe recipe : manager.getRecipesByOutput(EmiStack.of(target))) {
                 scanned++;
                 try {
-                    int verdict = harvestRecipe(recipe, target, result);
-                    if (verdict == 1) {
-                        unsupported++;
-                    } else if (verdict == 2) {
-                        noOutput++;
-                    } else if (verdict == 3) {
-                        noInputs++;
+                    switch (harvestRecipe(recipe, target, result)) {
+                        case VERDICT_BLACKLISTED -> unsupported++;
+                        case VERDICT_NO_OUTPUT -> noOutput++;
+                        case VERDICT_NO_INPUTS -> noInputs++;
+                        default -> { }   // VERDICT_ADDED：已收录
                     }
                 } catch (Throwable ignored) {
                     failed++;
@@ -127,9 +125,15 @@ public class EmiBrowser implements RecipeBrowser {
      * 供树上挂流体叶子与样板编码；输出取匹配目标的数量。
      * 模组声明不参与合成树（supportsRecipeTree = false）的配方跳过。
      */
+    /** 收割判定的返回码：0=收录 / 1=类别黑名单 / 2=无产物 / 3=无输入 */
+    private static final int VERDICT_ADDED = 0;
+    private static final int VERDICT_BLACKLISTED = 1;
+    private static final int VERDICT_NO_OUTPUT = 2;
+    private static final int VERDICT_NO_INPUTS = 3;
+
     private int harvestRecipe(EmiRecipe recipe, Item target, List<ExternalRecipeDef> out) {
         if ("minecraft".equals(recipe.getId().getNamespace()) || !recipe.supportsRecipeTree()) {
-            return 1;
+            return VERDICT_BLACKLISTED;
         }
         long outputCount = 0;
         for (EmiStack stack : recipe.getOutputs()) {
@@ -138,14 +142,14 @@ public class EmiBrowser implements RecipeBrowser {
             }
         }
         if (outputCount <= 0) {
-            return 2;
+            return VERDICT_NO_OUTPUT;
         }
         List<ItemStack> inputs = new ArrayList<>();
         List<String> fluidInputs = new ArrayList<>();
         List<String> chemicalInputs = new ArrayList<>();
         collectInputs(recipe, inputs, fluidInputs, chemicalInputs);
         if (inputs.isEmpty() && fluidInputs.isEmpty() && chemicalInputs.isEmpty()) {
-            return 3;
+            return VERDICT_NO_INPUTS;
         }
         if ("emi".equals(recipe.getCategory().id.getNamespace())) {
             // EMI 自家的合成伪配方（世界交互/燃料/堆肥/标签解析/材料页等，id 全在 emi:
@@ -161,7 +165,7 @@ public class EmiBrowser implements RecipeBrowser {
                 target.builtInRegistryHolder().key().location().toString(),
                 (int) Math.min(Integer.MAX_VALUE, outputCount), inputs,
                 recipe.getCategory().id.toString(), fluidInputs, chemicalInputs));
-        return 0;
+        return VERDICT_ADDED;
     }
 
     /**

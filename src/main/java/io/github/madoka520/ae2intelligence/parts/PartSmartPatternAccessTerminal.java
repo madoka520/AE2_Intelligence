@@ -480,19 +480,24 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
                         // 类型：合成系样板按样板类直接判型；处理样板按 产物+输入集合 反查配方索引
                         String typeId;
                         String recipeId = "";
-                        if (details instanceof appeng.crafting.pattern.AECraftingPattern) {
-                            typeId = "minecraft:crafting";
-                        } else if (details instanceof appeng.crafting.pattern.AESmithingTablePattern) {
-                            typeId = "minecraft:smithing";
-                        } else if (details instanceof appeng.crafting.pattern.AEStonecuttingPattern) {
-                            typeId = "minecraft:stonecutting";
-                        } else {
-                            var match = PatternTypeInference.infer(level, outKey.getItem(), inputItems);
-                            if (match != null) {
-                                typeId = match.typeId();
-                                recipeId = match.recipeId() == null ? "" : match.recipeId();
-                            } else {
-                                typeId = "ae2intelligence:custom";
+                        // 合成系样板按样板类直接判型（Java 21 模式 switch——原 instanceof
+                        // 链）；处理样板按 产物+输入集合 反查配方索引；null 选择器并入
+                        // 反查分支（原 instanceof 链天然 null 安全，switch 需 case null）
+                        switch (details) {
+                            case appeng.crafting.pattern.AECraftingPattern crafting ->
+                                    typeId = "minecraft:crafting";
+                            case appeng.crafting.pattern.AESmithingTablePattern smithing ->
+                                    typeId = "minecraft:smithing";
+                            case appeng.crafting.pattern.AEStonecuttingPattern stonecutting ->
+                                    typeId = "minecraft:stonecutting";
+                            case null, default -> {
+                                var match = PatternTypeInference.infer(level, outKey.getItem(), inputItems);
+                                if (match != null) {
+                                    typeId = match.typeId();
+                                    recipeId = match.recipeId() == null ? "" : match.recipeId();
+                                } else {
+                                    typeId = "ae2intelligence:custom";
+                                }
                             }
                         }
                         collected.add(new Collected(typeId, recipeId,

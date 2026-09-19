@@ -1008,26 +1008,31 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
         this.lastClickId = this.presenter.nodeId(node.data);
         this.lastClickTime = now;
-        if (button == 1) {
-            if (this.listener != null) {
-                this.listener.onNodeRightClick(node.data);
+        switch (button) {
+            case 1 -> {   // 右键
+                if (this.listener != null) {
+                    this.listener.onNodeRightClick(node.data);
+                }
             }
-        } else if (button == 2) {
-            if (this.listener != null) {
-                this.listener.onNodeMiddleClick(node.data, null);
+            case 2 -> {   // 中键
+                if (this.listener != null) {
+                    this.listener.onNodeMiddleClick(node.data, null);
+                }
             }
-        } else if (button == 0) {
-            boolean shift = Screen.hasShiftDown();
-            if (this.listener == null) {
-                return;
+            case 0 -> {   // 左键
+                boolean shift = Screen.hasShiftDown();
+                if (this.listener == null) {
+                    return;
+                }
+                // 有双击资格且未修饰的左键 → 挂起到窗口结束（双击发生时被取消）；
+                // 修饰左键（shift）立即送达，不参与挂起
+                if (!shift && this.presenter.doubleClickCapable(node.data)) {
+                    this.deferClick(now, () -> this.listener.onNodeLeftClick(node.data, null, false));
+                } else {
+                    this.listener.onNodeLeftClick(node.data, null, shift);
+                }
             }
-            // 有双击资格且未修饰的左键 → 挂起到窗口结束（双击发生时被取消）；
-            // 修饰左键（shift）立即送达，不参与挂起
-            if (!shift && this.presenter.doubleClickCapable(node.data)) {
-                this.deferClick(now, () -> this.listener.onNodeLeftClick(node.data, null, false));
-            } else {
-                this.listener.onNodeLeftClick(node.data, null, shift);
-            }
+            default -> { }
         }
     }
 
