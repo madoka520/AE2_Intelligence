@@ -88,7 +88,7 @@ final class ScreenWidgets {
                 PROHIBIT_RED, PROHIBIT_RED_HOVER,
                 (UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA, UiStyle.HUB,
                 PROHIBIT_HOVER_BG, PROHIBIT_RED);
-        blButton.tooltip(Component.literal("黑名单管理"));
+        blButton.tooltip(Component.translatable("gui.ae2intelligence.blacklist.title"));
         blButton.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0) {
                 if (screen.blacklistPanel.isOpen()) {
@@ -108,10 +108,10 @@ final class ScreenWidgets {
         var batchButton = new ItemSlot(new ItemStack(
                 BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:processing_pattern"))), UiStyle.PATTERN);
         batchButton.tooltip(java.util.List.of(
-                Component.literal("批量编码样板").withStyle(net.minecraft.ChatFormatting.YELLOW),
-                Component.literal("为树上还没有样板的物品节点生成样板").withStyle(net.minecraft.ChatFormatting.GRAY),
-                Component.literal("合成样板→分子装配室；处理样板→供应器/缓存").withStyle(net.minecraft.ChatFormatting.GRAY),
-                Component.literal("多配方物品需先左键点选分支").withStyle(net.minecraft.ChatFormatting.GRAY),
+                Component.translatable("tooltip.ae2intelligence.batch.title").withStyle(net.minecraft.ChatFormatting.YELLOW),
+                Component.translatable("tooltip.ae2intelligence.batch.desc").withStyle(net.minecraft.ChatFormatting.GRAY),
+                Component.translatable("tooltip.ae2intelligence.batch.dest").withStyle(net.minecraft.ChatFormatting.GRAY),
+                Component.translatable("tooltip.ae2intelligence.batch.gate").withStyle(net.minecraft.ChatFormatting.GRAY),
                 Component.literal("::encode_all(batch)").withStyle(net.minecraft.ChatFormatting.DARK_AQUA)));
         batchButton.onLeftClick(screen::onBatchEncode);
         toolbar.child(batchButton);
@@ -136,7 +136,7 @@ final class ScreenWidgets {
         // 网络存储列：:: 区块标签 + 3 行可视滚动网格（9 列 162px）
         var storageCol = Containers.verticalFlow(Sizing.fixed(SmartTreeScreen.GRID_W), Sizing.content());
         storageCol.gap(2);
-        storageCol.child(sectionLabel("::网络存储"));
+        storageCol.child(sectionLabel(Component.translatable("gui.ae2intelligence.section.storage")));
         screen.storageFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
         storageCol.child(Containers.verticalScroll(
                 Sizing.fixed(SmartTreeScreen.GRID_W + 2), Sizing.fixed(54), screen.storageFlow));
@@ -144,7 +144,7 @@ final class ScreenWidgets {
         // 玩家背包列：:: 区块标签 + 36 格四行网格
         var invCol = Containers.verticalFlow(Sizing.fixed(SmartTreeScreen.GRID_W), Sizing.content());
         invCol.gap(2);
-        invCol.child(sectionLabel("::玩家背包"));
+        invCol.child(sectionLabel(Component.translatable("gui.ae2intelligence.section.inventory")));
         screen.playerInvFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
         invCol.child(screen.playerInvFlow);
 
@@ -168,9 +168,9 @@ final class ScreenWidgets {
         return zone;
     }
 
-    /** 底部坞的区块标签（:: 终端风小字，青灰弱化，与状态行同款观感） */
-    private static io.wispforest.owo.ui.component.LabelComponent sectionLabel(String text) {
-        var label = Components.label(Component.literal(text));
+    /** 底部坞的区块标签（:: 终端风小字，青灰弱化，与状态行同款观感；:: 前缀随语言值保留） */
+    private static io.wispforest.owo.ui.component.LabelComponent sectionLabel(Component text) {
+        var label = Components.label(text);
         label.color(Color.ofRgb(UiStyle.DIM_TEXT));
         return label;
     }
@@ -189,8 +189,8 @@ final class ScreenWidgets {
                 HOVER_BG, UiStyle.FLUIX);
         collapseBtn.positioning(Positioning.absolute(2, 2));
         collapseBtn.tooltip(java.util.List.of(
-                Component.literal("左键：收起一层（机器行连同材料）"),
-                Component.literal("右键：展开一层（仅视图折叠，不碰截断标记）")));
+                Component.translatable("tooltip.ae2intelligence.collapse.left"),
+                Component.translatable("tooltip.ae2intelligence.collapse.right")));
         collapseBtn.mouseDown().subscribe((mx, my, btn) -> {
             if (btn == 0 || btn == 1) {
                 screen.foldTree(btn == 0 ? -1 : 1);   // 纯本地视图折叠：即时生效，不发包
@@ -212,13 +212,15 @@ final class ScreenWidgets {
     static FlowLayout legendRow(SmartTreeScreen screen, int innerW) {
         var legendRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.content()).gap(7);
         legendRow.verticalAlignment(VerticalAlignment.CENTER);
-        int legendW = legendPair(legendRow, UiStyle.HUB, "多配方");
-        legendW += 7 + legendPair(legendRow, UiStyle.TRUNCATED, "截断");
-        legendW += 7 + legendPair(legendRow, UiStyle.PATTERN, "已有样板");
-        legendW += 7 + legendPair(legendRow, UiStyle.FLUIX, "已锁定");
-        legendW += 7 + legendPair(legendRow, UiStyle.CYCLE, "环");
-        legendW += 7 + legendPair(legendRow, UiStyle.FUNCTION, "函数");
-        legendW += 7 + legendPair(legendRow, UiStyle.RAW, "原料");
+        // 色块标签走翻译键（宽度按解析后的实际文案动态测量——en 文字更宽时余量自动收紧，
+        // 状态标签吃剩的余量，行恒不溢出）
+        int legendW = legendPair(legendRow, UiStyle.HUB, Component.translatable("gui.ae2intelligence.legend.multi"));
+        legendW += 7 + legendPair(legendRow, UiStyle.TRUNCATED, Component.translatable("gui.ae2intelligence.legend.truncated"));
+        legendW += 7 + legendPair(legendRow, UiStyle.PATTERN, Component.translatable("gui.ae2intelligence.legend.pattern"));
+        legendW += 7 + legendPair(legendRow, UiStyle.FLUIX, Component.translatable("gui.ae2intelligence.legend.locked"));
+        legendW += 7 + legendPair(legendRow, UiStyle.CYCLE, Component.translatable("gui.ae2intelligence.legend.cycle"));
+        legendW += 7 + legendPair(legendRow, UiStyle.FUNCTION, Component.translatable("gui.ae2intelligence.legend.function"));
+        legendW += 7 + legendPair(legendRow, UiStyle.RAW, Component.translatable("gui.ae2intelligence.legend.raw"));
         // 系统状态行（图例尾端，:: 终端风）：真实数据（树行数/空白样板）——叙事内一致，
         // cosmicbroth 式监控数据流；屏幕在树数据到达时刷新。宽度 = 行内余量（全定宽
         // 模式，同标题行"定宽占满左侧余量"，NEVER fill 弹簧——实锤翻车在案）；
@@ -233,15 +235,16 @@ final class ScreenWidgets {
         return legendRow;
     }
 
-    /** 图例单元：6×6 色块 + 说明文字；返回单元宽（色块 6 + 对内 gap 3 + 字宽），供状态标签算余量 */
-    private static int legendPair(FlowLayout parent, int color, String text) {
+    /** 图例单元：6×6 色块 + 说明文字；返回单元宽（色块 6 + 对内 gap 3 + 字宽），供状态标签算余量。
+     *  宽度按<b>翻译后</b>的实际文案测量（font.width(解析串)），NEVER 按键名或中文常量估算 */
+    private static int legendPair(FlowLayout parent, int color, Component text) {
         var pair = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(3);
         pair.verticalAlignment(VerticalAlignment.CENTER);
         var swatch = Containers.horizontalFlow(Sizing.fixed(6), Sizing.fixed(6));
         swatch.surface(Surface.flat(color));
         pair.child(swatch);
-        pair.child(Components.label(Component.literal(text)));
+        pair.child(Components.label(text));
         parent.child(pair);
-        return 6 + 3 + net.minecraft.client.Minecraft.getInstance().font.width(text);
+        return 6 + 3 + net.minecraft.client.Minecraft.getInstance().font.width(text.getString());
     }
 }

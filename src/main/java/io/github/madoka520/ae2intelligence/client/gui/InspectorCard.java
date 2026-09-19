@@ -163,8 +163,8 @@ public class InspectorCard extends BaseComponent {
             // List.of() 会与 BaseComponent 的 tooltip(List<ClientTooltipComponent>) 歧义
             var hint = new ArrayList<Component>();
             hint.add(stack.getHoverName());
-            hint.add(Component.literal("悬停展开检查卡").withStyle(ChatFormatting.GRAY));
-            hint.add(Component.literal("拖入物品设为目标").withStyle(ChatFormatting.GRAY));
+            hint.add(Component.translatable("tooltip.ae2intelligence.inspector.expand").withStyle(ChatFormatting.GRAY));
+            hint.add(Component.translatable("tooltip.ae2intelligence.inspector.drop").withStyle(ChatFormatting.GRAY));
             this.tooltip(hint);
         }
         pose.popPose();
@@ -177,7 +177,7 @@ public class InspectorCard extends BaseComponent {
         boolean block = stack.getItem() instanceof BlockItem;
         float angle = block ? (System.currentTimeMillis() % 14400L) * SPIN_DEG_PER_MS : 0;
         this.drawFrame(context, cardX, cardY, WIDTH, HEIGHT);
-        context.drawText(Component.literal("::目标").withStyle(ChatFormatting.BOLD),
+        context.drawText(Component.translatable("gui.ae2intelligence.inspector.title").withStyle(ChatFormatting.BOLD),
                 cardX + 6, cardY + 3, 1.0f, UiStyle.FLUIX);
         this.drawHeader(context, stack, cardX, cardY);
         this.drawReticleZone(context, stack, cardX, cardY, angle);
@@ -219,16 +219,19 @@ public class InspectorCard extends BaseComponent {
         this.renderModel(context, stack, cardX, cardY, MODEL_CX, MODEL_CY, MODEL_PX, angle);
     }
 
-    /** 参数标注列：五行引线标注（两段式文字 = 暗标签 + 亮值） */
+    /** 参数标注列：五行引线标注（两段式文字 = 暗标签 + 亮值）。标签/锁定值走翻译键，
+     *  以解析后的实际文案量宽（值列 maxW 随之自适应，en 更长的标签自动压缩值列） */
     private void drawCallouts(OwoUIDrawContext context, ItemStack stack, int cardX, int cardY) {
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         String shortId = id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
         String[][] rows = {
                 {null, stack.getHoverName().getString()},
                 {null, shortId},
-                {"存量 ", String.valueOf(this.screen.inspectorStored)},
-                {"节点 ", String.valueOf(this.screen.inspectorRowCount)},
-                {"配方 ", this.screen.inspectorRecipeLocked ? "已锁定" : "自动"},
+                {tr("gui.ae2intelligence.inspector.stored"), String.valueOf(this.screen.inspectorStored)},
+                {tr("gui.ae2intelligence.inspector.nodes"), String.valueOf(this.screen.inspectorRowCount)},
+                {tr("gui.ae2intelligence.inspector.recipe"), this.screen.inspectorRecipeLocked
+                        ? tr("gui.ae2intelligence.inspector.locked")
+                        : tr("gui.ae2intelligence.inspector.auto")},
         };
         int[] valueColors = {
                 VALUE_BRIGHT,
@@ -360,5 +363,10 @@ public class InspectorCard extends BaseComponent {
         context.drawText(Component.literal(text),
                 x + (box - font.width(text) + 1) / 2,
                 y + (box - font.lineHeight + 1) / 2, 1.0f, color);
+    }
+
+    /** 翻译键 → 当前语言文案（卡内参数标签；组件管线收 String，构建期解析一次） */
+    private static String tr(String key) {
+        return Component.translatable(key).getString();
     }
 }

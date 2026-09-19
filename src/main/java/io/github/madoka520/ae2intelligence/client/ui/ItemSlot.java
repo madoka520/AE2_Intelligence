@@ -83,7 +83,7 @@ public class ItemSlot extends ItemComponent {
                         : net.minecraft.world.item.TooltipFlag.NORMAL);
         var shown = lines.stream().filter(c -> !isDeadKeyHint(c)).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
         if (this.warningBadge) {
-            shown.add(net.minecraft.network.chat.Component.literal("⚠ 网络中没有空白样板——批量编码将全部跳过")
+            shown.add(net.minecraft.network.chat.Component.translatable("tooltip.ae2intelligence.blank_missing")
                     .withStyle(net.minecraft.ChatFormatting.RED));
         }
         this.tooltip(shown);

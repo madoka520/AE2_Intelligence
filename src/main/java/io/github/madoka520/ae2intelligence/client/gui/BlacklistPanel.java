@@ -74,7 +74,7 @@ public final class BlacklistPanel {
         var titleRow = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(18));
         titleRow.verticalAlignment(VerticalAlignment.CENTER);
         titleRow.child(Components.label(
-                Component.literal("黑名单管理").withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX)));
+                Component.translatable("gui.ae2intelligence.blacklist.title").withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX)));
         content.child(titleRow);
 
         // 搜索框（与树屏/管理终端同款做法）：vanilla EditBox 边框各溢出 1px，
@@ -105,7 +105,7 @@ public final class BlacklistPanel {
         this.rebuildRows();
 
         content.child(Components.label(
-                Component.literal("点击条目移除 · 点击外部或 ESC 关闭").withStyle(ChatFormatting.GRAY))
+                Component.translatable("gui.ae2intelligence.blacklist.hint").withStyle(ChatFormatting.GRAY))
                 .color(Color.ofRgb(UiStyle.DIM_TEXT)).margins(Insets.top(4)));
     }
 
@@ -132,7 +132,7 @@ public final class BlacklistPanel {
         this.rows.clearChildren();
         if (this.screen.blacklistItems.isEmpty() && this.screen.machineBlacklistItems.isEmpty()) {
             this.rows.child(Components.label(
-                    Component.literal("（黑名单为空）").withStyle(ChatFormatting.GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
+                    Component.translatable("gui.ae2intelligence.blacklist.empty").withStyle(ChatFormatting.GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
             return;
         }
         int shown = 0;
@@ -167,12 +167,12 @@ public final class BlacklistPanel {
         }
         if (this.screen.machineBlacklistItems.stream().anyMatch(this::matches)) {
             this.rows.child(Components.label(
-                    Component.literal("—— 机器 ——").withStyle(ChatFormatting.DARK_GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
+                    Component.translatable("gui.ae2intelligence.blacklist.machines").withStyle(ChatFormatting.DARK_GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
             shown += this.appendMachineRows();
         }
         if (shown == 0 && !this.searchQuery.isEmpty()) {
             this.rows.child(Components.label(
-                    Component.literal("（无匹配）").withStyle(ChatFormatting.GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
+                    Component.translatable("gui.ae2intelligence.blacklist.no_match").withStyle(ChatFormatting.GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
         }
     }
 

@@ -168,12 +168,12 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
             // 继续编辑（理论上切回总览后不会再编码，保留会话以防万一）以最新版本为就地目标
             this.session = new EditSession(encoded.copy(), session.returnPos(), session.returnSide(),
                     session.fusedTerminals(), session.viaWut());
-            this.getPlayerInventory().player.sendSystemMessage(Component.literal(
-                    "[样板编辑] 已就地更新供应器里的样板").withStyle(ChatFormatting.GREEN));
+            this.getPlayerInventory().player.sendSystemMessage(Component.translatable(
+                    "message.ae2intelligence.pattern_edit.updated").withStyle(ChatFormatting.GREEN));
         } else if (changed) {
             this.session = null;   // 原样板已不在网络：后续编码退回原版行为
-            this.getPlayerInventory().player.sendSystemMessage(Component.literal(
-                    "[样板编辑] 原样板已不在网络上，新样板留在编码终端输出槽")
+            this.getPlayerInventory().player.sendSystemMessage(Component.translatable(
+                    "message.ae2intelligence.pattern_edit.original_gone")
                     .withStyle(ChatFormatting.YELLOW));
             return;   // 新样板留在槽里给玩家自取，不切回（玩家可能还要拿走它）
         }

@@ -165,8 +165,8 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         }
         var entry = io.github.madoka520.ae2intelligence.compat.FusableTerminals.byId(terminalId);
         if (entry == null) {
-            player.sendSystemMessage(Component.literal(
-                            "[样板管理] 该终端的模组不在场，无法切换")
+            player.sendSystemMessage(Component.translatable(
+                            "message.ae2intelligence.manager.mod_missing")
                     .withStyle(ChatFormatting.RED));
             return;
         }
@@ -321,15 +321,15 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         PatternRef ref = matchPatternRef(scan, target, index);
         ItemStack stack = ref == null ? null : ref.stack();
         if (stack == null) {
-            player.sendSystemMessage(Component.literal(
-                            "[样板管理] 这条样板已不在网络上（清单稍后自动刷新）")
+            player.sendSystemMessage(Component.translatable(
+                            "message.ae2intelligence.manager.pattern_gone")
                     .withStyle(ChatFormatting.RED));
             return;
         }
         var editor = findEncodingTerminal();
         if (editor == null) {
-            player.sendSystemMessage(Component.literal(
-                            "[样板管理] 网络上没有样板编码终端，无法编辑")
+            player.sendSystemMessage(Component.translatable(
+                            "message.ae2intelligence.manager.no_editor")
                     .withStyle(ChatFormatting.RED));
             return;
         }
@@ -371,8 +371,8 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         var scan = scanPatterns(this.getMainNode().getNode(), player.serverLevel());
         PatternRef ref = matchPatternRef(scan, target, index);
         if (ref == null) {
-            player.sendSystemMessage(Component.literal(
-                            "[样板管理] 这条样板已不在网络上（清单稍后自动刷新）")
+            player.sendSystemMessage(Component.translatable(
+                            "message.ae2intelligence.manager.pattern_gone")
                     .withStyle(ChatFormatting.RED));
             return;
         }

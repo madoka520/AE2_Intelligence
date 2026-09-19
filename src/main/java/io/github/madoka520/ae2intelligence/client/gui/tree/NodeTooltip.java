@@ -32,16 +32,20 @@ final class NodeTooltip {
         // 配方材料摘要：机器节点不显示（材料就是其子节点），仅物品配方节点兜底展示
         if (hovered.label().isEmpty() && hovered.recipeId() != null
                 && !hovered.inputsSummary().isEmpty()) {
-            lines.add(Component.literal("材料: " + hovered.inputsSummary()).withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("tooltip.ae2intelligence.tree.materials", hovered.inputsSummary())
+                    .withStyle(ChatFormatting.GRAY));
         }
         if (NodeGestures.branchSelectable(hovered)) {
-            lines.add(Component.literal("[左键] 选用此配方").withStyle(ChatFormatting.YELLOW));
+            lines.add(Component.translatable("tooltip.ae2intelligence.tree.select_recipe")
+                    .withStyle(ChatFormatting.YELLOW));
         }
         if (hovered.selectionLocked()) {
-            lines.add(Component.literal("[左键] 恢复全部配方").withStyle(ChatFormatting.LIGHT_PURPLE));
+            lines.add(Component.translatable("tooltip.ae2intelligence.tree.restore_recipes")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
         }
         if (NodeGestures.doubleClickCapable(hovered)) {
-            lines.add(Component.literal("[双击] 编辑样板").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("tooltip.ae2intelligence.tree.edit_pattern")
+                    .withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }
@@ -71,11 +75,14 @@ final class NodeTooltip {
                             ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.WHITE));
             if (hintSwitch) {
                 lines.add(hoveredMachine.selected()
-                        ? Component.literal("[左键其它图标] 更换机器").withStyle(ChatFormatting.LIGHT_PURPLE)
-                        : Component.literal("[左键] 选用此机器").withStyle(ChatFormatting.YELLOW));
+                        ? Component.translatable("tooltip.ae2intelligence.tree.switch_machine")
+                                .withStyle(ChatFormatting.LIGHT_PURPLE)
+                        : Component.translatable("tooltip.ae2intelligence.tree.select_machine")
+                                .withStyle(ChatFormatting.YELLOW));
             }
             if (NodeGestures.machineBlacklistable(hovered)) {
-                lines.add(Component.literal("[中键] 拉黑此机器").withStyle(ChatFormatting.DARK_GRAY));
+                lines.add(Component.translatable("tooltip.ae2intelligence.tree.blacklist_machine")
+                        .withStyle(ChatFormatting.DARK_GRAY));
             }
             return;
         }
@@ -84,7 +91,8 @@ final class NodeTooltip {
                     .withStyle(slot.selected() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
         }
         if (hintSwitch) {
-            lines.add(Component.literal("[左键] 选用机器").withStyle(ChatFormatting.YELLOW));
+            lines.add(Component.translatable("tooltip.ae2intelligence.tree.select_machine_hint")
+                    .withStyle(ChatFormatting.YELLOW));
         }
     }
 
@@ -105,43 +113,56 @@ final class NodeTooltip {
     private static void appendStatus(List<Component> lines, SmartNodeData hovered, NodeKind kind) {
         boolean labelNode = !hovered.label().isEmpty();
         switch (kind) {
-            case TRUNCATED -> lines.add(Component.literal("[截断] 子树不生成样板").withStyle(ChatFormatting.GOLD));
-            case BLACKLISTED -> lines.add(Component.literal("[黑名单] 已排除").withStyle(ChatFormatting.DARK_RED));
+            case TRUNCATED -> lines.add(Component.translatable("tooltip.ae2intelligence.tree.truncated")
+                    .withStyle(ChatFormatting.GOLD));
+            case BLACKLISTED -> lines.add(Component.translatable("tooltip.ae2intelligence.tree.blacklisted")
+                    .withStyle(ChatFormatting.DARK_RED));
             case PATTERN -> {
-                lines.add(Component.literal("[样板] 此配方已编码").withStyle(ChatFormatting.GREEN));
+                lines.add(Component.translatable("tooltip.ae2intelligence.tree.pattern_encoded")
+                        .withStyle(ChatFormatting.GREEN));
                 lines.add(hovered.patternCollapsed()
-                        ? Component.literal("[右键] 展开此子树").withStyle(ChatFormatting.GREEN)
-                        : Component.literal("[右键] 收起此子树").withStyle(ChatFormatting.GREEN));
+                        ? Component.translatable("tooltip.ae2intelligence.tree.expand_subtree")
+                                .withStyle(ChatFormatting.GREEN)
+                        : Component.translatable("tooltip.ae2intelligence.tree.collapse_subtree")
+                                .withStyle(ChatFormatting.GREEN));
             }
-            case CYCLE -> lines.add(Component.literal("[环] 上层已出现，不重复展开")
+            case CYCLE -> lines.add(Component.translatable("tooltip.ae2intelligence.tree.cycle")
                     .withStyle(ChatFormatting.BLUE));
             case EXPAND -> {
                 if (hovered.amount() > 0) {
-                    lines.add(Component.literal("剩余 " + hovered.amount() + " 条分支")
+                    lines.add(Component.translatable("tooltip.ae2intelligence.tree.remaining_branches",
+                                    hovered.amount())
                             .withStyle(ChatFormatting.GRAY));
-                    lines.add(Component.literal("[左键] 再展开 5 条").withStyle(ChatFormatting.YELLOW));
+                    lines.add(Component.translatable("tooltip.ae2intelligence.tree.expand_five", BRANCH_PAGE)
+                            .withStyle(ChatFormatting.YELLOW));
                     // 收起提示只在真可收时出现：可见分支已到首页下限 5 时右键无效，
                     // 承诺了做不到的动作是错误提示（2026-09-18 用户实锤）
                     if (hovered.expandShown() > BRANCH_PAGE) {
-                        lines.add(Component.literal("[右键] 收起 5 条").withStyle(ChatFormatting.GRAY));
+                        lines.add(Component.translatable("tooltip.ae2intelligence.tree.collapse_five", BRANCH_PAGE)
+                                .withStyle(ChatFormatting.GRAY));
                     }
                 } else {
                     // 全部已显示的收起态（按钮常驻，右键收回）
-                    lines.add(Component.literal("已显示全部分支").withStyle(ChatFormatting.GRAY));
-                    lines.add(Component.literal("[右键] 收起至 5 条").withStyle(ChatFormatting.GRAY));
+                    lines.add(Component.translatable("tooltip.ae2intelligence.tree.all_branches_shown")
+                            .withStyle(ChatFormatting.GRAY));
+                    lines.add(Component.translatable("tooltip.ae2intelligence.tree.collapse_to_five", BRANCH_PAGE)
+                            .withStyle(ChatFormatting.GRAY));
                 }
             }
             case FUNCTION -> {
-                lines.add(Component.literal("[函数] 子树在定义框展开")
+                lines.add(Component.translatable("tooltip.ae2intelligence.tree.function")
                         .withStyle(ChatFormatting.LIGHT_PURPLE));
-                lines.add(Component.literal("[左键] 跳转定义").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable("tooltip.ae2intelligence.tree.jump_definition")
+                        .withStyle(ChatFormatting.GRAY));
             }
             case HUB -> {
-                lines.add(Component.literal("[多配方] 已展开全部分支").withStyle(ChatFormatting.YELLOW));
+                lines.add(Component.translatable("tooltip.ae2intelligence.tree.hub_expanded")
+                        .withStyle(ChatFormatting.YELLOW));
             }
             case RAW -> {
                 if (!labelNode) {
-                    lines.add(Component.literal("(原料) 无配方").withStyle(ChatFormatting.GRAY));
+                    lines.add(Component.translatable("tooltip.ae2intelligence.tree.raw_no_recipe")
+                            .withStyle(ChatFormatting.GRAY));
                 }
             }
             default -> {   // MACHINE / LOCKED / RECIPE：无状态行

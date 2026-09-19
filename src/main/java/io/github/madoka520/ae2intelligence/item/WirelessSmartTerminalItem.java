@@ -98,8 +98,8 @@ public class WirelessSmartTerminalItem extends ItemWT {
                 }
             }
         }
-        serverPlayer.sendSystemMessage(Component.literal(
-                        "链接的网络中没有智能样板编码终端（树界面以它为锚点，请先放置一台）")
+        serverPlayer.sendSystemMessage(Component.translatable(
+                        "message.ae2intelligence.wireless.no_encoding_terminal")
                 .withStyle(ChatFormatting.RED));
         return false;
     }

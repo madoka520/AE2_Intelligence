@@ -592,7 +592,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 return display.title();
             }
             if ("ae2intelligence:custom".equals(id)) {
-                return "自定义样板";
+                return Component.translatable("gui.ae2intelligence.pattern_type.custom").getString();
             }
             var loc = ResourceLocation.tryParse(id);
             return loc != null ? loc.getPath() : id;
@@ -713,16 +713,19 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         public List<Component> tooltip(PatternNode data, @Nullable TreeGraph.NodeOption hoveredOption) {
             var lines = new ArrayList<Component>();
             lines.add(data.icon().getHoverName());
-            lines.add(Component.literal("类型: " + PatternManageScreen.this.typeTitle(data.def().typeId()))
+            lines.add(Component.translatable("tooltip.ae2intelligence.pattern.type",
+                            PatternManageScreen.this.typeTitle(data.def().typeId()))
                     .withStyle(ChatFormatting.GRAY));
             if (!data.def().inputs().isEmpty()) {
-                lines.add(Component.literal("输入: " + itemNames(data.def().inputs()))
+                lines.add(Component.translatable("tooltip.ae2intelligence.pattern.inputs",
+                                itemNames(data.def().inputs()))
                         .withStyle(ChatFormatting.GRAY));
             }
-            lines.add(Component.literal("产物: ×" + data.def().outputAmount()).withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("tooltip.ae2intelligence.pattern.output", data.def().outputAmount())
+                    .withStyle(ChatFormatting.GRAY));
             // 手势提示与实际行为同源（树界面 NodeTooltip 同款风格）：右键立即取出 / 双击就地编辑
-            lines.add(Component.literal("[右键] 取出此样板").withStyle(ChatFormatting.YELLOW));
-            lines.add(Component.literal("[双击] 就地编辑此样板").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("tooltip.ae2intelligence.pattern.take").withStyle(ChatFormatting.YELLOW));
+            lines.add(Component.translatable("tooltip.ae2intelligence.pattern.edit").withStyle(ChatFormatting.GRAY));
             return lines;
         }
 

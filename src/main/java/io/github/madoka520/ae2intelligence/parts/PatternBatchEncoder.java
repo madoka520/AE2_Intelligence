@@ -261,57 +261,78 @@ final class PatternBatchEncoder {
         }
 
         if (crafted == 0 && skippedExisting == 0) {
-            String reason = skippedInvalid > 0 ? "，全部配方失效（" + skippedInvalid + " 条）"
-                    : skippedNoBlank > 0 ? "，缺空白样板（" + skippedNoBlank + " 条）" : "";
-            player.sendSystemMessage(Component.literal("[批量编码] 没有可生成的样板" + reason)
+            // 原因片段作 Component 参数传给翻译键（服务端不解析语言，客户端按自身 locale 渲染）
+            Component reason = skippedInvalid > 0
+                    ? Component.translatable("message.ae2intelligence.batch.reason_invalid", skippedInvalid)
+                    : skippedNoBlank > 0
+                    ? Component.translatable("message.ae2intelligence.batch.reason_no_blank", skippedNoBlank)
+                    : Component.empty();
+            player.sendSystemMessage(Component.translatable("message.ae2intelligence.batch.none", reason)
                     .withStyle(ChatFormatting.GRAY));
             return;
         }
-        var report = Component.literal("[批量编码] 生成 " + crafted + " 条（装配室 " + toAssembler
-                + " / 供应器 " + toProvider + " / 缓存 " + toCache + " / 背包 " + toPlayer + "）")
+        var report = Component.translatable("message.ae2intelligence.batch.report",
+                        crafted, toAssembler, toProvider, toCache, toPlayer)
                 .withStyle(ChatFormatting.GREEN);
         if (skippedExisting > 0) {
-            report = report.copy().append(Component.literal("，跳过已有样板 " + skippedExisting + " 条")
+            report = report.copy().append(Component.translatable(
+                            "message.ae2intelligence.batch.skip_existing", skippedExisting)
                     .withStyle(ChatFormatting.GRAY));
         }
         if (fromCache > 0) {
-            report = report.copy().append(Component.literal("，缓存取用 " + fromCache + " 条")
+            report = report.copy().append(Component.translatable(
+                            "message.ae2intelligence.batch.from_cache", fromCache)
                     .withStyle(ChatFormatting.AQUA));
         }
         if (skippedCache > 0) {
-            report = report.copy().append(Component.literal("，缓存已有 " + skippedCache + " 条")
+            report = report.copy().append(Component.translatable(
+                            "message.ae2intelligence.batch.skip_cache", skippedCache)
                     .withStyle(ChatFormatting.YELLOW));
         }
         if (skippedNoBlank > 0) {
-            report = report.copy().append(Component.literal("，缺空白样板 " + skippedNoBlank + " 条")
+            report = report.copy().append(Component.translatable(
+                            "message.ae2intelligence.batch.skip_no_blank", skippedNoBlank)
                     .withStyle(ChatFormatting.YELLOW));
         }
         if (skippedNoCompat > 0) {
-            report = report.copy().append(Component.literal("，跳过 " + skippedNoCompat + " 条（需 Applied Mekanistics）")
+            report = report.copy().append(Component.translatable(
+                            "message.ae2intelligence.batch.skip_no_compat", skippedNoCompat)
                     .withStyle(ChatFormatting.YELLOW));
         }
         if (skippedInvalid > 0) {
-            report = report.copy().append(Component.literal("，配方失效 " + skippedInvalid + " 条")
+            report = report.copy().append(Component.translatable(
+                            "message.ae2intelligence.batch.skip_invalid", skippedInvalid)
                     .withStyle(ChatFormatting.RED));
         }
         player.sendSystemMessage(report);
         // 逐去向的物品清单（超过 6 个折叠计数）——合成样板进装配室/缓存的不会在树上
         // 变绿（craftables 只统计供应器里的样板），清单是它们去向的唯一可见反馈
-        appendDetail(player, "装配室", namesAssembler, ChatFormatting.AQUA);
-        appendDetail(player, "供应器", namesProvider, ChatFormatting.GREEN);
-        appendDetail(player, "缓存", namesCache, ChatFormatting.YELLOW);
-        appendDetail(player, "背包", namesPlayer, ChatFormatting.GRAY);
+        appendDetail(player, "message.ae2intelligence.dest.assembler", namesAssembler, ChatFormatting.AQUA);
+        appendDetail(player, "message.ae2intelligence.dest.provider", namesProvider, ChatFormatting.GREEN);
+        appendDetail(player, "message.ae2intelligence.dest.cache", namesCache, ChatFormatting.YELLOW);
+        appendDetail(player, "message.ae2intelligence.dest.player", namesPlayer, ChatFormatting.GRAY);
     }
 
-    /** 追加一行去向明细（空清单跳过；超过 6 个名字折叠计数） */
-    private static void appendDetail(ServerPlayer player, String where, List<String> names,
+    /** 追加一行去向明细（空清单跳过；超过 6 个名字折叠计数）。名字清单的 分隔符/折叠尾缀
+     *  走翻译键（服务端发 Component 树，客户端按 locale 渲染——与树屏 joinNames 同构） */
+    private static void appendDetail(ServerPlayer player, String whereKey, List<String> names,
                                      ChatFormatting color) {
         if (names.isEmpty()) {
             return;
         }
-        String shown = String.join("、", names.size() > 6 ? names.subList(0, 6) : names)
-                + (names.size() > 6 ? " 等 " + names.size() + " 个" : "");
-        player.sendSystemMessage(Component.literal("  " + where + ": " + shown)
+        var shown = Component.empty();
+        int limit = Math.min(6, names.size());
+        for (int i = 0; i < limit; i++) {
+            if (i > 0) {
+                shown.append(Component.translatable("message.ae2intelligence.sep"));
+            }
+            shown.append(Component.literal(names.get(i)));
+        }
+        if (names.size() > limit) {
+            shown.append(Component.translatable("message.ae2intelligence.list_more", names.size()));
+        }
+        player.sendSystemMessage(Component.translatable("message.ae2intelligence.batch.detail",
+                        Component.translatable(whereKey), shown)
                 .withStyle(ChatFormatting.GRAY).withStyle(color));
     }
 

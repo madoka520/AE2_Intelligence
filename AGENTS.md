@@ -607,5 +607,21 @@ client/gui/integration（查看器插件+JEI 桥），item 无线物品不是兼
 保存的空壳（415 字节）；治本=ItemStackHandler 匿名子类覆写 onContentsChanged 标脏（主库存+growByPage
 新库存两处），一处钩子覆盖全部现在与未来路径；验收清单当年漏了"重启后仍在"这一条所以一直没炸出来）；
 **样板缓存的材料产物图标**（CacheSlot.getDisplayMaterial——非物品产物经 AmCompatibility.materialSpecOf 桥（AEFluidKey→fluid/MekanismKey.getId()→chem）走查看器渲染器+紫块兜底；物品/材料替身共用单一实例失效点）。**批量闸门验证结论**：物品闸门工作正常（"没选却能编"实为单配方组多机器或选择记忆锁定——材料节点此前根本不参与批量）。
+- **已完成（2026-09-19 追加）**：**i18n 迁移（玩家可见文案 → 翻译键体系）**：tooltip/聊天消息/屏幕静态文字全部
+  `Component.literal("中文")` → `Component.translatable`，语言文件 `assets/ae2intelligence/lang/zh_cn.json`（113 键，
+  原文逐字搬入）+ `en_us.json`（113 键同步齐备）。**键风格**：`gui.ae2intelligence.<区域>.<名称>`（屏幕文字/标题/标签）、
+  `tooltip.ae2intelligence.<区域>.<名称>`（悬停提示行）、`message.ae2intelligence.<名称>`（聊天/系统消息），参数 %s/%1$s；
+  聊天里的名字列表分隔符/折叠尾缀也是键（`message.ae2intelligence.sep`="、"/", "、`list_more`=" 等 N 个"/" and N more"）——
+  服务端发 Component 树（translatable 参数可为 Component，子件继承父样式），客户端按 locale 渲染；**服务端 NEVER
+  对 translatable 调 getString()**（解析不出只回键名）。**服务端下发 label 的客户端本地化**（协议 16 列格式不变，服务端
+  原文保留为无翻译回退）：TreeEntries 对 fn="x" 展开节点按 amount 取 `tooltip...expand_more`/`all_branches_shown`、
+  对回退机器名"机器"取 `gui...machine_generic`，均 `I18n.exists` 为假时保留服务端原文；`legendPair/sectionLabel/
+  InspectorCard 参数行`宽度一律按解析后实际文案测量（en 更宽自适应，图例状态行余量自动收紧）。**不翻译清单**
+  （grep 核查零遗漏）：LOGGER 全部；`::` 终端风状态流（::NODES:/::BOOT/::encode_all(batch)/TGT-xxx/::SCAN OK/ROT、
+  标题的 `Component.literal("::")` 装饰前缀；en_us 的 :: 区块标签保留前缀如 "::ME Storage"）；isDeadKeyHint 的"按住"
+  匹配器（en 的 "Hold [G]..." 天然命中 "Hold " 前缀分支）；构造期 IllegalStateException 的前置报错消息（NeoForge 加载
+  错误屏在语言加载前渲染，无 i18n 通道）；RecipeSource/RecipeTreeResolver 下发的"机器"与 expandMore 中文原文
+  （协议回退数据）；chemicalSummary 的"流体×/化学品×"（协议材料摘要列，服务端拼接串）；SmartTreeConfig 的配置
+  comment 与默认值（"任务"是收割黑名单过滤词，非文案）。
 - 常见验收：`/reload` 后树反映新配方（收割缓存随 RecipesUpdatedEvent 重建）；跨终端选择/截断共享；查看器未就绪时收割/查询走静态兜底；转化配方流体本体叶子 + 双击样板含流体输入；Mek 配方（基片/铀晶体/生物燃料）树含流体+化学品+机器全分支（crafting-only 物品的机器行在解锁选择后可见），装 AM 后双击样板含气体/浆液；**收割日志无"新增N条"反复重复合并**（稳定键去重后应每内容只新增一次）；样板缓存：任意管理终端打开→Shift 点背包样板进缓存/点缓存取出（悬停见输入/输出 tooltip），空白样板与非样板物品 Shift 后原地不动，拆终端自动关界面（距离/维度不设限，无线远程可用；右上"返回"按钮回管理总览，ESC 只回游戏），两台智能管理终端看到同一份缓存内容（网络级共享）、缓存样板不参与自动合成；样板总览：双击任一节点→编辑器打开（**AE2 原版界面：输出槽展示正在编辑的原样板、两个样板槽锁定不可取放**）且输入/输出/模式=该样板内容（合成/处理/锻造/切石四类样板原生支持）→改完点编码按钮→绿字"已就地更新"+供应器里那条样板变为新内容，**样板总数不变不耗空白样板，且自动切回样板管理总览（新内容立刻可见）**；左键单击节点→样板从供应器移除入背包、总览**立即刷新**（节点立刻消失，视口保持）、网络存储同步失去该样板（无聊天提示）；编码失败留在编辑器继续改；中途抽走原样板→黄字"留在输出槽"不切回；不编码直接关界面→终端输出槽不残留拷贝；双击期间样板被移走/网络无编码终端→红字提示不崩。智能样板管理终端配方=ae2:pattern_access_terminal+神经处理器(无序，与智能编码终端同风格)；终端融合：合成格放 智能管理终端+原版样板访问终端（或 ExtendedAE 扩展样板管理终端）→产物仍是智能终端→放置右键→标题行出现"切换终端"按钮→点击打开对方界面（内容与原版一致）→关掉重新右键回智能总览；融合后拆下终端再放融合清单仍在（物品组件往返）；重复融合同一终端无效；未装 ExtendedAE 时其条目自动缺席。
 - **重构验收清单（2026-09-08，用户操作）**：右键物品截断/样板节点展开收起/材料节点同语义截断；中键与 Shift+左键拉黑（仅物品节点）；左键分支选用/机器图标点选/锁定解锁（含机器行悬浮展开+推让动画+500ms 宽限）；双击样板编辑（物品/材料节点/化学品配方行，合成配方拒绝）；视口三行为（换目标重置+整树适配/同树更新携带/拖拽零钳制+滚轮缩放）；"收"按钮奇偶层折叠；收割与 /reload；流体/化学品渲染与 tooltip（数量行/可编码性）；旧化学品截断/选择记忆作废一次后重新设置可正常生效。

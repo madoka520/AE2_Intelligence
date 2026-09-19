@@ -71,7 +71,7 @@ public final class WutCycling {
                 }
             }
             if (wut == null) {
-                player.sendSystemMessage(Component.literal("[终端] 背包里没有无线通用终端，无法切换")
+                player.sendSystemMessage(Component.translatable("message.ae2intelligence.wut.missing")
                         .withStyle(ChatFormatting.GRAY));
                 return;
             }
@@ -94,8 +94,8 @@ public final class WutCycling {
                 return;
             }
             wutStack.set(definition.componentType(), com.mojang.datafixers.util.Unit.INSTANCE);
-            player.sendSystemMessage(Component.literal("[终端] 已把 " + definition.formattedName()
-                            + " 集成进无线通用终端（此后可循环切换回来）")
+            player.sendSystemMessage(Component.translatable("message.ae2intelligence.wut.installed",
+                            definition.formattedName())
                     .withStyle(ChatFormatting.GRAY));
         }
     }

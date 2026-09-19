@@ -32,7 +32,7 @@ public class SmartPatternEditScreen extends PatternEncodingTermScreen<SmartPatte
         for (var child : this.children()) {
             if (child instanceof ActionButton ab
                     && ab.getMessage().getString().startsWith(encodeTitle)) {
-                ab.setMessage(Component.literal("确认编辑\n写回供应器里的原样板（不耗空白样板）"));
+                ab.setMessage(Component.translatable("gui.ae2intelligence.pattern_edit.confirm"));
             }
         }
     }

@@ -90,7 +90,8 @@ public final class MaterialKinds {
         public List<Component> tooltipExtras(MaterialSpec spec, boolean patternEditable) {
             var lines = new ArrayList<Component>();
             if (spec.amount() > 0) {
-                lines.add(Component.literal("需求 " + spec.amount() + "mB").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable("tooltip.ae2intelligence.material.amount", spec.amount())
+                        .withStyle(ChatFormatting.GRAY));
             }
             // 双击动作提示由 NodeTooltip 的 [双击] 行统一给（随 patternEditable 出现），
             // 此处不再重复机制说明文案（2026-09-18 用户定稿：废话全删，最简语言）
@@ -159,12 +160,13 @@ public final class MaterialKinds {
         public List<Component> tooltipExtras(MaterialSpec spec, boolean patternEditable) {
             var lines = new ArrayList<Component>();
             if (spec.amount() > 0) {
-                lines.add(Component.literal("需求 " + spec.amount() + "mB").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable("tooltip.ae2intelligence.material.amount", spec.amount())
+                        .withStyle(ChatFormatting.GRAY));
             }
             if (!io.github.madoka520.ae2intelligence.compat.AmCompatibility.enabled()) {
                 // 状态事实一行说清（最简语言，2026-09-18 用户定稿）；可编码时不再
                 // 重复动作提示——NodeTooltip 的 [双击] 行统一给（随 patternEditable）
-                lines.add(Component.literal("[化学品] 无法编码（需 Applied Mekanistics）")
+                lines.add(Component.translatable("tooltip.ae2intelligence.material.chem_not_encodable")
                         .withStyle(ChatFormatting.DARK_GRAY));
             }
             return lines;
@@ -209,7 +211,8 @@ public final class MaterialKinds {
         public List<Component> tooltipExtras(MaterialSpec spec, boolean patternEditable) {
             var lines = new ArrayList<Component>();
             if (spec.amount() > 0) {
-                lines.add(Component.literal("需求 " + spec.amount() + "mB").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable("tooltip.ae2intelligence.material.amount", spec.amount())
+                        .withStyle(ChatFormatting.GRAY));
             }
             return lines;
         }

@@ -3,6 +3,7 @@ package io.github.madoka520.ae2intelligence.client.gui.tree;
 import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
 import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -104,6 +105,21 @@ public final class TreeEntries {
                 } else if (!entryStack.isEmpty()) {
                     entryLabel = entryStack.getHoverName().getString();
                 }
+            }
+            // 服务端 label 的客户端本地化（协议 16 列格式不变——服务端仍下发中文原文作回退）：
+            // ① S-52 展开节点（fn="x"）按 amount 取本地化文案；② 通用机器行回退名"机器"（无
+            // 查看器名/无兜底图标物品时的最终标签）。翻译键缺失（I18n.exists 为假）时保留
+            // 服务端原文——与"服务端 label 仅作无翻译时的兜底显示"的迁移约定一致
+            if ("x".equals(row.fn())) {
+                String expandKey = row.amount() > 0
+                        ? "tooltip.ae2intelligence.tree.expand_more"
+                        : "tooltip.ae2intelligence.tree.all_branches_shown";
+                if (I18n.exists(expandKey)) {
+                    entryLabel = I18n.get(expandKey, row.amount());
+                }
+            } else if ("机器".equals(entryLabel)
+                    && I18n.exists("gui.ae2intelligence.machine_generic")) {
+                entryLabel = I18n.get("gui.ae2intelligence.machine_generic");
             }
             // 选择锁定标记（点击 = 恢复全展开）：按身份键查 #sel 选择记忆（物品/材料同格式）
             boolean locked = recipeSelections.containsKey(key);

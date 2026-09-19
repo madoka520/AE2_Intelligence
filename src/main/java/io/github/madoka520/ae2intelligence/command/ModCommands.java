@@ -78,11 +78,11 @@ public final class ModCommands {
         out.append(Component.literal("  ".repeat(depth)));
         out.append(node.output.getHoverName().copy().withStyle(depth == 0 ? ChatFormatting.AQUA : ChatFormatting.WHITE));
         if (node.truncated) {
-            out.append(Component.literal(" [截断]").withStyle(ChatFormatting.GOLD));
+            out.append(Component.translatable("message.ae2intelligence.tree_cmd.truncated").withStyle(ChatFormatting.GOLD));
         } else if (node.cycle) {
-            out.append(Component.literal(" [环，已停]").withStyle(ChatFormatting.RED));
+            out.append(Component.translatable("message.ae2intelligence.tree_cmd.cycle").withStyle(ChatFormatting.RED));
         } else if (node.recipeId == null) {
-            out.append(Component.literal(" （原材料）").withStyle(ChatFormatting.GRAY));
+            out.append(Component.translatable("message.ae2intelligence.tree_cmd.raw").withStyle(ChatFormatting.GRAY));
         } else {
             ResourceLocation recipe = node.recipeId;
             out.append(Component.literal("  ← " + recipe.getNamespace() + ":" + recipe.getPath())

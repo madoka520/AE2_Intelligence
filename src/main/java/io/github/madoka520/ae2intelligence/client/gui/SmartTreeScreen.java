@@ -618,18 +618,16 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 有未指定的配方：禁止生成（左键点选分支后再试），一条都不发
         if (!unselected.isEmpty()) {
             if (player != null) {
-                var names = String.join("、", unselected.size() > 5
-                        ? unselected.subList(0, 5) : unselected)
-                        + (unselected.size() > 5 ? " 等 " + unselected.size() + " 个" : "");
-                player.displayClientMessage(Component.literal(
-                                "[批量编码] 已取消：" + unselected.size() + " 个物品有多个配方未指定（左键点选分支后再试）：" + names)
+                player.displayClientMessage(Component.translatable(
+                                "message.ae2intelligence.batch.cancelled", unselected.size(),
+                                joinNames(unselected, 5))
                         .withStyle(ChatFormatting.RED), false);
             }
             return;
         }
         if (entries.isEmpty()) {
             if (player != null) {
-                player.displayClientMessage(Component.literal("[批量编码] 树上的物品都已有样板")
+                player.displayClientMessage(Component.translatable("message.ae2intelligence.batch.all_encoded")
                         .withStyle(ChatFormatting.GRAY), false);
             }
             return;
@@ -643,9 +641,27 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                     new ArrayList<>(entries.subList(from, Math.min(entries.size(), from + 128)))));
         }
         if (player != null) {
-            player.displayClientMessage(Component.literal("[批量编码] 已请求 " + entries.size() + " 条…")
+            player.displayClientMessage(Component.translatable(
+                            "message.ae2intelligence.batch.requested", entries.size())
                     .withStyle(ChatFormatting.GRAY), false);
         }
+    }
+
+    /** 名字清单 → 本地化列表（前 limit 个 + "等 N 个"折叠；分隔符/折叠尾缀随语言）——
+     *  与服务端 PatternBatchEncoder.appendDetail 同构，聊天列表口径两处一致 */
+    private static Component joinNames(List<String> names, int limit) {
+        var joined = Component.empty();
+        int shown = Math.min(limit, names.size());
+        for (int i = 0; i < shown; i++) {
+            if (i > 0) {
+                joined.append(Component.translatable("message.ae2intelligence.sep"));
+            }
+            joined.append(Component.literal(names.get(i)));
+        }
+        if (names.size() > shown) {
+            joined.append(Component.translatable("message.ae2intelligence.list_more", names.size()));
+        }
+        return joined;
     }
 
     /** 标记用户动作：本次重发到达后不重置视口（选择/截断等点击不应拉回居中），
@@ -694,7 +710,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             // 空提示属于"确认无目标"之后的状态（首次数据到达、动画已关时才出现）
             if (this.loadingIndicator == null || !this.loadingIndicator.isLoading()) {
                 this.treeFlow.child(Components.label(
-                        Component.literal("（空）点击下方物品设为目标").withStyle(ChatFormatting.GRAY)));
+                        Component.translatable("gui.ae2intelligence.tree.empty").withStyle(ChatFormatting.GRAY)));
             }
             this.canvas = null;
             this.tree = null;
