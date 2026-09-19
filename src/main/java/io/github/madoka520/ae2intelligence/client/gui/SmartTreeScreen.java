@@ -166,6 +166,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      *  落地高亮/展开目标/点击锚点——曾逐字段经 Carry 搬运漏一个字段就是一次状态
      *  丢失 bug（三轮实锤），收敛后新增状态默认跟走（2026-09-19） */
     private final TreeGraph.Session treeSession = new TreeGraph.Session();
+    /** S-52 分页视图态（会话级，不持久化不跨终端——显隐是瞬态）：hub 键 → 可见分支数，
+     *  无条目 = 首页 5。服务端分页记忆 2026-09-19 拆除后由客户端自持（用户定稿
+     *  "一般不会有太多分支，服务端分页属过度设计"），本地重建瞬时生效不发包 */
+    private final java.util.Map<String, Integer> branchPages = new java.util.HashMap<>();
     private String lastInvSignature = "";
     private int treeViewportH = 100;
     /**
@@ -542,7 +546,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             return;
         }
         var seeds = TreeEntries.build(this.rows, this.recipeSelections, this.machineChoices,
-                java.util.Set.copyOf(this.machineBlacklistItems));
+                java.util.Set.copyOf(this.machineBlacklistItems), this.branchPages);
         var entries = new ArrayList<BatchEncodePatterns.Entry>();
         var seen = new java.util.HashSet<String>();
         var unselected = new ArrayList<String>();
@@ -683,6 +687,28 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.pendingUserAnchor = anchorViewport;
     }
 
+    /** S-52 本地展开（+5 条）：纯视图态——行数据本来就在本地，改分页映射后本地重建
+     *  树视图，瞬时生效不发包（2026-09-19 服务端分页拆除） */
+    public void expandBranchesLocal(String hubKey) {
+        int page = Math.max(TreeEntries.BRANCH_PAGE, this.branchPages.getOrDefault(hubKey, TreeEntries.BRANCH_PAGE));
+        this.branchPages.put(hubKey, page + TreeEntries.BRANCH_STEP);
+        this.rebuildTree();
+    }
+
+    /** S-52 本地收回（-5 条，下限 5 删条目回到默认） */
+    public void collapseBranchesLocal(String hubKey) {
+        int page = this.branchPages.getOrDefault(hubKey, TreeEntries.BRANCH_PAGE);
+        if (page <= TreeEntries.BRANCH_PAGE) {
+            return;
+        }
+        if (page - TreeEntries.BRANCH_STEP > TreeEntries.BRANCH_PAGE) {
+            this.branchPages.put(hubKey, page - TreeEntries.BRANCH_STEP);
+        } else {
+            this.branchPages.remove(hubKey);
+        }
+        this.rebuildTree();
+    }
+
     /** 父键（物品 id / 材料键）当前生效的配方选择（#sel 记忆；无选择返回 null） */
     public String selectedRecipeOf(String parentKey) {
         return this.recipeSelections.get(parentKey);
@@ -723,7 +749,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 ? this.rows
                 : this.rows.stream().filter(r -> r.depth() < this.displayDepth).toList();
         var seeds = TreeEntries.build(visibleRows, this.recipeSelections, this.machineChoices,
-                java.util.Set.copyOf(this.machineBlacklistItems));
+                java.util.Set.copyOf(this.machineBlacklistItems), this.branchPages);
         // 常规更新携带旧视口（缩放/平移不跳）；换目标/首载不携带——setData 默认
         // 顶级节点居中（SPEC S-30）；"收"按钮改为整树纵向适配视口——深树的收起
         // 发生在视野外，只有缩放到全貌每次点击的变化才可见

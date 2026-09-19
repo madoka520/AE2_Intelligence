@@ -12,7 +12,6 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import io.github.madoka520.ae2intelligence.network.records.TreeDataPayload;
 import io.github.madoka520.ae2intelligence.network.records.ToggleTruncation;
-import io.github.madoka520.ae2intelligence.network.records.ExpandBranches;
 import io.github.madoka520.ae2intelligence.network.records.TogglePatternExpand;
 import io.github.madoka520.ae2intelligence.network.records.ToggleMachineBlacklist;
 import io.github.madoka520.ae2intelligence.network.records.ToggleBlacklist;
@@ -96,8 +95,6 @@ public final class SmartTreeNetwork {
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleSetTarget(serverPlayer(ctx), payload)));
         registrar.playToServer(ToggleTruncation.TYPE, ToggleTruncation.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleTruncation(serverPlayer(ctx), payload)));
-        registrar.playToServer(ExpandBranches.TYPE, ExpandBranches.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleExpandBranches(serverPlayer(ctx), payload)));
         registrar.playToServer(ToggleBlacklist.TYPE, ToggleBlacklist.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleBlacklist(serverPlayer(ctx), payload)));
         registrar.playToServer(ToggleMachineBlacklist.TYPE, ToggleMachineBlacklist.CODEC, (payload, ctx) ->

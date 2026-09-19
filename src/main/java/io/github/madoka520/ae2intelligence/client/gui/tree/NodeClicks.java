@@ -102,14 +102,12 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             this.screen.focusFunctionDefinition(hit.key());
             return true;
         }
-        // 展开节点（S-52 分页）：左键 = 该物品的分支再放 5 条（记忆跨终端共享，服务端重发树）。
-        // 全显收起态（amount=0）左键无操作不发包——tooltip 未承诺左键动作，发包只会
-        // 空涨记忆值（服务端照 +5 直到上限，右键收起要多次空点击才烧得掉，2026-09-19 实锤）
+        // 展开节点（S-52 分页，纯客户端视图态 2026-09-19）：左键 = 再放 5 条，本地
+        // 重建瞬时生效（不发包不落盘——行数据本来就在本地，只是行级过滤显隐）。
+        // 全显收起态（amount=0）左键无操作（tooltip 未承诺左键动作）
         if (hit.kind() == NodeKind.EXPAND) {
             if (hit.pickParentItemId() != null && hit.amount() > 0) {
-                this.screen.markUserAction();
-                PacketDistributor.sendToServer(new io.github.madoka520.ae2intelligence.network.records.ExpandBranches(
-                        this.screen.pos, this.screen.side, hit.pickParentItemId(), false));
+                this.screen.expandBranchesLocal(hit.pickParentItemId());
             }
             return true;
         }
@@ -171,13 +169,11 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
     /** 右键：绿色样板节点 = 展开/收起子树；普通节点 = 截断；材料节点（流体/化学品）= 截断（同一语义）；配方节点不响应 */
     @Override
     public void onNodeRightClick(SmartNodeData hit) {
-        // 展开节点（S-52 分页）：右键 = 收回 5 条（下限 5；对称左键展开；全显收起态
-        // 同一入口——按钮常驻）
+        // 展开节点（S-52 分页，纯客户端）：右键 = 收回 5 条（下限 5；全显收起态同一
+        // 入口——按钮常驻）；同样本地重建不发包
         if (hit.kind() == NodeKind.EXPAND) {
             if (hit.pickParentItemId() != null) {
-                this.screen.markUserAction();
-                PacketDistributor.sendToServer(new io.github.madoka520.ae2intelligence.network.records.ExpandBranches(
-                        this.screen.pos, this.screen.side, hit.pickParentItemId(), true));
+                this.screen.collapseBranchesLocal(hit.pickParentItemId());
             }
             return;
         }

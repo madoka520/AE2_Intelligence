@@ -524,27 +524,18 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   大小写不敏感,默认 ftbquests/heracles/betterquesting/quest/任务）；EMI 侧在 harvestRecipe 逐配方
   判、JEI 侧在 harvestCategory 整类入口判（共用 EmiBrowser.isBlacklistedCategory）。
 - **收割 = 客户端不动点闭包（勿恢复轮次级联）**：`TreeHarvest` 从树的未解析集合出发，收割 → 从收割结果发现新材料（输入物品/化学品输入）→ 继续收割，visited 去重 + 内容预算封顶（外部配方 240/物品 64/材料配方 200），一次性发送、服务端一轮合并重发即收敛。历史教训：逐轮级联每轮只向下暴露 2 层（要等服务器重发树才"看见"下一层），轮次上限会把深树掐死在半路（铜链 15 层卡在第 4 棵树），且轮数按根物品记账会被选择/截断交互烧光——整个机制已删。另外**形态2 必须跳过化学品配方行**（`ChemRecipeIds.is`）：其输入是流体/化学品叶子不进物品摘要（空摘要是正常形态），父行又是材料节点，深度回溯会收割到无关物品。
-- **多分支收纳（S-51 已撤销 + S-52 分页，2026-09-18 用户定稿）**：**S-51"分支>5 默认收起材料子树"
-  整体撤销**——用户实锤"配方的种类超过一定数量之后底下的材料就不显示了，我没有这么要求过"（当年把
-  "超过 N 个默认收起"的含糊需求理解错了方向；**折叠机制死代码同日整删**——Presenter 的 collapseChildrenByDefault/
-  collapsedHint 默认方法、TreeGraph 的 expandedHubs/toggleCollapsedChildren/navChildren/hidden 跳过/∧角标、
-  TreeLayout 的 collapseTest/allChildren/stashChildren、屏幕侧 branchExpandedHubs 全清；2026-09-19 Carry 机制整体废除——**跨重建交互状态收敛为 TreeGraph.Session 对象**（revealedDefs/expandedOptionNodeId/highlight+jumpBack 后退栈/jumpTargetNodeId/lastClick 点击锚点；屏幕持有一个 Session 逐实例转交,新增状态默认跟走——曾逐字段搬运漏一个字段就丢一次状态,expandedHubs/revealedDefs/视口锚定三轮实锤；顺带修复后退栈跨重发丢失,定义框里选配方后返回按钮不再消失）。**材料恒随分支显示；
-  多分支收纳由 S-52 分页接管（阈值 8→5，用户原话"超过 5 个配方分支
-  隐藏其他的，出现一个展开/隐藏分支按钮"）**：hub 分支默认 5 条（RecipeTreeResolver.MAX_BRANCHES=5），
-  超限不丢弃——末位挂"展开节点"（fn="x"，NodeKind.EXPAND，深青，label=剩余 N 条；TreeEntries 按 父键#expand
-  给身份、pickParent 指父 hub——stack 恒空，裸 id 是 minecraft:air 会互相撞），左键 = C2S ExpandBranches →
-  记忆 branchExpands（物品 id→可见数，NBT 持久化跨终端共享）→ 重发树；**右键 = 收回 5 条（下限 5，回到下限
-  删记忆条目；SmartTreeMemory.collapseBranches）**；批量编码/收割/拉黑全跳过该伪节点；右键收起时
-  forgetBranchExpand 撤销屏幕层记忆；**按钮常驻（2026-09-18 补，实锤"超过 5 个依旧全部显示"——旧阈值时代
-  残留的大额记忆值 ≥ 分支数 → allowance=max(5,大值)=全显，且旧版全显后节点消失无法收回=永久钉死）：分支数>5
-  时恒有按钮，全显态也挂 amount=0 的收起节点（label=已显示全部分支，右键收起至 5）**。**材料节点同款分页（2026-09-18 补，
-  实锤"Mek 化学配方超过 5 个依旧全显"）：材料路径的化学品配方分支同样 >5 分页+展开节点（选中收拢时不挂——选择
-  语义优先）；记忆键=材料自描述键，与物品共用 branchExpands 表，部件侧按 MaterialSpec.isMaterialKey 拆两张表传解析器
-  （Params.branchExpands[Item] / materialBranchExpands[String]）**。**策略收敛为单一权威 paginateBranches（同日用户实锤
-  "两条路径不符合程序设计原则"后重构）："多配方分支"是同一概念，分页/按钮判定一处实现（emit 发射器 + 按钮形态判定），
-  物品 doResolve 与材料 materialNode 两条遍历路径消费同一份——同构从此靠结构不靠纪律（2026-09-19 起两条遍历路径
-  本身已并为统一引擎 resolveSubject，见关键设计决定 21）；材料机器行体抽出
-  chemicalMethodRow 供选择收拢/分页两条发射路径共用。**教训：需求含糊先确认
+- **多分支收纳（S-51 已撤销 + S-52 客户端化分页）**：**S-51"分支>5 默认收起材料子树"整体撤销**
+  （2026-09-18 用户实锤"我没有这么要求过"，折叠机制死代码已整删）——材料恒随分支显示。
+  **S-52 分页已客户端化（2026-09-19 用户定稿"一般不会有太多分支，服务端分页属过度设计"）**：
+  服务端只管 NODE_BUDGET 防爆、**全量发送**；行级过滤与展开节点合成在 TreeEntries.paginateEntries
+  （BRANCH_PAGE/BRANCH_STEP 客户端单一权威；条目 DFS 序按父键收集直接子行，超页分支连同子树剔除，
+  末位合成 EXPAND 条目，全显超页挂 amount=0 收起态按钮常驻）；展开/收回 = 屏幕会话级 branchPages
+  映射 + 本地 rebuildTree **瞬时生效不发包**（NodeClicks 直调 expandBranchesLocal/collapseBranchesLocal，
+  全显态左键无操作）；分页状态不持久化不跨终端（与视口/悬浮展开同级的瞬态视图态）。
+  **服务端分页机器整体拆除**：branchExpands 记忆表/NBT 标签、ExpandBranches 载荷+handler+注册、
+  resolver 分页参数与 paginateBranches、branchTotals 收敛回传、部件拆表——全删；旧存档 branch_expands
+  标签不再读取（留档无害）。其记忆状态机两日三 bug（首击基线/全显空涨/超额空点击）随之消灭。
+  批量编码/收割/拉黑全跳过该伪节点（身份键 父键#expand/pickParent 指父 hub，物品/化学品两域同径）。
   语义再动手——"超过 N 个默认收起"既像 bug 描述又像功能请求**。
 - **定义组惰性渲染的装配死案（2026-09-14 当晚破案，勿重蹈）**：relayout 跳过未揭示 boxed 根时
   **必须整段子树一起跳过**（skipBelow 状态机）——只跳根行会让子树行成孤儿，TreeLayout 深度栈

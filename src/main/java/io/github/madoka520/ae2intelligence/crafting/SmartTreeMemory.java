@@ -28,7 +28,6 @@ public class SmartTreeMemory extends SavedData {
     private static final String TAG_MACHINES = "machines";
     private static final String TAG_TRUNCATIONS = "truncations";
     private static final String TAG_PATTERN_EXPANDS = "pattern_expands";
-    private static final String TAG_BRANCH_EXPANDS = "branch_expands";
     private static final String TAG_MACHINE_BLACKLIST = "machine_blacklist";
     private static final String TAG_ITEM = "item";
     private static final String TAG_RECIPE = "recipe";
@@ -40,8 +39,6 @@ public class SmartTreeMemory extends SavedData {
     private final Set<String> truncations = new HashSet<>();
     /** 网络已有样板的物品中，被用户手动展开的（其余折叠为绿色节点） */
     private final Set<String> patternExpands = new HashSet<>();
-    /** 配方分支展开量（S-52 分页）：物品 id → 可见分支数（每击"展开节点"+5；跨终端共享） */
-    private final Map<String, Integer> branchExpands = new HashMap<>();
     /** 机器黑名单（机器键 = 配方 id 或工作台位物品 id，见 TREE_SPEC S-20）：命中的机器不进树 */
     private final Set<String> machineBlacklist = new HashSet<>();
 
@@ -124,62 +121,10 @@ public class SmartTreeMemory extends SavedData {
         this.setDirty();
     }
 
-    // ---------- 配方分支展开量（S-52 分页：每击展开节点再放 5 条） ----------
-
-    /** 分页首页/收回下限（解析器 allowance 的 max 基线与之共用——单一权威） */
-    public static final int BRANCH_PAGE = 5;
-    /** 每击展开/收回步进 */
-    public static final int BRANCH_STEP = 5;
-    /** 可见数防御上限（实际由分组数收敛） */
-    public static final int BRANCH_LIMIT = 200;
-
-    /** 只读视图（解析树放行分支数用） */
-    public Map<String, Integer> branchExpandsView() {
-        return Map.copyOf(this.branchExpands);
-    }
-
-    /** 展开某物品的更多配方分支：可见数 +5。<b>从首页基线起算</b>——无条目时基线 =
-     *  BRANCH_PAGE；曾从 0 起算：首击 0+5=5 仍等于首页，第一击无任何可见变化，
-     *  用户实锤"要点两次才能展开"（2026-09-18；阈值 8 时代首击同样是死动作） */
-    public void expandBranches(String itemId) {
-        int base = Math.max(BRANCH_PAGE, this.branchExpands.getOrDefault(itemId, 0));
-        this.branchExpands.put(itemId, Math.min(base + BRANCH_STEP, BRANCH_LIMIT));
-        this.setDirty();
-    }
-
-    /** 收敛展开量到实际分支总数（解析器回传）：总数 ≤ 首页删条目（无意义），
-     *  记忆值 > 总数压回总数——超额来自"全显后继续点展开"（每击 +5 直到 200）或
-     *  黑名单缩减分支，右键收起要逐次烧掉超额才见变化（2026-09-19 用户实锤） */
-    public void clampBranchExpand(String itemId, int total) {
-        Integer current = this.branchExpands.get(itemId);
-        if (current == null) {
-            return;
-        }
-        if (total <= BRANCH_PAGE) {
-            this.branchExpands.remove(itemId);
-        } else if (current > total) {
-            this.branchExpands.put(itemId, total);
-        } else {
-            return;
-        }
-        this.setDirty();
-    }
-
-    /** 收起某物品的展开分支（S-52 右键）：可见数 -5，回到下限 5 时删除记忆条目
-     *  （无条目 = 默认 5 条；收起到底不再留冗余记录） */
-    public void collapseBranches(String itemId) {
-        int current = this.branchExpands.getOrDefault(itemId, 0);
-        if (current <= BRANCH_PAGE) {
-            return;   // 已在首页（含无条目）：无可收
-        }
-        int next = current - BRANCH_STEP;
-        if (next > BRANCH_PAGE) {
-            this.branchExpands.put(itemId, next);
-        } else {
-            this.branchExpands.remove(itemId);
-        }
-        this.setDirty();
-    }
+    // S-52 分支展开量记忆已整删（2026-09-19 分页迁客户端，用户定稿"服务端分页属
+    //  过度设计"）：显隐是瞬态视图状态，与会话同生命周期；其服务端记忆状态机两日
+    //  养出三只 bug（首击基线/全显空涨/超额空点击），全部随之消灭。旧存档 NBT 里的
+    //  branch_expands 标签不再读取，留档无害
 
     // ---------- 机器黑名单（TREE_SPEC S-20） ----------
 
@@ -235,15 +180,6 @@ public class SmartTreeMemory extends SavedData {
         }
         tag.put(TAG_MACHINES, mach);
 
-        ListTag be = new ListTag();
-        for (var entry : this.branchExpands.entrySet()) {
-            var c = new CompoundTag();
-            c.putString(TAG_ITEM, entry.getKey());
-            c.putInt("count", entry.getValue());
-            be.add(c);
-        }
-        tag.put(TAG_BRANCH_EXPANDS, be);
-
         ListTag mbl = new ListTag();
         for (String key : this.machineBlacklist) {
             mbl.add(StringTag.valueOf(key));
@@ -292,15 +228,6 @@ public class SmartTreeMemory extends SavedData {
             String key = mbl.getString(i);
             if (!key.isEmpty()) {
                 memory.machineBlacklist.add(key);
-            }
-        }
-        ListTag be = tag.getList(TAG_BRANCH_EXPANDS, Tag.TAG_COMPOUND);
-        for (int i = 0; i < be.size(); i++) {
-            var c = be.getCompound(i);
-            String item = c.getString(TAG_ITEM);
-            int count = c.getInt("count");
-            if (!item.isEmpty() && count > 0) {
-                memory.branchExpands.put(item, count);
             }
         }
         return memory;

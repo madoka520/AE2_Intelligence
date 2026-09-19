@@ -38,11 +38,19 @@ public final class TreeEntries {
     private TreeEntries() {
     }
 
-    /** 树行 → 展示条目：身份键推导、父行点选标记、配方节点查看器标题/图标增强、机器槽与节点种类组装 */
+    /**
+     * 树行 → 展示条目：身份键推导、父行点选标记、配方节点查看器标题/图标增强、机器槽与
+     * 节点种类组装 + <b>S-52 行级分页</b>（2026-09-19 服务端分页拆除后客户端接管）：
+     * 服务端全量发（预算兜底），此处按 branchPages 对子分支超限的 hub 截断可见子树并
+     * 合成展开节点——显隐是纯视图态，本地重建瞬时生效
+     *
+     * @param branchPages hub 身份键 → 可见分支数（无条目 = 首页 BRANCH_PAGE；屏幕会话级）
+     */
     public static List<TreeGraph.Seed<SmartNodeData>> build(List<TreeData.Row> rows,
                                                      Map<String, String> recipeSelections,
                                                      Map<String, String> machineChoices,
-                                                     java.util.Set<String> machineBlacklist) {
+                                                     java.util.Set<String> machineBlacklist,
+                                                     Map<String, Integer> branchPages) {
         var entries = new ArrayList<TreeGraph.Seed<SmartNodeData>>();
         // 深度栈找父行：行按 DFS 序排列，最近一条 depth-1 的行即父行（键栈并行携带父行身份键）
         var lastAtDepth = new ArrayList<TreeData.Row>();
@@ -106,18 +114,10 @@ public final class TreeEntries {
                     entryLabel = entryStack.getHoverName().getString();
                 }
             }
-            // 服务端 label 的客户端本地化（协议 16 列格式不变——服务端仍下发中文原文作回退）：
-            // ① S-52 展开节点（fn="x"）按 amount 取本地化文案；② 通用机器行回退名"机器"（无
-            // 查看器名/无兜底图标物品时的最终标签）。翻译键缺失（I18n.exists 为假）时保留
-            // 服务端原文——与"服务端 label 仅作无翻译时的兜底显示"的迁移约定一致
-            if ("x".equals(row.fn())) {
-                String expandKey = row.amount() > 0
-                        ? "tooltip.ae2intelligence.tree.expand_more"
-                        : "tooltip.ae2intelligence.tree.all_branches_shown";
-                if (I18n.exists(expandKey)) {
-                    entryLabel = I18n.get(expandKey, row.amount());
-                }
-            } else if ("机器".equals(entryLabel)
+            // 通用机器行回退名"机器"的客户端本地化（服务端下发中文原文作回退；翻译键
+            // 缺失时保留原文——与"服务端 label 仅作无翻译时的兜底显示"的迁移约定一致）。
+            // 展开节点的本地化已随 S-52 客户端化移入 expandEntry（服务端不再下发 fn="x" 行）
+            if ("机器".equals(entryLabel)
                     && I18n.exists("gui.ae2intelligence.machine_generic")) {
                 entryLabel = I18n.get("gui.ae2intelligence.machine_generic");
             }
@@ -147,7 +147,98 @@ public final class TreeEntries {
             lastKeysAtDepth.add(key);
             childCountAtDepth.add(0);
         }
+        paginateEntries(entries, branchPages);
         return entries;
+    }
+
+    /** S-52 分页首页/步进（客户端视图态的单一权威；服务端分页拆除后自持，2026-09-19） */
+    public static final int BRANCH_PAGE = 5;
+    public static final int BRANCH_STEP = 5;
+
+    /**
+     * 行级分页（在已组装的条目序列上后处理）：同父连续的直接子行 = 该 hub 的分支行——
+     * 超过 branchPages[父键]（默认首页 5）的分支<b>连同各自子树</b>从序列剔除，末位
+     * 合成展开节点（EXPAND，amount=剩余数；全显超页时 amount=0 收起态按钮常驻）。
+     * 条目按 DFS 序排列，"子树"= 从分支行起深度大于它的连续段
+     */
+    private static void paginateEntries(List<TreeGraph.Seed<SmartNodeData>> entries,
+                                        Map<String, Integer> branchPages) {
+        // 第一遍：按父键收集直接子行下标（连续子行属于同一父——DFS 序保证）
+        var childrenOf = new java.util.LinkedHashMap<String, java.util.List<Integer>>();
+        var parentKeyOf = new java.util.HashMap<Integer, String>();   // 下标 → 父键
+        var keyStack = new ArrayList<String>();
+        for (int i = 0; i < entries.size(); i++) {
+            var seed = entries.get(i);
+            while (keyStack.size() > seed.depth()) {
+                keyStack.remove(keyStack.size() - 1);
+            }
+            if (seed.depth() > 0 && !keyStack.isEmpty()) {
+                String parentKey = keyStack.get(keyStack.size() - 1);
+                childrenOf.computeIfAbsent(parentKey, k -> new ArrayList<>()).add(i);
+                parentKeyOf.put(i, parentKey);
+            }
+            keyStack.add(((SmartNodeData) seed.data()).key());
+        }
+        // 第二遍：超页的父键 → 剔除超限分支子树 + 插入展开节点。倒序删除保下标有效
+        var toRemove = new java.util.TreeSet<Integer>(java.util.Collections.reverseOrder());
+        var insertAfter = new java.util.HashMap<Integer, TreeGraph.Seed<SmartNodeData>>();
+        for (var e : childrenOf.entrySet()) {
+            String hubKey = e.getKey();
+            var childIdx = e.getValue();
+            if (childIdx.size() <= BRANCH_PAGE) {
+                continue;
+            }
+            int page = Math.min(childIdx.size(),
+                    Math.max(BRANCH_PAGE, branchPages.getOrDefault(hubKey, BRANCH_PAGE)));
+            if (page >= childIdx.size()) {
+                // 全部可见（≥总分支数）：按钮常驻作收起入口（amount=0）
+                int last = childIdx.get(childIdx.size() - 1);
+                insertAfter.put(last, expandEntry(entries.get(last).depth(),
+                        hubKey, 0, page));
+                continue;
+            }
+            for (int k = page; k < childIdx.size(); k++) {
+                int start = childIdx.get(k);
+                int depth = entries.get(start).depth();
+                toRemove.add(start);
+                for (int j = start + 1; j < entries.size() && entries.get(j).depth() > depth; j++) {
+                    toRemove.add(j);   // 分支连同子树
+                }
+            }
+            insertAfter.put(childIdx.get(page - 1), expandEntry(entries.get(childIdx.get(page - 1)).depth(),
+                    hubKey, childIdx.size() - page, page));
+        }
+        if (toRemove.isEmpty() && insertAfter.isEmpty()) {
+            return;
+        }
+        var result = new ArrayList<TreeGraph.Seed<SmartNodeData>>(entries.size());
+        for (int i = 0; i < entries.size(); i++) {
+            if (!toRemove.contains(i)) {
+                result.add(entries.get(i));
+            }
+            var extra = insertAfter.get(i);
+            if (extra != null) {
+                result.add(extra);
+            }
+        }
+        entries.clear();
+        entries.addAll(result);
+    }
+
+    /** 合成展开节点条目（S-52）：方框+像素角标同服务端时代的观感；label 走本地化，
+     *  翻译缺失回退中文原文（与服务端 label 兜底同约定） */
+    private static TreeGraph.Seed<SmartNodeData> expandEntry(int depth, String parentKey,
+                                                             int remaining, int shown) {
+        String labelKey = remaining > 0
+                ? "tooltip.ae2intelligence.tree.expand_more"
+                : "tooltip.ae2intelligence.tree.all_branches_shown";
+        String label = I18n.exists(labelKey) ? I18n.get(labelKey, remaining)
+                : (remaining > 0 ? "…还有 " + remaining + " 条配方" : "已显示全部分支");
+        return new TreeGraph.Seed<>(depth, new SmartNodeData(depth, ItemStack.EMPTY,
+                null, null, false, false, false, "", remaining, parentKey,
+                false, false, false, false, label,
+                List.of(), "", "x",
+                false, shown, parentKey + "#expand", NodeKind.EXPAND));
     }
 
     /** 机器槽：同材料组合的全部可用机器。图标/名称优先查看器分类（工作台位），

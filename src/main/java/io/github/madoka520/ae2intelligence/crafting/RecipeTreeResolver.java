@@ -46,10 +46,6 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
  */
 public final class RecipeTreeResolver {
 
-    /** 每个物品最多展开的配方分支数 = 分页首页（单一权威在 {@link SmartTreeMemory#BRANCH_PAGE}——
-     *  展开基线/收回下限/解析放行共用；2026-09-18 用户定稿"超过 5 个配方分支隐藏其余的，
-     *  出现展开/收起分支按钮"，旧值 8 作废） */
-    private static final int MAX_BRANCHES = SmartTreeMemory.BRANCH_PAGE;
     /** 整棵树的节点预算 */
     private static final int NODE_BUDGET = 2000;
     /** 递归深度硬上限（也是"依次截断"的满展开值） */
@@ -92,54 +88,11 @@ public final class RecipeTreeResolver {
                 false, false, label, inputsSummary);
     }
 
-    /** "展开更多配方"节点（S-52 分页）：fn="x"，label 提示剩余条数，amount=剩余数 */
-    private static RecipeNode expandMore(int remaining) {
-        // remaining == 0 = 全部已显示（amount 0），节点转为收起入口（右键收回）——
-        // 2026-09-18 用户定稿"展开/隐藏分支按钮"常驻：旧版全显后节点消失，测试期
-        // 残留的大额 branchExpands 记忆把"超过 5 条全部显示"永久钉死且无法收回，实锤
-        RecipeNode node = new RecipeNode(ItemStack.EMPTY, null, null, remaining,
-                false, false, false, false, false, false,
-                remaining > 0 ? "…还有 " + remaining + " 条配方" : "已显示全部分支", "");
-        node.fn = "x";
-        return node;
-    }
-
-    /**
-     * S-52 分支分页的<b>单一权威</b>：按记忆算可见分支数并在截断/全显超页时挂
-     * 展开/收起按钮。所有键空间（物品/材料）的"多配方分支"在统一引擎里共用——
-     * "多配方分支"是同一个概念，分页策略必须一处实现（2026-09-18 实锤：曾只加
-     * 物品路径，化学品材料节点超 5 条全显——同构靠纪律维持必失手，靠结构才可靠）。
-     *
-     * @param total      全部分支数
-     * @param remembered 记忆的展开量（null = 未展开过，按首页 MAX_BRANCHES）
-     * @param emit       分支发射器（对 0..可见数-1 逐条调用；返回 null 的条目跳过——
-     *                   预算耗尽等场景）
-     * @param children   挂按钮的子列表（物品 hub / 材料节点）
-     * @param branchTotals 传出：记忆值超过实际总数的键 → 实际总数（部件据此收敛记忆
-     *                    ——超额来自"全显后继续点展开"或黑名单缩减分支，会让右键收起
-     *                    出现多次无可见变化的空点击，2026-09-19 用户实锤）
-     */
-    private static void paginateBranches(String key, int total, Integer remembered,
-                                         IntFunction<RecipeNode> emit,
-                                         List<RecipeNode> children,
-                                         Map<String, Integer> branchTotals) {
-        if (remembered != null && remembered > total) {
-            branchTotals.put(key, total);
-        }
-        int shown = Math.min(total, Math.max(MAX_BRANCHES, remembered == null ? MAX_BRANCHES : remembered));
-        for (int i = 0; i < shown; i++) {
-            RecipeNode branch = emit.apply(i);
-            if (branch != null) {
-                children.add(branch);
-            }
-        }
-        if (total > shown) {
-            children.add(expandMore(total - shown));
-        } else if (total > MAX_BRANCHES) {
-            // 全部已显示且仍超首页：保留按钮作收起入口（fn="x" amount=0）
-            children.add(expandMore(0));
-        }
-    }
+    // S-52 分支分页已整体迁往客户端（2026-09-19 用户定稿"一般不会有太多分支，服务端
+    //  分页属过度设计"）：服务端只管 NODE_BUDGET 防爆、全量发送；默认 5 条 + 展开节点
+    //  由 TreeEntries 在行级过滤 + 本地合成（瞬时生效不发包）。服务端分页时代的
+    //  记忆状态机（branchExpands 表/ExpandBranches 载荷/超额收敛）连同其 bug 温床
+    //  （首击基线/全显空涨/超额空点击，两日三修）一并拆除
 
     /** 截断的非物品材料叶子（金色，label=键 门控展示层；material 字段由调用方补上） */
     private static RecipeNode truncatedMaterial(String key) {
@@ -189,10 +142,6 @@ public final class RecipeTreeResolver {
         /** 多配方物品候选清单（传出给客户端选择器；物品键空间专属——材料的分支选择
          *  直接消费树上机器行，无需选择器清单） */
         final Map<Item, List<RecipeOption>> multiRecipes;
-        /** 配方分支展开量（S-52 分页，统一键 → 可见分支数；未展开的按 MAX_BRANCHES 截断） */
-        final Map<String, Integer> branchExpands;
-        /** 传出：记忆展开量超过实际总数的键 → 实际总数（分页收敛回传，见 paginateBranches） */
-        final Map<String, Integer> branchTotals = new LinkedHashMap<>();
         /** 递归路径上的节点键（环检测；进入时加入、离开时移除） */
         final LinkedHashSet<String> visiting = new LinkedHashSet<>();
 
@@ -200,9 +149,7 @@ public final class RecipeTreeResolver {
                Set<Item> blacklist, Set<String> machineBlacklist, Set<String> bannedMods,
                Map<Item, ResourceLocation> itemSelections,
                Map<String, ResourceLocation> materialSelections,
-               Map<Item, List<RecipeOption>> multiRecipes,
-               Map<Item, Integer> itemBranchExpands,
-               Map<String, Integer> materialBranchExpands) {
+               Map<Item, List<RecipeOption>> multiRecipes) {
             var trunc = new LinkedHashSet<String>(materialTruncations);
             for (Item item : itemTruncations) {
                 trunc.add(itemKey(item));
@@ -221,11 +168,6 @@ public final class RecipeTreeResolver {
             }
             this.selections = selections;
             this.multiRecipes = multiRecipes;
-            var expands = new LinkedHashMap<String, Integer>(materialBranchExpands);
-            for (var entry : itemBranchExpands.entrySet()) {
-                expands.put(itemKey(entry.getKey()), entry.getValue());
-            }
-            this.branchExpands = expands;
         }
     }
 
@@ -272,7 +214,7 @@ public final class RecipeTreeResolver {
                                  Map<Item, List<ExternalRecipe>> externalRecipes) {
         return resolve(recipes, registryAccess, target, truncations, Set.of(), blacklist, Set.of(),
                 bannedMods, selections, Map.of(), multiRecipes, externalRecipes, Map.of(),
-                PatternState.EMPTY, Map.of(), Map.of());
+                PatternState.EMPTY);
     }
 
     /**
@@ -292,9 +234,6 @@ public final class RecipeTreeResolver {
      * @param externalRecipes      客户端经查看器收割的外部机器配方（按产出物品分组）
      * @param materialRecipes      客户端收割的材料配方（键空间 → 材料键分组，材料叶子上溯展开用）
      * @param patterns             网络样板状态（covered 折叠为绿色节点 / expanded 手动展开）
-     * @param branchExpands        配方分支展开量（物品 → 可见数；未展开的按 MAX_BRANCHES 截断）
-     * @param materialBranchExpands 配方分支展开量（材料自描述键 → 可见数——化学品材料节点
-     *                              的分页同款，2026-09-18 补；与物品共用同一记忆表）
      */
     public static ResolverResult resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                                Set<Item> truncations, Set<String> materialTruncations,
@@ -305,15 +244,13 @@ public final class RecipeTreeResolver {
                                Map<Item, List<RecipeOption>> multiRecipes,
                                Map<Item, List<ExternalRecipe>> externalRecipes,
                                Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes,
-                               PatternState patterns,
-                               Map<Item, Integer> branchExpands,
-                               Map<String, Integer> materialBranchExpands) {
+                               PatternState patterns) {
         var resolver = new RecipeTreeResolver();
         resolver.source = new RecipeSource(recipes, registryAccess, externalRecipes);
         resolver.materialRecipes = materialRecipes;
         resolver.patterns = patterns;
         var params = new Params(truncations, materialTruncations, blacklist, machineBlacklist,
-                bannedMods, selections, materialSelections, multiRecipes, branchExpands, materialBranchExpands);
+                bannedMods, selections, materialSelections, multiRecipes);
         RecipeNode root = resolver.resolveItem(params, target, null, 1, 0);
         // 收尾：出现过引用的物品/材料 → 定义节点标记 "d" 并从主树上摘下成为独立组
         //（原位换成引用节点——同类型物品的全部出现都是引用，定义独立于主树，S-42）
@@ -325,7 +262,7 @@ public final class RecipeTreeResolver {
         }
         var definitions = new ArrayList<RecipeNode>();
         resolver.detachDefinitions(root, definitions);
-        return new ResolverResult(root, definitions, params.branchTotals);
+        return new ResolverResult(root, definitions);
     }
 
     /**
@@ -784,10 +721,12 @@ public final class RecipeTreeResolver {
             // 点击配方节点/机器图标可为该物品选用配方（锁定后 hub 收拢为该组）
             RecipeNode hub = s.hubNode(branchRecipe, amount);
             this.defNodes.put(s.key(), hub);
-            // 分支分页（S-52 单一权威 paginateBranches——所有键空间共用）
-            List<Branch> collapsed = visible;
-            paginateBranches(s.key(), collapsed.size(), p.branchExpands.get(s.key()),
-                    i -> collapsed.get(i).emit(p, selected, depth), hub.children, p.branchTotals);
+            for (Branch branch : visible) {
+                RecipeNode emitted = branch.emit(p, selected, depth);
+                if (emitted != null) {
+                    hub.children.add(emitted);
+                }
+            }
             return hub;
         } finally {
             p.visiting.remove(s.key());

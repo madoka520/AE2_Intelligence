@@ -271,33 +271,12 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
         var memory = SmartTreeMemory.get(level.getServer());
         var effectiveMachineBlacklist = memory.machineBlacklistView();
-        // 配方分支展开量（S-52 分页）：记忆按字符串键存，解析器按键形态分表——
-        // 自描述材料键走材料表（化学品材料节点分页用，2026-09-18 补），其余按
-        // 注册物品走物品表
-        var effectiveBranchExpands = new LinkedHashMap<Item, Integer>();
-        var effectiveMaterialBranchExpands = new LinkedHashMap<String, Integer>();
-        for (var entry : memory.branchExpandsView().entrySet()) {
-            if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(entry.getKey())) {
-                effectiveMaterialBranchExpands.put(entry.getKey(), entry.getValue());
-                continue;
-            }
-            var rl = ResourceLocation.tryParse(entry.getKey());
-            if (rl != null) {
-                effectiveBranchExpands.put(BuiltInRegistries.ITEM.get(rl), entry.getValue());
-            }
-        }
         ResolverResult resolved = RecipeTreeResolver.resolve(
                 level.getServer().getRecipeManager(), level.registryAccess(), this.target,
                 effectiveTruncations, effectiveMaterialTruncations, effectiveItems,
                 effectiveMachineBlacklist, effectiveMods,
                 effectiveSelections, effectiveMaterialSelections, multiRecipes,
-                this.externalRecipes, this.materialRecipes, this.buildPatternState(level),
-                effectiveBranchExpands, effectiveMaterialBranchExpands);
-        // 分页记忆收敛：记忆展开量超过实际总数的键（全显后继续点过展开 / 黑名单
-        // 缩减分支）压回实际值——否则右键收起要先烧掉多次无可见变化的空点击
-        for (var entry : resolved.branchTotals().entrySet()) {
-            memory.clampBranchExpand(entry.getKey(), entry.getValue());
-        }
+                this.externalRecipes, this.materialRecipes, this.buildPatternState(level));
         return new ResolvedTree(resolved.root(), resolved.definitions(),
                 effectiveSelections, effectiveMaterialSelections);
     }
