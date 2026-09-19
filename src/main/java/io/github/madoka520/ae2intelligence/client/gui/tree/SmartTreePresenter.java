@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds;
+import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
@@ -41,10 +42,12 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return data.label();
     }
 
-    /** 材料叶子（流体/化学品）走自绘路径，物品走通用图标 */
+    /** 材料叶子（流体/化学品）与展开节点走自绘路径，物品走通用图标。
+     *  展开节点（S-52）自绘的原因：stack 恒空，文字回退版是宽矩形——用户定稿
+     *  要"和其他节点一样的形状"（方框 + 像素角标，2026-09-18），详情在 tooltip */
     @Override
     public boolean customPaint(SmartNodeData data) {
-        return !data.material().isEmpty();
+        return !data.material().isEmpty() || data.kind() == NodeKind.EXPAND;
     }
 
     /** 数量角标：仅物品节点显示（配方/伪材料行不显示） */
@@ -81,6 +84,22 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
     /** 材料自绘：键空间分派到 MaterialKinds 描述符（解析失败按物品图标兜底） */
     @Override
     public void paint(OwoUIDrawContext context, SmartNodeData data, int sx, int sy, int size, float zoom) {
+        // 展开节点（S-52 分页）：像素角标居中——amount>0 = "…"（还有隐藏分支），
+        // amount=0 = ∧（全部已显示的收起态）；角标色用比框线亮一档的青保辨识
+        if (data.kind() == NodeKind.EXPAND) {
+            int accent = UiStyle.LOADING_LINE;
+            int cx = sx + size / 2;
+            int cy = sy + size / 2;
+            if (data.amount() > 0) {
+                for (int i = -1; i <= 1; i++) {
+                    context.fill(cx + i * 5 - 1, cy - 1, cx + i * 5 + 1, cy + 1, accent);
+                }
+            } else {
+                io.github.madoka520.ae2intelligence.client.ui.PixelShapes.line(context, cx - 4, cy + 2, cx, cy - 2, accent);
+                io.github.madoka520.ae2intelligence.client.ui.PixelShapes.line(context, cx, cy - 2, cx + 4, cy + 2, accent);
+            }
+            return;
+        }
         var spec = MaterialSpec.parse(data.material());
         if (spec == null) {
             // 材料规格解析失败：按物品图标兜底（与通用组件的物品路径同几何）
