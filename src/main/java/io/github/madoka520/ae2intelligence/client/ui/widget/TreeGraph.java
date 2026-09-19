@@ -172,13 +172,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private record JumpBackEntry(double zoom, int panX, int panY, @Nullable String fromBoxId) {
     }
 
-    private final java.util.ArrayDeque<JumpBackEntry> jumpBack = new java.util.ArrayDeque<>();
-    /** 已渲染的函数定义组（nodeId 集合）——定义组默认不渲染，首次点击其引用才放行
-     *  （2026-09-14 用户定稿；跨树数据更新保留，同 id 的定义组保持已渲染） */
-    private final java.util.HashSet<String> revealedDefs = new java.util.HashSet<>();
-    /** 最近一次跳转落地的定义组（返回按钮画在它的框右上角；nodeId 跨 relayout 重绑） */
-    @Nullable
-    private String jumpTargetNodeId;
+
+
     /** 待起飞的跳转（S-42 两段式，2026-09-14 用户定稿"等函数生成了再跳转"）：
      *  点击引用只做 揭示+重排+记后退栈，布局动画落定后由 draw 起飞+落地高亮 */
     @Nullable
@@ -258,10 +253,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private boolean layoutAnimating;
     /** 机器框失去悬停的时刻（0 = 悬停中；宽限期内移回不收起） */
     private long expandLostSince;
-    /** 落地高亮的定义框节点与截止时刻（跳转定义后几秒内的定位提示） */
+    /** 落地高亮的定义框节点（截止时刻在 {@link Session#highlightUntil}） */
     @Nullable
     private TreeNode<T> highlightNode;
-    private long highlightUntil;
     /** 跳转/定位平移动画的目标/进度字段（ease-out cubic，见 draw 头部）：
      *  平移与缩放同时插值（定位按钮一路回 100%），panAnimZoom 记录最后应用的
      *  缩放值供外部改动（拖拽/滚轮）的取消检测 */
@@ -298,12 +292,53 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private Runnable pendingClick;
     private long pendingClickDeadline;
 
-    /** 树绘制在 canvas 上；呈现与事件经 presenter/listener 注入，视觉常量经 style */
+    /** 树绘制在 canvas 上；呈现与事件经 presenter/listener 注入，视觉常量经 style。
+     *  Session 自建（无跨重建保持需求的图：管理总览等） */
     public TreeGraph(CanvasComponent canvas, Presenter<T> presenter, Style style) {
+        this(canvas, presenter, style, new Session());
+    }
+
+    /**
+     * 树绘制在 canvas 上，交互状态装在<b>共享会话</b>里。屏幕层的重建会换组件实例
+     * （携带视口）——曾经逐字段经 Carry 记录搬运，漏一个字段就是一次状态丢失 bug
+     * （expandedHubs/revealedDefs/视口锚定三轮实锤，2026-09-18）；收敛成会话对象后
+     * <b>新增状态默认跟走</b>，Carry 机制整体废除（2026-09-19）。实例内只留帧级
+     * 瞬态（悬停/位移场/布局动画），重建语义上应复位的也自然复位
+     */
+    public TreeGraph(CanvasComponent canvas, Presenter<T> presenter, Style style, Session session) {
         this.canvas = canvas;
         this.presenter = presenter;
         this.style = style;
+        this.session = session;
         canvas.setContent(this);
+    }
+
+    /** 跨重建存活的交互状态（屏幕持有一个 Session 逐实例转交；见四参构造器） */
+    private final Session session;
+
+    /**
+     * 树会话状态（跨重建存活）：揭示的定义组 / 跳转后退栈与落点 / 落地高亮 /
+     * 展开中的机器框目标 / 最近点击锚点。字段按"屏幕与树组件共享的活状态"语义
+     * 直接公开读写（同 {@link TreeNode} 的包内数据载体惯例）。
+     */
+    public static final class Session {
+        /** 已渲染的函数定义组（nodeId 集合）——定义组默认不渲染，首次点击其引用才放行 */
+        public final java.util.HashSet<String> revealedDefs = new java.util.HashSet<>();
+        /** 展开中的机器框目标（nodeId；null = 无）——悬浮展开跨重发保持（选完机器不塌） */
+        @Nullable
+        public String expandedOptionNodeId;
+        /** 落地高亮目标（nodeId）与截止时刻（跳转定义后几秒；组件实例内的 highlightNode
+         *  只是重绑缓存，权威在这里） */
+        @Nullable
+        public String highlightNodeId;
+        public long highlightUntil;
+        /** 函数跳转的后退栈（上限 16，见 push 处）与当前落点定义框（返回按钮锚） */
+        public final java.util.ArrayDeque<JumpBackEntry> jumpBack = new java.util.ArrayDeque<>();
+        @Nullable
+        public String jumpTargetNodeId;
+        /** 最近一次节点/选项点击锚点（视口跨重建锚定用；屏幕的 pendingUserAnchor 消费） */
+        @Nullable
+        public ClickAnchor lastClick;
     }
 
     /** 设置节点事件监听（屏幕/业务侧实现） */
@@ -334,35 +369,24 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      * 定位由业务经 {@link #requestCenterRoot()} 请求、推迟到首帧 draw 执行
      * （SPEC S-30：等渲染布局完成、画布拿到实际指派尺寸后再定位）。
      */
-    public void setData(List<Seed<T>> seeds) {
-        this.setData(seeds, Carry.EMPTY);
-    }
-
     /**
-     * 新树数据（跨实例携带交互状态）。屏幕层的重建会<b>换组件实例</b>（携带视口），
-     * 展开中的机器框与落地高亮的状态在旧实例里——屏幕从旧实例取
-     * {@link #carryState()} 传入，这里按点击身份（nodeId）在新种子里重绑：
+     * 新树数据。跨重建的交互状态（揭示/高亮/展开目标/后退栈）在共享
+     * {@link Session} 里——按点击身份（nodeId）在新种子里重绑实例缓存：
      * 选完机器触发整树重发重建后，展开的机器框不塌陷（用户规则：选完机器
-     * 不需要主动关闭展开的框）；高亮窗口内的重发也不丢落地高亮（含剩余时长）。
+     * 不需要主动关闭展开的框）；高亮窗口内的重发也不丢高亮（含剩余时长）。
+     * 位移场随重建重置，命中时建 p=1 稳态场（重发即新画面，不播 160ms 过渡）
      */
-    public void setData(List<Seed<T>> seeds, Carry carry) {
+    public void setData(List<Seed<T>> seeds) {
         this.expandedOptionNode = null;
-        this.expandAnims.clear();   // 位移场随重建重置；carry 命中时建 p=1 稳态场（不播过渡）
+        this.expandAnims.clear();
         this.seeds.clear();
         this.seeds.addAll(seeds);
-        // 已揭示的定义组跨重建保留（同 id 保持已渲染）——reveal 只在旧实例的集合里，
-        // 不带的话"在定义框里选机器配方→重发换实例"会把函数块整个藏掉
-        // （2026-09-18 用户实锤"选择机器配方导致函数块隐藏"）。须在 relayout 前就位
-        this.revealedDefs.clear();
-        this.revealedDefs.addAll(carry.revealedDefs());
         // 重建也走动画：旧位置按 nodeId 接续（见 relayout），清单/树数据更新后
         // 存活节点从旧位置滑向新布局（如总览取出后补位），换目标/首次数据无匹配直接落位
         this.relayout(true);
-        // 展开态跨树更新保持：按点击身份找回展开目标，位移场整场直接生效
-        // （重发即新画面，不播 160ms 过渡）
-        if (carry.expandedNodeId() != null) {
+        if (this.session.expandedOptionNodeId != null) {
             for (TreeNode<T> node : this.flat) {
-                if (carry.expandedNodeId().equals(this.presenter.nodeId(node.data))
+                if (this.session.expandedOptionNodeId.equals(this.presenter.nodeId(node.data))
                         && !node.options.isEmpty()) {
                     this.expandedOptionNode = node;
                     this.expandAnims.add(new ExpandAnim(node, 1, 1));
@@ -370,44 +394,14 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 }
             }
         }
-        // 落地高亮目标重绑（高亮窗口内树可能因选择/收割重发重建；仅定义框节点；
-        // 剩余时长一并还原——新实例的归零值会让高亮下一帧就被过期清理）
-        if (carry.highlightNodeId() != null) {
+        if (this.session.highlightNodeId != null) {
             for (TreeNode<T> node : this.flat) {
-                if (node.boxed && carry.highlightNodeId().equals(this.presenter.nodeId(node.data))) {
+                if (node.boxed && this.session.highlightNodeId.equals(this.presenter.nodeId(node.data))) {
                     this.highlightNode = node;
-                    this.highlightUntil = carry.highlightDeadline();
                     break;
                 }
             }
         }
-    }
-
-    /** 跨重建携带的交互状态快照（屏幕层从旧实例捕获，喂给新实例的 setData）：
-     *  展开机器框 + 高亮目标及剩余时长 + <b>已揭示的定义组</b>
-     *  （reveal 状态在换实例重发时也必须跟走——在 def 里选配方会把函数块藏掉，
-     *  2026-09-18 用户实锤） */
-    public record Carry(String expandedNodeId, String highlightNodeId, long highlightDeadline,
-                        java.util.Collection<String> revealedDefs) {
-        public static final Carry EMPTY = new Carry(null, null, 0, java.util.Set.of());
-    }
-
-    /** 捕获当前交互状态（展开中的机器框 + 高亮目标及剩余截止时刻 + 已揭示的定义组） */
-    public Carry carryState() {
-        return new Carry(this.expandedNodeId(), this.highlightNodeId(), this.highlightUntil,
-                java.util.Set.copyOf(this.revealedDefs));
-    }
-
-    /** 当前展开中的机器框的点击身份（null = 无展开） */
-    public String expandedNodeId() {
-        return this.expandedOptionNode == null
-                ? null : this.presenter.nodeId(this.expandedOptionNode.data);
-    }
-
-    /** 落地高亮目标的点击身份（null = 无高亮） */
-    public String highlightNodeId() {
-        return this.highlightNode == null
-                ? null : this.presenter.nodeId(this.highlightNode.data);
     }
 
     /** 最近一次节点/选项点击锚点（点击身份 + 全屏坐标）：用户动作触发的树重发
@@ -416,21 +410,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     public record ClickAnchor(String nodeId, int x, int y) {
     }
 
-    /** 最近一次点击锚点（null = 本树呈现后未点过任何节点/选项） */
-    @Nullable
-    private ClickAnchor lastClick;
-
-    /** 取最近一次点击锚点（跨重建视口锚定用） */
+    /** 取最近一次点击锚点（跨重建视口锚定用；屏幕经 Session 直读亦可） */
     @Nullable
     public ClickAnchor lastClickAnchor() {
-        return this.lastClick;
+        return this.session.lastClick;
     }
 
     /** 记录点击锚点（onMouseClicked 的全部真实点击路径调用：选项左键/选项中键/节点手势） */
     private void recordClick(TreeNode<T> node, double gx, double gy) {
         String id = this.presenter.nodeId(node.data);
         if (id != null) {
-            this.lastClick = new ClickAnchor(id, (int) gx, (int) gy);
+            this.session.lastClick = new ClickAnchor(id, (int) gx, (int) gy);
         }
     }
 
@@ -468,7 +458,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             // 函数定义组默认不渲染：未揭示（从未点击过其引用）的 boxed 根整段跳过——
             // 布局/绘制/命中全都不存在，主树独占画面（2026-09-14 用户定稿）
             String id = this.presenter.nodeId(seed.data());
-            if (node.boxed && (id == null || !this.revealedDefs.contains(id))) {
+            if (node.boxed && (id == null || !this.session.revealedDefs.contains(id))) {
                 skipBelow = seed.depth();
                 continue;
             }
@@ -483,9 +473,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.graphWidth = layout.graphWidth;
         // 跳转落地目标重绑（relayout 重建全部节点实例，按 nodeId 找回）
         this.jumpTargetNode = null;
-        if (this.jumpTargetNodeId != null) {
+        if (this.session.jumpTargetNodeId != null) {
             for (TreeNode<T> node : this.flat) {
-                if (node.boxed && this.jumpTargetNodeId.equals(this.presenter.nodeId(node.data))) {
+                if (node.boxed && this.session.jumpTargetNodeId.equals(this.presenter.nodeId(node.data))) {
                     this.jumpTargetNode = node;
                     break;
                 }
@@ -1230,7 +1220,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                     continue;
                 }
                 this.drawFunctionBox(context, node);
-                if (node == this.jumpTargetNode && !this.jumpBack.isEmpty()) {
+                if (node == this.jumpTargetNode && !this.session.jumpBack.isEmpty()) {
                     this.drawBackButton(context, node, mouseX, mouseY);
                 }
             }
@@ -1264,7 +1254,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private void drawHighlight(OwoUIDrawContext context) {
         if (this.highlightNode != null) {
             long now = System.currentTimeMillis();
-            if (now >= this.highlightUntil) {
+            if (now >= this.session.highlightUntil) {
                 this.highlightNode = null;
             } else {
                 this.drawHighlightFlash(context, this.highlightNode, now);
@@ -1281,6 +1271,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 this.expandLostSince = System.currentTimeMillis();
             } else if (System.currentTimeMillis() - lostSince > EXPAND_GRACE_MS) {
                 this.expandedOptionNode = null;
+                this.session.expandedOptionNodeId = null;
                 this.expandLostSince = 0;
             }
         } else {
@@ -1416,6 +1407,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             // 展开只会让边框几何跳一下（收起单格 ≠ 一格网格的带内边距尺寸）
             if (node.options.size() > 1) {
                 this.expandedOptionNode = node;
+                this.session.expandedOptionNodeId = this.presenter.nodeId(node.data);
             }
         }
     }
@@ -1565,7 +1557,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             if (!known) {
                 return false;
             }
-            this.revealedDefs.add(key);
+            this.session.revealedDefs.add(key);
             // 场景变化：整段落位不播推让动画（揭示的定义组在下方定义带，重排多半在
             // 视口外；播变形动画只会让起飞无谓推迟，还与位移场/推让动画互相拖扯——
             // 2026-09-18 用户实锤"首次点击函数节点画面乱跳"）——下一帧直接起飞
@@ -1579,14 +1571,14 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 this.pendingClick = null;
                 // 后退栈：记起飞前的视口与当时所在的定义框（后退重锚按钮用）；
                 // 2026-09-14 用户实锤"跳过去之后没法回原来的地方"
-                if (this.jumpBack.size() >= 16) {
-                    this.jumpBack.removeLast();
+                if (this.session.jumpBack.size() >= 16) {
+                    this.session.jumpBack.removeLast();
                 }
-                this.jumpBack.push(new JumpBackEntry(this.canvas.zoom(), this.canvas.panX(),
-                        this.canvas.panY(), this.jumpTargetNodeId));
+                this.session.jumpBack.push(new JumpBackEntry(this.canvas.zoom(), this.canvas.panX(),
+                        this.canvas.panY(), this.session.jumpTargetNodeId));
                 // 两段式（用户定稿"等函数生成了再跳转"）：此刻只挂起目标，
                 // 布局动画落定后由 draw 起飞 + 落地高亮（launchPendingFly）
-                this.jumpTargetNodeId = key;
+                this.session.jumpTargetNodeId = key;
                 this.pendingFlyNodeId = key;
                 return true;
             }
@@ -1621,7 +1613,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                         this.canvas.panX() - (bcx - vcx),
                         this.canvas.panY() - (bcy - vcy), PAN_ANIM_MS);
                 this.highlightNode = node;
-                this.highlightUntil = System.currentTimeMillis() + HIGHLIGHT_MS;
+                this.session.highlightUntil = System.currentTimeMillis() + HIGHLIGHT_MS;
                 this.jumpTargetNode = node;
                 return;
             }
@@ -1633,12 +1625,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      *  按钮出现在一级框 A 上；退回主树则清锚不画）。
      *  入口 = HUD 返回按钮 / Alt+←（SmartTreeScreen.keyPressed） */
     public void goBack() {
-        if (this.jumpBack.isEmpty()) {
+        if (this.session.jumpBack.isEmpty()) {
             return;
         }
-        JumpBackEntry back = this.jumpBack.pop();
+        JumpBackEntry back = this.session.jumpBack.pop();
         this.animateViewportTo(back.zoom(), back.panX(), back.panY(), PAN_ANIM_MS);
-        this.jumpTargetNodeId = back.fromBoxId();
+        this.session.jumpTargetNodeId = back.fromBoxId();
         this.jumpTargetNode = null;
         if (back.fromBoxId() != null) {
             for (TreeNode<T> node : this.flat) {
@@ -1852,7 +1844,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      * 粗矩形脉动/光环呼吸/角标扫描线均被否——高亮只改已有元素的亮度，勿再加戏
      */
     private void drawHighlightFlash(OwoUIDrawContext context, TreeNode<T> node, long now) {
-        long start = this.highlightUntil - HIGHLIGHT_MS;
+        long start = this.session.highlightUntil - HIGHLIGHT_MS;
         float p = Math.min(1f, (now - start) / (float) HIGHLIGHT_MS);
         // 恒亮保持 + 末段 1s 淡出
         float fade = p < 0.8f ? 1f : 1f - (p - 0.8f) / 0.2f;

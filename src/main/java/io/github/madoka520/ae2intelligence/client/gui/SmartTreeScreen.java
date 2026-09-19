@@ -162,6 +162,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     public TreeGraph<SmartNodeData> tree;
     /** 树视区的输入路由（点击语义/拖拽平移/双击判定） */
     private final NodeClicks nodeClicks = new NodeClicks(this);
+    /** 树会话状态（跨重建存活，逐 TreeGraph 实例转交）：揭示的定义组/跳转后退栈/
+     *  落地高亮/展开目标/点击锚点——曾逐字段经 Carry 搬运漏一个字段就是一次状态
+     *  丢失 bug（三轮实锤），收敛后新增状态默认跟走（2026-09-19） */
+    private final TreeGraph.Session treeSession = new TreeGraph.Session();
     private String lastInvSignature = "";
     private int treeViewportH = 100;
     /**
@@ -719,16 +723,14 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 关掉锚定纯携带视口）。换目标不锚定（走顶级居中语义）；两个标志在此只窥读，
         // 仍由 onTreeData 消费（收割级联的重定位判定不受影响）
         TreeGraph.ClickAnchor clickAnchor = !rootReset && this.pendingUserAnchor && this.tree != null
-                ? this.tree.lastClickAnchor() : null;
-        // 交互状态跨实例携带（与视口同理）：展开中的机器框 + 落地高亮——
-        // 重建换的是全新树组件实例，不带走的话选完机器重发一来，展开的框就塌了
-        TreeGraph.Carry prevCarry = this.tree == null
-                ? TreeGraph.Carry.EMPTY : this.tree.carryState();
+                ? this.treeSession.lastClick : null;
+        // 重建换的是全新树组件实例，但交互状态（揭示/高亮/展开目标/后退栈）住在
+        // 共享 Session 里逐实例转交——新增状态默认跟走，不再逐字段搬运
         this.canvas = new CanvasComponent(this.contentW + 2, this.treeViewportH);
-        this.tree = new TreeGraph<>(this.canvas, SmartTreePresenter.INSTANCE, TREE_STYLE);
+        this.tree = new TreeGraph<>(this.canvas, SmartTreePresenter.INSTANCE, TREE_STYLE, this.treeSession);
         this.tree.setListener(this.nodeClicks);
         this.tree.setHoverBlock(this::inspectorHoverBlock);
-        this.tree.setData(seeds, prevCarry);
+        this.tree.setData(seeds);
         if (prevView != null) {
             this.canvas.applyViewState(prevView);
         } else if (fitReset) {

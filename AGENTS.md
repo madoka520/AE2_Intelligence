@@ -380,7 +380,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 10. **SmartTreeScreen 必须是容器屏**（`BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu>` + 空菜单）：EMI 1.1.24 NeoForge 的侧边栏初始化/渲染/输入全部硬编码只认 `AbstractContainerScreen`（ScreenMixin/ContainerScreenEvent/MouseMixin 都有 instanceof 检查，bounds provider 注册了也白搭——非容器屏 addWidgets 根本不会被调）。（历史坑：基类内部类 `SlotComponent` 曾遮蔽同包的 ours 逼出全限定引用——已改名为 `ItemSlot` 根治。）
 20. **函数定义组惰性渲染 + 返回钮移位（2026-09-14 用户定稿）**：定义组（boxed 根）默认**不渲染**
         （relayout 过滤未揭示的 boxed 种子——布局/绘制/命中全无，主树独占画面），**首次点击其引用**
-        （focusDefinition）才放行+重排+飞过去（revealedDefs 按 nodeId 记忆——**已进 Carry 跨重建携带**,2026-09-18
+        （focusDefinition）才放行+重排+飞过去（revealedDefs 按 nodeId 记忆——**住在 TreeGraph.Session 跨重建存活**（2026-09-19 起 Carry 机制整体废除,见下）,2026-09-18
         用户实锤"在函数块里选机器配方导致函数块隐藏":树屏重发换新 TreeGraph 实例,reveal 集合不带走=定义组全部回到未揭示
         被藏掉,与 expandedHubs 同款携带,须在 relayout 前就位）；**首次揭示=场景变化:
         relayout(false) 整段落位不播推让动画,下一帧立即起飞(2026-09-18 用户实锤"首次点函数画面乱跳"——
@@ -528,7 +528,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   整体撤销**——用户实锤"配方的种类超过一定数量之后底下的材料就不显示了，我没有这么要求过"（当年把
   "超过 N 个默认收起"的含糊需求理解错了方向；**折叠机制死代码同日整删**——Presenter 的 collapseChildrenByDefault/
   collapsedHint 默认方法、TreeGraph 的 expandedHubs/toggleCollapsedChildren/navChildren/hidden 跳过/∧角标、
-  TreeLayout 的 collapseTest/allChildren/stashChildren、屏幕侧 branchExpandedHubs 全清，Carry 缩为 3 字段）。**材料恒随分支显示；
+  TreeLayout 的 collapseTest/allChildren/stashChildren、屏幕侧 branchExpandedHubs 全清；2026-09-19 Carry 机制整体废除——**跨重建交互状态收敛为 TreeGraph.Session 对象**（revealedDefs/expandedOptionNodeId/highlight+jumpBack 后退栈/jumpTargetNodeId/lastClick 点击锚点；屏幕持有一个 Session 逐实例转交,新增状态默认跟走——曾逐字段搬运漏一个字段就丢一次状态,expandedHubs/revealedDefs/视口锚定三轮实锤；顺带修复后退栈跨重发丢失,定义框里选配方后返回按钮不再消失）。**材料恒随分支显示；
   多分支收纳由 S-52 分页接管（阈值 8→5，用户原话"超过 5 个配方分支
   隐藏其他的，出现一个展开/隐藏分支按钮"）**：hub 分支默认 5 条（RecipeTreeResolver.MAX_BRANCHES=5），
   超限不丢弃——末位挂"展开节点"（fn="x"，NodeKind.EXPAND，深青，label=剩余 N 条；TreeEntries 按 父键#expand
