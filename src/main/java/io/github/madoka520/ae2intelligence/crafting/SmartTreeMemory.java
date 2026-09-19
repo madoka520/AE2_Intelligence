@@ -126,28 +126,36 @@ public class SmartTreeMemory extends SavedData {
 
     // ---------- 配方分支展开量（S-52 分页：每击展开节点再放 5 条） ----------
 
+    /** 分页首页/收回下限（解析器 allowance 的 max 基线与之共用——单一权威） */
+    public static final int BRANCH_PAGE = 5;
+    /** 每击展开/收回步进 */
+    public static final int BRANCH_STEP = 5;
+    /** 可见数防御上限（实际由分组数收敛） */
+    public static final int BRANCH_LIMIT = 200;
+
     /** 只读视图（解析树放行分支数用） */
     public Map<String, Integer> branchExpandsView() {
         return Map.copyOf(this.branchExpands);
     }
 
-    /** 展开某物品的更多配方分支：可见数 +5（上限 200 防御值，实际由分组数收敛） */
+    /** 展开某物品的更多配方分支：可见数 +5。<b>从首页基线起算</b>——无条目时基线 =
+     *  BRANCH_PAGE；曾从 0 起算：首击 0+5=5 仍等于首页，第一击无任何可见变化，
+     *  用户实锤"要点两次才能展开"（2026-09-18；阈值 8 时代首击同样是死动作） */
     public void expandBranches(String itemId) {
-        int next = Math.min(this.branchExpands.getOrDefault(itemId, 0) + 5, 200);
-        this.branchExpands.put(itemId, next);
+        int base = Math.max(BRANCH_PAGE, this.branchExpands.getOrDefault(itemId, 0));
+        this.branchExpands.put(itemId, Math.min(base + BRANCH_STEP, BRANCH_LIMIT));
         this.setDirty();
     }
 
     /** 收起某物品的展开分支（S-52 右键）：可见数 -5，回到下限 5 时删除记忆条目
-     *  （无条目 = 默认 5 条；收起到底不再留冗余记录。下限 8 为旧值，2026-09-18
-     *  用户定稿首页 5 条后同步改 5） */
+     *  （无条目 = 默认 5 条；收起到底不再留冗余记录） */
     public void collapseBranches(String itemId) {
         int current = this.branchExpands.getOrDefault(itemId, 0);
-        if (current <= 0) {
-            return;
+        if (current <= BRANCH_PAGE) {
+            return;   // 已在首页（含无条目）：无可收
         }
-        int next = current - 5;
-        if (next > 5) {
+        int next = current - BRANCH_STEP;
+        if (next > BRANCH_PAGE) {
             this.branchExpands.put(itemId, next);
         } else {
             this.branchExpands.remove(itemId);

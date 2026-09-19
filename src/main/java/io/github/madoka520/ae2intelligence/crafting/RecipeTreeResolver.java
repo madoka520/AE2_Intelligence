@@ -46,9 +46,10 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
  */
 public final class RecipeTreeResolver {
 
-    /** 每个物品最多展开的配方分支数（S-52 首页 5 条——2026-09-18 用户定稿
-     *  "超过 5 个配方分支隐藏其余的，出现展开/收起分支按钮"；旧值 8 作废） */
-    private static final int MAX_BRANCHES = 5;
+    /** 每个物品最多展开的配方分支数 = 分页首页（单一权威在 {@link SmartTreeMemory#BRANCH_PAGE}——
+     *  展开基线/收回下限/解析放行共用；2026-09-18 用户定稿"超过 5 个配方分支隐藏其余的，
+     *  出现展开/收起分支按钮"，旧值 8 作废） */
+    private static final int MAX_BRANCHES = SmartTreeMemory.BRANCH_PAGE;
     /** 整棵树的节点预算 */
     private static final int NODE_BUDGET = 2000;
     /** 递归深度硬上限（也是"依次截断"的满展开值） */
