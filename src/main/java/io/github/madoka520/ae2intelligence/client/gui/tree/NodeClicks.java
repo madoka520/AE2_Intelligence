@@ -106,7 +106,6 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         if (hit.kind() == NodeKind.EXPAND) {
             if (hit.pickParentItemId() != null) {
                 this.screen.markUserAction();
-                this.screen.rememberBranchExpand(hit.pickParentItemId());
                 PacketDistributor.sendToServer(new io.github.madoka520.ae2intelligence.network.records.ExpandBranches(
                         this.screen.pos, this.screen.side, hit.pickParentItemId(), false));
             }
@@ -175,7 +174,6 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         if (hit.kind() == NodeKind.EXPAND) {
             if (hit.pickParentItemId() != null) {
                 this.screen.markUserAction();
-                this.screen.forgetBranchExpand(hit.pickParentItemId());
                 PacketDistributor.sendToServer(new io.github.madoka520.ae2intelligence.network.records.ExpandBranches(
                         this.screen.pos, this.screen.side, hit.pickParentItemId(), true));
             }

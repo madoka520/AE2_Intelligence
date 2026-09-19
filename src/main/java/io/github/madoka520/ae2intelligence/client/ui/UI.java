@@ -69,21 +69,6 @@ public final class UI {
         return overlay;
     }
 
-    /** 横向<b>行</b>（定宽高，内容经 slot 填充；垂直居中对齐子件） */
-    public static FlowLayout Row(int width, int height, Consumer<FlowLayout> slot) {
-        var row = Containers.horizontalFlow(Sizing.fixed(width), Sizing.fixed(height));
-        row.verticalAlignment(io.wispforest.owo.ui.core.VerticalAlignment.CENTER);
-        slot.accept(row);
-        return row;
-    }
-
-    /** 竖向<b>列</b>（定宽，高随内容；内容经 slot 填充） */
-    public static FlowLayout Col(int width, Consumer<FlowLayout> slot) {
-        var col = Containers.verticalFlow(Sizing.fixed(width), Sizing.content());
-        slot.accept(col);
-        return col;
-    }
-
     /** 全息<b>分隔线</b>（1px，主题描边色）——面板页眉/页脚对称装饰共用 */
     public static FlowLayout Divider(int width) {
         var divider = Containers.horizontalFlow(Sizing.fixed(width), Sizing.fixed(1));

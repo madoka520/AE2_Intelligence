@@ -526,9 +526,10 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 - **收割 = 客户端不动点闭包（勿恢复轮次级联）**：`TreeHarvest` 从树的未解析集合出发，收割 → 从收割结果发现新材料（输入物品/化学品输入）→ 继续收割，visited 去重 + 内容预算封顶（外部配方 240/物品 64/材料配方 200），一次性发送、服务端一轮合并重发即收敛。历史教训：逐轮级联每轮只向下暴露 2 层（要等服务器重发树才"看见"下一层），轮次上限会把深树掐死在半路（铜链 15 层卡在第 4 棵树），且轮数按根物品记账会被选择/截断交互烧光——整个机制已删。另外**形态2 必须跳过化学品配方行**（`ChemRecipeIds.is`）：其输入是流体/化学品叶子不进物品摘要（空摘要是正常形态），父行又是材料节点，深度回溯会收割到无关物品。
 - **多分支收纳（S-51 已撤销 + S-52 分页，2026-09-18 用户定稿）**：**S-51"分支>5 默认收起材料子树"
   整体撤销**——用户实锤"配方的种类超过一定数量之后底下的材料就不显示了，我没有这么要求过"（当年把
-  "超过 N 个默认收起"的含糊需求理解错了方向；SmartTreePresenter 不再覆写 collapseChildrenByDefault/
-  collapsedHint，TreeGraph 折叠机制保留为通用件能力但业务无人使用，expandedHubs/branchExpandedHubs 携带
-  成为无害残留）。**材料恒随分支显示；多分支收纳由 S-52 分页接管（阈值 8→5，用户原话"超过 5 个配方分支
+  "超过 N 个默认收起"的含糊需求理解错了方向；**折叠机制死代码同日整删**——Presenter 的 collapseChildrenByDefault/
+  collapsedHint 默认方法、TreeGraph 的 expandedHubs/toggleCollapsedChildren/navChildren/hidden 跳过/∧角标、
+  TreeLayout 的 collapseTest/allChildren/stashChildren、屏幕侧 branchExpandedHubs 全清，Carry 缩为 3 字段）。**材料恒随分支显示；
+  多分支收纳由 S-52 分页接管（阈值 8→5，用户原话"超过 5 个配方分支
   隐藏其他的，出现一个展开/隐藏分支按钮"）**：hub 分支默认 5 条（RecipeTreeResolver.MAX_BRANCHES=5），
   超限不丢弃——末位挂"展开节点"（fn="x"，NodeKind.EXPAND，深青，label=剩余 N 条；TreeEntries 按 父键#expand
   给身份、pickParent 指父 hub——stack 恒空，裸 id 是 minecraft:air 会互相撞），左键 = C2S ExpandBranches →

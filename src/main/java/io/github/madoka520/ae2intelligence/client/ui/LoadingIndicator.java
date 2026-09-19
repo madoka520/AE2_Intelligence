@@ -176,17 +176,16 @@ public class LoadingIndicator extends BaseComponent {
             int cx = gx[cid], cy = gy[cid];
             int r = Math.max(1, Math.round((float) (rg[1] / R_BASE) * pw));
             int pinkA = Math.round(0.95f * master);
-            int ringTh = 1;   // 细线(用户定稿)
             if (rg[2] > 0) {
                 // sweep：从面向中心的角起笔顺时针；描画中亮一点，描完整环实色
                 if (p < 1) {
                     traceCircle(context, cx, cy, r, (float) rg[3], p, alpha(PINK, 0.95f * master));
                 } else {
-                    circle(context, cx, cy, r, alpha(PINK, pinkA), ringTh);
+                    circle(context, cx, cy, r, alpha(PINK, pinkA));
                 }
             } else {
                 // 中心簇整体淡入
-                circle(context, cx, cy, r, alpha(PINK, Math.round(p * pinkA)), ringTh);
+                circle(context, cx, cy, r, alpha(PINK, Math.round(p * pinkA)));
             }
         }
 
