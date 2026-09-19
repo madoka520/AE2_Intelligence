@@ -341,7 +341,10 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
         **收/禁按钮图标化(同日用户定稿"文字替换为图标")**:GlyphSlotButton 重构为矢量图标版——
         IconPainter 画师接口+CHEVRON_UP(实心像素三角▲=折叠向上,9宽4高)/PROHIBIT(Bresenham 圆环+45°
         斜杠=禁示🚫)两个内置画师,槽位底/描边/悬停换肤逻辑不变;收=青三角(悬停白),禁=红禁示(悬停亮红)。
-        像素图标画法(fill 步进)与 InspectorCard 的 drawLine/drawCircle 同源(各自私有副本,勿合并出依赖)。
+        像素图元(Bresenham 线/圆/描圈)已收敛单一权威 **client/ui/PixelShapes**(2026-09-18;旧"各自私有副本勿合并"的顾虑
+        是防 widget→业务反向依赖,纯 MC/owo 工具类无此问题——LoadingIndicator/InspectorCard/GlyphSlotButton 三份副本已删,
+        ARGB alpha 合成同理收敛 **client/ui/Argb**;后续像素画法/颜色合成的修正只改这一处;**NEVER 开泛用 utils/ 大杂烩目录**,
+        定向工具类进 client/ui 与按目的分包惯例一致)。
         收起图标=**轮廓折叠箭头∧**(1px细线顶点2px双臂外扩,10x5)——实心三角版被用户实锤"太丑"已弃。
         **搜索框画布失焦(同日实锤"取消聚焦有问题")**:画布点击走屏幕层直路由绕过 super.mouseClicked
         里的 updateClickFocus,owo 焦点系统不知道点击发生——搜索框恒持焦点吸键盘(E 关不掉界面);修=

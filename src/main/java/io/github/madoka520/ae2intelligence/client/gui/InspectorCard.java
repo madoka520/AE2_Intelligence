@@ -3,6 +3,7 @@ package io.github.madoka520.ae2intelligence.client.gui;
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.GlyphSlotButton;
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
+import io.github.madoka520.ae2intelligence.client.ui.PixelShapes;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.math.Axis;
 import io.wispforest.owo.ui.base.BaseComponent;
@@ -200,7 +201,7 @@ public class InspectorCard extends BaseComponent {
         for (int sy = my - 31; sy < my + 32; sy += 3) {
             context.fill(mx - 32, sy, mx + 32, sy + 1, 0x0E00E5D0);
         }
-        this.drawCircle(context, mx, my, RING_R, RING_COLOR);
+        PixelShapes.circle(context, mx, my, RING_R, RING_COLOR);
         int tick = 0x8000E5D0;
         context.fill(mx, my - RING_R - 5, mx + 1, my - RING_R - 1, tick);
         context.fill(mx, my + RING_R + 1, mx + 1, my + RING_R + 5, tick);
@@ -233,7 +234,7 @@ public class InspectorCard extends BaseComponent {
             int ty = rowY + 4;                        // 引线/端子对齐文字中线
             // 引线：锚点（环外接圆上，45° 斜段求交）→ 弯点 → 水平段 → 端子竖刻线 → 文字
             int[] anchor = this.anchorOnCircle(cardX, cardY, ty);
-            this.drawLine(context, anchor[0], anchor[1], cardX + BEND_X, ty, LEADER_COLOR);
+            PixelShapes.line(context, anchor[0], anchor[1], cardX + BEND_X, ty, LEADER_COLOR);
             context.fill(cardX + BEND_X, ty, cardX + TICK_X, ty + 1, LEADER_COLOR);
             context.fill(cardX + TICK_X, ty - 2, cardX + TICK_X + 1, ty + 3, LEADER_COLOR);
             // 锚点圆点：3px 实心青 + 白心（发光点观感）
@@ -342,56 +343,6 @@ public class InspectorCard extends BaseComponent {
         buffers.endBatch();
         pose.popPose();
         Lighting.setupFor3DItems();
-    }
-
-    /** 逐像素直线（Bresenham，1px 方块步进）——引线斜段用 */
-    private void drawLine(OwoUIDrawContext context, int x0, int y0, int x1, int y1, int color) {
-        int dx = Math.abs(x1 - x0);
-        int dy = Math.abs(y1 - y0);
-        int sx = x0 < x1 ? 1 : -1;
-        int sy = y0 < y1 ? 1 : -1;
-        int err = dx - dy;
-        int x = x0;
-        int y = y0;
-        while (true) {
-            context.fill(x, y, x + 1, y + 1, color);
-            if (x == x1 && y == y1) {
-                break;
-            }
-            int e2 = 2 * err;
-            if (e2 > -dy) {
-                err -= dy;
-                x += sx;
-            }
-            if (e2 < dx) {
-                err += dx;
-                y += sy;
-            }
-        }
-    }
-
-    /** 逐像素圆（Bresenham 八分对称）——取景环用 */
-    private void drawCircle(OwoUIDrawContext context, int cx, int cy, int r, int color) {
-        int x = r;
-        int y = 0;
-        int err = 1 - r;
-        while (x >= y) {
-            context.fill(cx + x, cy + y, cx + x + 1, cy + y + 1, color);
-            context.fill(cx + y, cy + x, cx + y + 1, cy + x + 1, color);
-            context.fill(cx - y, cy + x, cx - y + 1, cy + x + 1, color);
-            context.fill(cx - x, cy + y, cx - x + 1, cy + y + 1, color);
-            context.fill(cx - x, cy - y, cx - x + 1, cy - y + 1, color);
-            context.fill(cx - y, cy - x, cx - y + 1, cy - x + 1, color);
-            context.fill(cx + y, cy - x, cx + y + 1, cy - x + 1, color);
-            context.fill(cx + x, cy - y, cx + x + 1, cy - y + 1, color);
-            y++;
-            if (err < 0) {
-                err += 2 * y + 1;
-            } else {
-                x--;
-                err += 2 * (y - x) + 1;
-            }
-        }
     }
 
     /** 方框内居中单字（空目标占位 "?"；墨迹补偿 +1 同 GlyphSlotButton） */
