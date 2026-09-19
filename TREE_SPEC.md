@@ -61,7 +61,7 @@ tooltip 标题分派（`NodeTooltip.appendTitle`）MUST 与此同序（SPEC S-10
 - 只出现一次的物品不画框（无引用 = 无函数）。
 - 跳转定位：视口中心 = 函数实现（定义框<b>整个子树包围盒</b>）的中心，跳转以
   <b>平移动画</b>飞过去（300ms ease-out cubic；用户中途拖拽/缩放立即中止，用户主导）；
-  跳转后定义框<b>呼吸灯高亮</b>（边框透明度正弦脉动，周期 1.2s，3s 后自动熄灭；
+  跳转后定义框<b>落地增辉</b>（框体自增辉：前 4s 恒亮 + 最后 1s 淡出，共 5s；
   高亮窗口内树重建按 nodeId 重绑目标）。
 - 定义框是<b>布局的一等公民</b>（复合图 cluster inset 思路，Sugiyama–Misue 复合有向图
   布局的通行做法）：`TreeLayout.subtreeWidth/place` 为 boxed 子树预留两侧

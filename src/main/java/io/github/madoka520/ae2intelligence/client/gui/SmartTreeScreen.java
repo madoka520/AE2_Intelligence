@@ -720,7 +720,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 仍由 onTreeData 消费（收割级联的重定位判定不受影响）
         TreeGraph.ClickAnchor clickAnchor = !rootReset && this.pendingUserAnchor && this.tree != null
                 ? this.tree.lastClickAnchor() : null;
-        // 交互状态跨实例携带（与视口同理）：展开中的机器框 + 呼吸灯高亮——
+        // 交互状态跨实例携带（与视口同理）：展开中的机器框 + 落地高亮——
         // 重建换的是全新树组件实例，不带走的话选完机器重发一来，展开的框就塌了
         TreeGraph.Carry prevCarry = this.tree == null
                 ? TreeGraph.Carry.EMPTY : this.tree.carryState();

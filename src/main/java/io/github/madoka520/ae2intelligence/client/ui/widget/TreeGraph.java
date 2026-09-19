@@ -180,7 +180,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     @Nullable
     private String jumpTargetNodeId;
     /** 待起飞的跳转（S-42 两段式，2026-09-14 用户定稿"等函数生成了再跳转"）：
-     *  点击引用只做 揭示+重排+记后退栈，布局动画落定后由 draw 起飞+呼吸灯 */
+     *  点击引用只做 揭示+重排+记后退栈，布局动画落定后由 draw 起飞+落地高亮 */
     @Nullable
     private String pendingFlyNodeId;
     @Nullable
@@ -258,7 +258,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private boolean layoutAnimating;
     /** 机器框失去悬停的时刻（0 = 悬停中；宽限期内移回不收起） */
     private long expandLostSince;
-    /** 呼吸灯高亮的定义框节点与截止时刻（跳转定义后几秒内的定位提示） */
+    /** 落地高亮的定义框节点与截止时刻（跳转定义后几秒内的定位提示） */
     @Nullable
     private TreeNode<T> highlightNode;
     private long highlightUntil;
@@ -340,10 +340,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
     /**
      * 新树数据（跨实例携带交互状态）。屏幕层的重建会<b>换组件实例</b>（携带视口），
-     * 展开中的机器框与呼吸灯高亮的状态在旧实例里——屏幕从旧实例取
+     * 展开中的机器框与落地高亮的状态在旧实例里——屏幕从旧实例取
      * {@link #carryState()} 传入，这里按点击身份（nodeId）在新种子里重绑：
      * 选完机器触发整树重发重建后，展开的机器框不塌陷（用户规则：选完机器
-     * 不需要主动关闭展开的框）；高亮窗口内的重发也不丢呼吸灯（含剩余时长）。
+     * 不需要主动关闭展开的框）；高亮窗口内的重发也不丢落地高亮（含剩余时长）。
      */
     public void setData(List<Seed<T>> seeds, Carry carry) {
         this.expandedOptionNode = null;
@@ -370,7 +370,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 }
             }
         }
-        // 呼吸灯高亮目标重绑（高亮窗口内树可能因选择/收割重发重建；仅定义框节点；
+        // 落地高亮目标重绑（高亮窗口内树可能因选择/收割重发重建；仅定义框节点；
         // 剩余时长一并还原——新实例的归零值会让高亮下一帧就被过期清理）
         if (carry.highlightNodeId() != null) {
             for (TreeNode<T> node : this.flat) {
@@ -404,7 +404,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 ? null : this.presenter.nodeId(this.expandedOptionNode.data);
     }
 
-    /** 呼吸灯高亮目标的点击身份（null = 无高亮） */
+    /** 落地高亮目标的点击身份（null = 无高亮） */
     public String highlightNodeId() {
         return this.highlightNode == null
                 ? null : this.presenter.nodeId(this.highlightNode.data);
@@ -1585,7 +1585,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 this.jumpBack.push(new JumpBackEntry(this.canvas.zoom(), this.canvas.panX(),
                         this.canvas.panY(), this.jumpTargetNodeId));
                 // 两段式（用户定稿"等函数生成了再跳转"）：此刻只挂起目标，
-                // 布局动画落定后由 draw 起飞 + 呼吸灯（launchPendingFly）
+                // 布局动画落定后由 draw 起飞 + 落地高亮（launchPendingFly）
                 this.jumpTargetNodeId = key;
                 this.pendingFlyNodeId = key;
                 return true;
@@ -1595,7 +1595,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /** 挂起跳转的起飞段（draw 头部在布局动画落定后调用）：视口飞到定义框
-     *  子树包围盒中心 + 呼吸灯高亮 + 返回按钮锚定 */
+     *  子树包围盒中心 + 落地高亮 + 返回按钮锚定 */
     private void launchPendingFly() {
         String key = this.pendingFlyNodeId;
         this.pendingFlyNodeId = null;
