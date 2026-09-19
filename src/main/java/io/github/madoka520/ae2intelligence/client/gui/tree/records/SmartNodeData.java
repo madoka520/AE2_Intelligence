@@ -23,7 +23,7 @@ public record SmartNodeData(int depth, ItemStack stack,
                             int amount, @Nullable String pickParentItemId, boolean selectionLocked,
                             boolean processingRecipe, boolean patternCovered, boolean patternCollapsed,
                             String label, List<MachineSlot> machines, String material, String fn,
-                            boolean singleRecipeGroup, String key, NodeKind kind) {
+                            boolean singleRecipeGroup, int expandShown, String key, NodeKind kind) {
 
     /**
      * @param stack            物品图标（材料叶子为空 → 走 Presenter 自绘）
@@ -46,6 +46,8 @@ public record SmartNodeData(int depth, ItemStack stack,
      * @param fn               函数折叠标记（S-42）："r" 引用节点（左键跳转定义）/ "d" 定义框（子树画在框里）
      * @param singleRecipeGroup 父物品/材料当前只有一个（或已选定的）配方组（父节点带 recipeId）——
      *                         没有配方可选，机器图标直接是机器级选择，空白点击无事件（S-43 例外）
+     * @param expandShown     展开节点（EXPAND）专用：本节点之前可见的兄弟分支数（其余节点 0）——
+     *                         tooltip 判定收起提示用（可见数已到首页下限 5 时右键无效，不承诺）
      * @param key              身份键（组装时一次算好：物品节点 = 物品 id，材料节点 = 材料键）——
      *                         截断/选择/解锁/拉黑/双击判定统一用它，不再各处重推
      * @param kind             节点种类（组装时按行数据 + 选择记忆 + 子行结构判定，状态色/提示的单一权威）

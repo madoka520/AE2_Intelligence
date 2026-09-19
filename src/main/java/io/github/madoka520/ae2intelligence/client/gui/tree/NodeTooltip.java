@@ -17,6 +17,9 @@ import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
  */
 final class NodeTooltip {
 
+    /** 分支分页的首页条数（与服务端 MAX_BRANCHES 同值；S-52 下限——到 5 后右键收起无效） */
+    private static final int BRANCH_PAGE = 5;
+
     /** 工具类只放静态成员，禁止实例化 */
     private NodeTooltip() {
     }
@@ -117,7 +120,11 @@ final class NodeTooltip {
                     lines.add(Component.literal("剩余 " + hovered.amount() + " 条分支")
                             .withStyle(ChatFormatting.GRAY));
                     lines.add(Component.literal("[左键] 再展开 5 条").withStyle(ChatFormatting.YELLOW));
-                    lines.add(Component.literal("[右键] 收起 5 条").withStyle(ChatFormatting.GRAY));
+                    // 收起提示只在真可收时出现：可见分支已到首页下限 5 时右键无效，
+                    // 承诺了做不到的动作是错误提示（2026-09-18 用户实锤）
+                    if (hovered.expandShown() > BRANCH_PAGE) {
+                        lines.add(Component.literal("[右键] 收起 5 条").withStyle(ChatFormatting.GRAY));
+                    }
                 } else {
                     // 全部已显示的收起态（按钮常驻，右键收回）
                     lines.add(Component.literal("已显示全部分支").withStyle(ChatFormatting.GRAY));

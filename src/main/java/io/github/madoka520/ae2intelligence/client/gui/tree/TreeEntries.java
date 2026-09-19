@@ -46,11 +46,16 @@ public final class TreeEntries {
         // 深度栈找父行：行按 DFS 序排列，最近一条 depth-1 的行即父行（键栈并行携带父行身份键）
         var lastAtDepth = new ArrayList<TreeData.Row>();
         var lastKeysAtDepth = new ArrayList<String>();
+        // 与深度栈同长的"各栈行已记录子行数"：本行的兄弟序号 = 父行已记录子行数 + 1
+        // （行序 DFS，兄弟行之间隔着各自子树，只能按父计数不能数相邻行）——
+        // 供展开节点算"当前可见分支数"（tooltip 判定收起提示，2026-09-18）
+        var childCountAtDepth = new ArrayList<Integer>();
         for (int index = 0; index < rows.size(); index++) {
             var row = rows.get(index);
             while (lastAtDepth.size() > row.depth()) {
                 lastAtDepth.remove(lastAtDepth.size() - 1);
                 lastKeysAtDepth.remove(lastKeysAtDepth.size() - 1);
+                childCountAtDepth.remove(childCountAtDepth.size() - 1);
             }
             var parent = row.depth() > 0 && lastAtDepth.size() == row.depth()
                     ? lastAtDepth.get(row.depth() - 1) : null;
@@ -105,6 +110,13 @@ public final class TreeEntries {
             // 节点种类：行数据 + 选择记忆 + 子行结构（DFS 序下一行深度 +1 即有子行）
             boolean hasChildren = index + 1 < rows.size() && rows.get(index + 1).depth() == row.depth() + 1;
             var kind = NodeKind.of(row, locked, hasChildren);
+            // 本行在其父下的兄弟序号（首行子数 0 → 序号 1）；展开节点用它得出
+            // 可见分支数 = 序号 - 1（自身是末位的展开节点）
+            int siblingOrdinal = 1;
+            if (row.depth() > 0) {
+                siblingOrdinal = childCountAtDepth.get(row.depth() - 1) + 1;
+                childCountAtDepth.set(row.depth() - 1, siblingOrdinal);
+            }
             entries.add(new TreeGraph.Seed<>(row.depth(), new SmartNodeData(row.depth(), entryStack,
                     row.branchRecipe(), row.recipeId(), row.truncated(), row.cycle(), row.blacklisted(),
                     row.inputsSummary(), row.amount(), pickParent,
@@ -113,9 +125,11 @@ public final class TreeEntries {
                     machineSlots(row, pickParent, recipeSelections, machineChoices, machineBlacklist),
                     row.material(), row.fn(),
                     parent != null && parent.recipeId() != null,
+                    "x".equals(row.fn()) ? siblingOrdinal - 1 : 0,
                     key, kind)));
             lastAtDepth.add(row);
             lastKeysAtDepth.add(key);
+            childCountAtDepth.add(0);
         }
         return entries;
     }
