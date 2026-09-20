@@ -67,47 +67,6 @@ public class JeiBrowser implements RecipeBrowser {
         return true;
     }
 
-    // ---------- 化学品（气体等）：收割时索引（显示名作键），渲染/命名时反查 ----------
-
-    /** 化学品显示名 → JEI 材料引用（收割时顺手建立；JEI 无化学品 id 公开 API，显示名即键） */
-    private final Map<String, ITypedIngredient<?>> chemicalIndex = new ConcurrentHashMap<>();
-    /** 化学品键 → 显示名（键可能是注册 id 或降级显示名，tooltip 用这个名字） */
-    private final Map<String, String> chemicalNames = new ConcurrentHashMap<>();
-
-    /**
-     * JEI 的材料渲染器画化学品（与 JEI 界面一致的气体图标）；索引未命中/无 runtime 返回 false。
-     * Mekanism 的化学品渲染器按堆数量平铺图标（GUI 液位效果）——收割存的成分带的是
-     * 配方演示量（很小），直接渲染图标只剩薄薄一层（2026-09-13 实锤"图标只剩一层"）；
-     * 渲染用满量副本（满格视觉），真实需求量仍由 tooltip 显示。
-     */
-    @Override
-    public boolean renderChemical(net.minecraft.client.gui.GuiGraphics context, int x, int y,
-                                  String key, long amount) {
-        IJeiRuntime runtime = SmartTreeJeiPlugin.runtime();
-        ITypedIngredient<?> ingredient = this.chemicalIngredient(runtime, key);
-        if (runtime == null || ingredient == null) {
-            return false;
-        }
-        renderVisualAmount(runtime.getIngredientManager(), context, ingredient);
-        return true;
-    }
-
-    /** 渲染满量副本：仅 Mekanism ChemicalStack 有数量平铺语义，其余类型原样渲染 */
-    private static <T> void renderVisualAmount(mezz.jei.api.runtime.IIngredientManager manager,
-                                               net.minecraft.client.gui.GuiGraphics context,
-                                               ITypedIngredient<T> ingredient) {
-        T value = ingredient.getIngredient();
-        if (value instanceof mekanism.api.chemical.ChemicalStack chemical) {
-            var visual = chemical.copy();
-            visual.setAmount(1000);
-            @SuppressWarnings("unchecked")
-            T visualAsT = (T) visual;
-            manager.getIngredientRenderer(ingredient.getType()).render(context, visualAsT);
-            return;
-        }
-        manager.getIngredientRenderer(ingredient.getType()).render(context, value);
-    }
-
     /**
      * 泛型桥：同上，tooltip 首行（化学品键 = 显示名）。
      * JEI 19.52 起两参/收集式的 getTooltip 均已弃用待移除，走四参重载
@@ -124,31 +83,6 @@ public class JeiBrowser implements RecipeBrowser {
                 net.minecraft.world.item.Item.TooltipContext.of(minecraft.level),
                 minecraft.player,
                 net.minecraft.world.item.TooltipFlag.NORMAL);
-    }
-
-    /** 化学品显示名（索引里存了键→名字映射）；索引未命中返回 null */
-    @Override
-    @Nullable
-    public String chemicalName(String key) {
-        return chemicalNames.get(key);
-    }
-
-    /** 化学品 JEI 材料引用反查（渲染/收割共用）：收割索引优先，未命中回退 JEI
-     *  材料管理器的全量化学品枚举按 id 找一次并进缓存索引——样板缓存槽位替身要画
-     *  <b>产物的</b>化学品，它可能从未作为收割配方的输入出现（2026-09-19 用户实锤
-     *  "化学品样板没有贴图"，EMI 侧同病同修）。键注意：JEI 化学品没有 id 公开 API，
-     *  索引键历来是"显示名或经 AM 的注册 id"（chemicalIdOf），回退匹配时两种键都对 */
-    @Nullable
-    private ITypedIngredient<?> chemicalIngredient(IJeiRuntime runtime, String key) {
-        ITypedIngredient<?> ingredient = chemicalIndex.get(key);
-        if (ingredient != null) {
-            return ingredient;
-        }
-        // JEI 无按类型枚举材料的公开 API、MekanismAPI 也不提供 Chemical→ChemicalStack
-        // 的公开工厂（ChemicalStack 只有 EMPTY + copy 族）——JEI 侧索引未命中时如实
-        // 返回 null，调用方走色块兜底（缓存槽/树叶子既定回退观感）。主路径是 EMI
-        // （项目前置二选一默认 EMI），EMI 侧经 getIndexStacks 全量表回退真实可用
-        return null;
     }
 
     // ---------- 收割：全类目扫描 + 全量缓存 ----------
@@ -300,12 +234,10 @@ public class JeiBrowser implements RecipeBrowser {
                             String name = lines.get(0).getString();
                             if (!name.isBlank()) {
                                 // 键优先化学品注册 id（Applied Mekanistics 联动按 id 构造样板输入），
-                                // 联动不可用时降级用显示名；渲染反查与提示名分开存
+                                // 联动不可用时降级用显示名
                                 var chemicalId = io.github.madoka520.ae2intelligence.compat.AmCompatibility
                                         .chemicalIdOf(value);
                                 String key = chemicalId != null ? chemicalId.toString() : name;
-                                chemicalIndex.put(key, ingredient);
-                                chemicalNames.put(key, name);
                                 chemicalInputs.add("0|" + key);   // JEI 不暴露化学品数量：0 = 未知
                                 break;
                             }
@@ -379,13 +311,10 @@ public class JeiBrowser implements RecipeBrowser {
                         return;
                     }
                     String name = lines.get(0).getString();
-                    chemicalIndex.put(name, ingredient);
-                    chemicalNames.put(name, name);
                     out.add(new MaterialOutput(
                             io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.CHEMICAL, name, 1));
                     return;
                 }
-                chemicalIndex.put(chemicalId.toString(), ingredient);
                 out.add(new MaterialOutput(
                         io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.CHEMICAL,
                         chemicalId.toString(), Math.max(1, amount)));
@@ -404,8 +333,6 @@ public class JeiBrowser implements RecipeBrowser {
         harvestCacheSource = null;
         methodCache.clear();
         workstationCache.clear();
-        chemicalIndex.clear();
-        chemicalNames.clear();
     }
 
     // ---------- 分类查询（缓存：空结果也缓存，避免反复遍历 JEI 分类表） ----------

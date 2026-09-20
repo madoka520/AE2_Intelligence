@@ -58,22 +58,6 @@ public interface RecipeBrowser {
     }
 
     /**
-     * 画气体等化学品图标（查看器收割时索引的化学品，观感与其界面一致）。
-     * key = EMI 注册 id / JEI 显示名（收割时的原键）；16px 基准，缩放由调用方 pose 负责；
-     * 索引里查不到（收割缓存已失效等）返回 false，调用方走兜底色块。
-     */
-    default boolean renderChemical(net.minecraft.client.gui.GuiGraphics context, int x, int y,
-                                   String key, long amount) {
-        return false;
-    }
-
-    /** 化学品的显示名（tooltip 用）；查不到返回 null（调用方直接展示键） */
-    @Nullable
-    default String chemicalName(String key) {
-        return null;
-    }
-
-    /**
      * 收集查看器中"产出指定化学品"的机器配方（化学品链上溯：溶解室 矿石→脏浆液、
      * 洗矿机 脏浆液+水→纯净浆液…）。跳过 minecraft 命名空间；JEI 侧暂未实现（返回空）。
      */

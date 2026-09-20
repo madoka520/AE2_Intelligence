@@ -53,47 +53,15 @@ public class EmiBrowser implements RecipeBrowser {
         return true;
     }
 
-    // ---------- 化学品（气体等）：收割时索引，渲染/命名时反查 ----------
+    // ---------- 化学品（气体等）：收割时索引，harvestChemicals 反查 ----------
 
-    /** 化学品注册 id → EmiStack（收割时顺手建立；键与 ExternalDef.chemicalInputs 的键一致） */
+    /** 化学品注册 id → EmiStack（收割时顺手建立，harvestChemicals 反查用；
+     *  键与 ExternalDef.chemicalInputs 的键一致。图标渲染已改走 AE2 键渲染注册表，见 MaterialKinds） */
     private final Map<String, EmiStack> chemicalIndex = new ConcurrentHashMap<>();
 
-    /** EMI 的堆渲染器画化学品（与 EMI 界面一致的气体图标）；索引未命中返回 false */
-    @Override
-    public boolean renderChemical(net.minecraft.client.gui.GuiGraphics context, int x, int y,
-                                  String key, long amount) {
-        EmiStack stack = chemicalIndex.get(key);
-        if (stack == null) {
-            // 收割索引只收"配方的化学品输入"——样板缓存的槽位替身要画<b>产物的</b>化学品，
-            // 它可能从未作为任何收割配方的输入出现（2026-09-19 用户实锤"化学品样板没有
-            // 贴图"）。回退：EMI 的全量物品栏栈表（getIndexStacks = EMI 索引页的全部
-            // 栈，Mekanism 化学品经它的 EMI 插件在列）按 id 找一次并顺手进缓存索引
-            for (EmiStack candidate : dev.emi.emi.api.EmiApi.getIndexStacks()) {
-                if (key.equals(candidate.getId().toString())) {
-                    stack = candidate;
-                    chemicalIndex.put(key, candidate);
-                    break;
-                }
-            }
-        }
-        if (stack == null) {
-            return false;
-        }
-        stack.render(context, x, y, 0);
-        return true;
-    }
-
-    /** 化学品显示名（EmiStack.getName）；索引未命中返回 null */
-    @Override
-    @Nullable
-    public String chemicalName(String key) {
-        EmiStack stack = this.chemicalStack(key);
-        return stack == null ? null : stack.getName().getString();
-    }
-
-    /** 化学品 EmiStack 反查（渲染/命名共用）：收割索引优先，未命中回退 EMI 全量
-     *  栈表按 id 找一次并进缓存索引（ getIndexStacks 是已烘焙的静态表，线性扫一次
-     *  只发生在首个未索引化学品上，此后走缓存） */
+    /** 化学品 EmiStack 反查（harvestChemicals 反查专用）：收割索引优先，未命中回退
+     *  EMI 全量栈表按 id 找一次并进缓存索引（getIndexStacks 是已烘焙的静态表，
+     *  线性扫一次只发生在首个未索引化学品上，此后走缓存） */
     private EmiStack chemicalStack(String key) {
         EmiStack stack = chemicalIndex.get(key);
         if (stack != null) {
@@ -201,7 +169,7 @@ public class EmiBrowser implements RecipeBrowser {
     /**
      * 从一条 EMI 配方的输入列表收集三类材料（物品/流体/化学品）：
      * 物品按所需数量展开成多份单件（与树的"格数"语义对齐）；流体记 "流体id 毫桶数"；
-     * 化学品记 "数量|注册id" 并顺手进渲染索引（{@link #chemicalIndex}）。
+     * 化学品记 "数量|注册id" 并顺手进反查索引（{@link #chemicalIndex}，harvestChemicals 用）。
      */
     private void collectInputs(EmiRecipe recipe, List<ItemStack> inputs,
                                List<String> fluidInputs, List<String> chemicalInputs) {

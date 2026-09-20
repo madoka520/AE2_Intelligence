@@ -1,6 +1,8 @@
 package io.github.madoka520.ae2intelligence.client.gui.browser;
 
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
+
+import javax.annotation.Nullable;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -142,7 +144,12 @@ public final class MaterialKinds {
 
     // ---------- 化学品 ----------
 
-    /** Mekanism 化学品：标题 = 查看器化学品名，渲染走查看器化学品渲染器，兜底紫块；有上溯配方源 */
+    /**
+     * Mekanism 化学品：<b>渲染与取名直接走 AE2 的键渲染注册表</b>（2026-09-19 用户
+     * 定稿"只要是化学品就应该能看到"——经 AmCompatibility.chemicalKey 从注册表全量
+     * 还原 AEKey，任何已注册化学品天然可用，与查看器收割索引无关；缺 AM 时注册表
+     * 反查不可用，回退注册 id 文字 + 紫块兜底）；有上溯配方源
+     */
     private static final class ChemicalKind implements Descriptor {
 
         @Override
@@ -152,8 +159,20 @@ public final class MaterialKinds {
 
         @Override
         public Component title(MaterialSpec spec, String fallbackLabel) {
-            var name = RecipeBrowsers.get().chemicalName(spec.id());
-            return Component.literal(name != null ? name : spec.id()).withStyle(ChatFormatting.WHITE);
+            var key = chemicalKey(spec);
+            if (key != null) {
+                return appeng.api.client.AEKeyRendering.getDisplayName(key)
+                        .copy().withStyle(ChatFormatting.WHITE);
+            }
+            return Component.literal(spec.id()).withStyle(ChatFormatting.WHITE);
+        }
+
+        /** 化学品 id → AEKey（AM 注册表全量反查；缺 AM/未注册返回 null） */
+        @Nullable
+        private static appeng.api.stacks.AEKey chemicalKey(MaterialSpec spec) {
+            var id = net.minecraft.resources.ResourceLocation.tryParse(spec.id());
+            return id == null ? null
+                    : io.github.madoka520.ae2intelligence.compat.AmCompatibility.chemicalKey(id);
         }
 
         @Override
@@ -174,16 +193,23 @@ public final class MaterialKinds {
 
         @Override
         public void paint(OwoUIDrawContext context, MaterialSpec spec, int sx, int sy, int size, float zoom) {
-            // 查看器渲染器：translate 到图标内沿后按 16px 逻辑基准缩放
-            //（图标在 TreeGraph.drawNode 里先框后画，不存在被框盖住的问题）
-            var pose = context.pose();
-            pose.pushPose();
-            pose.translate(sx + iconPad(size, zoom), sy + iconPad(size, zoom), 0);
-            pose.scale(zoom, zoom, 1);
-            boolean rendered = RecipeBrowsers.get().renderChemical(context, 0, 0, spec.id(), spec.amount());
-            pose.popPose();
-            if (rendered) {
-                return;
+            // AE2 键渲染注册表（AM 注册的化学品渲染器 = AE2 终端同款）：translate 到
+            // 图标内沿后按 16px 逻辑基准缩放（先框后画，不存在被框盖住的问题）
+            var key = chemicalKey(spec);
+            if (key != null) {
+                var pose = context.pose();
+                pose.pushPose();
+                pose.translate(sx + iconPad(size, zoom), sy + iconPad(size, zoom), 0);
+                pose.scale(zoom, zoom, 1);
+                try {
+                    appeng.api.client.AEKeyRendering.drawInGui(
+                            net.minecraft.client.Minecraft.getInstance(), context, 0, 0, key);
+                    pose.popPose();
+                    return;
+                } catch (IllegalArgumentException noRenderer) {
+                    pose.popPose();
+                    // 该键空间无渲染器：落紫块兜底（下方 fallbackBlock）
+                }
             }
             fallbackBlock(context, sx, sy, size, zoom);
         }

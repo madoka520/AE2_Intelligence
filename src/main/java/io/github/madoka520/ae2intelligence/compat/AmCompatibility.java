@@ -73,6 +73,23 @@ public final class AmCompatibility {
     }
 
     /**
+     * 化学品注册 id → AM 键（{@code MekanismKey extends AEKey}；联动不可用/未注册返回
+     *  null）。树上的化学品叶子经它还原成 AEKey 后直接走 AE2 的键渲染注册表
+     *  （AEKeyRendering）绘制/取名——不再依赖查看器收割索引（2026-09-19 用户定稿
+     *  "只要是样板/化学品就应该能看到"，注册表全量、与收割无关）
+     */
+    public static appeng.api.stacks.AEKey chemicalKey(ResourceLocation chemicalId) {
+        if (!ENABLED) {
+            return null;
+        }
+        try {
+            return Holder.chemicalKey(chemicalId);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
      * 化学品注册 id + 数量 → AM 键的 {@link GenericStack}（可直接进处理样板输入格）。
      * 联动不可用/注册表查不到（化学品未注册）返回 null，调用方按标注-only 降级。
      */
@@ -139,6 +156,16 @@ public final class AmCompatibility {
                 return stack.getAmount();
             }
             return 0;
+        }
+
+        static appeng.api.stacks.AEKey chemicalKey(ResourceLocation id) {
+            // 注册表全量反查（不落 DefaultedRegistry 默认回退）——与收割索引无关
+            var holder = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.getHolder(id);
+            if (holder.isEmpty()) {
+                return null;
+            }
+            return me.ramidzkh.mekae2.ae2.MekanismKey.of(
+                    new mekanism.api.chemical.ChemicalStack(holder.get(), 1));
         }
 
         static GenericStack chemicalStack(ResourceLocation id, long amount) {

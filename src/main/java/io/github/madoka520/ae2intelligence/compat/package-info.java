@@ -12,9 +12,10 @@
  * （AmCompatibility）、终端融合检测（FusableTerminals——AE2 原版/ExtendedAE/未来模组）。</li>
  * <li><b>Mekanism/appmek 化学品联动是单点桥、消费面横跨三包</b>：全项目唯一直接触碰
  * Mekanism 类的位置是 {@code AmCompatibility}（holder 隔离，缺库零触碰），其余一律经它的
- * 门面（chemicalStack/enabled）——crafting.records.MaterialSpec 的 chem 键空间、
- * parts.PartPatternEditor 的化学品配方双击编辑、browser.MaterialKinds 的化学品描述符与
- * browser.Emi/JeiBrowser 的化学品收割/渲染（renderChemical 走查看器自家渲染器）都只是消费方，
+ * 门面（chemicalStack/chemicalKey/enabled）——crafting.records.MaterialSpec 的 chem 键空间、
+ * parts.PartPatternEditor 的化学品配方双击编辑、browser.MaterialKinds 的化学品描述符
+ * （图标/取名走 AEKeyRendering 键渲染注册表，chemicalKey 注册表反查）与
+ * browser.Emi/JeiBrowser 的化学品收割（harvestChemicals 产出反查）都只是消费方，
  * 源码里没有任何 Mekanism import；</li>
  * <li>client/gui/browser：EMI/JEI 适配实现（EmiBrowser/JeiBrowser）+ 分派/收割编排（架构层，
  * 缺查看器自动降级 NoopBrowser）；</li>
