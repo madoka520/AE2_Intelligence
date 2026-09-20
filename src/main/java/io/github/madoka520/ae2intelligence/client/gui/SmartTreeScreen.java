@@ -635,7 +635,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             }
             return;
         }
-        this.markUserAction();
+        // markUserAction(false)：批量按钮是工具栏按钮不是画布节点点击——锚定会用
+        // treeSession.lastClick 里的陈旧节点锚点把视口拽回旧位置（用户实锤"生成样板
+        // 按钮会重置视图"，2026-09-19）；批量编码不改行集合（节点只变绿），纯携带视口
+        this.markUserAction(false);
         io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                 "[批量编码] 客户端计划 {} 条: {}", entries.size(),
                 entries.stream().map(e -> e.itemId() + "@" + e.recipeId()).toList());
