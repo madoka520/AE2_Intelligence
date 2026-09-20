@@ -51,6 +51,11 @@ public final class TreeEntries {
                                                      Map<String, String> machineChoices,
                                                      java.util.Set<String> machineBlacklist,
                                                      Map<String, Integer> branchPages) {
+        // 预一遍：按父键数直接子行数（分页的 count 判定源——发射遍历据此决定超页
+        // 分支跳过与展开节点发射；2026-09-19 重写：此前"事后拼接成品列表"两度
+        // 算错插入位/深度，发射式下两者都隐含在遍历顺序与当前行深度里，结构上
+        // 不可能错——用户定稿"根据 count 来判断是否显示分页节点"）
+        var branchTotal = countDirectChildren(rows);
         var entries = new ArrayList<TreeGraph.Seed<SmartNodeData>>();
         // 深度栈找父行：行按 DFS 序排列，最近一条 depth-1 的行即父行（键栈并行携带父行身份键）
         var lastAtDepth = new ArrayList<TreeData.Row>();
@@ -59,8 +64,28 @@ public final class TreeEntries {
         // （行序 DFS，兄弟行之间隔着各自子树，只能按父计数不能数相邻行）——
         // 供展开节点算"当前可见分支数"（tooltip 判定收起提示，2026-09-18）
         var childCountAtDepth = new ArrayList<Integer>();
+        // 跳过模式：正在跳过的超页分支子树深度界（行深度 > 界 → 跳过；回落到 ≤ 界结束）
+        int skipDeeperThan = -1;
+        // 待发射的展开节点（在"最后保留分支"的子树走完、深度回落到分支层时发射）；
+        // 深度/身份都来自当时的遍历上下文——没有独立的"插入位"可算错
+        int expandDepth = -1;
+        String expandParent = null;
+        int expandTotal = 0;
+        int expandKept = 0;
+        boolean expandPending = false;
         for (int index = 0; index < rows.size(); index++) {
             var row = rows.get(index);
+            // 上一条保留分支的子树已走完（当前行深度回落到分支层）→ 发射展开节点
+            if (expandPending && row.depth() <= expandDepth) {
+                entries.add(expandEntry(expandDepth, expandParent, expandTotal - expandKept, expandKept));
+                expandPending = false;
+            }
+            if (skipDeeperThan >= 0) {
+                if (row.depth() > skipDeeperThan) {
+                    continue;   // 超页分支的子树行
+                }
+                skipDeeperThan = -1;   // 深度回落：跳过结束，本行照常处理
+            }
             while (lastAtDepth.size() > row.depth()) {
                 lastAtDepth.remove(lastAtDepth.size() - 1);
                 lastKeysAtDepth.remove(lastKeysAtDepth.size() - 1);
@@ -70,20 +95,9 @@ public final class TreeEntries {
                     ? lastAtDepth.get(row.depth() - 1) : null;
             String parentKey = row.depth() > 0 && lastKeysAtDepth.size() == row.depth()
                     ? lastKeysAtDepth.get(row.depth() - 1) : null;
-            // 身份键（一次算好，节点全部交互语义统一消费）：物品 = 物品 id，材料 = 材料键，
-            // 机器行 = 父键#配方id（机器行无物品图标，裸物品 id 全是 minecraft:air 会互相撞——
-            // 跨树重建按身份找回展开目标时必须唯一）
-            String itemId = BuiltInRegistries.ITEM.getKey(row.stack().getItem()).toString();
-            String key = itemId;
-            if (!row.material().isEmpty()) {
-                var spec = io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.parse(row.material());
-                key = spec != null ? spec.truncationKey() : itemId;
-            } else if (!row.label().isEmpty() && !row.machines().isEmpty() && row.recipeId() != null
-                    && parentKey != null) {
-                key = parentKey + "#" + row.recipeId();
-            } else if ("x".equals(row.fn()) && parentKey != null) {
-                key = parentKey + "#expand";   // 展开节点：stack 恒空（air 会撞），按父键唯一
-            }
+            // 身份键（一次算好，节点全部交互语义统一消费）——计算收敛 rowKey 单一权威
+            //（预遍历与主遍历共用，见 countDirectChildren）
+            String key = rowKey(row, parentKey);
             // 父为多配方 hub（recipeId 空）时，本节点就是一条可点选的配方分支；
             // 配方节点（label 非空且带机器列表）的父物品始终可点选——点机器图标为父物品选用该机器。
             // 注意材料叶子（流体/化学品）虽然 label 非空但没有机器列表，不得给点选标记；
@@ -133,6 +147,28 @@ public final class TreeEntries {
                 siblingOrdinal = childCountAtDepth.get(row.depth() - 1) + 1;
                 childCountAtDepth.set(row.depth() - 1, siblingOrdinal);
             }
+            // S-52 分页（count 判定）：父键分支总数 > 首页时——超页分支连同子树跳过
+            //（不入栈不发射）；保留到最后一条时挂起展开节点（其子树走完、深度回落后
+            // 发射；全显时 amount=0 收起态）；分支深度/身份/子树边界全部来自当前
+            // 遍历上下文，无独立坐标可错
+            if (parentKey != null) {
+                int total = branchTotal.getOrDefault(parentKey, 0);
+                if (total > BRANCH_PAGE) {
+                    int page = Math.min(total,
+                            Math.max(BRANCH_PAGE, branchPages.getOrDefault(parentKey, BRANCH_PAGE)));
+                    if (siblingOrdinal > page) {
+                        skipDeeperThan = row.depth();
+                        continue;   // 超页分支：连同子树跳过（栈不动——深度栈从未见过它）
+                    }
+                    if (siblingOrdinal == Math.min(page, total)) {
+                        expandDepth = row.depth();
+                        expandParent = parentKey;
+                        expandTotal = total;
+                        expandKept = Math.min(page, total);
+                        expandPending = true;
+                    }
+                }
+            }
             entries.add(new TreeGraph.Seed<>(row.depth(), new SmartNodeData(row.depth(), entryStack,
                     row.branchRecipe(), row.recipeId(), row.truncated(), row.cycle(), row.blacklisted(),
                     row.inputsSummary(), row.amount(), pickParent,
@@ -147,102 +183,58 @@ public final class TreeEntries {
             lastKeysAtDepth.add(key);
             childCountAtDepth.add(0);
         }
-        paginateEntries(entries, branchPages);
+        // 展开节点是最后一行的情况（其后续无深度回落行可触发发射）
+        if (expandPending) {
+            entries.add(expandEntry(expandDepth, expandParent, expandTotal - expandKept, expandKept));
+        }
         return entries;
+    }
+
+    /**
+     * 预遍历：按父键数直接子行数（主遍历的分页 count 判定源）。键计算与主遍历共用
+     * {@link #rowKey}（同一权威——两遍对同一行必须得出同一身份键）
+     */
+    private static java.util.Map<String, Integer> countDirectChildren(List<TreeData.Row> rows) {
+        var counts = new java.util.HashMap<String, Integer>();
+        var keyStack = new ArrayList<String>();
+        for (var row : rows) {
+            while (keyStack.size() > row.depth()) {
+                keyStack.remove(keyStack.size() - 1);
+            }
+            String parentKey = row.depth() > 0 && keyStack.size() == row.depth()
+                    ? keyStack.get(row.depth() - 1) : null;
+            if (parentKey != null) {
+                counts.merge(parentKey, 1, Integer::sum);
+            }
+            keyStack.add(rowKey(row, parentKey));
+        }
+        return counts;
+    }
+
+    /**
+     * 行身份键（一次算好，节点全部交互语义统一消费；预遍历/主遍历共用）：
+     * 物品 = 物品 id，材料 = 材料键，机器行 = 父键#配方id（机器行无物品图标，裸物品
+     * id 全是 minecraft:air 会互相撞——跨树重建按身份找回展开目标时必须唯一）
+     */
+    private static String rowKey(TreeData.Row row, @Nullable String parentKey) {
+        String itemId = BuiltInRegistries.ITEM.getKey(row.stack().getItem()).toString();
+        if (!row.material().isEmpty()) {
+            var spec = io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.parse(row.material());
+            return spec != null ? spec.truncationKey() : itemId;
+        }
+        if (!row.label().isEmpty() && !row.machines().isEmpty() && row.recipeId() != null
+                && parentKey != null) {
+            return parentKey + "#" + row.recipeId();
+        }
+        if ("x".equals(row.fn()) && parentKey != null) {
+            return parentKey + "#expand";
+        }
+        return itemId;
     }
 
     /** S-52 分页首页/步进（客户端视图态的单一权威；服务端分页拆除后自持，2026-09-19） */
     public static final int BRANCH_PAGE = 5;
     public static final int BRANCH_STEP = 5;
-
-    /**
-     * 行级分页（在已组装的条目序列上后处理）：同父连续的直接子行 = 该 hub 的分支行——
-     * 超过 branchPages[父键]（默认首页 5）的分支<b>连同各自子树</b>从序列剔除，末位
-     * 合成展开节点（EXPAND，amount=剩余数；全显超页时 amount=0 收起态按钮常驻）。
-     * 条目按 DFS 序排列，"子树"= 从分支行起深度大于它的连续段
-     */
-    private static void paginateEntries(List<TreeGraph.Seed<SmartNodeData>> entries,
-                                        Map<String, Integer> branchPages) {
-        // 第一遍：按父键收集直接子行下标（连续子行属于同一父——DFS 序保证）
-        var childrenOf = new java.util.LinkedHashMap<String, java.util.List<Integer>>();
-        var parentKeyOf = new java.util.HashMap<Integer, String>();   // 下标 → 父键
-        var keyStack = new ArrayList<String>();
-        for (int i = 0; i < entries.size(); i++) {
-            var seed = entries.get(i);
-            while (keyStack.size() > seed.depth()) {
-                keyStack.remove(keyStack.size() - 1);
-            }
-            if (seed.depth() > 0 && !keyStack.isEmpty()) {
-                String parentKey = keyStack.get(keyStack.size() - 1);
-                childrenOf.computeIfAbsent(parentKey, k -> new ArrayList<>()).add(i);
-                parentKeyOf.put(i, parentKey);
-            }
-            keyStack.add(((SmartNodeData) seed.data()).key());
-        }
-        // 第二遍：超页的父键 → 剔除超限分支子树 + 插入展开节点。倒序删除保下标有效
-        var toRemove = new java.util.TreeSet<Integer>(java.util.Collections.reverseOrder());
-        var insertAfter = new java.util.HashMap<Integer, TreeGraph.Seed<SmartNodeData>>();
-        for (var e : childrenOf.entrySet()) {
-            String hubKey = e.getKey();
-            var childIdx = e.getValue();
-            if (childIdx.size() <= BRANCH_PAGE) {
-                continue;
-            }
-            int page = Math.min(childIdx.size(),
-                    Math.max(BRANCH_PAGE, branchPages.getOrDefault(hubKey, BRANCH_PAGE)));
-            if (page >= childIdx.size()) {
-                // 全部可见（≥总分支数）：按钮常驻作收起入口（amount=0）。插入位 =
-                // 末位分支的整棵子树之后；<b>深度 = 分支行的深度</b>（曾误取子树末位
-                // 行的深度——最深行的 d 使展开节点被深度栈挂进子树里，跑到配方下面，
-                // 2026-09-19 用户实锤第二发）
-                int lastBranch = childIdx.get(childIdx.size() - 1);
-                insertAfter.put(subtreeEnd(entries, lastBranch),
-                        expandEntry(entries.get(lastBranch).depth(), hubKey, 0, page));
-                continue;
-            }
-            for (int k = page; k < childIdx.size(); k++) {
-                int start = childIdx.get(k);
-                int depth = entries.get(start).depth();
-                toRemove.add(start);
-                for (int j = start + 1; j < entries.size() && entries.get(j).depth() > depth; j++) {
-                    toRemove.add(j);   // 分支连同子树
-                }
-            }
-            // 展开节点插在最后保留分支的<b>整棵子树</b>之后（同为深度 d 的兄弟行）：
-            // 插在分支行本身后面 = 材料行（d+1）紧跟展开节点（d）被深度栈认作其子
-            insertAfter.put(subtreeEnd(entries, childIdx.get(page - 1)),
-                    expandEntry(entries.get(childIdx.get(page - 1)).depth(),
-                            hubKey, childIdx.size() - page, page));
-        }
-        if (toRemove.isEmpty() && insertAfter.isEmpty()) {
-            return;
-        }
-        var result = new ArrayList<TreeGraph.Seed<SmartNodeData>>(entries.size());
-        for (int i = 0; i < entries.size(); i++) {
-            if (!toRemove.contains(i)) {
-                result.add(entries.get(i));
-            }
-            var extra = insertAfter.get(i);
-            if (extra != null) {
-                result.add(extra);
-            }
-        }
-        entries.clear();
-        entries.addAll(result);
-    }
-
-    /**
-     * 条目子树的末位下标：从 start 起（含）向后扫到深度回落为止（DFS 序）——
-     * 展开/收起节点的合法插入位 = 最后保留分支子树的末位之后（兄弟行位）
-     */
-    private static int subtreeEnd(List<TreeGraph.Seed<SmartNodeData>> entries, int start) {
-        int depth = entries.get(start).depth();
-        int j = start;
-        while (j + 1 < entries.size() && entries.get(j + 1).depth() > depth) {
-            j++;
-        }
-        return j;
-    }
 
     /** 合成展开节点条目（S-52）：方框+像素角标同服务端时代的观感；label 走本地化，
      *  翻译缺失回退中文原文（与服务端 label 兜底同约定） */
