@@ -161,8 +161,8 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
 
     /** 缓存槽上的样板显示为<b>产物</b>图标（样板纸千篇一律看不出是什么配方）——
      *  消费槽位自己的显示替身（{@link PatternCacheMenu.CacheSlot#getDisplayStack()}，
-     *  AE2 PatternSlot 同款语义）；材料产物（化学品/流体）走查看器渲染器 + 色块兜底；
-     *  悬停 tooltip 仍是样板本体（输入/输出清单） */
+     *  AE2 PatternSlot 同款语义）；非物品产物（化学品/流体）经 AE2 键渲染注册表
+     *  （AEKeyRendering）原样绘制；悬停 tooltip 仍是样板本体（输入/输出清单） */
     @Override
     protected void renderSlot(GuiGraphics guiGraphics, Slot slot) {
         if (slot instanceof PatternCacheMenu.CacheSlot cache) {
@@ -175,28 +175,19 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
                 guiGraphics.pose().popPose();
                 return;
             }
-            var material = cache.getDisplayMaterial();
-            if (material != null) {
-                // 查看器渲染器画在 pose 原点（JEI 的 render 无坐标参数）——先 translate 到
-                // 槽位再传 (0,0)（与 MaterialKinds.paint 同款定位；z=100 与物品替身同层）
-                guiGraphics.pose().pushPose();
-                guiGraphics.pose().translate(slot.x, slot.y, 100.0F);
-                boolean rendered;
-                if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.FLUID.equals(material.kind())) {
-                    var fluid = net.minecraft.core.registries.BuiltInRegistries.FLUID.get(
-                            net.minecraft.resources.ResourceLocation.tryParse(material.id()));
-                    rendered = fluid != net.minecraft.world.level.material.Fluids.EMPTY
-                            && io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers.get()
-                                    .renderFluid(guiGraphics, 0, 0, fluid, (int) Math.max(1, material.amount()));
-                } else {
-                    rendered = io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers.get()
-                            .renderChemical(guiGraphics, 0, 0, material.id(), material.amount());
+            var displayKey = cache.getDisplayKey();
+            if (displayKey != null) {
+                // 非物品产物直接走 AE2 的键渲染注册表（AEKeyRendering.drawInGui）——
+                // AM 给化学品注册的渲染器 = AE2 终端显示化学品的同一条路，任何已注册
+                // 键空间天然可用，不再依赖查看器收割索引（用户实锤浆液无贴图后点破
+                // "shift 都能看到，直接调那个方法"；2026-09-19）
+                try {
+                    appeng.api.client.AEKeyRendering.drawInGui(
+                            net.minecraft.client.Minecraft.getInstance(), guiGraphics, slot.x, slot.y, displayKey);
+                } catch (IllegalArgumentException noRenderer) {
+                    // 该键空间没有注册渲染器（如缺 AM 时的化学品键）：色块兜底保底可见
+                    guiGraphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, FALLBACK_TINT);
                 }
-                if (!rendered) {
-                    // 兜底色块：查看器不可用/未索引时的保底可见（半透明铺满 16×16）
-                    guiGraphics.fill(0, 0, 16, 16, FALLBACK_TINT);
-                }
-                guiGraphics.pose().popPose();
                 return;
             }
         }

@@ -614,12 +614,18 @@ client/gui/integration（查看器插件+JEI 桥），item 无线物品不是兼
 （批量/手动放入/取出）都没调 setDirty——SavedData 不标脏永不落盘，存档里只剩当初 growByPage 那次偶然
 保存的空壳（415 字节）；治本=ItemStackHandler 匿名子类覆写 onContentsChanged 标脏（主库存+growByPage
 新库存两处），一处钩子覆盖全部现在与未来路径；验收清单当年漏了"重启后仍在"这一条所以一直没炸出来）；
-**缓存槽化学品图标索引回退（2026-09-19 用户实锤"化学品样板没有贴图"）**：收割索引只收
-        "配方的化学品输入"——缓存槽替身要画<b>产物的</b>化学品，可能从未作为输入出现。EMI 侧回退
-        EmiApi.getIndexStacks()（EMI 索引页全量栈表）按 id 找一次并进缓存索引（chemicalStack 单一
-        反查：渲染/命名/收割共用）；JEI 侧无材料枚举公开 API 且 MekanismAPI 无 Chemical→Stack 公开
-        工厂（ChemicalStack 仅 EMPTY+copy），回退返回 null 走色块兜底（EMI 是默认主路径）。
-        **样板缓存的材料产物图标**（CacheSlot.getDisplayMaterial——非物品产物经 AmCompatibility.materialSpecOf 桥（AEFluidKey→fluid/MekanismKey.getId()→chem）走查看器渲染器+紫块兜底；物品/材料替身共用单一实例失效点）。**批量闸门验证结论**：物品闸门工作正常（"没选却能编"实为单配方组多机器或选择记忆锁定——材料节点此前根本不参与批量）。
+**缓存槽非物品产物图标 = AE2 键渲染注册表正道（2026-09-19 用户点破"按 shift 就能看到，
+        为什么不直接调用那个方法"）**：缓存槽替身的化学品/流体产物**不再经查看器索引绕路**——
+        CacheSlot.getDisplayKey 原样给 AEKey，屏幕 `AEKeyRendering.drawInGui` 绘制（AE2 的键渲染
+        注册表 api/client/AEKeyRendering，AM 给化学品键空间注册的渲染器 = AE2 自家终端显示化学品
+        的同一条路；污浊/纯净浆液等任何已注册键空间天然可用；未注册键空间（缺 AM）
+        IllegalArgumentException→色块兜底）。getDisplayMaterial/materialCache 已删；查看器
+        renderChemical 仅供树叶子（MaterialKinds.paint）继续用——其收割索引只收"配方的化学品
+        输入"，缓存槽要画的是**产物的**化学品（两份实锤后弃用该路径的根本原因）；EMI 侧
+        getIndexStacks 全量表回退（chemicalStack 单一反查）对树叶子仍有价值保留，JEI 侧无材料
+        枚举公开 API（MekanismAPI 亦无 Chemical→Stack 公开工厂，ChemicalStack 仅 EMPTY+copy，
+        javap 实证）。
+        **样板缓存的材料产物图标**（~~CacheSlot.getDisplayMaterial~~已删；AmCompatibility.materialSpecOf 桥随之无人调用，API 保留备树/收割侧将来用；物品/键替身共用单一实例失效点）。**批量闸门验证结论**：物品闸门工作正常（"没选却能编"实为单配方组多机器或选择记忆锁定——材料节点此前根本不参与批量）。
 - **已完成（2026-09-19 追加）**：**i18n 迁移（玩家可见文案 → 翻译键体系）**：tooltip/聊天消息/屏幕静态文字全部
   `Component.literal("中文")` → `Component.translatable`，语言文件 `assets/ae2intelligence/lang/zh_cn.json`（113 键，
   原文逐字搬入）+ `en_us.json`（113 键同步齐备）。**键风格**：`gui.ae2intelligence.<区域>.<名称>`（屏幕文字/标题/标签）、

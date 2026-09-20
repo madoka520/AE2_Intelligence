@@ -327,9 +327,12 @@ public class PatternCacheMenu extends AbstractContainerMenu {
             return this.displayCache;
         }
 
-        /** 材料产物缓存（化学品/流体样板输出——物品替身表达不了）；与物品替身共用实例失效 */
+        /** 非物品产物键缓存（化学品/流体样板输出）：原样 AEKey 交给 AE2 的
+         *  键渲染注册表（AEKeyRendering，AM 给化学品注册的渲染器就是 AE2 自家
+         *  终端显示化学品用的那条路，2026-09-19 用户点破"按 shift 能看到为什么不
+         *  直接调用"——不再经查看器索引绕路）；与物品替身共用实例失效 */
         @Nullable
-        private io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec materialCache;
+        private appeng.api.stacks.AEKey displayKey;
 
         /** 栈实例变化时重算两种替身（物品/材料共用一个失效点，getter 各自取所需） */
         private void refreshDisplay() {
@@ -339,7 +342,7 @@ public class PatternCacheMenu extends AbstractContainerMenu {
             }
             this.cachedSource = source;
             this.displayCache = null;
-            this.materialCache = null;
+            this.displayKey = null;
             if (source.isEmpty()) {
                 return;
             }
@@ -351,21 +354,20 @@ public class PatternCacheMenu extends AbstractContainerMenu {
             if (output.what() instanceof AEItemKey key) {
                 this.displayCache = key.toStack((int) Math.min(output.amount(), Integer.MAX_VALUE));
             } else {
-                // 非物品产物（appmek 化学品 / AE2 流体）→ 材料键（图标按材料渲染）
-                this.materialCache = io.github.madoka520.ae2intelligence.compat.AmCompatibility
-                        .materialSpecOf(output.what(), output.amount());
+                this.displayKey = output.what();
             }
         }
 
         /**
-         * 显示替身的材料形态：样板产物是非物品键时给出自描述材料键，
-         * 缓存槽按材料渲染（查看器渲染器 + 色块兜底）。
+         * 显示替身的<b>原始键</b>形态：样板产物是非物品键（化学品/流体）时给出原样
+         * AEKey，屏幕经 AE2 的键渲染注册表（{@code AEKeyRendering.drawInGui}）绘制
+         * ——AM 注册的化学品渲染器即 AE2 终端同款，任何已注册键空间天然可用。
          * 物品产物/非样板返回 null（调用方走 {@link #getDisplayStack()}）。
          */
         @Nullable
-        public io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec getDisplayMaterial() {
+        public appeng.api.stacks.AEKey getDisplayKey() {
             this.refreshDisplay();
-            return this.materialCache;
+            return this.displayKey;
         }
     }
 }
