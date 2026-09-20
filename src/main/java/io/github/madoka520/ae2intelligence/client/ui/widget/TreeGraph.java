@@ -148,6 +148,14 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private static final int BRANCH_NAV_ITEM_H = 20;
     /** 分支导航最多同时可见的行数（超出滚动） */
     private static final int BRANCH_NAV_MAX_ROWS = 10;
+
+    /**
+     * 分支导航列表的关闭延时（毫秒，2026-09-20 用户定稿"移出之后加个关闭延时，
+     * 移入列表就取消关闭"）：鼠标离开节点/列表后排定关闭，延时窗口内移入列表
+     * 本体即取消。节点与列表之间有空隙、路径可能绕行——几何桥接带只覆盖直线，
+     * 延时对任意路径鲁棒（桥接带方案已废）
+     */
+    private static final long BRANCH_NAV_CLOSE_DELAY_MS = 300;
     /** 分支导航的滚动偏移（像素，向下为正）；列表换目标节点时复位 */
     private int branchNavScroll;
     /** 分支导航列表所属节点（null = 不显示）；鼠标移入列表本体时保持 */
@@ -156,6 +164,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /** 分支导航列表的屏幕矩形（draw 时更新；命中用） */
     @Nullable
     private int[] branchNavRect;
+    /** 分支导航排定的关闭时刻（0 = 未排定：悬停中或已关闭）；System.currentTimeMillis */
+    private long branchNavCloseAt;
     /** 离开展开行的收起宽限（毫秒）：立即缩回太突兀，稍作停留再收 */
     private static final long EXPAND_GRACE_MS = 500;
     /** 跳转定义后的落地增辉时长（毫秒）：前 80% 恒亮 + 末 20% 淡出（2026-09-18
@@ -955,6 +965,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                     this.flyToSubtree(target);
                     this.branchNavNode = null;
                     this.branchNavRect = null;
+                    this.branchNavCloseAt = 0;
                 }
                 return true;   // 面板内任意点击都消费（含空白与滚动条），不穿透
             }
@@ -1695,15 +1706,28 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /**
      * 分支导航列表（2026-09-14 用户新增）：悬停"子分支 > {@link #BRANCH_NAV_THRESHOLD}"的
      * 节点时，在其右侧弹出全部分支列表（图标 + 名称）；点击条目 = 视口飞到该分支子树中心。
-     * 鼠标从节点移入列表本体时保持显示（离开两者即消失）——列表绘制在节点之上、tooltip 之下
+     * 关闭延时（2026-09-20 用户定稿）：鼠标离开节点/列表后排定关闭（300ms），
+     * 延时内移入列表本体即取消——列表绘制在节点之上、tooltip 之下
      */
     private void drawBranchNav(OwoUIDrawContext context, int mouseX, int mouseY) {
         TreeNode<T> navNode = null;
         if (this.hoveredNode != null
                 && this.hoveredNode.children.size() > BRANCH_NAV_THRESHOLD) {
             navNode = this.hoveredNode;
-        } else if (this.branchNavNode != null && this.insideBranchNav(mouseX, mouseY)) {
-            navNode = this.branchNavNode;   // 移入列表本体：保持显示
+            this.branchNavCloseAt = 0;   // 悬停多分支节点：显示并取消排定中的关闭
+        } else if (this.branchNavNode != null) {
+            long now = System.currentTimeMillis();
+            if (this.insideBranchNav(mouseX, mouseY)) {
+                navNode = this.branchNavNode;   // 移入列表本体：保持 + 取消关闭
+                this.branchNavCloseAt = 0;
+            } else if (this.branchNavCloseAt == 0) {
+                this.branchNavCloseAt = now;   // 刚离开节点/列表：排定关闭，本帧仍显示
+                navNode = this.branchNavNode;
+            } else if (now - this.branchNavCloseAt < BRANCH_NAV_CLOSE_DELAY_MS) {
+                navNode = this.branchNavNode;   // 延时窗口内：继续显示（移入列表可随时取消）
+            } else {
+                this.branchNavCloseAt = 0;   // 到期未移入：真正关闭
+            }
         }
         if (navNode != this.branchNavNode) {
             this.branchNavScroll = 0;   // 换目标节点：滚动复位
@@ -1711,6 +1735,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.branchNavNode = navNode;
         if (navNode == null) {
             this.branchNavRect = null;
+            this.branchNavCloseAt = 0;
             return;
         }
         var navItems = navNode.children;
