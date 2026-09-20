@@ -48,7 +48,8 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
  * 编码保存写回供应器原槽位，原样板被更新而非复制。
  * 左键单击样板节点 = <b>取出</b>该条样板（{@link #takePattern}）：从供应器槽位移除放入背包。
  */
-public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart implements SmartTreeHost {
+public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart
+        implements SmartTreeHost, io.github.madoka520.ae2intelligence.crafting.PatternCaches.Anchor {
 
     /** 样板数上限（超限截断并告警） */
     private static final int MAX_PATTERNS = 2000;
@@ -185,10 +186,31 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
         }
     }
 
+    /** 缓存网络 UUID（样板缓存网络分份的身份，见 PatternCaches；null = 从未参与收敛） */
+    @javax.annotation.Nullable
+    private java.util.UUID cacheUuid;
+
+    /** {@link io.github.madoka520.ae2intelligence.crafting.PatternCaches.Anchor} */
+    @Override
+    @javax.annotation.Nullable
+    public java.util.UUID rawCacheUuid() {
+        return this.cacheUuid;
+    }
+
+    /** {@link io.github.madoka520.ae2intelligence.crafting.PatternCaches.Anchor}：写回并标脏宿主 */
+    @Override
+    public void setCacheUuid(java.util.UUID uuid) {
+        this.cacheUuid = uuid;
+        this.getHost().markForSave();
+    }
+
     /** 载入部件 NBT：融合清单（世界里走部件存储，物品形态在物品组件） */
     @Override
     public void readFromNBT(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         super.readFromNBT(tag, registries);
+        if (tag.hasUUID(io.github.madoka520.ae2intelligence.crafting.PatternCaches.TAG_UUID)) {
+            this.cacheUuid = tag.getUUID(io.github.madoka520.ae2intelligence.crafting.PatternCaches.TAG_UUID);
+        }
         this.fusedTerminals.clear();
         for (Tag t : tag.getList("FusedTerminals", Tag.TAG_STRING)) {
             this.fusedTerminals.add(t.getAsString());
@@ -199,6 +221,9 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart im
     @Override
     public void writeToNBT(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         super.writeToNBT(tag, registries);
+        if (this.cacheUuid != null) {
+            tag.putUUID(io.github.madoka520.ae2intelligence.crafting.PatternCaches.TAG_UUID, this.cacheUuid);
+        }
         var list = new net.minecraft.nbt.ListTag();
         for (String id : this.fusedTerminals) {
             list.add(net.minecraft.nbt.StringTag.valueOf(id));

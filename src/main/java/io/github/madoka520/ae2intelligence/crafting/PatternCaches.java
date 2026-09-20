@@ -1,0 +1,114 @@
+package io.github.madoka520.ae2intelligence.crafting;
+
+import appeng.api.networking.IGrid;
+import io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
+import io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.Level;
+
+import javax.annotation.Nullable;
+import java.util.UUID;
+
+/**
+ * 样板缓存的<b>网络身份</b>解析（2026-09-19 用户定稿"不同网络分份 + 终端须有频道"）：
+ * AE2 不提供公开的网络稳定 id（IGrid 无 id 访问器，javap 实证）——每个智能终端
+ * 部件（编码/管理）在自家 NBT 存一个随机 UUID，<b>网络的缓存键 = 该网络上全部
+ * 我方部件 UUID 的最小值</b>，收敛值回写到每个部件（拆掉"最小的那台"不换键；
+ * AE2 量子网络桥同款思路——网络级持久身份住在成员的 NBT 里）。
+ * <p>
+ * 语义：同一网络的所有终端共享同一份缓存；两个不同网络各是各的；网络分裂/合并
+ * 后按剩余成员的最小值重新收敛（分裂后不含最小成员的一侧会切到该侧最小成员的
+ * 缓存——切侧内容不合并，孤儿数据留档无害）。
+ */
+public final class PatternCaches {
+
+    /** 部件 NBT 的缓存网络 UUID 键（两个部件类共用） */
+    public static final String TAG_UUID = "CacheUuid";
+
+    /** 工具类只放静态成员，禁止实例化 */
+    private PatternCaches() {
+    }
+
+    /**
+     * 缓存网络身份的宿主契约：两台智能终端部件实现（uuid 住部件 NBT，setter 负责
+     * 标脏宿主方块实体——AE2 部件 NBT 落盘走 host.markForSave）
+     */
+    public interface Anchor {
+        /** 部件 NBT 里存的缓存网络 UUID（null = 从未参与收敛，首次访问时分配） */
+        @Nullable
+        UUID rawCacheUuid();
+
+        /** 写回收敛后的 UUID（实现须 markForSave） */
+        void setCacheUuid(UUID uuid);
+    }
+
+    /**
+     * 解析部件所在网络的缓存键（带收敛）：收集网络上两台智能终端部件的 UUID，
+     * 取最小值（全场无 UUID 时在锚部件上新生成），并把收敛值回写给所有成员——
+     * 之后任意成员损坏/拆除，键都由幸存成员的共识维持。无电网（部件不在任何
+     * 网络上，理论不可达——部件在电缆上必有节点）退回部件自身 UUID 兜底
+     */
+    public static UUID networkKeyFor(Anchor anchor) {
+        IGrid grid = ((appeng.api.parts.IPart) anchor).getGridNode().getGrid();
+        if (grid == null) {
+            return anchor.rawCacheUuid() != null ? anchor.rawCacheUuid()
+                    : UUID.randomUUID();
+        }
+        java.util.List<Anchor> members = new java.util.ArrayList<>();
+        UUID min = null;
+        collect(grid, PartSmartPatternAccessTerminal.class, members);
+        collect(grid, PartSmartPatternEncodingTerminal.class, members);
+        if (!members.contains(anchor)) {
+            members.add(anchor);   // 刚放置还没进机器表（或查询竞态）：锚自己也算一员
+        }
+        for (Anchor member : members) {
+            UUID u = member.rawCacheUuid();
+            if (u != null && (min == null || u.compareTo(min) < 0)) {
+                min = u;
+            }
+        }
+        if (min == null) {
+            min = UUID.randomUUID();   // 全新网络：任何成员都没参与过
+        }
+        for (Anchor member : members) {
+            UUID u = member.rawCacheUuid();
+            if (u == null || !u.equals(min)) {
+                member.setCacheUuid(min);   // 收敛回写（含新生成时全员落盘）
+            }
+        }
+        return min;
+    }
+
+    /** 网络上某类部件里实现了 Anchor 的成员（getMachineNodes 按机器类过滤） */
+    private static <P> void collect(IGrid grid, Class<P> partClass, java.util.List<Anchor> out) {
+        // IGridNode 无 getMachine/getSide（AE2 未公开机器对象与朝向访问器）——按机器类
+        // 收集的节点即部件节点：经其方块实体扫六面取回部件实例，按"部件节点 == 本节点"
+        // 精确对号（同一方块实体多个同面数部件时不错配、不重不漏）
+        for (var node : grid.getMachineNodes(partClass)) {
+            // 节点的 owner = 创建它的游戏对象（部件的 owner 即宿主方块实体，见接口 javadoc）
+            if (node.getOwner() instanceof appeng.api.parts.IPartHost host) {
+                for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                    var part = host.getPart(side);
+                    if (partClass.isInstance(part)
+                            && ((appeng.api.parts.IPart) part).getGridNode() == node
+                            && part instanceof Anchor anchor) {
+                        out.add(anchor);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 取部件所在网络的缓存（分份键 = {@link #networkKeyFor}；旧全局缓存整体迁移进
+     * 第一个打开它的网络——迁移只做一次，此后旧键永不再读）
+     */
+    public static PatternCacheData cacheFor(Anchor anchor) {
+        var node = ((appeng.api.parts.IPart) anchor).getGridNode();
+        Level level = node.getLevel();
+        if (level == null || level.getServer() == null) {
+            throw new IllegalStateException("缓存访问需要服务端上下文");
+        }
+        return PatternCacheData.getFor(level.getServer(), networkKeyFor(anchor));
+    }
+}

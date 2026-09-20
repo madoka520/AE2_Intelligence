@@ -16,21 +16,17 @@
   "gui.ae2intelligence.back_tree": "返回合成树",
   "item.ae2intelligence.loading_test": "加载动画测试",
   "gui.ae2intelligence.loading_preview": "加载动画预览",
-
   "gui.ae2intelligence.machine_generic": "机器",
   "gui.ae2intelligence.tree.empty": "（空）点击下方物品设为目标",
   "gui.ae2intelligence.pattern_type.custom": "自定义样板",
   "gui.ae2intelligence.pattern_edit.confirm": "确认编辑\n写回供应器里的原样板（不耗空白样板）",
-
   "gui.ae2intelligence.blacklist.title": "黑名单管理",
   "gui.ae2intelligence.blacklist.hint": "点击条目移除 · 点击外部或 ESC 关闭",
   "gui.ae2intelligence.blacklist.empty": "（黑名单为空）",
   "gui.ae2intelligence.blacklist.machines": "—— 机器 ——",
   "gui.ae2intelligence.blacklist.no_match": "（无匹配）",
-
   "gui.ae2intelligence.section.storage": "::网络存储",
   "gui.ae2intelligence.section.inventory": "::玩家背包",
-
   "gui.ae2intelligence.legend.multi": "多配方",
   "gui.ae2intelligence.legend.truncated": "截断",
   "gui.ae2intelligence.legend.pattern": "已有样板",
@@ -38,14 +34,12 @@
   "gui.ae2intelligence.legend.cycle": "环",
   "gui.ae2intelligence.legend.function": "函数",
   "gui.ae2intelligence.legend.raw": "原料",
-
   "gui.ae2intelligence.inspector.title": "::目标",
   "gui.ae2intelligence.inspector.stored": "存量 ",
   "gui.ae2intelligence.inspector.nodes": "节点 ",
   "gui.ae2intelligence.inspector.recipe": "配方 ",
   "gui.ae2intelligence.inspector.locked": "已锁定",
   "gui.ae2intelligence.inspector.auto": "自动",
-
   "tooltip.ae2intelligence.tree.materials": "材料: %s",
   "tooltip.ae2intelligence.tree.select_recipe": "[左键] 选用此配方",
   "tooltip.ae2intelligence.tree.restore_recipes": "[左键] 恢复全部配方",
@@ -70,13 +64,10 @@
   "tooltip.ae2intelligence.tree.hub_expanded": "[多配方] 已展开全部分支",
   "tooltip.ae2intelligence.tree.raw_no_recipe": "(原料) 无配方",
   "tooltip.ae2intelligence.tree.expand_more": "…还有 %s 条配方",
-
   "tooltip.ae2intelligence.material.amount": "需求 %smB",
   "tooltip.ae2intelligence.material.chem_not_encodable": "[化学品] 无法编码（需 Applied Mekanistics）",
-
   "tooltip.ae2intelligence.inspector.expand": "悬停展开检查卡",
   "tooltip.ae2intelligence.inspector.drop": "拖入物品设为目标",
-
   "tooltip.ae2intelligence.batch.title": "批量编码样板",
   "tooltip.ae2intelligence.batch.desc": "为树上还没有样板的物品节点生成样板",
   "tooltip.ae2intelligence.batch.dest": "合成样板→分子装配室；处理样板→供应器/缓存",
@@ -84,13 +75,11 @@
   "tooltip.ae2intelligence.collapse.left": "左键：收起一层（机器行连同材料）",
   "tooltip.ae2intelligence.collapse.right": "右键：展开一层（仅视图折叠，不碰截断标记）",
   "tooltip.ae2intelligence.blank_missing": "⚠ 网络中没有空白样板——批量编码将全部跳过",
-
   "tooltip.ae2intelligence.pattern.type": "类型: %s",
   "tooltip.ae2intelligence.pattern.inputs": "输入: %s",
   "tooltip.ae2intelligence.pattern.output": "产物: ×%s",
   "tooltip.ae2intelligence.pattern.take": "[右键] 取出此样板",
   "tooltip.ae2intelligence.pattern.edit": "[双击] 就地编辑此样板",
-
   "message.ae2intelligence.batch.cancelled": "[批量编码] 已取消：%1$s 个物品有多个配方未指定（左键点选分支后再试）：%2$s",
   "message.ae2intelligence.batch.all_encoded": "[批量编码] 树上的物品都已有样板",
   "message.ae2intelligence.batch.requested": "[批量编码] 已请求 %s 条…",
@@ -111,21 +100,17 @@
   "message.ae2intelligence.dest.player": "背包",
   "message.ae2intelligence.sep": "、",
   "message.ae2intelligence.list_more": " 等 %s 个",
-
   "message.ae2intelligence.pattern_edit.updated": "[样板编辑] 已就地更新供应器里的样板",
   "message.ae2intelligence.pattern_edit.original_gone": "[样板编辑] 原样板已不在网络上，新样板留在编码终端输出槽",
-
   "message.ae2intelligence.manager.mod_missing": "[样板管理] 该终端的模组不在场，无法切换",
   "message.ae2intelligence.manager.pattern_gone": "[样板管理] 这条样板已不在网络上（清单稍后自动刷新）",
   "message.ae2intelligence.manager.no_editor": "[样板管理] 网络上没有样板编码终端，无法编辑",
-
   "message.ae2intelligence.wireless.no_encoding_terminal": "链接的网络中没有智能样板编码终端（树界面以它为锚点，请先放置一台）",
   "message.ae2intelligence.wireless.no_manager_terminal": "链接的网络中没有智能样板管理终端（总览以它为锚点，请先放置一台）",
-
   "message.ae2intelligence.wut.missing": "[终端] 背包里没有无线通用终端，无法切换",
   "message.ae2intelligence.wut.installed": "[终端] 已把 %s 集成进无线通用终端（此后可循环切换回来）",
-
   "message.ae2intelligence.tree_cmd.truncated": " [截断]",
   "message.ae2intelligence.tree_cmd.cycle": " [环，已停]",
-  "message.ae2intelligence.tree_cmd.raw": " （原材料）"
+  "message.ae2intelligence.tree_cmd.raw": " （原材料）",
+  "message.ae2intelligence.pattern_cache.no_channel": "终端无频道，无法访问样板缓存"
 }

@@ -70,9 +70,11 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         this.clientSide = playerInv.player.level().isClientSide();
         this.dimension = playerInv.player.level().dimension();
         this.level = playerInv.player.level();
+        // 服务端：按锚点部件所在网络取分份缓存（2026-09-19 网络分份定稿——
+        // 菜单构造在 openMenu 的 createMenu 里，部件必然在场；无电网走自身 UUID 兜底）
         this.underlying = this.clientSide
                 ? new ItemStackHandler(PatternCacheData.PAGE_SIZE)
-                : (IItemHandlerModifiable) PatternCacheData.get(playerInv.player.level().getServer()).handler();
+                : (IItemHandlerModifiable) resolveUnderlying().handler();
         this.totalData = this.addDataSlot(new DataSlot() {
             @Override
             public int get() {
@@ -209,8 +211,28 @@ public class PatternCacheMenu extends AbstractContainerMenu {
                 return false;
             }
         }
+        // 频道门禁（2026-09-19 用户定稿）：服务端权威——部件在场且<b>有频道</b>
+        // （isActive = 有电+有频道；频道丢失瞬间 stillValid 翻假，vanilla 自动关屏）。
+        // 客户端不判（客户端节点无电网状态）——跨维度分支本就交服务端裁决
+        if (level.isClientSide()) {
+            return level.getBlockEntity(this.pos) instanceof appeng.blockentity.networking.CableBusBlockEntity bus
+                    && bus.getPart(this.side) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
+        }
         return level.getBlockEntity(this.pos) instanceof appeng.blockentity.networking.CableBusBlockEntity bus
-                && bus.getPart(this.side) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
+                && bus.getPart(this.side) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part
+                && part.getMainNode().isActive();
+    }
+
+    /** 服务端解析锚点部件所在网络的分份缓存（PatternCaches.cacheFor；构造期调用一次） */
+    private PatternCacheData resolveUnderlying() {
+        if (this.level.getBlockEntity(this.pos)
+                instanceof appeng.blockentity.networking.CableBusBlockEntity bus
+                && bus.getPart(this.side)
+                instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
+            return io.github.madoka520.ae2intelligence.crafting.PatternCaches.cacheFor(part);
+        }
+        // 部件不在场仍构造菜单（vanilla 会随即 stillValid 关闭）——退空缓存防 NPE
+        return PatternCacheData.getFor(this.level.getServer(), java.util.UUID.randomUUID());
     }
 
     /**

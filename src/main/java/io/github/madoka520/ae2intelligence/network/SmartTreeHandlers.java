@@ -150,7 +150,16 @@ public final class SmartTreeHandlers {
             return;
         }
         if (player.level().getBlockEntity(payload.pos()) instanceof CableBusBlockEntity bus
-                && bus.getPart(payload.side()) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal) {
+                && bus.getPart(payload.side()) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
+            // 频道门禁（2026-09-19 用户定稿"没频道不可能从终端访问缓存"）：缓存是
+            // 终端的附属界面，只看<b>本终端</b>有无频道（isActive = 有电+有频道），
+            // 不要求全网络其它设备；无频道 = 红字提示不开屏
+            if (!part.getMainNode().isActive()) {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                        "message.ae2intelligence.pattern_cache.no_channel")
+                        .withStyle(net.minecraft.ChatFormatting.RED));
+                return;
+            }
             player.openMenu(new net.minecraft.world.MenuProvider() {
                 @Override
                 public net.minecraft.world.inventory.AbstractContainerMenu createMenu(

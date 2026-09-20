@@ -32,17 +32,51 @@ public class PatternCacheData extends SavedData {
     /** 底层库存：任何槽位变化自动标脏（SavedData 不标脏永不落盘——2026-09-13 实锤
      *  "放进缓存的样板重启全丢"：批量/手动/取出各写入点都直接操作 handler，散点补
      *  setDirty 易漏，挂在库存变更钩子上一次覆盖现在与未来的全部路径） */
-    private ItemStackHandler handler = new ItemStackHandler(PAGE_SIZE) {
+    ItemStackHandler handler = new ItemStackHandler(PAGE_SIZE) {
         @Override
         protected void onContentsChanged(int slot) {
             setDirty();
         }
     };
 
-    /** 取全局缓存（服务端；固定挂主世界维度——跨维度共用一份） */
-    public static PatternCacheData get(MinecraftServer server) {
-        return server.getLevel(Level.OVERWORLD).getDataStorage()
-                .computeIfAbsent(new SavedData.Factory<>(PatternCacheData::new, PatternCacheData::load), DATA_ID);
+    /** 分份键前缀（2026-09-19 网络分份定稿：<前缀><网络UUID>，见 PatternCaches） */
+    private static final String DATA_PREFIX = "ae2intelligence_pattern_cache_";
+
+    /** 取某网络的缓存（服务端；固定挂主世界维度）。首次访问时若旧全局缓存
+     *  （单键时代）还有内容，整体迁移进本网络并清空旧档（一次性，此后旧键不读） */
+    public static PatternCacheData getFor(MinecraftServer server, java.util.UUID networkId) {
+        var storage = server.getLevel(Level.OVERWORLD).getDataStorage();
+        var data = storage.computeIfAbsent(
+                new SavedData.Factory<>(PatternCacheData::new, PatternCacheData::load),
+                DATA_PREFIX + networkId);
+        var legacy = storage.get(
+                new SavedData.Factory<>(PatternCacheData::new, PatternCacheData::load), DATA_ID);
+        if (legacy != null && !legacy.isEmpty()) {
+            for (int i = 0; i < legacy.handler.getSlots() && i < data.handler.getSlots(); i++) {
+                data.handler.setStackInSlot(i, legacy.handler.getStackInSlot(i));
+            }
+            legacy.clear();
+            legacy.setDirty();
+            data.setDirty();
+        }
+        return data;
+    }
+
+    /** 是否空缓存（旧档迁移判定：空档不值得搬运） */
+    boolean isEmpty() {
+        for (int i = 0; i < this.handler.getSlots(); i++) {
+            if (!this.handler.getStackInSlot(i).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 清空全部槽位（旧档迁移完成后归档为空，避免重复搬运） */
+    void clear() {
+        for (int i = 0; i < this.handler.getSlots(); i++) {
+            this.handler.setStackInSlot(i, net.minecraft.world.item.ItemStack.EMPTY);
+        }
     }
 
     /** 底层库存（样板存取/遍历都走它） */

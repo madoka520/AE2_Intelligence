@@ -71,7 +71,8 @@ final class PatternBatchEncoder {
         var cacheSlots = new java.util.HashMap<Item, Integer>();
         io.github.madoka520.ae2intelligence.crafting.PatternCacheData cacheData = null;
         if (level.getServer() != null) {
-            cacheData = io.github.madoka520.ae2intelligence.crafting.PatternCacheData.get(level.getServer());
+            // 网络分份缓存（2026-09-19）：批量编码锚在编码终端部件上，取其所在网络的份
+            cacheData = io.github.madoka520.ae2intelligence.crafting.PatternCaches.cacheFor(part);
             var cacheHandler = cacheData.handler();
             for (int s = 0; s < cacheHandler.getSlots(); s++) {
                 var stack = cacheHandler.getStackInSlot(s);
@@ -142,7 +143,7 @@ final class PatternBatchEncoder {
                     skippedNoBlank++;
                     continue;
                 }
-                String where = placeProcessing(level, providers, pattern, entry.machineItemId(), player);
+                String where = placeProcessing(level, providers, pattern, entry.machineItemId(), player, part);
                 crafted++;
                 var name = def.chemicalKey();
                 if (where == null) {
@@ -229,9 +230,9 @@ final class PatternBatchEncoder {
             // 投放
             String where;
             if (pattern.getItem() == appeng.core.definitions.AEItems.CRAFTING_PATTERN.get()) {
-                where = placeCrafting(level, grid, providers, pattern, player);
+                where = placeCrafting(level, grid, providers, pattern, player, part);
             } else {
-                where = placeProcessing(level, providers, pattern, entry.machineItemId(), player);
+                where = placeProcessing(level, providers, pattern, entry.machineItemId(), player, part);
             }
             crafted++;
             var name = entry.itemId();
@@ -490,24 +491,26 @@ final class PatternBatchEncoder {
 
     /** 合成样板投放：装配室样板槽 → 贴装配室的供应器 → 样板缓存 → 玩家背包 */
     private static String placeCrafting(Level level, IGrid grid, List<Provider> providers,
-                                        ItemStack pattern, ServerPlayer player) {
+                                        ItemStack pattern, ServerPlayer player, PartSmartPatternEncodingTerminal part) {
         String where = tryPlaceCrafting(level, grid, providers, pattern);
-        return where != null ? where : placeIntoCache(level, pattern, player);
+        return where != null ? where : placeIntoCache(level, pattern, player, part);
     }
 
     /** 处理样板投放：贴着该机器的供应器（方块物品比对客户端机器提示）→ 样板缓存 → 玩家背包 */
     private static String placeProcessing(Level level, List<Provider> providers, ItemStack pattern,
-                                          @Nullable String machineItemId, ServerPlayer player) {
+                                          @Nullable String machineItemId, ServerPlayer player,
+                                          PartSmartPatternEncodingTerminal part) {
         String where = tryPlaceProcessing(level, providers, pattern, machineItemId);
-        return where != null ? where : placeIntoCache(level, pattern, player);
+        return where != null ? where : placeIntoCache(level, pattern, player, part);
     }
 
     /** 样板缓存兜底（槽满/无匹配机器/无装配室）：满页自动<b>扩一页</b>（无上限），
      *  扩容失败（无 server）才进玩家背包 */
-    private static String placeIntoCache(Level level, ItemStack pattern, ServerPlayer player) {
+    private static String placeIntoCache(Level level, ItemStack pattern, ServerPlayer player,
+                                          PartSmartPatternEncodingTerminal part) {
         if (level.getServer() != null) {
-            // 样板不可堆叠：找空槽直插；全满先扩一页再插新页首格
-            var data = io.github.madoka520.ae2intelligence.crafting.PatternCacheData.get(level.getServer());
+            // 样板不可堆叠：找空槽直插；全满先扩一页再插新页首格（分份缓存经部件网络解析）
+            var data = io.github.madoka520.ae2intelligence.crafting.PatternCaches.cacheFor(part);
             var handler = data.handler();
             int slot = -1;
             for (int i = 0; i < handler.getSlots(); i++) {

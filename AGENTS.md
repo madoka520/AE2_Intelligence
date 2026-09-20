@@ -110,7 +110,14 @@
         缺 ae2wtlib 时配方类型未知=加载跳过打日志,不崩；管理终端模型 parent ae2wtlib:item/wireless_pattern_access_terminal
         (零新贴图,与有线版 parent AE2 模型同惯例)。样板缓存按钮的容器有效性不设距离/维度限制
         (stillValid=锚点部件在即可,2026-09-12 用户定稿"放开"——无线远程可用;跨维度服务端按锚点维度反查)
-样板缓存(2026-09-12 终稿,三轮迭代后:**网络级共享的独立缓存**——挂在网络上,任何一台智能管理终端
+样板缓存(2026-09-12 终稿,三轮迭代后;**2026-09-19 用户定稿改网络分份+频道门禁**:"独立缓存挂在网络上"
+        →**每个 ME 网络一份**——AE2 无公开网络稳定 id(IGrid 无 id 访问器,javap 实证),分份键=该网络上全部
+        智能终端部件(编码+管理两类)NBT 自存 UUID 的**最小值收敛**(PatternCaches.networkKeyFor:收敛值回写每个
+        部件,拆掉最小那台不换键;AE2 量子桥同思路;分裂后不含最小成员的一侧切到该侧最小成员的份,孤儿数据留档无害);
+        **频道门禁=只看终端自身**(用户澄清"缓存是管理终端的附属界面"——打开入口+菜单服务端 stillValid 校验
+        part.getMainNode().isActive(),有电+有频道;频道丢失瞬间 stillValid 翻假 vanilla 自动关屏;客户端不判,
+        客户端节点无电网状态);旧全局单份缓存整体迁移进第一个打开它的网络(getFor 一次性搬运后清空旧档);
+        批量编码两处缓存存取经 PatternCaches.cacheFor(part) 路由到部件所在网络的份;此前任何一台智能管理终端
         打开的都是同一份;只显示缓存自己的样板,不混网络工作样板;存进去的样板不参与自动合成) =
         crafting/PatternCacheData(全局SavedData,一页54格起步,满页growByPage自动扩页无上限——setSize会清空须
         拷贝回填;存档键"Slots"/id ae2intelligence_pattern_cache) ← menu/PatternCacheMenu(真实容器:
