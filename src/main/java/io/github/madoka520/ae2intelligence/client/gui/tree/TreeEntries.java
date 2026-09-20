@@ -191,9 +191,11 @@ public final class TreeEntries {
             int page = Math.min(childIdx.size(),
                     Math.max(BRANCH_PAGE, branchPages.getOrDefault(hubKey, BRANCH_PAGE)));
             if (page >= childIdx.size()) {
-                // 全部可见（≥总分支数）：按钮常驻作收起入口（amount=0）
-                int last = childIdx.get(childIdx.size() - 1);
-                insertAfter.put(last, expandEntry(entries.get(last).depth(),
+                // 全部可见（≥总分支数）：按钮常驻作收起入口（amount=0）——插在末位
+                // 分支的整棵子树之后（插在分支行本身后面会让后续材料行认它当爹，
+                // 分支子树接到展开节点上，2026-09-19 用户实锤）
+                int lastEnd = subtreeEnd(entries, childIdx.get(childIdx.size() - 1));
+                insertAfter.put(lastEnd, expandEntry(entries.get(lastEnd).depth(),
                         hubKey, 0, page));
                 continue;
             }
@@ -205,8 +207,11 @@ public final class TreeEntries {
                     toRemove.add(j);   // 分支连同子树
                 }
             }
-            insertAfter.put(childIdx.get(page - 1), expandEntry(entries.get(childIdx.get(page - 1)).depth(),
-                    hubKey, childIdx.size() - page, page));
+            // 展开节点插在最后保留分支的<b>整棵子树</b>之后（同为深度 d 的兄弟行）：
+            // 插在分支行本身后面 = 材料行（d+1）紧跟展开节点（d）被深度栈认作其子
+            insertAfter.put(subtreeEnd(entries, childIdx.get(page - 1)),
+                    expandEntry(entries.get(childIdx.get(page - 1)).depth(),
+                            hubKey, childIdx.size() - page, page));
         }
         if (toRemove.isEmpty() && insertAfter.isEmpty()) {
             return;
@@ -223,6 +228,19 @@ public final class TreeEntries {
         }
         entries.clear();
         entries.addAll(result);
+    }
+
+    /**
+     * 条目子树的末位下标：从 start 起（含）向后扫到深度回落为止（DFS 序）——
+     * 展开/收起节点的合法插入位 = 最后保留分支子树的末位之后（兄弟行位）
+     */
+    private static int subtreeEnd(List<TreeGraph.Seed<SmartNodeData>> entries, int start) {
+        int depth = entries.get(start).depth();
+        int j = start;
+        while (j + 1 < entries.size() && entries.get(j + 1).depth() > depth) {
+            j++;
+        }
+        return j;
     }
 
     /** 合成展开节点条目（S-52）：方框+像素角标同服务端时代的观感；label 走本地化，
