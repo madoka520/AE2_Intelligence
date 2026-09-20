@@ -621,9 +621,12 @@ client/gui/integration（查看器插件+JEI 桥），item 无线物品不是兼
         **产物的**化学品——从未作为输入出现就查无此键）。终态=**缓存槽替身与树叶子同一条正道**：
         AmCompatibility.chemicalKey(id) 经 MekanismAPI.CHEMICAL_REGISTRY.getHolder 全量反查 →
         MekanismKey（ChemicalStack 无公开 Chemical→Stack 工厂，javap 实证仅 EMPTY+copy，Holder
-        反查是唯一通路）→ `AEKeyRendering.drawInGui`/`getDisplayName`（AE2 的键渲染注册表
-        api/client/AEKeyRendering，AM 给化学品键空间注册的渲染器 = AE2 自家终端显示化学品的
-        同一条路；污浊/纯净浆液等任何已注册化学品天然可见）；缺 AM/未注册键空间 → null 回退
+        反查是唯一通路）→ 图标 `AEKeyRendering.drawInGui`（AE2 的键渲染注册表
+        api/client/AEKeyRendering，AM 给化学品键空间注册的渲染器 = AE2 自家 UI 全家
+        [存储终端/合成状态表格/完成通知]画任意 AEKey 的同一条路，AbstractTableRenderer
+        实证）；取名 `key.getDisplayName()` AEKey 实例方法（接口管理终端搜索同款，自带缓存，
+        不依赖渲染 handler 注册——静态版 AEKeyRendering.getDisplayName 走 getOrThrow，
+        未注册键空间会抛异常，弃用）；污浊/纯净浆液等任何已注册化学品天然可见；缺 AM/未注册键空间 → null 回退
         文字/IllegalArgumentException→色块。消费方=PatternCacheScreen.renderSlot 与
         MaterialKinds.ChemicalKind（title/paint）。**查看器接口的 renderChemical/chemicalName
         连同 EmiBrowser/JeiBrowser 实现、JEI 侧 chemicalIndex/chemicalNames 索引 map 全删**——

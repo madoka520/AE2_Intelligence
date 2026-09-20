@@ -145,7 +145,7 @@ public final class MaterialKinds {
     // ---------- 化学品 ----------
 
     /**
-     * Mekanism 化学品：<b>渲染与取名直接走 AE2 的键渲染注册表</b>（2026-09-19 用户
+     * Mekanism 化学品：<b>图标走 AE2 键渲染注册表，取名走 AEKey 实例方法</b>（2026-09-19 用户
      * 定稿"只要是化学品就应该能看到"——经 AmCompatibility.chemicalKey 从注册表全量
      * 还原 AEKey，任何已注册化学品天然可用，与查看器收割索引无关；缺 AM 时注册表
      * 反查不可用，回退注册 id 文字 + 紫块兜底）；有上溯配方源
@@ -160,9 +160,10 @@ public final class MaterialKinds {
         @Override
         public Component title(MaterialSpec spec, String fallbackLabel) {
             var key = chemicalKey(spec);
+            // 取名走 AEKey 实例方法（AE2 接口管理终端同款，自带缓存，任何键空间天然
+            // 可用——不依赖渲染 handler 注册，无 AEKeyRendering.getOrThrow 异常路径）
             if (key != null) {
-                return appeng.api.client.AEKeyRendering.getDisplayName(key)
-                        .copy().withStyle(ChatFormatting.WHITE);
+                return key.getDisplayName().copy().withStyle(ChatFormatting.WHITE);
             }
             return Component.literal(spec.id()).withStyle(ChatFormatting.WHITE);
         }
