@@ -397,9 +397,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.rebuildGrid();
         this.rebuildTree();
         this.rebuildPlayerInv();
-        if (this.storageItems.isEmpty()) {
-            PacketDistributor.sendToServer(new RequestStorage(this.pos, this.side));
-        }
+        // 初始数据请求移到首帧 render（requestInitialDataIfFirstFrame）：build 时发会
+        // 抢在面板首帧渲染之前，服务端回应可能同帧到达——加载动画没有窗口
     }
 
     /** 面板内容（UI.Panel 的 slot）：标题行 → 工具行 → 树区（悬浮件绝对定位）→ 图例 → 底部作业坞
@@ -835,8 +834,26 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     // ---------- 渲染帧 ----------
 
+    /** 初始数据已请求（resize 重建不重发——实例字段在屏幕对象上，跨 build 存活） */
+    private boolean initialDataRequested;
+
+    /** 首帧 render 主动请求树数据（客户端驱动开屏）：面板+加载动画已经上屏；请求在
+     *  render 里发保证至少一帧动画可见后才可能有数据到达（2026-09-19 用户定稿
+     *  "先打开面板再去请求数据"） */
+    private void requestInitialDataIfFirstFrame() {
+        if (!this.initialDataRequested) {
+            this.initialDataRequested = true;
+            PacketDistributor.sendToServer(new io.github.madoka520.ae2intelligence.network.records.RequestTree(
+                    this.pos, this.side));
+            if (this.storageItems.isEmpty()) {
+                PacketDistributor.sendToServer(new RequestStorage(this.pos, this.side));
+            }
+        }
+    }
+
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        this.requestInitialDataIfFirstFrame();
         // 活性刷新：每 2s 请求一次存储清单（对齐样板管理总览的轮询惯例）——批量编码
         // 耗空白样板/玩家再放入后，空白样板格与底部物品栏跟着网络实际状态走
         long now = System.currentTimeMillis();

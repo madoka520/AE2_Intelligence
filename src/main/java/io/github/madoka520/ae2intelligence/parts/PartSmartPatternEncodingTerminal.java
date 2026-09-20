@@ -98,22 +98,12 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             this.viaWutViewers.remove(serverPlayer.getUUID());
         }
         var tile = this.getHost().getBlockEntity();
+        // 只发开屏包（2026-09-19 客户端驱动定稿）：面板渲染出带加载动画的第一帧后，
+        // 屏幕 render 首帧主动发 C2S RequestTree，服务端再采集存储 + 解析发树——
+        // 此前的"三连同刻推送"与"TickTask 下一刻推送"都败给了同帧到达/同线程内联执行
+        //（用户实锤"加载动画根本不会被看到"）
         PacketDistributor.sendToPlayer(serverPlayer, new OpenScreen(
                 tile.getBlockPos(), this.getSide(), viaWut));
-        PacketDistributor.sendToPlayer(serverPlayer, new StorageItems(collectStorage()));
-        // 树解析/发送推迟到下一服务器刻（2026-09-19 用户实锤"打开会卡一下，应先开面板
-        // 放加载动画"）：三连曾在同一刻发出并同帧到达客户端——首开的冷配方索引构建 +
-        // 建屏/TreeEntries 浏览器查询/图标烘焙全叠在同一客户端帧（加载动画没有渲染窗口、
-        // 整帧冻结）。拆开后本刻只到开屏包（面板+动画即刻可见），下一刻才解析发树，
-        // 动画覆盖等待期；期间部件被拆除 serializeTree 自然返回空串、玩家离线跳过
-        var server = serverPlayer.getServer();
-        if (server != null) {
-            server.tell(new net.minecraft.server.TickTask(server.getTickCount(), () -> {
-                if (!serverPlayer.hasDisconnected()) {
-                    SmartTreeNetwork.sendTreeData(serverPlayer, this.serializeTree());
-                }
-            }));
-        }
     }
 
     /** 该玩家当前是否处于"经万能终端打开"的会话（重开链路沿用同一按钮可见性） */

@@ -191,12 +191,13 @@ public final class TreeEntries {
             int page = Math.min(childIdx.size(),
                     Math.max(BRANCH_PAGE, branchPages.getOrDefault(hubKey, BRANCH_PAGE)));
             if (page >= childIdx.size()) {
-                // 全部可见（≥总分支数）：按钮常驻作收起入口（amount=0）——插在末位
-                // 分支的整棵子树之后（插在分支行本身后面会让后续材料行认它当爹，
-                // 分支子树接到展开节点上，2026-09-19 用户实锤）
-                int lastEnd = subtreeEnd(entries, childIdx.get(childIdx.size() - 1));
-                insertAfter.put(lastEnd, expandEntry(entries.get(lastEnd).depth(),
-                        hubKey, 0, page));
+                // 全部可见（≥总分支数）：按钮常驻作收起入口（amount=0）。插入位 =
+                // 末位分支的整棵子树之后；<b>深度 = 分支行的深度</b>（曾误取子树末位
+                // 行的深度——最深行的 d 使展开节点被深度栈挂进子树里，跑到配方下面，
+                // 2026-09-19 用户实锤第二发）
+                int lastBranch = childIdx.get(childIdx.size() - 1);
+                insertAfter.put(subtreeEnd(entries, lastBranch),
+                        expandEntry(entries.get(lastBranch).depth(), hubKey, 0, page));
                 continue;
             }
             for (int k = page; k < childIdx.size(); k++) {

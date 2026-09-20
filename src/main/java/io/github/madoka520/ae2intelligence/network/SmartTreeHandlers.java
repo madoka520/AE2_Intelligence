@@ -182,6 +182,17 @@ public final class SmartTreeHandlers {
                 PacketDistributor.sendToPlayer(player, new StorageItems(part.collectStorage())));
     }
 
+    /** C2S 请求合成树（2026-09-19 客户端驱动开屏）：存储清单 + 整树一次回应——
+     *  面板已渲染出带加载动画的第一帧后才到达，服务端的重活（冷索引构建/解析）
+     *  由动画覆盖 */
+    public static void handleRequestTree(ServerPlayer player,
+            io.github.madoka520.ae2intelligence.network.records.RequestTree payload) {
+        withPart(player, payload.pos(), payload.side(), part -> {
+            PacketDistributor.sendToPlayer(player, new StorageItems(part.collectStorage()));
+            SmartTreeNetwork.sendTreeData(player, part.serializeTree());
+        });
+    }
+
     /** C2S 设定合成树的目标物品（点击格子/搜索结果/JEI 拖拽三种入口都走这里） */
     public static void handleSetTarget(ServerPlayer player, SetTarget payload) {
         withPart(player, payload.pos(), payload.side(), part -> {

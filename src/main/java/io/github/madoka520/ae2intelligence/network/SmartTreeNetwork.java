@@ -91,6 +91,9 @@ public final class SmartTreeNetwork {
                 ctx.enqueueWork(() -> SmartTreeScreenHooks.treeData(payload)));
         registrar.playToServer(RequestStorage.TYPE, RequestStorage.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestStorage(serverPlayer(ctx), payload)));
+        registrar.playToServer(io.github.madoka520.ae2intelligence.network.records.RequestTree.TYPE,
+                io.github.madoka520.ae2intelligence.network.records.RequestTree.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestTree(serverPlayer(ctx), payload)));
         registrar.playToServer(SetTarget.TYPE, SetTarget.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleSetTarget(serverPlayer(ctx), payload)));
         registrar.playToServer(ToggleTruncation.TYPE, ToggleTruncation.CODEC, (payload, ctx) ->
