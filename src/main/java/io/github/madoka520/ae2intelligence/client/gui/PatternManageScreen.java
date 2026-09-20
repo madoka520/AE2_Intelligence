@@ -246,6 +246,10 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         this.tree = new TreeGraph<>(this.canvas, new Presenter(),
                 new TreeGraph.Style(0xFF6B7686, 0x30FFFFFF, 0x40000000, 0xFF9F6BFF, 0xFFE058C8,
                         UiStyle.HUB, 3));
+        // 定义组常显（2026-09-20 用户定稿）：管理界面的职责是陈列全部样板——
+        // 函数定义组不做"点击引用才出现"的惰性揭示（那是树屏聚焦语义），
+        // 引用节点左键跳转定义框仍然可用
+        this.tree.setBoxedAlwaysVisible(true);
         this.tree.setListener(new TreeGraph.Listener<>() {
             @Override
             public boolean onNodeLeftClick(PatternNode data, @Nullable TreeGraph.NodeOption option, boolean shift) {

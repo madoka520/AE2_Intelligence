@@ -196,7 +196,7 @@
         occurrence>1 的样板原地全部换引用节点(fn="r",品红/左键 focusDefinition 跳定义/无子树/无取出编辑操作),
         其模组组内额外挂一条定义根(fn="d",boxed 定义框+完整输入链,Presenter.boxed=true);nodeId 追加 fn 后缀
         (引用身份=基础id+"r",定义=基础id+"d",左键按定义 id 跳转),tooltip 复用树屏 FUNCTION 文案键;
-        跳转/落地增辉/返回按钮经 TreeGraph 通用机制(Session 后退栈)自动获得**。**节点=每条样板**(图标=产物,
+        跳转/落地增辉/返回按钮经 TreeGraph 通用机制(Session 后退栈)自动获得**。**定义组常显(2026-09-20 用户定稿'管理样板用的界面所有样板都该显示出来,函数也不该点击才出现')**:TreeGraph.setBoxedAlwaysVisible(true)——常显模式下 relayout 不做未揭示 boxed 根的惰性过滤(树屏语义不变,默认关闭);引用节点左键跳转/落地增辉/后退栈两模式照常。**节点=每条样板**(图标=产物,
         tooltip 类型/输入/产物)，**分组=产物模组**(每模组一框,框顶只画图标=该模组创造
         物品栏注册序号getId最小的iconStack——NEVER用Registry.entrySet取首(底层HashMap
         哈希序,AE2曾取错facades);原版=草方块;无自建栏回退logo(ModLogos懒加载
@@ -391,7 +391,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 14. **材料键 = 自描述前缀形态（v7 起）**：`MaterialSpec.truncationKey()` 返回 `"键空间:id"`（如 `chem:mekanism:hydrogen`，≥2 冒号）；物品 id 恒单冒号——服务端凭形态路由物品/材料通道（`MaterialSpec.isMaterialKey`，`ToggleTruncation` 已去 boolean、`handleSelectRecipe`/`applyMemory` 不再注册表嗅探），材料 id 撞物品 id 不会误路由。旧存档未加前缀的化学品截断/选择键按"既非材料键也非注册物品"**一次性作废**（有意为之）。材料配方暂存 = `part.materialRecipes`（键空间→材料键两级分组），解析器材料主体（`MaterialSubject.branches`）按 `spec.kind()` 查表上溯。
 15. **机器黑名单（SPEC S-20，协议 v8）**：交互 = 悬停机器图标中键（`ToggleMachineBlacklist`，键 = 配方 id 或工作台位物品 id；**机器行整体中键=拉黑当前机器**——单机器行永不展开、图标级命中只在展开态生效，不补这条单机器无法拉黑 2026-09-14 实锤）；过滤层三处——服务端 `eligibleCandidates`（整组拉黑 = 配方组消失）+ 材料主体候选源（`MaterialSubject.branches`）的化学品机器行 + 客户端 `appendWorkstations`；存储 = 记忆 `machine_blacklist`（#mbl 头行下发）；移除 = 黑名单弹窗 toggle（顶部搜索框按物品名/id 即时过滤，纯视图层）；拉黑**不清**选择记忆（选择回退配方级高亮）。
 10. **SmartTreeScreen 必须是容器屏**（`BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu>` + 空菜单）：EMI 1.1.24 NeoForge 的侧边栏初始化/渲染/输入全部硬编码只认 `AbstractContainerScreen`（ScreenMixin/ContainerScreenEvent/MouseMixin 都有 instanceof 检查，bounds provider 注册了也白搭——非容器屏 addWidgets 根本不会被调）。（历史坑：基类内部类 `SlotComponent` 曾遮蔽同包的 ours 逼出全限定引用——已改名为 `ItemSlot` 根治。）
-20. **函数定义组惰性渲染 + 返回钮移位（2026-09-14 用户定稿）**：定义组（boxed 根）默认**不渲染**
+20. **函数定义组惰性渲染 + 返回钮移位（2026-09-14 用户定稿；2026-09-20 补例外：管理总览走 boxedAlwaysVisible 常显——管理界面职责是陈列全部样板，不隐藏；树屏语义不变）**：定义组（boxed 根）默认**不渲染**
         （relayout 过滤未揭示的 boxed 种子——布局/绘制/命中全无，主树独占画面），**首次点击其引用**
         （focusDefinition）才放行+重排+飞过去（revealedDefs 按 nodeId 记忆——**住在 TreeGraph.Session 跨重建存活**（2026-09-19 起 Carry 机制整体废除,见下）,2026-09-18
         用户实锤"在函数块里选机器配方导致函数块隐藏":树屏重发换新 TreeGraph 实例,reveal 集合不带走=定义组全部回到未揭示

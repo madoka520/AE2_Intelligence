@@ -317,6 +317,15 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private final Session session;
 
     /**
+     * 定义组（boxed 根）常显模式：开启时全部定义组直接参与布局/绘制/命中，
+     * 不做"点击引用才揭示"的惰性过滤。默认关闭（树屏语义——定义组占画面，
+     * 惰性揭示 2026-09-14 用户定稿）；管理总览开启（2026-09-20 用户定稿"管理
+     * 样板用的界面，所有样板都该显示出来，函数定义组不该点击才出现"）。
+     * 引用节点的左键跳转/落地增辉/后退栈在两种模式下照常工作
+     */
+    private boolean boxedAlwaysVisible = false;
+
+    /**
      * 树会话状态（跨重建存活）：揭示的定义组 / 跳转后退栈与落点 / 落地高亮 /
      * 展开中的机器框目标 / 最近点击锚点。字段按"屏幕与树组件共享的活状态"语义
      * 直接公开读写（同 {@link TreeNode} 的包内数据载体惯例）。
@@ -456,9 +465,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             }
             var node = new TreeNode<>(seed, this.presenter);
             // 函数定义组默认不渲染：未揭示（从未点击过其引用）的 boxed 根整段跳过——
-            // 布局/绘制/命中全都不存在，主树独占画面（2026-09-14 用户定稿）
+            // 布局/绘制/命中全都不存在，主树独占画面（2026-09-14 用户定稿）。
+            // 常显模式（boxedAlwaysVisible）不过滤：管理总览要全部样板可见（2026-09-20
+            // 用户定稿），跳转/增辉/后退栈照常
             String id = this.presenter.nodeId(seed.data());
-            if (node.boxed && (id == null || !this.session.revealedDefs.contains(id))) {
+            if (!this.boxedAlwaysVisible && node.boxed
+                    && (id == null || !this.session.revealedDefs.contains(id))) {
                 skipBelow = seed.depth();
                 continue;
             }
@@ -1529,6 +1541,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         if (mouseX >= x0 && mouseX < x1 && mouseY >= y0 && mouseY < y0 + titleH) {
             this.hoveredGroup = title;
         }
+    }
+
+    /** 定义组常显模式开关（见字段 javadoc）；须在 setData 之前设置 */
+    public void setBoxedAlwaysVisible(boolean alwaysVisible) {
+        this.boxedAlwaysVisible = alwaysVisible;
     }
 
     /**
