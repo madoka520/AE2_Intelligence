@@ -64,6 +64,19 @@ public class EmiBrowser implements RecipeBrowser {
                                   String key, long amount) {
         EmiStack stack = chemicalIndex.get(key);
         if (stack == null) {
+            // 收割索引只收"配方的化学品输入"——样板缓存的槽位替身要画<b>产物的</b>化学品，
+            // 它可能从未作为任何收割配方的输入出现（2026-09-19 用户实锤"化学品样板没有
+            // 贴图"）。回退：EMI 的全量物品栏栈表（getIndexStacks = EMI 索引页的全部
+            // 栈，Mekanism 化学品经它的 EMI 插件在列）按 id 找一次并顺手进缓存索引
+            for (EmiStack candidate : dev.emi.emi.api.EmiApi.getIndexStacks()) {
+                if (key.equals(candidate.getId().toString())) {
+                    stack = candidate;
+                    chemicalIndex.put(key, candidate);
+                    break;
+                }
+            }
+        }
+        if (stack == null) {
             return false;
         }
         stack.render(context, x, y, 0);
@@ -74,8 +87,25 @@ public class EmiBrowser implements RecipeBrowser {
     @Override
     @Nullable
     public String chemicalName(String key) {
-        EmiStack stack = chemicalIndex.get(key);
+        EmiStack stack = this.chemicalStack(key);
         return stack == null ? null : stack.getName().getString();
+    }
+
+    /** 化学品 EmiStack 反查（渲染/命名共用）：收割索引优先，未命中回退 EMI 全量
+     *  栈表按 id 找一次并进缓存索引（ getIndexStacks 是已烘焙的静态表，线性扫一次
+     *  只发生在首个未索引化学品上，此后走缓存） */
+    private EmiStack chemicalStack(String key) {
+        EmiStack stack = chemicalIndex.get(key);
+        if (stack != null) {
+            return stack;
+        }
+        for (EmiStack candidate : dev.emi.emi.api.EmiApi.getIndexStacks()) {
+            if (key.equals(candidate.getId().toString())) {
+                chemicalIndex.put(key, candidate);
+                return candidate;
+            }
+        }
+        return null;
     }
 
     /**
@@ -220,7 +250,7 @@ public class EmiBrowser implements RecipeBrowser {
         var manager = EmiApi.getRecipeManager();
         List<MaterialRecipeDef> result = new ArrayList<>();
         for (String key : chemicalKeys) {
-            EmiStack target = chemicalIndex.get(key);
+            EmiStack target = this.chemicalStack(key);
             String kind = io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.CHEMICAL;
             if (target == null) {
                 // 流体键（收割索引只收化学品）：流体注册表反查建 EmiStack——

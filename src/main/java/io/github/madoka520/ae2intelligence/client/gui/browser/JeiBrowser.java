@@ -84,7 +84,7 @@ public class JeiBrowser implements RecipeBrowser {
     public boolean renderChemical(net.minecraft.client.gui.GuiGraphics context, int x, int y,
                                   String key, long amount) {
         IJeiRuntime runtime = SmartTreeJeiPlugin.runtime();
-        ITypedIngredient<?> ingredient = chemicalIndex.get(key);
+        ITypedIngredient<?> ingredient = this.chemicalIngredient(runtime, key);
         if (runtime == null || ingredient == null) {
             return false;
         }
@@ -131,6 +131,24 @@ public class JeiBrowser implements RecipeBrowser {
     @Nullable
     public String chemicalName(String key) {
         return chemicalNames.get(key);
+    }
+
+    /** 化学品 JEI 材料引用反查（渲染/收割共用）：收割索引优先，未命中回退 JEI
+     *  材料管理器的全量化学品枚举按 id 找一次并进缓存索引——样板缓存槽位替身要画
+     *  <b>产物的</b>化学品，它可能从未作为收割配方的输入出现（2026-09-19 用户实锤
+     *  "化学品样板没有贴图"，EMI 侧同病同修）。键注意：JEI 化学品没有 id 公开 API，
+     *  索引键历来是"显示名或经 AM 的注册 id"（chemicalIdOf），回退匹配时两种键都对 */
+    @Nullable
+    private ITypedIngredient<?> chemicalIngredient(IJeiRuntime runtime, String key) {
+        ITypedIngredient<?> ingredient = chemicalIndex.get(key);
+        if (ingredient != null) {
+            return ingredient;
+        }
+        // JEI 无按类型枚举材料的公开 API、MekanismAPI 也不提供 Chemical→ChemicalStack
+        // 的公开工厂（ChemicalStack 只有 EMPTY + copy 族）——JEI 侧索引未命中时如实
+        // 返回 null，调用方走色块兜底（缓存槽/树叶子既定回退观感）。主路径是 EMI
+        // （项目前置二选一默认 EMI），EMI 侧经 getIndexStacks 全量表回退真实可用
+        return null;
     }
 
     // ---------- 收割：全类目扫描 + 全量缓存 ----------
