@@ -99,25 +99,24 @@ public final class PatternCaches {
                 member.setCacheUuid(min);   // 收敛回写（含新生成时全员落盘）
             }
         }
+        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[缓存分份] 锚={} 成员数={} 候选={} 裁决={}",
+                ((appeng.api.parts.IPart) anchor).getClass().getSimpleName(), members.size(), ids, min);
         return min;
     }
 
-    /** 网络上某类部件里实现了 Anchor 的成员（getMachineNodes 按机器类过滤） */
+    /** 网络上某类部件里实现了 Anchor 的成员。
+     *  <p>AE2 源码事实（GridHelper#owner javadoc / AEBasePart#createMainNode / Grid#add）：
+     *  部件网格节点的 owner 就是<b>部件自身</b>（{@code createManagedNode(this)}），
+     *  <b>不是</b>宿主方块实体；Grid 按 owner 的<b>精确类</b>建索引，getMachineNodes
+     *  即精确类查找——本遍历拿到的 owner 直接就是 partClass 的实例，转 Anchor 即得。
+     *  <p>旧版误判 owner 为 IPartHost 走"扫六面对号"，instanceof 恒假 → <b>收集恒空</b> →
+     *  分份键从未跨终端收敛（每台终端各自铸钥匙、各看各的缓存；批量编码写的份，
+     *  管理终端永远读不到）——2026-10-13 用户实锤"先放终端再生成样板，管理终端
+     *  缓存仍空"破案。 */
     private static <P> void collect(IGrid grid, Class<P> partClass, java.util.List<Anchor> out) {
-        // IGridNode 无 getMachine/getSide（AE2 未公开机器对象与朝向访问器）——按机器类
-        // 收集的节点即部件节点：经其方块实体扫六面取回部件实例，按"部件节点 == 本节点"
-        // 精确对号（同一方块实体多个同面数部件时不错配、不重不漏）
         for (var node : grid.getMachineNodes(partClass)) {
-            // 节点的 owner = 创建它的游戏对象（部件的 owner 即宿主方块实体，见接口 javadoc）
-            if (node.getOwner() instanceof appeng.api.parts.IPartHost host) {
-                for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
-                    var part = host.getPart(side);
-                    if (partClass.isInstance(part)
-                            && ((appeng.api.parts.IPart) part).getGridNode() == node
-                            && part instanceof Anchor anchor) {
-                        out.add(anchor);
-                    }
-                }
+            if (node.getOwner() instanceof Anchor anchor && partClass.isInstance(anchor)) {
+                out.add(anchor);
             }
         }
     }

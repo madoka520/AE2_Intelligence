@@ -117,12 +117,15 @@
         →**每个 ME 网络一份**——AE2 无公开网络稳定 id(IGrid 无 id 访问器,javap 实证),分份键=该网络上全部
         智能终端部件(编码+管理两类)NBT 自存 UUID 的收敛(PatternCaches.networkKeyFor:收敛值回写每个
         部件,拆掉最小那台不换键;AE2 量子桥同思路;分裂后不含最小成员的一侧切到该侧最小成员的份,孤儿数据留档无害;
-        **裁决规则 2026-10-13 修复:有数据的份优先**——候选键里缓存非空者赢、多个非空再取最小,全空才退最小值。
-        纯"最小 UUID 收敛"的缺陷:异源终端(曾独立成网/异网拆装过来)自带更小 UUID 入网会把整网键拽走,旧键下
-        已写数据就地失联——实锤:批量编码写入编码终端键下 27 条样板,管理终端入网后键被拽走,打开缓存只见空份
-        (存档取证:唯一缓存文件挂着编码终端的 UUID 且非空,两台管理终端各持互异的更小 UUID)。收敛回写后全体
-        成员键一致,后续走"单候选"快速路径零探测;PatternCacheData.hasStoredData 只读探测不建实例,空键无文件
-        恒不落盘);
+        **裁决规则 2026-10-13 修复:有数据的份优先**——候选键里缓存非空者赢、多个非空再取最小,全空才退最小值
+        (防异源更小 UUID 入网拽键孤立已写数据,作加固保留)。**同日真正的根案:collect()成员收集恒空**——
+        IGridNode.getOwner() 对部件节点返回**部件自身**(AEBasePart#createMainNode=GridHelper.createManagedNode(this),
+        GridHelper owner javadoc 明言"方块实体或 IPart";Grid#add 按 owner 精确类建索引,getMachineNodes=精确类查找),
+        旧代码误判 owner 为 IPartHost 走"扫六面对号",instanceof 恒假→分份键从未跨终端收敛——每台终端各自铸钥匙
+        各看各的缓存(批量编码写的份管理终端永远读不到;用户世界三台终端各持互异 UUID 即铁证,与"先放终端后生成"
+        的用户时间线吻合),修复=getOwner 直接转 Anchor+partClass 校验。收敛回写后单候选快速路径零探测;
+        PatternCacheData.hasStoredData 只读探测不建实例,空键无文件恒不落盘;networkKeyFor 带[缓存分份]debug日志
+        (锚/成员数/候选/裁决));
         **频道门禁=只看终端自身**(用户澄清"缓存是管理终端的附属界面"——打开入口+菜单服务端 stillValid 校验
         part.getMainNode().isActive(),有电+有频道;频道丢失瞬间 stillValid 翻假 vanilla 自动关屏;客户端不判,
         客户端节点无电网状态);旧全局单份缓存整体迁移进第一个打开它的网络(getFor 一次性搬运后清空旧档);
