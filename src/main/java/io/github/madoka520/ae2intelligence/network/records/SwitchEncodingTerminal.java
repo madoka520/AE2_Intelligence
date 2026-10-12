@@ -6,7 +6,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import io.github.madoka520.ae2intelligence.network.records.SwitchPatternTerminal;
 
 /**
  * C2S 切换到原版样板编码终端界面：树屏标题行"切换终端"按钮发出——智能编码终端

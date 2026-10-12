@@ -6,7 +6,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
 
 /**
  * C2S 返回样板管理总览：子界面（样板缓存等）的"返回"按钮发出——服务端关掉当前

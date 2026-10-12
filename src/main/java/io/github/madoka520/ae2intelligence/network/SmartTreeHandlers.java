@@ -4,7 +4,6 @@ import appeng.blockentity.networking.CableBusBlockEntity;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal;
-import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -79,49 +78,39 @@ public final class SmartTreeHandlers {
         }
     }
 
-    /** C2S 请求样板关系图：打开时（refresh=false 全量）/ 界面开着时的轮询（refresh=true，
-     *  服务端按边列表签名比对，图未变化不重发） */
-    public static void handleRequestPatternList(ServerPlayer player, RequestPatternList payload) {
+    /** 按载荷携带的位置定位智能管理终端部件并执行动作（部件不存在/已卸载时静默忽略） */
+    private static void withAccess(ServerPlayer player, BlockPos pos, Direction side,
+                                   Consumer<io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal> action) {
         if (player == null) {
             return;
         }
-        if (player.level().getBlockEntity(payload.pos()) instanceof CableBusBlockEntity bus
-                && bus.getPart(payload.side()) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
-            part.sendPatternGraph(player, payload.refresh());
+        if (player.level().getBlockEntity(pos) instanceof CableBusBlockEntity bus
+                && bus.getPart(side) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
+            action.accept(part);
         }
+    }
+
+    /** C2S 请求样板关系图：打开时（refresh=false 全量）/ 界面开着时的轮询（refresh=true，
+     *  服务端按边列表签名比对，图未变化不重发） */
+    public static void handleRequestPatternList(ServerPlayer player, RequestPatternList payload) {
+        withAccess(player, payload.pos(), payload.side(), part -> part.sendPatternGraph(player, payload.refresh()));
     }
 
     /** C2S 双击样板节点 → 编辑该条已有样板（匹配/载入/开菜单逻辑在部件实例侧） */
     public static void handleEditExistingPattern(ServerPlayer player, EditExistingPattern payload) {
-        if (player == null) {
-            return;
-        }
-        if (player.level().getBlockEntity(payload.pos()) instanceof CableBusBlockEntity bus
-                && bus.getPart(payload.side()) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
-            part.editExistingPattern(player, payload.def(), payload.index());
-        }
+        withAccess(player, payload.pos(), payload.side(),
+                part -> part.editExistingPattern(player, payload.def(), payload.index()));
     }
 
     /** C2S 单击样板节点 → 取出该条样板到背包（匹配/移除逻辑在部件实例侧） */
     public static void handleTakePattern(ServerPlayer player, TakePattern payload) {
-        if (player == null) {
-            return;
-        }
-        if (player.level().getBlockEntity(payload.pos()) instanceof CableBusBlockEntity bus
-                && bus.getPart(payload.side()) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
-            part.takePattern(player, payload.def(), payload.index());
-        }
+        withAccess(player, payload.pos(), payload.side(),
+                part -> part.takePattern(player, payload.def(), payload.index()));
     }
 
     /** C2S 切换到融合的样板管理终端（校验 + 代开菜单在部件实例侧） */
     public static void handleSwitchPatternTerminal(ServerPlayer player, SwitchPatternTerminal payload) {
-        if (player == null) {
-            return;
-        }
-        if (player.level().getBlockEntity(payload.pos()) instanceof CableBusBlockEntity bus
-                && bus.getPart(payload.side()) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
-            part.switchTerminal(player, payload.terminalId());
-        }
+        withAccess(player, payload.pos(), payload.side(), part -> part.switchTerminal(player, payload.terminalId()));
     }
 
     /** C2S 切换到原版样板编码终端界面（部件继承原版编码终端，以本部件为宿主代开菜单） */
@@ -146,11 +135,7 @@ public final class SmartTreeHandlers {
      * 打开包额外写 部件位置+朝向，供客户端菜单的 stillValid 存在性/距离判定。
      */
     public static void handleOpenPatternCache(ServerPlayer player, OpenPatternCache payload) {
-        if (player == null) {
-            return;
-        }
-        if (player.level().getBlockEntity(payload.pos()) instanceof CableBusBlockEntity bus
-                && bus.getPart(payload.side()) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
+        withAccess(player, payload.pos(), payload.side(), part -> {
             // 频道门禁（2026-09-19 用户定稿"没频道不可能从终端访问缓存"）：缓存是
             // 终端的附属界面，只看<b>本终端</b>有无频道（isActive = 有电+有频道），
             // 不要求全网络其它设备；无频道 = 红字提示不开屏
@@ -176,7 +161,7 @@ public final class SmartTreeHandlers {
                 buf.writeBlockPos(payload.pos());
                 buf.writeEnum(payload.side());
             });
-        }
+        });
     }
 
     /** 部件状态变更后的统一回推：标记存档 + 重发整棵树 */

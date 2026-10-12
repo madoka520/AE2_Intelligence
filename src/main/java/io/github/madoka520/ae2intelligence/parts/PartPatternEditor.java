@@ -11,10 +11,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
 import javax.annotation.Nullable;
+import java.util.List;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 
 /**
@@ -51,9 +51,7 @@ final class PartPatternEditor {
             if (logic.getEncodedOutputInv().getStack(0) == null) {
                 return;   // 材料配方没找到/键空间无法编码：样板编不出材料输出，不开编辑
             }
-            part.getHost().markForSave();
-            appeng.menu.MenuOpener.open(part.getMenuType(player), player,
-                    appeng.menu.locator.MenuLocators.forPart(part));
+            openEditorMenu(part, player);
             return;
         }
 
@@ -71,57 +69,53 @@ final class PartPatternEditor {
             var ext = findPreferredExternalRecipe(part, level, itemId);
             if (ext != null) {
                 fillFromExternalDef(logic, item, ext);
-                part.getHost().markForSave();
-                appeng.menu.MenuOpener.open(part.getMenuType(player), player,
-                        appeng.menu.locator.MenuLocators.forPart(part));
+                openEditorMenu(part, player);
                 return;
             }
             holder = findProcessingRecipeFor(part, item);
         }
         if (holder != null && level != null) {
-            // 输入：按配方材料聚合（处理样板无摆放位置概念）。
-            // 同类物品合并数量叠加：配方要 2×生物燃料就是一个格子 ×2——
-            // 收割的外部输入是"按格数展开的单件列表"（树的语义），不合并会拆成一格一个
-            var inputs = logic.getEncodedInputInv();
-            var merged = new java.util.LinkedHashMap<Item, Integer>();
-            for (Ingredient ingredient : holder.value().getIngredients()) {
-                if (ingredient.isEmpty()) {
-                    continue;
-                }
-                ItemStack[] stacks = ingredient.getItems();
-                if (stacks.length > 0) {
-                    merged.merge(stacks[0].getItem(), 1, Integer::sum);
-                }
-            }
-            int slot = 0;
-            for (var entry : merged.entrySet()) {
-                if (slot >= inputs.size()) {
-                    break;
-                }
-                inputs.setStack(slot++, GenericStack.fromItemStack(new ItemStack(entry.getKey(), entry.getValue())));
-            }
+            // 输入：按配方材料聚合（处理样板无摆放位置概念，同类物品合并数量叠加）
+            var collected = RecipeSource.mergedInputs(
+                    RecipeSource.representativeItems(holder.value().getIngredients()), List.of(), List.of());
             // 转化配方的流体环境是 AE2 一等材料：直接编码为流体输入（如 水×1000mB），
             // 不是水桶——AEKey 空间里物品与流体平级，AE2 样板原生支持
             var fluid = RecipeSource.fluidEnvironmentOf(holder.value());
-            if (fluid != null && slot < inputs.size()) {
-                inputs.setStack(slot++, new GenericStack(
+            if (fluid != null) {
+                collected.add(new GenericStack(
                         appeng.api.stacks.AEFluidKey.of(fluid),
                         net.neoforged.neoforge.fluids.FluidType.BUCKET_VOLUME));
             }
+            writeInputs(logic, collected);
             logic.getEncodedOutputInv().setStack(0, GenericStack.fromItemStack(
                     holder.value().getResultItem(level.registryAccess())));
         } else {
             fillFromExternalRecipe(part, logic, item, recipeId);
         }
+        openEditorMenu(part, player);
+    }
+
+    /** 标记存档并打开部件的处理样板编辑界面（三条预填路径的统一出口） */
+    private static void openEditorMenu(PartSmartPatternEncodingTerminal part, ServerPlayer player) {
         part.getHost().markForSave();
-        appeng.menu.MenuOpener.open(part.getMenuType(player), player, appeng.menu.locator.MenuLocators.forPart(part));
+        appeng.menu.MenuOpener.open(part.getMenuType(player), player,
+                appeng.menu.locator.MenuLocators.forPart(part));
+    }
+
+    /** 收集好的输入列写入编码器输入槽（槽位上限截断，保持收集顺序） */
+    private static void writeInputs(appeng.parts.encoding.PatternEncodingLogic logic,
+                                    List<GenericStack> collected) {
+        var inputs = logic.getEncodedInputInv();
+        for (int i = 0; i < collected.size() && i < inputs.size(); i++) {
+            inputs.setStack(i, collected.get(i));
+        }
     }
 
     /** 无原版配方可用时按收割的外部配方预填（按 recipeId 反查；未带 id 时取首条） */
     private static void fillFromExternalRecipe(PartSmartPatternEncodingTerminal part,
                                                appeng.parts.encoding.PatternEncodingLogic logic,
                                                Item item, String recipeId) {
-        var externalDef = findExternalRecipe(part, recipeId);
+        var externalDef = RecipeSource.findExternal(part.externalRecipes, recipeId);
         if (externalDef == null && (recipeId == null || recipeId.isBlank())) {
             var externals = part.externalRecipes.get(item);
             if (externals != null && !externals.isEmpty()) {
@@ -146,7 +140,7 @@ final class PartPatternEditor {
             String selected = io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory
                     .get(level.getServer()).selectionsView().get(itemId);
             if (selected != null) {
-                var bySelection = findExternalRecipe(part, selected);
+                var bySelection = RecipeSource.findExternal(part.externalRecipes, selected);
                 if (bySelection != null) {
                     return bySelection;
                 }
@@ -159,34 +153,8 @@ final class PartPatternEditor {
     /** 按收割定义填输入（物品合并数量 + 材料按 MaterialSpec 编码）与输出 */
     private static void fillFromExternalDef(appeng.parts.encoding.PatternEncodingLogic logic,
                                             Item item, RecipeTreeResolver.ExternalRecipe externalDef) {
-        // 同类物品合并数量叠加（配方要 2×生物燃料 = 一个格子 ×2）：收割输入是
-        // 按树"格数"语义展开的单件列表，逐份占格会拆成多个 1× 格子
-        var inputs = logic.getEncodedInputInv();
-        var merged = new java.util.LinkedHashMap<Item, Integer>();
-        for (ItemStack input : externalDef.inputs()) {
-            if (!input.isEmpty()) {
-                merged.merge(input.getItem(), 1, Integer::sum);
-            }
-        }
-        int slot = 0;
-        for (var entry : merged.entrySet()) {
-            if (slot >= inputs.size()) {
-                break;
-            }
-            inputs.setStack(slot++, GenericStack.fromItemStack(
-                    new ItemStack(entry.getKey(), entry.getValue())));
-        }
-        // 流体输入与化学品输入：统一 MaterialSpec，按键空间编码
-        // （流体 → AEFluidKey；化学品 → Applied Mekanistics 的 MekanismKey）
-        for (var spec : RecipeSource.parseMaterials(externalDef.fluidInputs(), externalDef.chemicalInputs())) {
-            if (slot >= inputs.size()) {
-                break;
-            }
-            var materialStack = spec.toGenericStack();
-            if (materialStack != null) {
-                inputs.setStack(slot++, materialStack);
-            }
-        }
+        writeInputs(logic, RecipeSource.mergedInputs(
+                externalDef.inputs(), externalDef.fluidInputs(), externalDef.chemicalInputs()));
         var outputItem = BuiltInRegistries.ITEM.get(ResourceLocation.parse(externalDef.outputItemId()));
         logic.getEncodedOutputInv().setStack(0, GenericStack.fromItemStack(
                 new ItemStack(outputItem, Math.max(1, externalDef.outputCount()))));
@@ -207,19 +175,6 @@ final class PartPatternEditor {
                 }
             } catch (Exception ignored) {
                 // 个别模组配方 getResultItem 异常：跳过
-            }
-        }
-        return null;
-    }
-
-    /** 按外部配方的确定性 id（RecipeSource.externalIdOf）在部件暂存表里反查定义 */
-    private static RecipeTreeResolver.ExternalRecipe findExternalRecipe(PartSmartPatternEncodingTerminal part,
-                                                                       String recipeId) {
-        for (var defs : part.externalRecipes.values()) {
-            for (var def : defs) {
-                if (RecipeSource.externalIdOf(def).toString().equals(recipeId)) {
-                    return def;
-                }
             }
         }
         return null;
@@ -255,30 +210,8 @@ final class PartPatternEditor {
                     def.kind(), def.chemicalKey());
             return;
         }
-        var inputs = logic.getEncodedInputInv();
-        int slot = 0;
-        var merged = new java.util.LinkedHashMap<Item, Integer>();
-        for (ItemStack input : def.inputs()) {
-            if (!input.isEmpty()) {
-                merged.merge(input.getItem(), 1, Integer::sum);
-            }
-        }
-        for (var entry : merged.entrySet()) {
-            if (slot >= inputs.size()) {
-                break;
-            }
-            inputs.setStack(slot++, GenericStack.fromItemStack(
-                    new ItemStack(entry.getKey(), entry.getValue())));
-        }
-        for (var spec : RecipeSource.parseMaterials(def.fluidInputs(), def.chemicalInputs())) {
-            if (slot >= inputs.size()) {
-                break;
-            }
-            var materialStack = spec.toGenericStack();
-            if (materialStack != null) {
-                inputs.setStack(slot++, materialStack);
-            }
-        }
+        writeInputs(logic, RecipeSource.mergedInputs(
+                def.inputs(), def.fluidInputs(), def.chemicalInputs()));
         logic.getEncodedOutputInv().setStack(0, output);
     }
 

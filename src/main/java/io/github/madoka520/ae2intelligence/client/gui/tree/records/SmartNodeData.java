@@ -7,8 +7,6 @@ import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
 import java.util.List;
-import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
-import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
 
 /**
  * 树节点的业务视图模型（原 TreeGraphComponent.Entry 抽出，通用树组件只把它当不透明数据）：

@@ -82,6 +82,7 @@
   "tooltip.ae2intelligence.pattern.edit": "[Double Click] edit this pattern in place",
   "message.ae2intelligence.batch.cancelled": "[Batch Encode] cancelled: %1$s items have multiple recipes with none selected (left click a branch, then retry): %2$s",
   "message.ae2intelligence.batch.all_encoded": "[Batch Encode] every item on the tree already has a pattern",
+  "message.ae2intelligence.batch.no_blanks": "[Batch Encode] no blank patterns",
   "message.ae2intelligence.batch.requested": "[Batch Encode] requested %s patterns...",
   "message.ae2intelligence.batch.none": "[Batch Encode] no patterns to generate%s",
   "message.ae2intelligence.batch.reason_invalid": ", all recipes invalid (%s)",

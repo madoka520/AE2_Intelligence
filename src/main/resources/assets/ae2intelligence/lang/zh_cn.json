@@ -82,6 +82,7 @@
   "tooltip.ae2intelligence.pattern.edit": "[双击] 就地编辑此样板",
   "message.ae2intelligence.batch.cancelled": "[批量编码] 已取消：%1$s 个物品有多个配方未指定（左键点选分支后再试）：%2$s",
   "message.ae2intelligence.batch.all_encoded": "[批量编码] 树上的物品都已有样板",
+  "message.ae2intelligence.batch.no_blanks": "[批量编码] 没有空白样板",
   "message.ae2intelligence.batch.requested": "[批量编码] 已请求 %s 条…",
   "message.ae2intelligence.batch.none": "[批量编码] 没有可生成的样板%s",
   "message.ae2intelligence.batch.reason_invalid": "，全部配方失效（%s 条）",

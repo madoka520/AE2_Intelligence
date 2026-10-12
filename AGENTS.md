@@ -356,10 +356,18 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
         **收/禁按钮图标化(同日用户定稿"文字替换为图标")**:GlyphSlotButton 重构为矢量图标版——
         IconPainter 画师接口+CHEVRON_UP(实心像素三角▲=折叠向上,9宽4高)/PROHIBIT(Bresenham 圆环+45°
         斜杠=禁示🚫)两个内置画师,槽位底/描边/悬停换肤逻辑不变;收=青三角(悬停白),禁=红禁示(悬停亮红)。
-        像素图元(Bresenham 线/圆/描圈)已收敛单一权威 **client/ui/PixelShapes**(2026-09-18;旧"各自私有副本勿合并"的顾虑
+        像素图元(Bresenham 线/圆/描圈/矩形描边 outline)已收敛单一权威 **client/ui/PixelShapes**(2026-09-18;旧"各自私有副本勿合并"的顾虑
         是防 widget→业务反向依赖,纯 MC/owo 工具类无此问题——LoadingIndicator/InspectorCard/GlyphSlotButton 三份副本已删,
         ARGB alpha 合成同理收敛 **client/ui/Argb**;后续像素画法/颜色合成的修正只改这一处;**NEVER 开泛用 utils/ 大杂烩目录**,
         定向工具类进 client/ui 与按目的分包惯例一致)。
+        **2026-09-24 死代码/重复清理**(compileJava 验证,零行为变更):LawOfCyclesData 整类删(旧"圆环之理"加载动画数据,
+        2026-09-19 换彗星点环后成孤儿——FINAL_SPEC.md 仍是历史规格权威)、multiRecipes 写-only 参数链整删(RecipeOption record
+        随之消失,resolve 现为 8/12 参——"9 参陷阱重载"小债部分了结)、TreeGraph.lastClickAnchor/PixelShapes.traceCircle/
+        Argb int 重载删;**AmCompatibility.materialSpecOf 保留**(AGENTS 已载明"API 保留备树/收割侧将来用",误删已回退)。
+        重复收敛新权威:RecipeSource.mergedInputs/representativeItems/findExternal(样板输入组装六处+收割反查双胞胎)、
+        SmartTreeHandlers.withAccess(五个管理终端 handler 定位骨架)、ScreenWidgets.searchBox/clipSearch/guiBounds/eKeyClose
+        (三屏搜索框/两屏面板边界/E 键守卫)、PixelShapes.outline(槽位框/面板框描边四处)、PartPatternEditor.openEditorMenu/
+        writeInputs、SmartTreeScreen.blankPatternCount、ScreenWidgets.holoDivider 转发 UI.Divider。
         收起图标=**轮廓折叠箭头∧**(1px细线顶点2px双臂外扩,10x5)——实心三角版被用户实锤"太丑"已弃。
         **搜索框画布失焦(同日实锤"取消聚焦有问题")**:画布点击走屏幕层直路由绕过 super.mouseClicked
         里的 updateClickFocus,owo 焦点系统不知道点击发生——搜索框恒持焦点吸键盘(E 关不掉界面);修=
@@ -590,6 +598,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 - **下载/解压的参考源码（AE2/NeoForge/vanilla/EMI/JEI/owo…）一律放 C:\Users\Administrator\AppData\Local\.zcode\repos**（用户规则）：已有 Applied-Energistics-2(1.21.1 分支浅克隆,与依赖 19.2.17 同源,1428 java)/AdvancedAE/ExtendedAE 的 git 克隆——查 AE2 源码优先用这份克隆而非解压 jar，解压**只按需提取目标文件**（一个类/一个常量就提那几个），**用完即删、NEVER 归档**（2026-09-18 用户定稿：`_extracted` 归档惯例已废——repos 内 442M 归档片段含加载动画 437M 工作素材全删，项目内 `_extracted` 同删；一切片段可从 gradle 缓存/git 克隆秒级重取，加载动画唯一权威=docs/loading-analysis/final/FINAL_SPEC.md 在项目里）；**NEVER 整包/整棵包树解压**（emi-classes 451 文件、emi_x/owo_x/owo-src/ae2r 四份全量解压已删——全部可从 gradle 缓存秒级复现），**NEVER 再落系统 Temp（/tmp）**。
 - **日志规范（2026-09-12 专业度定稿）**：正常路径一律 `LOGGER.debug`（默认日志零噪音，排障时开 debug 可见——收割合并/批量诊断/清单扫描等全在 debug）；`info` 只许一次性初始化/环境声明（loaded、查看器检测、JEI 桥注册）；已有聊天提示反馈的路径不再写日志；版本日期注释式的引擎说明 NEVER 进日志（实锤"引擎 2026-09-09.d"这种掉专业感）。
 - **可选依赖的类引用 NEVER 进模组主类——isLoaded 守卫挡执行挡不住链接期校验（2026-10-12 无 ae2wtlib 整合包启动即崩实锤）**：FML 构造 mod 实例的 `FMLModContainer.constructMod→Class.getConstructors()` 会对主类做 JVM 链接期**校验**，校验静态解析字节码引用的类（守卫分支内的 checkcast/getstatic、lambda 体的 `new` 都算）——主类里 `WT_ITEMS.registerItem(..., props -> new WirelessSmartTerminalItem())` 字段+守卫块曾直接引 ItemWT/无线物品类（父类即 ItemWT）→ `NoClassDefFoundError: de/mari_023/.../ItemWT` → 模组构造失败游戏终止。修复=这串字段与注册块整体搬进 compat/WirelessTerminalHooks 引导 holder（**调用方守卫是 holder 不被加载的唯一防线**，守卫必须在主类调用侧；holder 自身不设内部守卫——缺库时未守卫调用在链接期就崩，内部守卫是误导性死代码），WirelessSmartAccessTerminals 字段引用同步改指 holder。判别法：`javap -v 主类.class | grep 第三方包名` 命中即有此雷。验证法：真实无该库 classpath（游戏 libraries+mods，剔除遗留 guava 20.0）+ `forName(false)→getConstructors()→forName(true)` 三步，裸 JVM 须先 `SharedConstants.tryDetectVersion()+Bootstrap.bootStrap()`——旧 jar 此法复现 ItemWT 崩溃、新代码三步全过。dev 运行时 localRuntime 恒装着可选库，**缺库路径只有专测才走得通**。
+- **TreeEntries 条目表与 rows 行表 NEVER 按下标混取（2026-10-12 用户实锤"没有样板时点生成样板崩溃"）**：S-52 分页会剔除超页分支子树并合成展开节点——条目表与行表**不同长**；批量编码 onBatchEncode 曾用行下标迭代却去取 seeds.get(i)，无样板大树分支多、分页生效时越界 IndexOutOfBounds（778 长条目表取 778）或静默读错行。修复=整个循环改迭代条目表（所见即所编，分页收起的分支本不在计划里；分支闸门阈值 >1 在分页视图下不受影响——可见机器行 min(分支数, BRANCH_PAGE=5)）。**跨表按下标取用的代码 rows/seeds 不得混**。
 - 调试方法论：加定点 LOGGER（**用 debug 级**）→ 用户复现一次 → 读 `run/logs/latest.log`。存档状态直接 python 解析 `run/saves/*/data/ae2intelligence_smart_tree_memory.dat`（gzip NBT）。**用户规则：未经允许禁止截屏，画面情况只询问用户；不许用 sleep+轮询日志的方式干等（用户等不起）——要用户操作/要读日志就直接说，用户回话后立刻查**。
 
 ## AE2 指南集成（按 G 物品介绍，2026-09-13）
@@ -618,7 +627,7 @@ item 包补管理无线、api 包补 openSmartTree；新 records 子包各带 pa
 真实方法带语义/约束；network/records 的 CODEC/TYPE 是字段不强制方法注释，类 javadoc 已述）；**compat 分布图**
 （同日：compat/package-info 列全三处兼容点——compat/ 本包、client/gui/browser（EMI/JEI 适配实现）、
 client/gui/integration（查看器插件+JEI 桥），item 无线物品不是兼容补丁不挪）、**样板缓存**（全局 54 格真实容器，管理终端右上角入口；2026-09-12 因我误判需求被拆又全量恢复——存档数据无损，stillValid 距离/维度放开+关界面回总览为当期定稿改进，**待验收**）、**样板管理总览 + 树组件组块框**（2026-09-10 定稿：节点=样板/每模组一框/模组内连线；TreeGraph.groupTitle+分组布局，合成树零影响，**待验收**）、**终端融合**（2026-09-12：智能管理终端+其它样板终端合成吸收，切换按钮代开对方界面，AE2原版+ExtendedAE，**待验收**）、**智能编码终端切换原版编码界面**（2026-09-12：树屏标题行切换按钮→代开原版 PatternEncodingTermMenu→返回按钮回树屏，**待验收**）、**样板总览双击就地编辑已有样板**（2026-09-11：EditExistingPattern 匹配真实样板堆→AE2 原生"已编码样板槽"链路载入同网络编码终端，SmartPatternEditMenu 编码写回供应器原槽位（不耗空白样板），**待验收**）。
-- **待做**（2026-09-13 验收后剩余）：配方书解锁 advancement（可选）；README/项目页与发布准备（Modrinth AI 披露标签）；边界测试记录的 4 个小债（methodNode 不进节点预算、截断静默无提示、9 参 resolve 陷阱重载、inputsSummary 无分号转义）。（`-PdevBrowser=none` 报错屏已验证通过）
+- **待做**（2026-09-13 验收后剩余）：配方书解锁 advancement（可选）；README/项目页与发布准备（Modrinth AI 披露标签）；边界测试记录的 4 个小债（methodNode 不进节点预算、截断静默无提示、resolve 陷阱重载（2026-09-24 multiRecipes 参数链已删,现为 8/12 参,陷阱面缩小）、inputsSummary 无分号转义）。（`-PdevBrowser=none` 报错屏已验证通过）
 - **已完成（2026-09-13 追加）**：**批量编码的材料配方扩展**（化学品/流体：客户端收录材料节点+同构闸门、Entry.itemId 用自描述材料键路由、服务端 chem id 反查+材料处理样板编码（输出经 MaterialSpec.toGenericStack）、判重按 isCraftable(AEKey)、缺 AM 黄字计数"缺联动跳过"；材料配方批量闸门与物品共用）；**JEI 模式修复链**（①tooltipTyped/renderTyped 把 ITypedIngredient 包装对象传给 getIngredientRenderer→Unknown ingredient class 抛异常→含化学品输入的 Mek 类目整类目收割归零（光杆机器行根因）——改按 type 取渲染器传底层值；②Mek 化学品渲染器按堆数量平铺图标，收割成分带配方演示量→图标只剩薄层——渲染满量副本（真实量走 tooltip）；③TreeGraph.drawNode 绘制顺序改为先框后内容（画架算法——平面贴图（JEI 渲染器 blit）被后画的框盖住成"空白框"，物品靠 3D 深度幸存）；④JeiBrowser 类目级 catch 补 debug 日志"JEI 类目收割失败"）；**样板缓存持久性修复**（2026-09-13 实锤"放进缓存的样板重启全丢"：PatternCacheData 全部写入路径
 （批量/手动放入/取出）都没调 setDirty——SavedData 不标脏永不落盘，存档里只剩当初 growByPage 那次偶然
 保存的空壳（415 字节）；治本=ItemStackHandler 匿名子类覆写 onContentsChanged 标脏（主库存+growByPage

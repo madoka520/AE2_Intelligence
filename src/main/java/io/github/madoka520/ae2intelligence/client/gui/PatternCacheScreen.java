@@ -2,7 +2,7 @@ package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.HoloPanelDecor;
-import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
+import io.github.madoka520.ae2intelligence.client.ui.PixelShapes;
 import io.github.madoka520.ae2intelligence.menu.PatternCacheMenu;
 import io.github.madoka520.ae2intelligence.network.records.ReturnToManager;
 import net.minecraft.client.gui.GuiGraphics;
@@ -201,10 +201,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         int y = this.topPos;
         // 深色面板底 + 主题紫描边
         guiGraphics.fill(x, y, x + this.imageWidth, y + this.imageHeight, UiStyle.PANEL_BG);
-        guiGraphics.fill(x, y, x + this.imageWidth, y + 1, UiStyle.PANEL_BORDER);
-        guiGraphics.fill(x, y + this.imageHeight - 1, x + this.imageWidth, y + this.imageHeight, UiStyle.PANEL_BORDER);
-        guiGraphics.fill(x, y, x + 1, y + this.imageHeight, UiStyle.PANEL_BORDER);
-        guiGraphics.fill(x + this.imageWidth - 1, y, x + this.imageWidth, y + this.imageHeight, UiStyle.PANEL_BORDER);
+        PixelShapes.outline(guiGraphics, x, y, this.imageWidth, this.imageHeight, UiStyle.PANEL_BORDER);
         // 全息棋盘装饰（实例 paint 直调——vanilla 容器屏没有 owo Surface 通道；
         // 画在槽位框之下，网格不盖物品图标）
         this.holoDecor.paint(guiGraphics, x, y, this.imageWidth, this.imageHeight);
@@ -228,10 +225,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
     /** 槽位 18×18：半透明底 + 四边 1px 状态色描边（与树界面 ItemSlot 同款观感） */
     private static void drawSlotFrame(GuiGraphics guiGraphics, int x, int y, int frameColor) {
         guiGraphics.fill(x, y, x + 18, y + 18, (frameColor & 0x00FFFFFF) | UiStyle.STATUS_ALPHA);
-        guiGraphics.fill(x, y, x + 18, y + 1, frameColor);
-        guiGraphics.fill(x, y + 17, x + 18, y + 18, frameColor);
-        guiGraphics.fill(x, y, x + 1, y + 18, frameColor);
-        guiGraphics.fill(x + 17, y, x + 18, y + 18, frameColor);
+        PixelShapes.outline(guiGraphics, x, y, 18, 18, frameColor);
     }
 
     /** 标题与玩家背包标签（主题紫/暗灰） */

@@ -7,8 +7,6 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import io.github.madoka520.ae2intelligence.network.records.PatternDef;
-import io.github.madoka520.ae2intelligence.network.records.EditExistingPattern;
 
 /**
  * C2S 取出网络上已有的样板（样板管理总览单击节点）：从供应器槽位移除该样板并

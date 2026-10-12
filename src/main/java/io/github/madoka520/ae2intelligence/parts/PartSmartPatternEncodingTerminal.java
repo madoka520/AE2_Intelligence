@@ -239,7 +239,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         if (this.target == null || level == null || level.isClientSide() || level.getServer() == null) {
             return "";
         }
-        var resolved = this.resolveTree(level, new LinkedHashMap<>());
+        var resolved = this.resolveTree(level);
         // 机器选择（同配方下"用哪台机器"）直接读全局记忆，编码进 #sel 第 4 列
         var memory = SmartTreeMemory.get(level.getServer());
         var machines = memory.machinesView();
@@ -277,7 +277,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      * 按"部件自身状态 ∪ 全局记忆/配置"的生效状态解析当前目标树
      * （序列化与测深共用：全局缓存记忆的播种/读取 + 黑名单/模组屏蔽合并 + 解析）。
      */
-    private ResolvedTree resolveTree(Level level, Map<Item, List<RecipeTreeResolver.RecipeOption>> multiRecipes) {
+    private ResolvedTree resolveTree(Level level) {
         var effectiveSelections = new LinkedHashMap<Item, ResourceLocation>();
         var effectiveMaterialSelections = new LinkedHashMap<String, ResourceLocation>();
         var effectiveTruncations = new HashSet<Item>();
@@ -302,7 +302,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
                 level.getServer().getRecipeManager(), level.registryAccess(), this.target,
                 effectiveTruncations, effectiveMaterialTruncations, effectiveItems,
                 effectiveMachineBlacklist, effectiveMods,
-                effectiveSelections, effectiveMaterialSelections, multiRecipes,
+                effectiveSelections, effectiveMaterialSelections,
                 this.externalRecipes, this.materialRecipes, this.buildPatternState(level));
         return new ResolvedTree(resolved.root(), resolved.definitions(),
                 effectiveSelections, effectiveMaterialSelections);

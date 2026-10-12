@@ -7,8 +7,6 @@ import net.minecraft.world.item.Item;
 
 import java.util.List;
 import java.util.Map;
-import io.github.madoka520.ae2intelligence.network.records.ExternalRecipes;
-import io.github.madoka520.ae2intelligence.network.records.ChemicalRecipes;
 
 /**
  * 智能树宿主部件的共用契约：样板编码终端与样板管理终端都持有收割暂存并能把

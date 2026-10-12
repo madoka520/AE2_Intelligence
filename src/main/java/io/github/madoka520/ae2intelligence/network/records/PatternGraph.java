@@ -8,8 +8,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import java.util.List;
-import io.github.madoka520.ae2intelligence.network.records.PatternLink;
-import io.github.madoka520.ae2intelligence.network.records.PatternDef;
 /**
  * S2C 样板清单分块：offset = 本块首条在全序列中的下标（客户端按下标拼装全序列）；
  * last = 末块，links 只随末块发送（全局下标对）。

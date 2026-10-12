@@ -18,7 +18,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.IntFunction;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.crafting.records.ResolverResult;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
@@ -40,9 +39,7 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
  * （子节点携带 branchRecipe 标记其所属分支）。环剪枝、黑名单、
  * 模组屏蔽、模组亲和排序与截断逻辑不变。带节点总量预算防止组合爆炸。
  * <p>
- * {@code selections} 指定了某节点的配方时，该节点只按指定配方展开（单分支）；
- * {@code multiRecipes} 收集解析途中遇到的多配方物品及其全部候选配方，
- * 供客户端弹出的配方选择器使用（选择生效后分支收拢，但仍能换回来）。
+ * {@code selections} 指定了某节点的配方时，该节点只按指定配方展开（单分支）。
  */
 public final class RecipeTreeResolver {
 
@@ -50,10 +47,6 @@ public final class RecipeTreeResolver {
     private static final int NODE_BUDGET = 2000;
     /** 递归深度硬上限（也是"依次截断"的满展开值） */
     public static final int MAX_DEPTH = 16;
-
-    /** 一条候选配方（id + 输入摘要），给客户端选择器展示 */
-    public record RecipeOption(ResourceLocation recipeId, String summary) {
-    }
 
     /**
      * 外部配方（客户端经查看器 EMI/JEI 收割的任意模组机器配方）；category = 查看器分类 uid
@@ -139,17 +132,13 @@ public final class RecipeTreeResolver {
         final Set<String> bannedMods;
         /** 配方选择（统一键 → 选中配方；命中收拢到该分支，失配自愈全展开） */
         final Map<String, ResourceLocation> selections;
-        /** 多配方物品候选清单（传出给客户端选择器；物品键空间专属——材料的分支选择
-         *  直接消费树上机器行，无需选择器清单） */
-        final Map<Item, List<RecipeOption>> multiRecipes;
         /** 递归路径上的节点键（环检测；进入时加入、离开时移除） */
         final LinkedHashSet<String> visiting = new LinkedHashSet<>();
 
         Params(Set<Item> itemTruncations, Set<String> materialTruncations,
                Set<Item> blacklist, Set<String> machineBlacklist, Set<String> bannedMods,
                Map<Item, ResourceLocation> itemSelections,
-               Map<String, ResourceLocation> materialSelections,
-               Map<Item, List<RecipeOption>> multiRecipes) {
+               Map<String, ResourceLocation> materialSelections) {
             var trunc = new LinkedHashSet<String>(materialTruncations);
             for (Item item : itemTruncations) {
                 trunc.add(itemKey(item));
@@ -167,7 +156,6 @@ public final class RecipeTreeResolver {
                 selections.put(itemKey(entry.getKey()), entry.getValue());
             }
             this.selections = selections;
-            this.multiRecipes = multiRecipes;
         }
     }
 
@@ -210,10 +198,9 @@ public final class RecipeTreeResolver {
     public static ResolverResult resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                                  Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
                                  Map<Item, ResourceLocation> selections,
-                                 Map<Item, List<RecipeOption>> multiRecipes,
                                  Map<Item, List<ExternalRecipe>> externalRecipes) {
         return resolve(recipes, registryAccess, target, truncations, Set.of(), blacklist, Set.of(),
-                bannedMods, selections, Map.of(), multiRecipes, externalRecipes, Map.of(),
+                bannedMods, selections, Map.of(), externalRecipes, Map.of(),
                 PatternState.EMPTY);
     }
 
@@ -230,7 +217,6 @@ public final class RecipeTreeResolver {
      * @param bannedMods           模组屏蔽集合（输入或产物属屏蔽模组的候选直接剔除）
      * @param selections           物品 → 手动指定的配方（多配方物品收拢到该配方所在材料组）
      * @param materialSelections   材料（自描述键）→ 手动指定的配方（多配方材料收拢，与物品选择同构）
-     * @param multiRecipes         传出：解析途中遇到的多配方物品及其全部候选（给客户端选择器）
      * @param externalRecipes      客户端经查看器收割的外部机器配方（按产出物品分组）
      * @param materialRecipes      客户端收割的材料配方（键空间 → 材料键分组，材料叶子上溯展开用）
      * @param patterns             网络样板状态（covered 折叠为绿色节点 / expanded 手动展开）
@@ -241,7 +227,6 @@ public final class RecipeTreeResolver {
                                Set<String> bannedMods,
                                Map<Item, ResourceLocation> selections,
                                Map<String, ResourceLocation> materialSelections,
-                               Map<Item, List<RecipeOption>> multiRecipes,
                                Map<Item, List<ExternalRecipe>> externalRecipes,
                                Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes,
                                PatternState patterns) {
@@ -250,7 +235,7 @@ public final class RecipeTreeResolver {
         resolver.materialRecipes = materialRecipes;
         resolver.patterns = patterns;
         var params = new Params(truncations, materialTruncations, blacklist, machineBlacklist,
-                bannedMods, selections, materialSelections, multiRecipes);
+                bannedMods, selections, materialSelections);
         RecipeNode root = resolver.resolveItem(params, target, null, 1, 0);
         // 收尾：出现过引用的物品/材料 → 定义节点标记 "d" 并从主树上摘下成为独立组
         //（原位换成引用节点——同类型物品的全部出现都是引用，定义独立于主树，S-42）
@@ -327,7 +312,7 @@ public final class RecipeTreeResolver {
         /** 多分支 hub 节点（recipeId = null，分支并列） */
         abstract RecipeNode hubNode(ResourceLocation branchRecipe, int amount);
 
-        /** 分支清单（候选源）：空 = 终端叶子。物品在此顺带记录 multiRecipes（选择过滤前，清单完整） */
+        /** 分支清单（候选源）：空 = 终端叶子 */
         abstract List<Branch> branches(Params p);
 
         /** 选择 id 失配（旧记忆/配方已变）通知：材料通道记 debug 日志，物品通道历史即静默 */
@@ -407,13 +392,6 @@ public final class RecipeTreeResolver {
             List<Candidate> eligible = RecipeTreeResolver.this.eligibleCandidates(p, this.item);
             if (eligible.isEmpty()) {
                 return List.of();
-            }
-            // 多配方物品：把候选清单记给客户端选择器（先于选择过滤，保证列表完整；
-            // putIfAbsent 幂等——函数引用的重复出现也经过这里，不会覆盖首展时的完整记录）
-            if (eligible.size() > 1) {
-                p.multiRecipes.putIfAbsent(this.item, eligible.stream()
-                        .map(c -> new RecipeOption(c.recipeId(), summarizeInputs(c)))
-                        .toList());
             }
             // 同材料分组：输入/输出/数量完全一致的候选（如 打粉机/磨粉机/粉碎机 都能
             // 把赛特斯石英磨成粉）合为一个分支——分支内并列显示全部可用机器，

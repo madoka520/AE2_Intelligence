@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 
 /**
  * 树数据的行编解码器：服务端（{@code PartSmartPatternEncodingTerminal.serializeTree}）编码、

@@ -4,13 +4,12 @@ import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.GlyphSlotButton;
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.github.madoka520.ae2intelligence.client.ui.ScaledLabel;
-import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import io.wispforest.owo.ui.component.Components;
+import io.wispforest.owo.ui.component.TextBoxComponent;
 import io.wispforest.owo.ui.container.Containers;
 import io.wispforest.owo.ui.container.FlowLayout;
 import io.wispforest.owo.ui.core.Color;
 import io.wispforest.owo.ui.core.HorizontalAlignment;
-import io.wispforest.owo.ui.core.Insets;
 import io.wispforest.owo.ui.core.Positioning;
 import io.wispforest.owo.ui.core.Sizing;
 import io.wispforest.owo.ui.core.Surface;
@@ -19,9 +18,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
 
-import javax.annotation.Nullable;
 
 /**
  * 界面固定控件的构建（从 SmartTreeScreen 抽出）：搜索行（搜索框/目标格/样板格/黑名单按钮）、
@@ -67,18 +65,8 @@ final class ScreenWidgets {
         // 目标格已并入检查卡（2026-09-13 用户定稿"合并掉"——两者都展示当前目标，
         // 重复；检查卡收起态接管目标格职能：显示目标缩略图 + EMI/JEI 拖放投放区）
         int searchW = Math.max(65, innerW - 3 * (ItemSlot.SIZE + 4));
-        screen.searchBox = Components.textBox(Sizing.fixed(searchW - 2));
-        // 占位文案（复活 gui.ae2intelligence.search 语言键；owo TextBox 是 vanilla EditBox 子类）
-        screen.searchBox.setHint(Component.translatable("gui.ae2intelligence.search"));
-        // vanilla EditBox 的边框向四周各溢出 1px（部件 16px → 视觉 18px），
-        // 再包一个 18px 高的裁剪容器居中放置，保证视觉高度与格子严格一致
-        ((io.wispforest.owo.ui.core.Component) (Object) screen.searchBox).verticalSizing(Sizing.fixed(16));
-        screen.searchBox.onChanged().subscribe(screen::onSearchChanged);
-        var searchClip = Containers.horizontalFlow(Sizing.fixed(searchW), Sizing.fixed(18));
-        searchClip.horizontalAlignment(HorizontalAlignment.CENTER);
-        searchClip.verticalAlignment(VerticalAlignment.CENTER);
-        searchClip.child((io.wispforest.owo.ui.core.Component) (Object) screen.searchBox);
-        toolbar.child(searchClip);
+        screen.searchBox = searchBox(searchW - 2, screen::onSearchChanged);
+        toolbar.child(clipSearch(screen.searchBox, searchW));
         screen.blankPatternSlot = screen.slotItem(net.minecraft.world.item.ItemStack.EMPTY, null);
         screen.blankPatternSlot.frameColor(UiStyle.FLUIX);
         toolbar.child(screen.blankPatternSlot);
@@ -120,9 +108,51 @@ final class ScreenWidgets {
 
     /** 全息分隔线（1px 青线）：header 与页脚的分区线共用同一观感 */
     static FlowLayout holoDivider(int width) {
-        var divider = Containers.horizontalFlow(Sizing.fixed(width), Sizing.fixed(1));
-        divider.surface(Surface.flat(UiStyle.PANEL_BORDER));
-        return divider;
+        // 与 client/ui/UI.Divider 同一实现——分隔线组件的唯一权威在 UI 门面，这里只留转发
+        return io.github.madoka520.ae2intelligence.client.ui.UI.Divider(width);
+    }
+
+    /** 搜索框本体（三屏共用：树屏/管理总览/黑名单弹窗）：定宽 + "gui.ae2intelligence.search"
+     *  占位文案 + 16px 高（vanilla EditBox 的边框向四周各溢出 1px，视觉高度由
+     *  {@link #clipSearch} 的裁剪容器治）。文本变化回调即时重筛（纯客户端视图层） */
+    static TextBoxComponent searchBox(int width, java.util.function.Consumer<String> onChanged) {
+        var box = Components.textBox(Sizing.fixed(width));
+        box.setHint(Component.translatable("gui.ae2intelligence.search"));
+        ((io.wispforest.owo.ui.core.Component) (Object) box).verticalSizing(Sizing.fixed(16));
+        box.onChanged().subscribe(onChanged::accept);
+        return box;
+    }
+
+    /** 搜索框外包的 18px 高裁剪容器（双向居中）：EditBox 边框溢出 1px → 部件 16px
+     *  视觉 18px，与槽位/按钮严格同高 */
+    static FlowLayout clipSearch(TextBoxComponent box, int clipWidth) {
+        var clip = Containers.horizontalFlow(Sizing.fixed(clipWidth), Sizing.fixed(18));
+        clip.horizontalAlignment(HorizontalAlignment.CENTER);
+        clip.verticalAlignment(VerticalAlignment.CENTER);
+        clip.child((io.wispforest.owo.ui.core.Component) (Object) box);
+        return clip;
+    }
+
+    /** 界面面板边界（EMI 面板避让/侧栏定位用，树屏/管理总览同款）：panel = owo 根的第一个子组件 */
+    static net.minecraft.client.renderer.Rect2i guiBounds(
+            io.wispforest.owo.ui.core.OwoUIAdapter<?> adapter) {
+        if (adapter == null) {
+            return null;
+        }
+        var root = adapter.rootComponent;
+        if (root == null || root.children().isEmpty()) {
+            return null;
+        }
+        var panel = root.children().get(0);
+        return new net.minecraft.client.renderer.Rect2i(
+                panel.x(), panel.y(), panel.width(), panel.height());
+    }
+
+    /** E 键关屏守卫（树屏/管理总览共用）：搜索框输入中 E 不关界面——E 走原版
+     *  物品栏键会直接关屏。返回 true = 应关屏（调用方 onClose + 消费按键） */
+    static boolean eKeyClose(net.minecraft.client.gui.screens.Screen screen, int keyCode) {
+        return keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_E
+                && !(screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox);
     }
 
     /**

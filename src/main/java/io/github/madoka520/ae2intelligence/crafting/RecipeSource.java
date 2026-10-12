@@ -312,6 +312,66 @@ public final class RecipeSource {
     public static net.minecraft.world.level.material.Fluid fluidEnvironmentOf(Recipe<?> recipe) {
         return Candidate.fluidEnvironment(recipe);
     }
+
+    /**
+     * 样板输入列组装（编辑器预填与批量编码共用，六处合并写法的单一权威）：
+     * 物品同类合并数量叠加（收割输入是按树"格数"语义展开的单件列表，不合并会拆成
+     * 一格一个 ×1）；流体/化学品输入经 {@link MaterialSpec#toGenericStack} 按键空间编码
+     * 追加在物品之后。
+     */
+    public static List<appeng.api.stacks.GenericStack> mergedInputs(List<ItemStack> itemInputs,
+                                                                    List<String> fluidInputs,
+                                                                    List<String> chemicalInputs) {
+        var merged = new LinkedHashMap<Item, Integer>();
+        for (ItemStack stack : itemInputs) {
+            if (!stack.isEmpty()) {
+                merged.merge(stack.getItem(), 1, Integer::sum);
+            }
+        }
+        var inputs = new ArrayList<appeng.api.stacks.GenericStack>();
+        for (var entry : merged.entrySet()) {
+            inputs.add(appeng.api.stacks.GenericStack.fromItemStack(
+                    new ItemStack(entry.getKey(), entry.getValue())));
+        }
+        for (var spec : parseMaterials(fluidInputs, chemicalInputs)) {
+            var materialStack = spec.toGenericStack();
+            if (materialStack != null) {
+                inputs.add(materialStack);
+            }
+        }
+        return inputs;
+    }
+
+    /**
+     * 原版配方的材料 → 代表物品列表（每个非空材料取首个候选物品，空材料跳过）——
+     * 处理样板没有摆放位置概念，输入列按"材料数"聚合（配合 {@link #mergedInputs} 合并同类）
+     */
+    public static List<ItemStack> representativeItems(List<Ingredient> ingredients) {
+        var stacks = new ArrayList<ItemStack>();
+        for (Ingredient ingredient : ingredients) {
+            if (ingredient.isEmpty()) {
+                continue;
+            }
+            ItemStack[] items = ingredient.getItems();
+            if (items.length > 0) {
+                stacks.add(items[0]);
+            }
+        }
+        return stacks;
+    }
+
+    /** 按收割稳定 id（{@link #externalIdOf}）在收割暂存表里反查外部配方定义；查不到返回 null */
+    @Nullable
+    public static ExternalRecipe findExternal(Map<Item, List<ExternalRecipe>> externalRecipes, String recipeId) {
+        for (var defs : externalRecipes.values()) {
+            for (var def : defs) {
+                if (externalIdOf(def).toString().equals(recipeId)) {
+                    return def;
+                }
+            }
+        }
+        return null;
+    }
 }
 
 /**

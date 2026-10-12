@@ -108,6 +108,7 @@ public final class AmCompatibility {
      * AE2 键空间的材料产物 → 自描述材料键（样板缓存槽的图标渲染用）：
      * AEFluidKey → fluid 键空间（无需联动）；appmek 的 MekanismKey → chem 键空间
      * （需 AM 在场）；物品键/未知键空间返回 null（调用方按物品替身/原样渲染）。
+     * 当前无调用方——API 保留备树/收割侧将来用（2026-09-19 定稿，见 AGENTS）。
      */
     public static io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec materialSpecOf(
             appeng.api.stacks.AEKey key, long amount) {

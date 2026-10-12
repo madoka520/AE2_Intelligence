@@ -6,7 +6,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
-import io.github.madoka520.ae2intelligence.network.records.ExternalRecipes;
 /**
  * 一条外部机器配方的<b>传输定义</b>（客户端经查看器 EMI/JEI 收割，C2S 上报）：
  * 产出物品 + 数量 + 输入材料 + 查看器分类 uid（客户端查机器名/图标用）

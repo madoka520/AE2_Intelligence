@@ -23,12 +23,10 @@ import io.wispforest.owo.ui.core.Insets;
 import io.wispforest.owo.ui.core.OwoUIAdapter;
 import io.wispforest.owo.ui.core.Positioning;
 import io.wispforest.owo.ui.core.Sizing;
-import io.wispforest.owo.ui.core.Surface;
 import io.wispforest.owo.ui.core.VerticalAlignment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -248,19 +246,24 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         }
     }
 
+    /** ME 网络里空白样板（ae2:blank_pattern）的存量：首个命中格的数量，无则 0 */
+    private int blankPatternCount() {
+        var pattern = BuiltInRegistries.ITEM.get(ResourceLocation.parse(BLANK_PATTERN_ID));
+        for (ItemStack stack : this.storageItems) {
+            if (stack.is(pattern)) {
+                return stack.getCount();
+            }
+        }
+        return 0;
+    }
+
     /** 空白样板格：从 ME 网络查 ae2:blank_pattern 的存量并显示 */
     private void updateBlankPatternSlot() {
         if (this.blankPatternSlot == null) {
             return;
         }
         var pattern = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(BLANK_PATTERN_ID)));
-        int available = 0;
-        for (ItemStack stack : this.storageItems) {
-            if (stack.is(pattern.getItem())) {
-                available = stack.getCount();
-                break;
-            }
-        }
+        int available = this.blankPatternCount();
         if (available > 0) {
             var display = pattern.copy();
             display.setCount(available);
@@ -285,11 +288,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         }
         // 系统状态行：真实数据流（树行数 / 空白样板存量）
         if (this.statusLabel != null) {
-            int blanks = this.storageItems.stream()
-                    .filter(st -> st.is(BuiltInRegistries.ITEM.get(ResourceLocation.parse(BLANK_PATTERN_ID))))
-                    .mapToInt(ItemStack::getCount).findFirst().orElse(0);
             this.statusLabel.text(Component.literal(
-                    "::NODES:" + parsed.rows().size() + " BLANK:" + blanks));
+                    "::NODES:" + parsed.rows().size() + " BLANK:" + this.blankPatternCount()));
         }
         // 首棵树到达：关掉加载指示器（显隐归组件自管，常驻不卸载；换目标/收割
         // 重发期间树上已有内容，不再盖加载动画——指示器只属于"开屏空窗"这一段）。
@@ -549,56 +549,61 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         var entries = new ArrayList<BatchEncodePatterns.Entry>();
         var seen = new java.util.HashSet<String>();
         var unselected = new ArrayList<String>();
-        for (int i = 0; i < this.rows.size(); i++) {
-            var row = this.rows.get(i);
-            if ("r".equals(row.fn()) || "x".equals(row.fn())
-                    || (!row.label().isEmpty() && !row.machines().isEmpty())) {
+        // 遍历展示条目（seeds）而非原始行（rows）：条目表经 S-52 分页过滤后与行表**不同长**，
+        // 用行下标去取条目必错位——要么越界崩溃、要么静默读错行的数据（2026-10-12 用户实锤
+        // "没有样板时点生成样板崩溃"：无样板大树分支多、分页生效，778 长条目表取下标 788 越界）。
+        // 条目即玩家当前所见（分页收起的分支本就不在计划里），机器槽/样板覆盖等增强数据齐备
+        for (int i = 0; i < seeds.size(); i++) {
+            var data = seeds.get(i).data();
+            if ("r".equals(data.fn()) || "x".equals(data.fn())
+                    || (!data.label().isEmpty() && !data.machines().isEmpty())) {
                 continue;   // 函数引用 / 展开节点（S-52 伪节点不可编码）/ 机器行（机器行物品是占位空气，只作下面物品行的配方与机器提示来源）
             }
             // 材料配方（化学品/流体输出）与物品同构参与批量：单配方/已选直接编，
             // 多配方未选走同一闸门；Entry.itemId 用自描述材料键（服务端按键空间路由），
             // 真实需求量由服务端从配方定义读取（客户端不传）
-            var materialSpec = row.material().isEmpty() ? null
-                    : io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.parse(row.material());
-            if (!row.material().isEmpty() && materialSpec == null) {
+            var materialSpec = data.material().isEmpty() ? null
+                    : io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.parse(data.material());
+            if (!data.material().isEmpty() && materialSpec == null) {
                 continue;   // 材料规格解析失败：按不可编码处理
             }
-            if (materialSpec == null && seeds.get(i).data().patternCovered()) {
+            if (materialSpec == null && data.patternCovered()) {
                 continue;   // 网络已有该物品的样板（材料节点无折叠语义，判重由服务端按 AEKey 做）
             }
             // 未指定的配方（多配方物品/材料未选分支）：拒绝整个批量——数 depth+1 机器行的分支数
-            if (row.recipeId() == null) {
+            if (data.recipeId() == null) {
                 // 扫完整棵子树数 depth+1 的机器行（分支 DFS 交错——分支1→材料→分支2→材料…，
-                // 在首个更深行就停的话永远只数到 1 个分支，闸门失效的根因）
+                // 在首个更深行就停的话永远只数到 1 个分支，闸门失效的根因）；
+                // 分页视图下只数得见可见机器行（min(分支数, BRANCH_PAGE=5)），阈值 >1 判定不受影响
                 int branches = 0;
-                for (int j = i + 1; j < this.rows.size()
-                        && this.rows.get(j).depth() > row.depth(); j++) {
-                    if (this.rows.get(j).depth() == row.depth() + 1
-                            && !this.rows.get(j).machines().isEmpty()) {
+                for (int j = i + 1; j < seeds.size()
+                        && seeds.get(j).depth() > seeds.get(i).depth(); j++) {
+                    if (seeds.get(j).depth() == seeds.get(i).depth() + 1
+                            && !seeds.get(j).data().machines().isEmpty()) {
                         branches++;
                     }
                 }
                 if (branches > 1) {
                     unselected.add(materialSpec != null ? materialSpec.id()
-                            : row.stack().getHoverName().getString());
+                            : data.stack().getHoverName().getString());
                     continue;
                 }
                 // 排障：闸门放行/拦截的判定依据（多配方未选却放行时看 branches 数与行形态）
                 io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[批量闸门] {} recipeId={} 分支数={} 判定={}",
                         materialSpec != null ? materialSpec.truncationKey()
-                                : row.stack().getHoverName().getString(),
-                        row.recipeId(), branches, branches > 1 ? "拦截" : "放行");
+                                : data.stack().getHoverName().getString(),
+                        data.recipeId(), branches, branches > 1 ? "拦截" : "放行");
             }
-            String recipeId = row.recipeId() == null ? null : row.recipeId().toString();
+            String recipeId = data.recipeId() == null ? null : data.recipeId().toString();
             String machineItem = null;
             // 子机器行（depth+1）携带配方与机器槽：单分支照常取
-            if (i + 1 < this.rows.size() && this.rows.get(i + 1).depth() == row.depth() + 1
-                    && !this.rows.get(i + 1).machines().isEmpty()) {
-                var machineRow = this.rows.get(i + 1);
+            if (i + 1 < seeds.size() && seeds.get(i + 1).depth() == seeds.get(i).depth() + 1
+                    && !seeds.get(i + 1).data().machines().isEmpty()) {
+                var machineRow = seeds.get(i + 1).data();
                 if (recipeId == null && machineRow.recipeId() != null) {
                     recipeId = machineRow.recipeId().toString();
                 }
-                var slots = seeds.get(i + 1).data().machines();
+                var slots = machineRow.machines();
                 if (slots != null && !slots.isEmpty()) {
                     var pick = slots.stream().filter(s -> s.selected()).findFirst().orElse(slots.get(0));
                     if (pick != null && !pick.icon().isEmpty()) {
@@ -611,7 +616,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             }
             // 物品行 → 物品 id；材料行 → 自描述材料键（"键空间:id"，服务端按形态路由到材料配方编码）
             var itemId = materialSpec != null ? materialSpec.truncationKey()
-                    : BuiltInRegistries.ITEM.getKey(row.stack().getItem()).toString();
+                    : BuiltInRegistries.ITEM.getKey(data.stack().getItem()).toString();
             if (!seen.add(itemId)) {
                 continue;
             }
@@ -632,6 +637,15 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             if (player != null) {
                 player.displayClientMessage(Component.translatable("message.ae2intelligence.batch.all_encoded")
                         .withStyle(ChatFormatting.GRAY), false);
+            }
+            return;
+        }
+        // 空白样板一张都没有：编码必然全部失败，客户端直接拦下不发包
+        //（数量以服务端耗用为准，这里只是预检——0 张时没有部分成功可言）
+        if (this.blankPatternCount() <= 0) {
+            if (player != null) {
+                player.displayClientMessage(Component.translatable("message.ae2intelligence.batch.no_blanks")
+                        .withStyle(ChatFormatting.RED), false);
             }
             return;
         }
@@ -795,18 +809,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     /** 界面面板的边界（查看器用此定位物品面板） */
     public net.minecraft.client.renderer.Rect2i getGuiBounds() {
-        // 用实际 panel 组件（不是 owo 全屏根容器）
-        if (this.uiAdapter == null) {
-            return null;
-        }
-        var root = this.uiAdapter.rootComponent;
-        if (root == null || root.children().isEmpty()) {
-            return null;
-        }
-        // panel 是 root 的第一个子组件（居中的面板）
-        var panel = root.children().get(0);
-        return new net.minecraft.client.renderer.Rect2i(
-                panel.x(), panel.y(), panel.width(), panel.height());
+        return ScreenWidgets.guiBounds(this.uiAdapter);
     }
 
     /**
@@ -969,7 +972,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             this.blacklistPanel.close();
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_E && !(this.getFocused() instanceof EditBox)) {
+        if (ScreenWidgets.eKeyClose(this, keyCode)) {
             this.onClose();
             return true;
         }

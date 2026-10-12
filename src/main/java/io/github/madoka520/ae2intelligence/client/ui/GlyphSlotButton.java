@@ -77,13 +77,10 @@ public class GlyphSlotButton extends BaseComponent {
         int x = this.x;
         int y = this.y;
         int bg = this.hovering ? this.hoverBg : this.baseBg;
-        int outline = this.hovering ? this.hoverOutline : this.baseOutline;
+        int frame = this.hovering ? this.hoverOutline : this.baseOutline;
         // 槽位底 + 描边（ItemSlot 同款画法）
         context.fill(x, y, x + SIZE, y + SIZE, bg);
-        context.fill(x, y, x + SIZE, y + 1, outline);
-        context.fill(x, y + SIZE - 1, x + SIZE, y + SIZE, outline);
-        context.fill(x, y, x + 1, y + SIZE, outline);
-        context.fill(x + SIZE - 1, y, x + SIZE, y + SIZE, outline);
+        PixelShapes.outline(context, x, y, SIZE, SIZE, frame);
         // 居中矢量图标
         this.icon.paint(context, x + SIZE / 2, y + SIZE / 2,
                 this.hovering ? this.hoverIconColor : this.iconColor);

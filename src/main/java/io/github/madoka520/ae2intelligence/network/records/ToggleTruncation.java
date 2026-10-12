@@ -7,7 +7,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 /**
  * 切换截断（物品或材料节点）。itemId 为<b>自描述键</b>：物品 id（"命名空间:路径"）
  * 或材料键（"键空间:id"，如 "chem:mekanism:hydrogen"）——服务端按

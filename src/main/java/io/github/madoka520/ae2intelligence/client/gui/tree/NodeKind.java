@@ -1,9 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
-import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
-import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
 
 /**
  * 树节点种类：判定顺序与状态色的单一权威。

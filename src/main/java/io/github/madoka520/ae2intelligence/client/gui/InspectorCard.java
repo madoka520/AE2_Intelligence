@@ -1,7 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
-import io.github.madoka520.ae2intelligence.client.ui.GlyphSlotButton;
+import io.github.madoka520.ae2intelligence.client.ui.Argb;
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.github.madoka520.ae2intelligence.client.ui.PixelShapes;
 import com.mojang.blaze3d.platform.Lighting;
@@ -194,9 +194,8 @@ public class InspectorCard extends BaseComponent {
         context.drawText(Component.literal(serial), sx, cardY + 3, 1.0f, LABEL_COLOR);
         // 脉冲指示灯：正弦呼吸（260ms 周期渐明渐暗）
         float pulse = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 260.0);
-        int a = 0x50 + (int) (0xA0 * pulse);
         context.fill(sx - 7, cardY + 5, sx - 4, cardY + 8,
-                (a << 24) | (UiStyle.FLUIX & 0xFFFFFF));
+                Argb.alpha(UiStyle.FLUIX, (0x50 + 0xA0 * pulse) / 255f));
         context.fill(cardX + 1, cardY + HEADER_DIV_Y, cardX + WIDTH - 1,
                 cardY + HEADER_DIV_Y + 1, DIVIDER_COLOR);
     }

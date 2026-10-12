@@ -3,7 +3,6 @@ package io.github.madoka520.ae2intelligence.crafting;
 import appeng.api.networking.IGrid;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;

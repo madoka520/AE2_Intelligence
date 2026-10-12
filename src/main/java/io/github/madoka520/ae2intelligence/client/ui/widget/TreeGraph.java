@@ -429,12 +429,6 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     public record ClickAnchor(String nodeId, int x, int y) {
     }
 
-    /** 取最近一次点击锚点（跨重建视口锚定用；屏幕经 Session 直读亦可） */
-    @Nullable
-    public ClickAnchor lastClickAnchor() {
-        return this.session.lastClick;
-    }
-
     /** 记录点击锚点（onMouseClicked 的全部真实点击路径调用：选项左键/选项中键/节点手势） */
     private void recordClick(TreeNode<T> node, double gx, double gy) {
         String id = this.presenter.nodeId(node.data);

@@ -147,7 +147,7 @@ public final class HoloPanelDecor implements Surface {
                 a = Math.max(0, a - DECAY_PER_SEC * dt);
                 litAlpha[i] = a;
                 // 点亮格描边（主题青，alpha 随衰减；1px 边框）
-                int border = ((int) (a * 0xFF) << 24) | (UiStyle.FLUIX & 0x00FFFFFF);
+                int border = Argb.alpha(UiStyle.FLUIX, a);
                 // 边框画在格<b>边界</b>上（与静态网格线同位，同源码 strokeRect 的路径中心）——
                 // 相邻点亮格共享同一条边界线，不会出现双线（曾画在格内缩 1px 处，相邻亮格
                 // 之间两条线夹一像素空隙，实锤）

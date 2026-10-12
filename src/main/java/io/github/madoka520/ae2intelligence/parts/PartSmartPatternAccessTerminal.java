@@ -29,7 +29,6 @@ import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
 import io.github.madoka520.ae2intelligence.network.records.PatternDef;
 import io.github.madoka520.ae2intelligence.network.records.PatternLink;
 import io.github.madoka520.ae2intelligence.network.records.PatternGraph;
-import io.github.madoka520.ae2intelligence.network.records.RequestPatternList;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 /**
  * 智能样板管理终端的部件本体。

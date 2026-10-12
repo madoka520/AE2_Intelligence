@@ -124,10 +124,7 @@ public class ItemSlot extends ItemComponent {
         // 格子底色 + 描边
         int bgColor = (this.frameColor & 0x00FFFFFF) | UiStyle.STATUS_ALPHA;
         context.fill(x, y, x + SIZE, y + SIZE, bgColor);
-        context.fill(x, y, x + SIZE, y + 1, this.frameColor);
-        context.fill(x, y + SIZE - 1, x + SIZE, y + SIZE, this.frameColor);
-        context.fill(x, y, x + 1, y + SIZE, this.frameColor);
-        context.fill(x + SIZE - 1, y, x + SIZE, y + SIZE, this.frameColor);
+        PixelShapes.outline(context, x, y, SIZE, SIZE, this.frameColor);
 
         if (this.stack.isEmpty()) {
             return;

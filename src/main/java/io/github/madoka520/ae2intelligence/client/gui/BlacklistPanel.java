@@ -1,8 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
-import io.github.madoka520.ae2intelligence.client.ui.HoloPanelDecor;
-import io.github.madoka520.ae2intelligence.client.ui.GlyphSlotButton;
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.wispforest.owo.ui.component.Components;
 import io.wispforest.owo.ui.container.Containers;
@@ -11,7 +9,6 @@ import io.wispforest.owo.ui.container.OverlayContainer;
 import io.wispforest.owo.ui.core.Color;
 import io.wispforest.owo.ui.core.Insets;
 import io.wispforest.owo.ui.core.Sizing;
-import io.wispforest.owo.ui.core.Surface;
 import io.wispforest.owo.ui.core.VerticalAlignment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -78,20 +75,12 @@ public final class BlacklistPanel {
         content.child(titleRow);
 
         // 搜索框（与树屏/管理终端同款做法）：vanilla EditBox 边框各溢出 1px，
-        // 外包 18px 裁剪容器；文本变化即时重筛（纯视图层）
-        var searchBox = io.wispforest.owo.ui.component.Components.textBox(
-                io.wispforest.owo.ui.core.Sizing.fixed(206));
-        searchBox.setHint(Component.translatable("gui.ae2intelligence.search"));
-        ((io.wispforest.owo.ui.core.Component) (Object) searchBox).verticalSizing(
-                io.wispforest.owo.ui.core.Sizing.fixed(16));
-        searchBox.onChanged().subscribe(q -> {
+        // 外包 18px 裁剪容器（ScreenWidgets.searchBox/clipSearch 共用做法）；文本变化即时重筛（纯视图层）
+        var searchBox = ScreenWidgets.searchBox(206, q -> {
             this.searchQuery = q == null ? "" : q.toLowerCase();
             this.rebuildRows();
         });
-        var searchClip = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(18));
-        searchClip.horizontalAlignment(io.wispforest.owo.ui.core.HorizontalAlignment.CENTER);
-        searchClip.verticalAlignment(VerticalAlignment.CENTER);
-        searchClip.child((io.wispforest.owo.ui.core.Component) (Object) searchBox);
+        var searchClip = ScreenWidgets.clipSearch(searchBox, 208);
         searchClip.margins(Insets.top(2));
         content.child(searchClip);
 

@@ -3,7 +3,6 @@ package io.github.madoka520.ae2intelligence.client.gui.browser;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.client.gui.integration.SmartTreeJeiPlugin;
 import io.github.madoka520.ae2intelligence.crafting.records.ExternalRecipeDef;
-import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotView;
 import mezz.jei.api.ingredients.ITypedIngredient;

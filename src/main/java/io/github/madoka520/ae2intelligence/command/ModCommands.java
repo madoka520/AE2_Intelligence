@@ -18,7 +18,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import io.github.madoka520.ae2intelligence.crafting.RecipeNode;
@@ -61,7 +60,7 @@ public final class ModCommands {
         }
         var resolved = RecipeTreeResolver.resolve(
                 level.getRecipeManager(), level.registryAccess(), item, Set.of(), Set.of(), Set.of(),
-                Map.of(), new LinkedHashMap<>(), Map.of());
+                Map.of(), Map.of());
 
         MutableComponent report = Component.literal("");
         appendNode(report, resolved.root(), 0);

@@ -6,8 +6,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
-import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
-import io.github.madoka520.ae2intelligence.crafting.records.ExternalRecipeDef;
 
 /**
  * 一条材料配方的<b>传输定义</b>（查看器收割的"产出材料"的机器配方，如 溶解室：矿石→脏浆液、

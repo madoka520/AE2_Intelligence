@@ -3,7 +3,6 @@ package io.github.madoka520.ae2intelligence.client.ui.widget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 

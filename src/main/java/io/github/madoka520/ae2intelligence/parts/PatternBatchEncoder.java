@@ -29,9 +29,7 @@ import net.neoforged.neoforge.fluids.FluidType;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -351,22 +349,7 @@ final class PatternBatchEncoder {
         if (output == null) {
             return ItemStack.EMPTY;
         }
-        var inputs = new ArrayList<GenericStack>();
-        var merged = new LinkedHashMap<Item, Integer>();
-        for (ItemStack stack : def.inputs()) {
-            if (!stack.isEmpty()) {
-                merged.merge(stack.getItem(), 1, Integer::sum);
-            }
-        }
-        for (var e : merged.entrySet()) {
-            inputs.add(GenericStack.fromItemStack(new ItemStack(e.getKey(), e.getValue())));
-        }
-        for (var spec : RecipeSource.parseMaterials(def.fluidInputs(), def.chemicalInputs())) {
-            var materialStack = spec.toGenericStack();
-            if (materialStack != null) {
-                inputs.add(materialStack);
-            }
-        }
+        var inputs = RecipeSource.mergedInputs(def.inputs(), def.fluidInputs(), def.chemicalInputs());
         return PatternDetailsHelper.encodeProcessingPattern(inputs, List.of(output));
     }
 
@@ -384,20 +367,8 @@ final class PatternBatchEncoder {
         }
         // 处理样板：原版非合成配方（材料合并 + 转化配方流体环境）
         if (holder != null) {
-            var merged = new LinkedHashMap<Item, Integer>();
-            for (var ingredient : holder.value().getIngredients()) {
-                if (ingredient.isEmpty()) {
-                    continue;
-                }
-                ItemStack[] stacks = ingredient.getItems();
-                if (stacks.length > 0) {
-                    merged.merge(stacks[0].getItem(), 1, Integer::sum);
-                }
-            }
-            var inputs = new ArrayList<GenericStack>();
-            for (var e : merged.entrySet()) {
-                inputs.add(GenericStack.fromItemStack(new ItemStack(e.getKey(), e.getValue())));
-            }
+            var inputs = RecipeSource.mergedInputs(
+                    RecipeSource.representativeItems(holder.value().getIngredients()), List.of(), List.of());
             var fluid = RecipeSource.fluidEnvironmentOf(holder.value());
             if (fluid != null) {
                 inputs.add(new GenericStack(AEFluidKey.of(fluid), FluidType.BUCKET_VOLUME));
@@ -410,26 +381,11 @@ final class PatternBatchEncoder {
                     List.of(GenericStack.fromItemStack(result.copy())));
         }
         // 收割的外部机器配方：按稳定 id 反查暂存定义
-        var ext = findExternal(part, entry.recipeId());
+        var ext = RecipeSource.findExternal(part.externalRecipes(), entry.recipeId());
         if (ext == null) {
             return ItemStack.EMPTY;
         }
-        var inputs = new ArrayList<GenericStack>();
-        var merged = new LinkedHashMap<Item, Integer>();
-        for (ItemStack stack : ext.inputs()) {
-            if (!stack.isEmpty()) {
-                merged.merge(stack.getItem(), 1, Integer::sum);
-            }
-        }
-        for (var e : merged.entrySet()) {
-            inputs.add(GenericStack.fromItemStack(new ItemStack(e.getKey(), e.getValue())));
-        }
-        for (var spec : RecipeSource.parseMaterials(ext.fluidInputs(), ext.chemicalInputs())) {
-            var materialStack = spec.toGenericStack();
-            if (materialStack != null) {
-                inputs.add(materialStack);
-            }
-        }
+        var inputs = RecipeSource.mergedInputs(ext.inputs(), ext.fluidInputs(), ext.chemicalInputs());
         Item output = BuiltInRegistries.ITEM.get(ResourceLocation.parse(ext.outputItemId()));
         return PatternDetailsHelper.encodeProcessingPattern(inputs, List.of(GenericStack.fromItemStack(
                 new ItemStack(output, Math.max(1, ext.outputCount())))));
@@ -471,20 +427,6 @@ final class PatternBatchEncoder {
         }
         return PatternDetailsHelper.encodeCraftingPattern(holder, sparse, out.copy(),
                 SmartTreeConfig.ALLOW_TAG_SUBSTITUTION.get(), false);
-    }
-
-    /** 按收割稳定 id 反查部件暂存的外部配方 */
-    @Nullable
-    private static io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver.ExternalRecipe findExternal(
-            PartSmartPatternEncodingTerminal part, String recipeId) {
-        for (var defs : part.externalRecipes().values()) {
-            for (var def : defs) {
-                if (RecipeSource.externalIdOf(def).toString().equals(recipeId)) {
-                    return def;
-                }
-            }
-        }
-        return null;
     }
 
     // ---------- 投放 ----------

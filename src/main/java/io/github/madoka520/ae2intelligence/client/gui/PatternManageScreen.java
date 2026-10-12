@@ -18,7 +18,6 @@ import io.wispforest.owo.ui.core.Positioning;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import io.wispforest.owo.ui.core.OwoUIAdapter;
 import io.wispforest.owo.ui.core.Sizing;
-import io.wispforest.owo.ui.core.Surface;
 import io.wispforest.owo.ui.core.VerticalAlignment;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.ChatFormatting;
@@ -195,17 +194,10 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         titleRow.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
                 .color(Color.ofRgb(UiStyle.FLUIX))
                 .horizontalSizing(Sizing.fixed(labelW)));
-        // 搜索框：与树屏同款做法——vanilla EditBox 边框向四周溢出 1px，外包 18px 高
-        // 裁剪容器居中放置，视觉高度与按钮严格一致；文本变化即时重筛（纯客户端）
-        this.searchBox = Components.textBox(Sizing.fixed(searchW));
-        this.searchBox.setHint(Component.translatable("gui.ae2intelligence.search"));
-        ((io.wispforest.owo.ui.core.Component) (Object) this.searchBox).verticalSizing(Sizing.fixed(16));
-        this.searchBox.onChanged().subscribe(this::onSearchChanged);
-        var searchClip = Containers.horizontalFlow(Sizing.fixed(searchClipW), Sizing.fixed(18));
-        searchClip.horizontalAlignment(HorizontalAlignment.CENTER);
-        searchClip.verticalAlignment(VerticalAlignment.CENTER);
-        searchClip.child((io.wispforest.owo.ui.core.Component) (Object) this.searchBox);
-        titleRow.child(searchClip);
+        // 搜索框：树屏同款做法（边框溢出的裁剪容器治法在 ScreenWidgets.searchBox/clipSearch），
+        // 文本变化即时重筛（纯客户端）
+        this.searchBox = ScreenWidgets.searchBox(searchW, this::onSearchChanged);
+        titleRow.child(ScreenWidgets.clipSearch(this.searchBox, searchClipW));
         // 居中搜索框与右缘按钮组之间的定宽占位（无内容无事件，纯撑开）
         titleRow.child(Containers.horizontalFlow(Sizing.fixed(spacerW), Sizing.fixed(18)));
         if (!this.switchable.isEmpty()) {
@@ -323,16 +315,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
 
     /** 界面面板边界（EMI 面板避让/侧栏定位用；树屏同款实现） */
     public net.minecraft.client.renderer.Rect2i getGuiBounds() {
-        if (this.uiAdapter == null) {
-            return null;
-        }
-        var root = this.uiAdapter.rootComponent;
-        if (root == null || root.children().isEmpty()) {
-            return null;
-        }
-        var panel = root.children().get(0);
-        return new net.minecraft.client.renderer.Rect2i(
-                panel.x(), panel.y(), panel.width(), panel.height());
+        return ScreenWidgets.guiBounds(this.uiAdapter);
     }
 
     // ---------- 渲染帧与输入路由（树视口：拖拽/缩放/悬停） ----------
@@ -356,8 +339,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         // 搜索框输入中 E 不关界面（树屏同款守卫）：E 走原版物品栏键会直接关屏
-        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_E
-                && !(this.getFocused() instanceof net.minecraft.client.gui.components.EditBox)) {
+        if (ScreenWidgets.eKeyClose(this, keyCode)) {
             this.onClose();
             return true;
         }

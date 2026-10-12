@@ -16,15 +16,4 @@ public final class Argb {
         int ai = Math.round(Math.max(0f, Math.min(1f, a)) * 255);
         return (ai << 24) | (argb & 0x00FFFFFF);
     }
-
-    /** ARGB 换 alpha（0~255 钳制） */
-    public static int alpha(int argb, int a) {
-        if (a < 0) {
-            a = 0;
-        }
-        if (a > 255) {
-            a = 255;
-        }
-        return (a << 24) | (argb & 0x00FFFFFF);
-    }
 }

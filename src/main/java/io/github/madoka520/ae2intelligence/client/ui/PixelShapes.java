@@ -15,6 +15,17 @@ public final class PixelShapes {
     private PixelShapes() {
     }
 
+    /** 1px 矩形描边（四条 fill，边界半开区间 x..x+w / y..y+h）。参数收 GuiGraphics
+     *  （OwoUIDrawContext 的父类）——owo Surface 路径与 vanilla 容器屏直调一份两用，
+     *  同 HoloPanelDecor.paint 手法。槽位框/面板框的共用图元 */
+    public static void outline(net.minecraft.client.gui.GuiGraphics context, int x, int y, int w, int h,
+                               int color) {
+        context.fill(x, y, x + w, y + 1, color);
+        context.fill(x, y + h - 1, x + w, y + h, color);
+        context.fill(x, y, x + 1, y + h, color);
+        context.fill(x + w - 1, y, x + w, y + h, color);
+    }
+
     /** 1px 直线（Bresenham） */
     public static void line(OwoUIDrawContext context, int x0, int y0, int x1, int y1, int color) {
         int dx = Math.abs(x1 - x0);
@@ -62,22 +73,6 @@ public final class PixelShapes {
                 x--;
                 err += 2 * (y - x) + 1;
             }
-        }
-    }
-
-    /** 描圈动画：从 startDeg 起（顺时针，角度增）扫描 fraction 比例圆周（1px 细线） */
-    public static void traceCircle(OwoUIDrawContext context, int cx, int cy, int r, float startDeg,
-                                   float fraction, int color) {
-        if (r < 1 || fraction <= 0) {
-            return;
-        }
-        float stepDeg = 57.3f / r;
-        int n = Math.max(1, Math.round(360 * fraction / stepDeg));
-        for (int k = 0; k <= n; k++) {
-            double a = Math.toRadians(startDeg + 360 * fraction * k / n);
-            int px = cx + (int) Math.round(r * Math.cos(a));
-            int py = cy + (int) Math.round(r * Math.sin(a));
-            context.fill(px, py, px + 1, py + 1, color);
         }
     }
 }
