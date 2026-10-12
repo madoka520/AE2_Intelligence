@@ -113,24 +113,20 @@
         缺 ae2wtlib 时配方类型未知=加载跳过打日志,不崩；管理终端模型 parent ae2wtlib:item/wireless_pattern_access_terminal
         (零新贴图,与有线版 parent AE2 模型同惯例)。样板缓存按钮的容器有效性不设距离/维度限制
         (stillValid=锚点部件在即可,2026-09-12 用户定稿"放开"——无线远程可用;跨维度服务端按锚点维度反查)
-样板缓存(2026-09-12 终稿,三轮迭代后;**2026-09-19 用户定稿改网络分份+频道门禁**:"独立缓存挂在网络上"
-        →**每个 ME 网络一份**——AE2 无公开网络稳定 id(IGrid 无 id 访问器,javap 实证),分份键=该网络上全部
-        智能终端部件(编码+管理两类)NBT 自存 UUID 的收敛(PatternCaches.networkKeyFor:收敛值回写每个
-        部件,拆掉最小那台不换键;AE2 量子桥同思路;分裂后不含最小成员的一侧切到该侧最小成员的份,孤儿数据留档无害;
-        **裁决规则 2026-10-13 修复:有数据的份优先**——候选键里缓存非空者赢、多个非空再取最小,全空才退最小值
-        (防异源更小 UUID 入网拽键孤立已写数据,作加固保留)。**同日真正的根案:collect()成员收集恒空**——
-        IGridNode.getOwner() 对部件节点返回**部件自身**(AEBasePart#createMainNode=GridHelper.createManagedNode(this),
-        GridHelper owner javadoc 明言"方块实体或 IPart";Grid#add 按 owner 精确类建索引,getMachineNodes=精确类查找),
-        旧代码误判 owner 为 IPartHost 走"扫六面对号",instanceof 恒假→分份键从未跨终端收敛——每台终端各自铸钥匙
-        各看各的缓存(批量编码写的份管理终端永远读不到;用户世界三台终端各持互异 UUID 即铁证,与"先放终端后生成"
-        的用户时间线吻合),修复=getOwner 直接转 Anchor+partClass 校验。收敛回写后单候选快速路径零探测;
-        PatternCacheData.hasStoredData 只读探测不建实例,空键无文件恒不落盘;networkKeyFor 带[缓存分份]debug日志
-        (锚/成员数/候选/裁决));
-        **频道门禁=只看终端自身**(用户澄清"缓存是管理终端的附属界面"——打开入口+菜单服务端 stillValid 校验
-        part.getMainNode().isActive(),有电+有频道;频道丢失瞬间 stillValid 翻假 vanilla 自动关屏;客户端不判,
-        客户端节点无电网状态);旧全局单份缓存整体迁移进第一个打开它的网络(getFor 一次性搬运后清空旧档);
-        批量编码两处缓存存取经 PatternCaches.cacheFor(part) 路由到部件所在网络的份;此前任何一台智能管理终端
-        打开的都是同一份;只显示缓存自己的样板,不混网络工作样板;存进去的样板不参与自动合成) =
+样板缓存(最终形态**2026-10-13 用户定稿"加个样板缓存器的机器"=缓存实体化**:样板缓存器方块 block/PatternCacheBlock
+        (+BlockEntity)——缓存内容即方块自身库存(一页54格起步,满页growByPage扩页无上限,setSize清空陷阱同款),
+        右键直开缓存屏(无终端锚不显示返回按钮)/管理终端缓存按钮远程代开(双锚:终端锚=返回总览+缓存器锚=库存与
+        stillValid,打开包含维度);批量编码判重/取用/兜底全走 cacheMachines(grid)(getMachineNodes 精确类,
+        owner=BE自身,坐标稳定排序),无缓存器→兜底进背包;配方=神经处理器+箱子+福鲁伊克斯水晶;旧形态全废弃——
+        **历史死案勿复活**:①全局单份SavedData(2026-09-12,多网络共享被否);②每网络一份SavedData+终端NBT存UUID
+        收敛键(2026-09-19,AE2无网络id的妥协)——该方案两连死:collect()成员收集恒空(getOwner()对部件=部件自身
+        而非IPartHost,instanceof恒假→每台终端各铸钥匙各看各的缓存)+即便修好也有异源UUID拽键/拆光终端失联等
+        结构性边界,修复期间还实证了 IGridNode.getOwner 语义(GridHelper owner javadoc"方块实体或IPart";
+        Grid#add按owner精确类建索引/getMachineNodes精确类查找——**查网络成员的正确姿势**)与"数据优先裁决"加固;
+        旧分份SavedData存量经 PatternCacheBlockEntity.ensureMigrated 一次性导入机器(需网上还有终端解析旧键,
+        PatternCaches.legacyDataFor;机器非空不迁,导完清旧档);PatternCaches/PatternCacheData 仅存迁移用途;
+        **频道门禁沿袭**:终端按钮入口看终端自身isActive,stillValid看缓存器方块在场+其节点isActive
+        (有电+有频道,距离/维度不设限);只显示缓存自己的样板,不混网络工作样板;存进去的样板不参与自动合成) =
         crafting/PatternCacheData(全局SavedData,一页54格起步,满页growByPage自动扩页无上限——setSize会清空须
         拷贝回填;存档键"Slots"/id ae2intelligence_pattern_cache) ← menu/PatternCacheMenu(真实容器:
         mayPlace=可解码样板,quickMove双向;stillValid=部件在[距离/维度不设限];**返回总览=界面右上图标返回按钮**

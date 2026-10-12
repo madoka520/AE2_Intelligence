@@ -62,8 +62,8 @@ public class PatternCacheData extends SavedData {
         return data;
     }
 
-    /** 是否空缓存（旧档迁移判定：空档不值得搬运） */
-    boolean isEmpty() {
+    /** 是否空缓存（旧档/分份迁移判定：空档不值得搬运；跨包供缓存器方块迁移用） */
+    public boolean isEmpty() {
         for (int i = 0; i < this.handler.getSlots(); i++) {
             if (!this.handler.getStackInSlot(i).isEmpty()) {
                 return false;
@@ -82,8 +82,8 @@ public class PatternCacheData extends SavedData {
         return data != null && !data.isEmpty();
     }
 
-    /** 清空全部槽位（旧档迁移完成后归档为空，避免重复搬运） */
-    void clear() {
+    /** 清空全部槽位（旧档迁移完成后归档为空，避免重复搬运；跨包供缓存器方块迁移用） */
+    public void clear() {
         for (int i = 0; i < this.handler.getSlots(); i++) {
             this.handler.setStackInSlot(i, net.minecraft.world.item.ItemStack.EMPTY);
         }

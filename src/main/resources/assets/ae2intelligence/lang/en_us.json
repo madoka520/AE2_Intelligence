@@ -1,5 +1,6 @@
 {
   "itemGroup.ae2intelligence.main": "AE2 Smart Crafting",
+  "block.ae2intelligence.pattern_cache": "Pattern Cache",
   "item.ae2intelligence.neural_processor": "Neural Processor",
   "item.ae2intelligence.smart_pattern_encoding_terminal": "Smart Pattern Encoding Terminal",
   "gui.ae2intelligence.smart_tree": "Smart Pattern Encoding Terminal",
@@ -113,5 +114,6 @@
   "message.ae2intelligence.tree_cmd.truncated": " [Truncated]",
   "message.ae2intelligence.tree_cmd.cycle": " [Cycle, stopped]",
   "message.ae2intelligence.tree_cmd.raw": " (raw material)",
-  "message.ae2intelligence.pattern_cache.no_channel": "Terminal has no channel: pattern cache unavailable"
+  "message.ae2intelligence.pattern_cache.no_channel": "Terminal has no channel: pattern cache unavailable",
+  "message.ae2intelligence.pattern_cache.no_machine": "No pattern cache on this network (place one first)"
 }

@@ -40,6 +40,29 @@ public class AE2Intelligence {
     public static final DeferredRegister<MenuType<?>> MENUS =
             DeferredRegister.create(Registries.MENU, MOD_ID);
 
+    /** 方块注册表（样板缓存器） */
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MOD_ID);
+
+    /** 方块实体注册表（样板缓存器） */
+    public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITY_TYPES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
+
+    /** 样板缓存器方块：样板缓存的实体化载体（缓存内容=方块自身库存），右键打开缓存界面 */
+    public static final DeferredHolder<net.minecraft.world.level.block.Block,
+            io.github.madoka520.ae2intelligence.block.PatternCacheBlock> PATTERN_CACHE_BLOCK =
+            BLOCKS.register("pattern_cache",
+                    io.github.madoka520.ae2intelligence.block.PatternCacheBlock::new);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> PATTERN_CACHE_ITEM =
+            ITEMS.registerSimpleBlockItem(PATTERN_CACHE_BLOCK);
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity>> PATTERN_CACHE_BE =
+            BLOCK_ENTITY_TYPES.register("pattern_cache",
+                    () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+                            io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity::create,
+                            PATTERN_CACHE_BLOCK.get()).build(null));
+
     /** 配方序列化器（终端融合特殊配方） */
     public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, MOD_ID);
@@ -49,11 +72,13 @@ public class AE2Intelligence {
             SMART_TERMINAL_FUSION = RECIPE_SERIALIZERS.register("smart_terminal_fusion",
             () -> io.github.madoka520.ae2intelligence.crafting.SmartTerminalFusionRecipe.SERIALIZER);
 
-    // 样板缓存空间的容器类型：客户端工厂从打开包里读 部件位置+朝向（stillValid 距离/存在性判定用）
+    // 样板缓存空间的容器类型：客户端工厂从打开包读 双锚点（终端锚+缓存器锚）+维度
     public static final DeferredHolder<MenuType<?>, MenuType<PatternCacheMenu>> PATTERN_CACHE_MENU =
             MENUS.register("pattern_cache", () -> IMenuTypeExtension.create(
                     (id, inv, buf) -> new PatternCacheMenu(
-                            id, inv, buf.readBlockPos(), buf.readEnum(Direction.class))));
+                            id, inv, buf.readBlockPos(), buf.readEnum(Direction.class),
+                            buf.readBlockPos(), buf.readBoolean(),
+                            buf.readResourceKey(net.minecraft.core.registries.Registries.DIMENSION))));
 
     // 样板就地编辑菜单：继承 AE2 样板编码终端菜单，编码保存写回供应器原样板
     // （MenuType 由 MenuTypeBuilder 构建——宿主解析/MenuOpener 打开链路同 AE2 原生）
@@ -102,6 +127,7 @@ public class AE2Intelligence {
                         }
                         output.accept(SMART_PATTERN_ENCODING_TERMINAL.get());
                         output.accept(SMART_PATTERN_ACCESS_TERMINAL.get());
+                        output.accept(PATTERN_CACHE_ITEM.get());
                         if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
                             output.accept(BuiltInRegistries.ITEM.get(
                                     id("wireless_smart_pattern_encoding_terminal")));
@@ -127,6 +153,8 @@ public class AE2Intelligence {
         CREATIVE_MODE_TABS.register(modEventBus);
         MENUS.register(modEventBus);
         RECIPE_SERIALIZERS.register(modEventBus);
+        BLOCKS.register(modEventBus);
+        BLOCK_ENTITY_TYPES.register(modEventBus);
         // AE2WirelessTerminalLibrary 可选联动：库在场才引导无线终端（物品注册/WUT 对接/可链接注册），
         // 缺库整体缺席。守卫必须在调用方——WirelessTerminalHooks 的字节码引用 ItemWT/无线物品类，
         // 无守卫触碰会把这串引用带进主类的链接期校验（2026-10-12 无 wtlib 环境启动即崩的根因：

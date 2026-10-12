@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "ae2intelligence:neural_processor" },
+    { "item": "minecraft:chest" },
+    { "item": "ae2:fluix_crystal" }
+  ],
+  "result": { "id": "ae2intelligence:pattern_cache", "count": 1 }
+}

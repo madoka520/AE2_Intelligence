@@ -23,18 +23,19 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import javax.annotation.Nullable;
 
 /**
- * 样板缓存空间的容器菜单：<b>网络级共享</b>的"暂时没在用的已编码样板"存放
- * （2026-09-12 定稿——挂在网络上，任何一台智能样板管理终端打开的都是同一份缓存；
- * 只显示缓存自己的样板，不混网络里正在使用的样板）。数据在
- * {@link PatternCacheData}（全局一份）。固定 6 行 × 9 列 = 54 个<b>可视格</b>，
- * 满页自动扩页（隐藏行经滚动可见）；真实物品栏操作（光标拿放/Shift 快移/拖拽分组）
- * 全部是原版行为。
+ * 样板缓存空间的容器菜单：<b>样板缓存器方块</b>的"暂时没在用的已编码样板"存放
+ * （2026-10-13 用户定稿缓存实体化——数据在缓存器方块的自身库存里，随 NBT 落盘；
+ * 打开入口=右键缓存器，或管理终端的缓存按钮远程代开）。固定 6 行 × 9 列 = 54 个
+ * <b>可视格</b>，满页自动扩页（隐藏行经滚动可见）；真实物品栏操作（光标拿放/Shift
+ * 快移/拖拽分组）全部是原版行为。
  * <p>
- * 滚动状态在菜单层：{@link CacheView} 把 54 个可视格按"滚动行 × 9"偏移映射底层
- * 库存——偏移双端一致（客户端 {@code clientScrollTo} 即时生效 + C2S
- * {@link SetCacheScroll} 同步，服务端 {@code serverScrollTo} 对齐后推送可见内容），
- * 点击索引才对得上。有效性 = 锚点部件仍在世界（距离/维度不设限——无线远程可用）；
- * 返回总览 = 界面内"返回"按钮（关闭本身只回游戏，不自动拉回）。
+ * 双锚点：{@code pos/side} = 发起的管理终端部件（返回总览按钮的 C2S 载荷用；
+ * 直开缓存器时为占位值且 {@code fromTerminal=false}——返回按钮不显示）；
+ * {@code cachePos} = 缓存器方块（库存与 stillValid 锚定它）。滚动状态在菜单层：
+ * {@link CacheView} 把 54 个可视格按"滚动行 × 9"偏移映射底层库存——偏移双端一致
+ * （客户端 {@code clientScrollTo} 即时生效 + C2S {@link SetCacheScroll} 同步，
+ * 服务端 {@code serverScrollTo} 对齐后推送可见内容），点击索引才对得上。
+ * 有效性 = 缓存器方块仍在世界且有电有频道（距离/维度不设限——无线远程可用）。
  */
 public class PatternCacheMenu extends AbstractContainerMenu {
 
@@ -47,13 +48,19 @@ public class PatternCacheMenu extends AbstractContainerMenu {
     /** 玩家快捷栏 Y */
     private static final int PLAYER_HOTBAR_Y = 197;
 
+    /** 发起的管理终端部件位置（返回总览按钮用；直开时为占位值） */
     private final BlockPos pos;
+    /** 发起的管理终端部件朝向（同上） */
     private final Direction side;
+    /** 缓存器方块位置（库存与 stillValid 的锚定对象） */
+    private final BlockPos cachePos;
+    /** 经管理终端打开 = 显示返回总览按钮；直开缓存器 = false */
+    private final boolean fromTerminal;
     private final ResourceKey<Level> dimension;
     private final boolean clientSide;
     private final Level level;
 
-    /** 底层库存（服务端=全局共享的 PatternCacheData；客户端=本地占位，内容经容器同步推送） */
+    /** 底层库存（服务端=缓存器方块库存；客户端=本地占位，内容经容器同步推送） */
     private final IItemHandlerModifiable underlying;
     /** 滚动视图：54 可视格 → 底层库存 */
     private final CacheView view = new CacheView();
@@ -62,19 +69,31 @@ public class PatternCacheMenu extends AbstractContainerMenu {
     /** 总格数经 DataSlot 自动同步（客户端滚动条比例用） */
     private final DataSlot totalData;
 
-    /** 构造：记录锚点部件位置与维度（stillValid 按锚点存活，距离/维度不设限） */
-    public PatternCacheMenu(int containerId, Inventory playerInv, BlockPos pos, Direction side) {
+    /** 服务端直接构造（缓存器右键直开——玩家与方块同维度；终端远程代开用全参构造传方块维度） */
+    public PatternCacheMenu(int containerId, Inventory playerInv, BlockPos anchorPos, Direction anchorSide,
+                            BlockPos cachePos, boolean fromTerminal) {
+        this(containerId, playerInv, anchorPos, anchorSide, cachePos, fromTerminal,
+                playerInv.player.level().dimension());
+    }
+
+    /** 全参构造（客户端工厂从打开包读 dimension；服务端终端代开时传缓存器所在维度） */
+    public PatternCacheMenu(int containerId, Inventory playerInv, BlockPos anchorPos, Direction anchorSide,
+                            BlockPos cachePos, boolean fromTerminal, ResourceKey<Level> dimension) {
         super(AE2Intelligence.PATTERN_CACHE_MENU.get(), containerId);
-        this.pos = pos;
-        this.side = side;
+        this.pos = anchorPos;
+        this.side = anchorSide;
+        this.cachePos = cachePos;
+        this.fromTerminal = fromTerminal;
         this.clientSide = playerInv.player.level().isClientSide();
-        this.dimension = playerInv.player.level().dimension();
+        this.dimension = dimension;
         this.level = playerInv.player.level();
-        // 服务端：按锚点部件所在网络取分份缓存（2026-09-19 网络分份定稿——
-        // 菜单构造在 openMenu 的 createMenu 里，部件必然在场；无电网走自身 UUID 兜底）
-        this.underlying = this.clientSide
-                ? new ItemStackHandler(PatternCacheData.PAGE_SIZE)
-                : (IItemHandlerModifiable) resolveUnderlying().handler();
+        // 服务端：解析缓存器方块（含旧分份缓存的一次性迁移；方块不在场退空占位防 NPE）
+        if (this.clientSide) {
+            this.underlying = new ItemStackHandler(PatternCacheData.PAGE_SIZE);
+        } else {
+            var be = resolveUnderlying();
+            this.underlying = be != null ? be.handler() : new ItemStackHandler(PatternCacheData.PAGE_SIZE);
+        }
         this.totalData = this.addDataSlot(new DataSlot() {
             @Override
             public int get() {
@@ -112,6 +131,11 @@ public class PatternCacheMenu extends AbstractContainerMenu {
     /** 锚点部件朝向（C2S 返回/操作定位用） */
     public Direction side() {
         return this.side;
+    }
+
+    /** 经管理终端打开（=显示返回总览按钮）；直开缓存器为 false */
+    public boolean fromTerminal() {
+        return this.fromTerminal;
     }
 
     // ---------- 滚动（双端一致的视图偏移） ----------
@@ -195,10 +219,11 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         return false;
     }
 
-    /** 有效性 = 锚点部件仍在世界即可：<b>距离与维度不设限</b>（2026-09-12 用户定稿
-     *  "放开"——无线智能样板管理终端远程使用；跨维度时服务端按锚点维度反查，
+    /** 有效性 = 缓存器方块仍在世界且<b>有电有频道</b>（isActive；频道丢失瞬间
+     *  stillValid 翻假 vanilla 自动关屏——沿用部件时代的门禁语义，2026-09-19 定稿）：
+     *  <b>距离与维度不设限</b>（无线远程可用；跨维度时服务端按缓存器维度反查，
      *  客户端不持有其它维度的方块同步、返回 true 交服务端裁决——stillValid 实际
-     *  只有服务端每 tick 调用，客户端分支仅为防御）。部件被拆/网络重构关闭界面 */
+     *  只有服务端每 tick 调用，客户端分支仅为防御）。缓存器被拆/失去频道关闭界面 */
     @Override
     public boolean stillValid(Player player) {
         Level level = player.level();
@@ -211,28 +236,22 @@ public class PatternCacheMenu extends AbstractContainerMenu {
                 return false;
             }
         }
-        // 频道门禁（2026-09-19 用户定稿）：服务端权威——部件在场且<b>有频道</b>
-        // （isActive = 有电+有频道；频道丢失瞬间 stillValid 翻假，vanilla 自动关屏）。
-        // 客户端不判（客户端节点无电网状态）——跨维度分支本就交服务端裁决
-        if (level.isClientSide()) {
-            return level.getBlockEntity(this.pos) instanceof appeng.blockentity.networking.CableBusBlockEntity bus
-                    && bus.getPart(this.side) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
+        if (level.getBlockEntity(this.cachePos)
+                instanceof io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity be) {
+            return level.isClientSide() || be.getMainNode().isActive();
         }
-        return level.getBlockEntity(this.pos) instanceof appeng.blockentity.networking.CableBusBlockEntity bus
-                && bus.getPart(this.side) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part
-                && part.getMainNode().isActive();
+        return false;
     }
 
-    /** 服务端解析锚点部件所在网络的分份缓存（PatternCaches.cacheFor；构造期调用一次） */
-    private PatternCacheData resolveUnderlying() {
-        if (this.level.getBlockEntity(this.pos)
-                instanceof appeng.blockentity.networking.CableBusBlockEntity bus
-                && bus.getPart(this.side)
-                instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
-            return io.github.madoka520.ae2intelligence.crafting.PatternCaches.cacheFor(part);
+    /** 服务端解析缓存器方块（含旧分份缓存的一次性迁移）；方块不在场退空库存防 NPE
+     *  （vanilla 会随即 stillValid 关闭） */
+    private io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity resolveUnderlying() {
+        if (this.level.getBlockEntity(this.cachePos)
+                instanceof io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity be) {
+            be.ensureMigrated();
+            return be;
         }
-        // 部件不在场仍构造菜单（vanilla 会随即 stillValid 关闭）——退空缓存防 NPE
-        return PatternCacheData.getFor(this.level.getServer(), java.util.UUID.randomUUID());
+        return null;
     }
 
     /**

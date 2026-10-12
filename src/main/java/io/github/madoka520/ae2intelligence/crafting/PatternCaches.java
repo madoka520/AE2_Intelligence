@@ -133,4 +133,25 @@ public final class PatternCaches {
         }
         return PatternCacheData.getFor(level.getServer(), networkKeyFor(anchor));
     }
+
+    /**
+     * 解析旧"网络分份"缓存（2026-10-13 缓存实体化后<b>仅供迁移</b>）：取网上任一
+     * 智能终端做锚走 {@link #cacheFor}（触发键收敛与数据优先裁决——有数据的旧键赢），
+     * 供样板缓存器方块一次性导入存量。网上没有终端时返回 null（旧键无法归属，
+     * 存量留档无害）。
+     */
+    @javax.annotation.Nullable
+    public static PatternCacheData legacyDataFor(IGrid grid) {
+        java.util.List<Anchor> members = new java.util.ArrayList<>();
+        collect(grid, PartSmartPatternAccessTerminal.class, members);
+        collect(grid, PartSmartPatternEncodingTerminal.class, members);
+        if (members.isEmpty()) {
+            return null;
+        }
+        var node = ((appeng.api.parts.IPart) members.get(0)).getGridNode();
+        if (node.getLevel() == null || node.getLevel().getServer() == null) {
+            return null;
+        }
+        return cacheFor(members.get(0));
+    }
 }

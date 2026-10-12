@@ -130,27 +130,38 @@ public final class SmartTreeHandlers {
     }
 
     /**
-     * C2S 打开样板缓存空间：定位管理终端部件后服务端 openMenu（真实容器链路——
-     * 光标拿放/Shift 快移/拖拽分组走原版逻辑，缓存格数据在全局 PatternCacheData）。
-     * 打开包额外写 部件位置+朝向，供客户端菜单的 stillValid 存在性/距离判定。
+     * C2S 打开样板缓存空间（2026-10-13 缓存实体化）：定位管理终端部件后，在其网络
+     * 上找样板缓存器方块代开（真实容器链路——光标拿放/Shift 快移/拖拽分组走原版
+     * 逻辑，缓存内容在缓存器方块自身库存）。打开包写 双锚点（终端锚=返回总览用 +
+     * 缓存器锚=库存/stillValid 用）+ 缓存器维度。网络上没有缓存器时红字提示。
      */
     public static void handleOpenPatternCache(ServerPlayer player, OpenPatternCache payload) {
         withAccess(player, payload.pos(), payload.side(), part -> {
-            // 频道门禁（2026-09-19 用户定稿"没频道不可能从终端访问缓存"）：缓存是
-            // 终端的附属界面，只看<b>本终端</b>有无频道（isActive = 有电+有频道），
-            // 不要求全网络其它设备；无频道 = 红字提示不开屏
+            // 频道门禁（2026-09-19 用户定稿"没频道不可能从终端访问缓存"）：只看本终端
+            // 有无频道（isActive = 有电+有频道）；无频道 = 红字提示不开屏
             if (!part.getMainNode().isActive()) {
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                         "message.ae2intelligence.pattern_cache.no_channel")
                         .withStyle(net.minecraft.ChatFormatting.RED));
                 return;
             }
+            var machine = io.github.madoka520.ae2intelligence.parts.PatternBatchEncoder
+                    .firstCacheMachine(part.getMainNode().getGrid());
+            if (machine == null) {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                        "message.ae2intelligence.pattern_cache.no_machine")
+                        .withStyle(net.minecraft.ChatFormatting.RED));
+                return;
+            }
+            machine.ensureMigrated();
+            var machinePos = machine.getBlockPos();
+            var machineDim = machine.getLevel().dimension();
             player.openMenu(new net.minecraft.world.MenuProvider() {
                 @Override
                 public net.minecraft.world.inventory.AbstractContainerMenu createMenu(
                         int id, net.minecraft.world.entity.player.Inventory inv, net.minecraft.world.entity.player.Player p) {
                     return new io.github.madoka520.ae2intelligence.menu.PatternCacheMenu(
-                            id, inv, payload.pos(), payload.side());
+                            id, inv, payload.pos(), payload.side(), machinePos, true, machineDim);
                 }
 
                 @Override
@@ -160,6 +171,9 @@ public final class SmartTreeHandlers {
             }, buf -> {
                 buf.writeBlockPos(payload.pos());
                 buf.writeEnum(payload.side());
+                buf.writeBlockPos(machinePos);
+                buf.writeBoolean(true);
+                buf.writeResourceKey(machineDim);
             });
         });
     }

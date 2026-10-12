@@ -51,10 +51,14 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         this.inventoryLabelY = this.imageHeight - 94;   // 128：玩家背包首行(139)上方
     }
 
-    /** 界面初始化：注入右上返回按钮（回管理总览，与终端注入按钮同工厂同观感） */
+    /** 界面初始化：注入右上返回按钮（回管理总览，与终端注入按钮同工厂同观感）；
+     *  直开缓存器（无终端锚点）不显示——关屏即回游戏 */
     @Override
     protected void init() {
         super.init();
+        if (!this.menu.fromTerminal()) {
+            return;
+        }
         // 返回按钮（AE2 图标风格 Icon.BACK，与切换终端界面的注入按钮同观感）：
         // 右上角半格压进面板上缘（骑在边线上，与 TerminalBackButtonHook 同款定位，
         // 2026-09-12 用户定稿"太上面了"——原先整个悬在面板外；窗口极小时夹到 2 防出屏）
