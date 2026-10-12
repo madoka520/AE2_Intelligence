@@ -72,6 +72,16 @@ public class PatternCacheData extends SavedData {
         return true;
     }
 
+    /** 该网络键的缓存里是否存有样板——只读探测，<b>不创建实例</b>（盘上无此键的文件
+     *  即视为空；供 {@code PatternCaches} 分份键的"数据优先裁决"用，勿用于业务读写） */
+    static boolean hasStoredData(MinecraftServer server, java.util.UUID networkId) {
+        var storage = server.getLevel(Level.OVERWORLD).getDataStorage();
+        var data = storage.get(
+                new SavedData.Factory<>(PatternCacheData::new, PatternCacheData::load),
+                DATA_PREFIX + networkId);
+        return data != null && !data.isEmpty();
+    }
+
     /** 清空全部槽位（旧档迁移完成后归档为空，避免重复搬运） */
     void clear() {
         for (int i = 0; i < this.handler.getSlots(); i++) {

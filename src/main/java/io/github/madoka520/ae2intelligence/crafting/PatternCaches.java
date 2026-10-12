@@ -43,9 +43,17 @@ public final class PatternCaches {
 
     /**
      * 解析部件所在网络的缓存键（带收敛）：收集网络上两台智能终端部件的 UUID，
-     * 取最小值（全场无 UUID 时在锚部件上新生成），并把收敛值回写给所有成员——
-     * 之后任意成员损坏/拆除，键都由幸存成员的共识维持。无电网（部件不在任何
-     * 网络上，理论不可达——部件在电缆上必有节点）退回部件自身 UUID 兜底
+     * 裁决出网络键后回写给所有成员——之后任意成员损坏/拆除，键都由幸存成员的
+     * 共识维持。无电网（部件不在任何网络上，理论不可达——部件在电缆上必有节点）
+     * 退回部件自身 UUID 兜底。
+     * <p>
+     * <b>裁决规则（2026-10-13 修复）：有数据的份优先</b>——候选键里谁的缓存非空谁赢，
+     * 多个非空再取最小。纯"最小 UUID 收敛"有个设计缺陷：带着更小 UUID 的终端入网
+     * （异网拆装过来/独立成网时期各自生成过）会把整网键拽走，旧键下已写的数据就地
+     * 失联（实锤：批量编码写入编码终端键下的 27 条样板，管理终端入网后键被拽走，
+     * 打开缓存只见空份）。数据优先让"写过数据的键"赢回归属，全空候选才退回最小值
+     * （两网各自写过再连通的合流仍取最小，一侧数据留档无害）。收敛回写后全体成员
+     * 键一致，后续裁决恒走"单候选"快速路径，不再逐键探测存档。
      */
     public static UUID networkKeyFor(Anchor anchor) {
         IGrid grid = ((appeng.api.parts.IPart) anchor).getGridNode().getGrid();
@@ -54,20 +62,36 @@ public final class PatternCaches {
                     : UUID.randomUUID();
         }
         java.util.List<Anchor> members = new java.util.ArrayList<>();
-        UUID min = null;
         collect(grid, PartSmartPatternAccessTerminal.class, members);
         collect(grid, PartSmartPatternEncodingTerminal.class, members);
         if (!members.contains(anchor)) {
             members.add(anchor);   // 刚放置还没进机器表（或查询竞态）：锚自己也算一员
         }
+        // 候选 = 成员已持有的互异 UUID（升序；null 不参选——新成员入网随主）
+        java.util.TreeSet<UUID> ids = new java.util.TreeSet<>();
         for (Anchor member : members) {
             UUID u = member.rawCacheUuid();
-            if (u != null && (min == null || u.compareTo(min) < 0)) {
-                min = u;
+            if (u != null) {
+                ids.add(u);
             }
         }
-        if (min == null) {
+        UUID min;
+        if (ids.isEmpty()) {
             min = UUID.randomUUID();   // 全新网络：任何成员都没参与过
+        } else if (ids.size() == 1) {
+            min = ids.first();   // 已收敛的稳态（常态）：唯一候选，零探测
+        } else {
+            min = ids.first();   // 全空兜底 = 最小（老行为）
+            var node = ((appeng.api.parts.IPart) anchor).getGridNode();
+            var server = node.getLevel() != null ? node.getLevel().getServer() : null;
+            if (server != null) {
+                for (UUID u : ids) {
+                    if (PatternCacheData.hasStoredData(server, u)) {
+                        min = u;   // 非空份里最小的赢回网络键
+                        break;
+                    }
+                }
+            }
         }
         for (Anchor member : members) {
             UUID u = member.rawCacheUuid();
