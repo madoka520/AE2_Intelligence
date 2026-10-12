@@ -1,11 +1,11 @@
 ---
 navigation:
-  title: AE2 Intelligence
+  title: AE2 智能工艺
   icon: ae2intelligence:smart_pattern_encoding_terminal
   position: 70
 ---
 
-# AE2 Intelligence
+# AE2 智能工艺
 
 本模组为 ME 网络添加两台"智能"终端，用**整棵合成树**的视角代替逐条翻配方的工作流：
 

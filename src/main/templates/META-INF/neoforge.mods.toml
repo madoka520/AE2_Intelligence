@@ -7,7 +7,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 description='''
-AE2 Intelligence - an addon for Applied Energistics 2.
+AE2 Smart Crafting (智能工艺) - an addon for Applied Energistics 2.
 '''
 
 # 客户端 mixin（创造物品栏搜索框聚焦行为）

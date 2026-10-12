@@ -1,4 +1,4 @@
-# AE2 Intelligence
+# AE2 智能工艺（AE2 Smart Crafting）
 
 Applied Energistics 2（应用能源2）的附属模组，MC 1.21.1 / NeoForge 21.1 / AE2 19.2.x。
 核心功能：
