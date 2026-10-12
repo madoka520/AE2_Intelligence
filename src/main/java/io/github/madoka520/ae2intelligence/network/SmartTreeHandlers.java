@@ -153,7 +153,6 @@ public final class SmartTreeHandlers {
                         .withStyle(net.minecraft.ChatFormatting.RED));
                 return;
             }
-            machine.ensureMigrated();
             var machinePos = machine.getBlockPos();
             var machineDim = machine.getLevel().dimension();
             player.openMenu(new net.minecraft.world.MenuProvider() {

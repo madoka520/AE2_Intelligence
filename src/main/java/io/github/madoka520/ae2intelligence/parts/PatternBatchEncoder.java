@@ -70,7 +70,6 @@ final public class PatternBatchEncoder {
         // 2026-10-13 缓存实体化：缓存=网络上的样板缓存器方块（按坐标稳定排序），
         // 不再有"网络分份 SavedData + 终端保管网络名"那套身份机制
         List<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity> caches = cacheMachines(grid);
-        caches.forEach(io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity::ensureMigrated);
         var cacheSlots = new java.util.HashMap<Item, CacheRef>();
         for (var cache : caches) {
             var cacheHandler = cache.handler();
@@ -449,7 +448,7 @@ final public class PatternBatchEncoder {
     }
 
     /** 网络上的样板缓存器（按坐标稳定排序——多台时投放/代开的目标顺序确定）；
-     *  owner=方块实体自身进机器表精确类索引（GridHelper/Grid 源码实证，同 PatternCaches.collect） */
+     *  owner=方块实体自身进机器表精确类索引（GridHelper/Grid 源码实证） */
     static List<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity> cacheMachines(IGrid grid) {
         var out = new java.util.ArrayList<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity>();
         for (var node : grid.getMachineNodes(io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity.class)) {

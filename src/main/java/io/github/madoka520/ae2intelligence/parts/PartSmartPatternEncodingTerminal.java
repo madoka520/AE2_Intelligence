@@ -45,7 +45,7 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
  * 目标物品与截断集合持久化在部件 NBT 中，重开界面不丢失。
  */
 public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPart
-        implements SmartTreeHost, io.github.madoka520.ae2intelligence.crafting.PatternCaches.Anchor {
+        implements SmartTreeHost {
 
     private static final String TAG_TARGET = "smart_target";
     private static final String TAG_TRUNCATIONS = "smart_truncations";
@@ -134,31 +134,10 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         }
     }
 
-    /** 缓存网络 UUID（样板缓存网络分份的身份，见 PatternCaches；null = 从未参与收敛） */
-    @javax.annotation.Nullable
-    private java.util.UUID cacheUuid;
-
-    /** {@link io.github.madoka520.ae2intelligence.crafting.PatternCaches.Anchor} */
-    @Override
-    @javax.annotation.Nullable
-    public java.util.UUID rawCacheUuid() {
-        return this.cacheUuid;
-    }
-
-    /** {@link io.github.madoka520.ae2intelligence.crafting.PatternCaches.Anchor}：写回并标脏宿主 */
-    @Override
-    public void setCacheUuid(java.util.UUID uuid) {
-        this.cacheUuid = uuid;
-        this.getHost().markForSave();
-    }
-
     /** 从部件 NBT 恢复全部状态（目标/截断/黑名单/配方选择/可见深度），并把旧格式数据迁移进全局记忆与配置 */
     @Override
     public void readFromNBT(CompoundTag data, HolderLookup.Provider provider) {
         super.readFromNBT(data, provider);
-        if (data.hasUUID(io.github.madoka520.ae2intelligence.crafting.PatternCaches.TAG_UUID)) {
-            this.cacheUuid = data.getUUID(io.github.madoka520.ae2intelligence.crafting.PatternCaches.TAG_UUID);
-        }
         this.target = null;
         if (data.contains(TAG_TARGET)) {
             this.target = BuiltInRegistries.ITEM.get(ResourceLocation.parse(data.getString(TAG_TARGET)));
@@ -206,9 +185,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     @Override
     public void writeToNBT(CompoundTag data, HolderLookup.Provider provider) {
         super.writeToNBT(data, provider);
-        if (this.cacheUuid != null) {
-            data.putUUID(io.github.madoka520.ae2intelligence.crafting.PatternCaches.TAG_UUID, this.cacheUuid);
-        }
         if (this.target != null) {
             data.putString(TAG_TARGET, BuiltInRegistries.ITEM.getKey(this.target).toString());
         }

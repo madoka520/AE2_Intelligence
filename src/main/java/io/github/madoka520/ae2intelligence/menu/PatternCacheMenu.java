@@ -3,7 +3,6 @@ package io.github.madoka520.ae2intelligence.menu;
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.AEItemKey;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-import io.github.madoka520.ae2intelligence.crafting.PatternCacheData;
 import io.github.madoka520.ae2intelligence.network.records.SetCacheScroll;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -40,7 +39,7 @@ import javax.annotation.Nullable;
 public class PatternCacheMenu extends AbstractContainerMenu {
 
     /** 可视格数（6 行 × 9 列） */
-    public static final int VISIBLE_SLOTS = PatternCacheData.PAGE_SIZE;
+    public static final int VISIBLE_SLOTS = io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity.PAGE_SIZE;
     /** 玩家背包格数（3 行 + 快捷栏） */
     private static final int PLAYER_SIZE = 36;
     /** 玩家背包首行 Y（面板坐标：缓存 6 行于 18..126 结束，标签 128，首行 139） */
@@ -89,10 +88,10 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         this.level = playerInv.player.level();
         // 服务端：解析缓存器方块（含旧分份缓存的一次性迁移；方块不在场退空占位防 NPE）
         if (this.clientSide) {
-            this.underlying = new ItemStackHandler(PatternCacheData.PAGE_SIZE);
+            this.underlying = new ItemStackHandler(VISIBLE_SLOTS);
         } else {
             var be = resolveUnderlying();
-            this.underlying = be != null ? be.handler() : new ItemStackHandler(PatternCacheData.PAGE_SIZE);
+            this.underlying = be != null ? be.handler() : new ItemStackHandler(VISIBLE_SLOTS);
         }
         this.totalData = this.addDataSlot(new DataSlot() {
             @Override
@@ -243,12 +242,10 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         return false;
     }
 
-    /** 服务端解析缓存器方块（含旧分份缓存的一次性迁移）；方块不在场退空库存防 NPE
-     *  （vanilla 会随即 stillValid 关闭） */
+    /** 服务端解析缓存器方块；不在场退 null（vanilla 会随即 stillValid 关闭） */
     private io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity resolveUnderlying() {
         if (this.level.getBlockEntity(this.cachePos)
                 instanceof io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity be) {
-            be.ensureMigrated();
             return be;
         }
         return null;

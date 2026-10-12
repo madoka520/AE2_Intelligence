@@ -39,7 +39,6 @@ public class PatternCacheBlock extends AEBaseEntityBlock<PatternCacheBlockEntity
                                                Player player, BlockHitResult hitResult) {
         if (level.getBlockEntity(pos) instanceof PatternCacheBlockEntity be) {
             if (!level.isClientSide()) {
-                be.ensureMigrated();
                 player.openMenu(new net.minecraft.world.MenuProvider() {
                     @Override
                     public net.minecraft.world.inventory.AbstractContainerMenu createMenu(

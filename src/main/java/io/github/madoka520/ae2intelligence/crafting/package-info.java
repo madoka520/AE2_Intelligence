@@ -2,7 +2,7 @@
  * 合成树引擎（公共侧，客户端/服务端共用，不依赖任何客户端类）。
  * <p>
  * 归属：〔共用〕——核心服务编码终端的树；管理总览的配方类型推断（PatternTypeInference）
- * 同样消费本包索引；样板缓存数据（PatternCacheData）也放在本包。
+ * 同样消费本包索引。
  * <p>
  * 数据流：{@link io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver}
  * 把目标物品递归展开为多配方树（候选溯源在

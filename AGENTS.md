@@ -123,8 +123,9 @@
         而非IPartHost,instanceof恒假→每台终端各铸钥匙各看各的缓存)+即便修好也有异源UUID拽键/拆光终端失联等
         结构性边界,修复期间还实证了 IGridNode.getOwner 语义(GridHelper owner javadoc"方块实体或IPart";
         Grid#add按owner精确类建索引/getMachineNodes精确类查找——**查网络成员的正确姿势**)与"数据优先裁决"加固;
-        旧分份SavedData存量经 PatternCacheBlockEntity.ensureMigrated 一次性导入机器(需网上还有终端解析旧键,
-        PatternCaches.legacyDataFor;机器非空不迁,导完清旧档);PatternCaches/PatternCacheData 仅存迁移用途;
+        **不做旧数据迁移,PatternCaches/PatternCacheData 两类整体删除**(2026-10-13 用户定稿
+        "一次性的代码,模组还没发布"——未发布无存量用户,旧格式存档文件留档无害;PAGE_SIZE 移住
+        PatternCacheBlockEntity,两台终端的 Anchor/cacheUuid 字段与 NBT 全删);
         **频道门禁沿袭**:终端按钮入口看终端自身isActive,stillValid看缓存器方块在场+其节点isActive
         (有电+有频道,距离/维度不设限);只显示缓存自己的样板,不混网络工作样板;存进去的样板不参与自动合成) =
         crafting/PatternCacheData(全局SavedData,一页54格起步,满页growByPage自动扩页无上限——setSize会清空须
@@ -603,6 +604,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 - **下载/解压的参考源码（AE2/NeoForge/vanilla/EMI/JEI/owo…）一律放 C:\Users\Administrator\AppData\Local\.zcode\repos**（用户规则）：已有 Applied-Energistics-2(1.21.1 分支浅克隆,与依赖 19.2.17 同源,1428 java)/AdvancedAE/ExtendedAE 的 git 克隆——查 AE2 源码优先用这份克隆而非解压 jar，解压**只按需提取目标文件**（一个类/一个常量就提那几个），**用完即删、NEVER 归档**（2026-09-18 用户定稿：`_extracted` 归档惯例已废——repos 内 442M 归档片段含加载动画 437M 工作素材全删，项目内 `_extracted` 同删；一切片段可从 gradle 缓存/git 克隆秒级重取，加载动画唯一权威=docs/loading-analysis/final/FINAL_SPEC.md 在项目里）；**NEVER 整包/整棵包树解压**（emi-classes 451 文件、emi_x/owo_x/owo-src/ae2r 四份全量解压已删——全部可从 gradle 缓存秒级复现），**NEVER 再落系统 Temp（/tmp）**。
 - **日志规范（2026-09-12 专业度定稿）**：正常路径一律 `LOGGER.debug`（默认日志零噪音，排障时开 debug 可见——收割合并/批量诊断/清单扫描等全在 debug）；`info` 只许一次性初始化/环境声明（loaded、查看器检测、JEI 桥注册）；已有聊天提示反馈的路径不再写日志；版本日期注释式的引擎说明 NEVER 进日志（实锤"引擎 2026-09-09.d"这种掉专业感）。
 - **可选依赖的类引用 NEVER 进模组主类——isLoaded 守卫挡执行挡不住链接期校验（2026-10-12 无 ae2wtlib 整合包启动即崩实锤）**：FML 构造 mod 实例的 `FMLModContainer.constructMod→Class.getConstructors()` 会对主类做 JVM 链接期**校验**，校验静态解析字节码引用的类（守卫分支内的 checkcast/getstatic、lambda 体的 `new` 都算）——主类里 `WT_ITEMS.registerItem(..., props -> new WirelessSmartTerminalItem())` 字段+守卫块曾直接引 ItemWT/无线物品类（父类即 ItemWT）→ `NoClassDefFoundError: de/mari_023/.../ItemWT` → 模组构造失败游戏终止。修复=这串字段与注册块整体搬进 compat/WirelessTerminalHooks 引导 holder（**调用方守卫是 holder 不被加载的唯一防线**，守卫必须在主类调用侧；holder 自身不设内部守卫——缺库时未守卫调用在链接期就崩，内部守卫是误导性死代码），WirelessSmartAccessTerminals 字段引用同步改指 holder。判别法：`javap -v 主类.class | grep 第三方包名` 命中即有此雷。验证法：真实无该库 classpath（游戏 libraries+mods，剔除遗留 guava 20.0）+ `forName(false)→getConstructors()→forName(true)` 三步，裸 JVM 须先 `SharedConstants.tryDetectVersion()+Bootstrap.bootStrap()`——旧 jar 此法复现 ItemWT 崩溃、新代码三步全过。dev 运行时 localRuntime 恒装着可选库，**缺库路径只有专测才走得通**。
+- **未发布的模组 NEVER 写数据迁移代码**（2026-10-13 用户定稿"一次性的代码，模组还没发布"）：存档格式变化直接改格式——迁移逻辑只有"存量用户"这个受众，未发布就不存在；宁可让自己的测试档作废重造，不背一次性代码的维护债（缓存器落地的迁移/ensureMigrated/legacyDataFor 当轮即删）。
 - **TreeEntries 条目表与 rows 行表 NEVER 按下标混取（2026-10-12 用户实锤"没有样板时点生成样板崩溃"）**：S-52 分页会剔除超页分支子树并合成展开节点——条目表与行表**不同长**；批量编码 onBatchEncode 曾用行下标迭代却去取 seeds.get(i)，无样板大树分支多、分页生效时越界 IndexOutOfBounds（778 长条目表取 778）或静默读错行。修复=整个循环改迭代条目表（所见即所编，分页收起的分支本不在计划里；分支闸门阈值 >1 在分页视图下不受影响——可见机器行 min(分支数, BRANCH_PAGE=5)）。**跨表按下标取用的代码 rows/seeds 不得混**。
 - 调试方法论：加定点 LOGGER（**用 debug 级**）→ 用户复现一次 → 读 `run/logs/latest.log`。存档状态直接 python 解析 `run/saves/*/data/ae2intelligence_smart_tree_memory.dat`（gzip NBT）。**用户规则：未经允许禁止截屏，画面情况只询问用户；不许用 sleep+轮询日志的方式干等（用户等不起）——要用户操作/要读日志就直接说，用户回话后立刻查**。
 
