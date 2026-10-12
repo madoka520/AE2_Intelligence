@@ -4,12 +4,14 @@
  * <p>
  * 归属：AmCompatibility〔编码——化学品 GenericStack 进样板输入，Applied Mekanistics〕、
  * FusableTerminals 与 SmartTerminalMenuHost〔管理——终端融合的注册表与宿主工厂〕、
- * WutCycling〔跨侧——WUT 万能终端循环切换，四个屏幕共用〕。
+ * WutCycling〔跨侧——WUT 万能终端循环切换，四个屏幕共用〕、
+ * WirelessTerminalHooks〔跨侧——ae2wtlib 引导 holder：无线终端物品注册/WUT 对接，
+ * 字段与注册方法直接引用 ItemWT，调用方（主类构造器）必须先 isLoaded 守卫〕。
  * <p>
  * <b>兼容点分布图</b>（"针对别的模组"的代码共三处，按 dist 隔离与架构分层刻意分开）：
  * <ul>
- * <li>本包（common 侧）：ae2wtlib（WutCycling/SmartTerminalMenuHost）、appmek+Mekanism
- * （AmCompatibility）、终端融合检测（FusableTerminals——AE2 原版/ExtendedAE/未来模组）。</li>
+ * <li>本包（common 侧）：ae2wtlib（WirelessTerminalHooks/WutCycling/SmartTerminalMenuHost）、
+ * appmek+Mekanism（AmCompatibility）、终端融合检测（FusableTerminals——AE2 原版/ExtendedAE/未来模组）。</li>
  * <li><b>Mekanism/appmek 化学品联动是单点桥、消费面横跨三包</b>：全项目唯一直接触碰
  * Mekanism 类的位置是 {@code AmCompatibility}（holder 隔离，缺库零触碰），其余一律经它的
  * 门面（chemicalStack/chemicalKey/enabled）——crafting.records.MaterialSpec 的 chem 键空间、

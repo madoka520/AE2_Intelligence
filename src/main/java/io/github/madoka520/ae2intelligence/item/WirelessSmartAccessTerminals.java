@@ -1,7 +1,7 @@
 package io.github.madoka520.ae2intelligence.item;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
+import io.github.madoka520.ae2intelligence.compat.WirelessTerminalHooks;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -30,15 +30,16 @@ public final class WirelessSmartAccessTerminals {
         return net.neoforged.fml.ModList.get().isLoaded("ae2wtlib");
     }
 
-    /** 该堆是否为无线智能样板管理终端（物品未注册时恒 false——绝不触碰未绑定 Holder） */
+    /** 该堆是否为无线智能样板管理终端（物品未注册时恒 false——绝不触碰未绑定 Holder；
+     *  DeferredItem 存于 WirelessTerminalHooks holder，enabled() 先行守卫保证缺库不加载它） */
     public static boolean isWirelessSmartAccess(ItemStack stack) {
         return enabled() && !stack.isEmpty()
-                && stack.is(AE2Intelligence.WIRELESS_SMART_PATTERN_ACCESS_TERMINAL);
+                && stack.is(WirelessTerminalHooks.WIRELESS_SMART_PATTERN_ACCESS_TERMINAL);
     }
 
     /** 无线智能样板管理终端物品堆（未注册时 EMPTY——展示配方侧跳过无线变体用） */
     public static ItemStack stack() {
-        return enabled() ? new ItemStack(AE2Intelligence.WIRELESS_SMART_PATTERN_ACCESS_TERMINAL.get())
+        return enabled() ? new ItemStack(WirelessTerminalHooks.WIRELESS_SMART_PATTERN_ACCESS_TERMINAL.get())
                 : ItemStack.EMPTY;
     }
 

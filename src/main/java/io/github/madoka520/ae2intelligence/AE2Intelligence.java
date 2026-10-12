@@ -111,20 +111,6 @@ public class AE2Intelligence {
                     })
                     .build());
 
-    /** 模组入口：注册公共配置、物品与创造物品栏（NeoForge 构造注入 mod 事件总线） */
-    /** 无线智能样板编码终端（仅 ae2wtlib 在场时注册；物品类 extends ItemWT，缺库不可加载）。
-     *  类型声明为 Object 容器 + 取值处强转——字段类型不能引用 ItemWT（缺库时类加载直接炸） */
-    public static final DeferredRegister.Items WT_ITEMS = DeferredRegister.createItems(MOD_ID);
-    public static final DeferredItem<Item> WIRELESS_SMART_PATTERN_ENCODING_TERMINAL =
-            WT_ITEMS.registerItem("wireless_smart_pattern_encoding_terminal",
-                    props -> new io.github.madoka520.ae2intelligence.item.WirelessSmartTerminalItem());
-
-    /** 无线智能样板管理终端（同样仅 ae2wtlib 在场时注册）：远程打开链接网络上的
-     *  智能样板管理终端总览；自身也可参与终端融合，融合清单随物品生效 */
-    public static final DeferredItem<Item> WIRELESS_SMART_PATTERN_ACCESS_TERMINAL =
-            WT_ITEMS.registerItem("wireless_smart_pattern_access_terminal",
-                    props -> new io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminalItem());
-
     /** 模组构造：总线注册 + EMI/JEI 二选一前置强制检查（缺失进 NeoForge 报错屏） */
     public AE2Intelligence(IEventBus modEventBus, net.neoforged.fml.ModContainer modContainer) {
         // 前置二选一强制检查：NeoForge 依赖声明不支持"或"关系（emi/jei 只能声明 optional），
@@ -141,38 +127,12 @@ public class AE2Intelligence {
         CREATIVE_MODE_TABS.register(modEventBus);
         MENUS.register(modEventBus);
         RECIPE_SERIALIZERS.register(modEventBus);
-        // AE2WirelessTerminalLibrary 可选联动：库在场才注册无线终端（物品/事件/可对接），缺库整体缺席
+        // AE2WirelessTerminalLibrary 可选联动：库在场才引导无线终端（物品注册/WUT 对接/可链接注册），
+        // 缺库整体缺席。守卫必须在调用方——WirelessTerminalHooks 的字节码引用 ItemWT/无线物品类，
+        // 无守卫触碰会把这串引用带进主类的链接期校验（2026-10-12 无 wtlib 环境启动即崩的根因：
+        // FML 反射主类构造器触发 JVM 校验，静态解析字节码引用的类；isLoaded 只挡运行时执行挡不住校验）
         if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
-            WT_ITEMS.register(modEventBus);
-            // 注册进万能终端/热键体系。lambda 延迟到 ae2wtlib_api 的 ITEM RegisterEvent
-            // （AddTerminalEvent.run() 在那里执行）——我们声明 BEFORE，届时本物品已绑定；
-            // 菜单类型参数 null：本终端不走 AE2 菜单，open() 已接管为自研载荷屏
-            // 宿主工厂必须给真实 WTMenuHost（曾返回 null：WUT 切终端时客户端组件补丁落空 →
-            // CURRENT_TERMINAL 不同步 → 打开下一终端菜单时客户端解析宿主失败被踢连接，2026-09-12 实锤）
-            de.mari_023.ae2wtlib.api.registration.AddTerminalEvent.register(event -> event
-                    .builder("smart_pattern_encoding", (item, player, locator, opener) ->
-                            new io.github.madoka520.ae2intelligence.compat.SmartTerminalMenuHost(item, player, locator, opener),
-                            null,
-                            (de.mari_023.ae2wtlib.api.terminal.ItemWT) WIRELESS_SMART_PATTERN_ENCODING_TERMINAL.get(),
-                            de.mari_023.ae2wtlib.api.gui.Icon.PATTERN_ENCODING)
-                    .addTerminal());
-            de.mari_023.ae2wtlib.api.registration.AddTerminalEvent.register(event -> event
-                    .builder("smart_pattern_access", (item, player, locator, opener) ->
-                            new io.github.madoka520.ae2intelligence.compat.SmartTerminalMenuHost(item, player, locator, opener),
-                            null,
-                            (de.mari_023.ae2wtlib.api.terminal.ItemWT) WIRELESS_SMART_PATTERN_ACCESS_TERMINAL.get(),
-                            de.mari_023.ae2wtlib.api.gui.Icon.PATTERN_ACCESS)
-                    .addTerminal());
-            // 对接注册需要已绑定的 Item 实例：等本模组物品注册完成（ITEM RegisterEvent；
-            // 构造器里直接 .get() 会踩 "unbound value" NPE——曾致启动崩溃）
-            modEventBus.addListener((net.neoforged.neoforge.registries.RegisterEvent event) -> {
-                if (event.getRegistryKey().equals(net.minecraft.core.registries.Registries.ITEM)) {
-                    appeng.api.features.GridLinkables.register(WIRELESS_SMART_PATTERN_ENCODING_TERMINAL.get(),
-                            appeng.items.tools.powered.WirelessTerminalItem.LINKABLE_HANDLER);
-                    appeng.api.features.GridLinkables.register(WIRELESS_SMART_PATTERN_ACCESS_TERMINAL.get(),
-                            appeng.items.tools.powered.WirelessTerminalItem.LINKABLE_HANDLER);
-                }
-            });
+            io.github.madoka520.ae2intelligence.compat.WirelessTerminalHooks.register(modEventBus);
         }
         LOGGER.info("AE2 Intelligence loaded");
     }
