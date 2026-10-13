@@ -85,7 +85,7 @@ public class AE2Intelligence {
     public static final DeferredHolder<MenuType<?>, MenuType<SmartPatternEditMenu>> SMART_PATTERN_EDIT_MENU =
             MENUS.register("smart_pattern_edit", () -> SmartPatternEditMenu.TYPE);
 
-    // 神经处理器：智能样板编码终端的升级材料（压印器：逻辑处理器 + 计算处理器），
+    // 神经处理器：智能样板编码终端的升级材料（工作台一行：工程处理器 + 净化赛特斯石英 + 荧石粉，
     // 配方见 data/ae2intelligence/recipe/neural_processor.json
     public static final DeferredItem<Item> NEURAL_PROCESSOR =
             ITEMS.registerSimpleItem("neural_processor", new Item.Properties());

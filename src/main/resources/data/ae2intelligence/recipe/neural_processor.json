@@ -1,17 +1,20 @@
 {
-  "type": "ae2:inscriber",
-  "ingredients": {
-    "top": {
-      "item": "ae2:logic_processor"
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "a": {
+      "item": "ae2:engineering_processor"
     },
-    "middle": {
-      "item": "minecraft:redstone"
+    "b": {
+      "item": "ae2:purified_certus_quartz_crystal"
     },
-    "bottom": {
-      "item": "ae2:calculation_processor"
+    "c": {
+      "item": "minecraft:glowstone_dust"
     }
   },
-  "mode": "press",
+  "pattern": [
+    "abc"
+  ],
   "result": {
     "count": 1,
     "id": "ae2intelligence:neural_processor"
