@@ -1,8 +1,11 @@
 package io.github.madoka520.ae2intelligence.block;
 
 import appeng.block.AEBaseEntityBlock;
+
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -32,6 +35,26 @@ public class PatternCacheBlock extends AEBaseEntityBlock<PatternCacheBlockEntity
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState blockState) {
         return PatternCacheBlockEntity.create(pos, blockState);
+    }
+
+    /** 掉落物携带缓存内容（2026-10-14 用户实锤"拆掉后样板全消失"）：把库存序列化进
+     *  BLOCK_ENTITY_DATA 组件，放置时 vanilla BlockItem 会经 loadAdditional→loadTag
+     *  原样恢复——"拆走方块=整柜随身"（指南承诺的行为）。空缓存不带组件，保持可堆叠 */
+    @Override
+    public List<ItemStack> getDrops(BlockState state, net.minecraft.world.level.storage.loot.LootParams.Builder builder) {
+        var drops = super.getDrops(state, builder);
+        if (builder.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY)
+                instanceof PatternCacheBlockEntity be && be.hasContents()) {
+            var tag = new net.minecraft.nbt.CompoundTag();
+            tag.put("Slots", be.handler().serializeNBT(builder.getLevel().registryAccess()));
+            var data = net.minecraft.world.item.component.CustomData.of(tag);
+            for (var stack : drops) {
+                if (stack.is(this.asItem())) {
+                    stack.set(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA, data);
+                }
+            }
+        }
+        return drops;
     }
 
     @Override

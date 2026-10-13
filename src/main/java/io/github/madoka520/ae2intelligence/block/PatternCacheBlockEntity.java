@@ -52,6 +52,16 @@ public class PatternCacheBlockEntity extends AENetworkedBlockEntity {
         return this.handler;
     }
 
+    /** 是否装有样板（掉落物是否要带内容组件的判定——空缓存不掉组件，保持可堆叠） */
+    public boolean hasContents() {
+        for (int i = 0; i < this.handler.getSlots(); i++) {
+            if (!this.handler.getStackInSlot(i).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** 满页自动扩一页（无上限）。<b>ItemStackHandler.setSize 会清空全部内容</b>，
      * 扩页必须新建更大实例拷贝回填（PatternCacheData 同款陷阱与写法） */
     public void growByPage() {
