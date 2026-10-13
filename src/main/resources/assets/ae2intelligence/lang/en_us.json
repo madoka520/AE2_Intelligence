@@ -1,6 +1,7 @@
 {
   "itemGroup.ae2intelligence.main": "AE2 Smart Crafting",
   "block.ae2intelligence.pattern_cache": "Pattern Cache",
+  "item.ae2intelligence.printed_neural_processor": "Printed Neural Circuit",
   "item.ae2intelligence.neural_processor": "Neural Processor",
   "item.ae2intelligence.smart_pattern_encoding_terminal": "Smart Pattern Encoding Terminal",
   "gui.ae2intelligence.smart_tree": "Smart Pattern Encoding Terminal",

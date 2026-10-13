@@ -1,22 +1,10 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "key": {
-    "a": {
-      "item": "ae2:engineering_processor"
-    },
-    "b": {
-      "item": "ae2:purified_certus_quartz_crystal"
-    },
-    "c": {
-      "item": "minecraft:glowstone_dust"
-    }
+  "type": "ae2:inscriber",
+  "ingredients": {
+    "top": { "item": "ae2intelligence:printed_neural_processor" },
+    "middle": { "item": "minecraft:redstone" },
+    "bottom": { "item": "ae2:printed_silicon" }
   },
-  "pattern": [
-    "abc"
-  ],
-  "result": {
-    "count": 1,
-    "id": "ae2intelligence:neural_processor"
-  }
+  "mode": "press",
+  "result": { "count": 1, "id": "ae2intelligence:neural_processor" }
 }

@@ -1,0 +1,4 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": { "layer0": "ae2intelligence:item/printed_neural_processor" }
+}

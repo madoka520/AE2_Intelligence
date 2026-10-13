@@ -1,0 +1,9 @@
+{
+  "type": "ae2:inscriber",
+  "ingredients": {
+    "top": { "item": "ae2:engineering_processor_press" },
+    "middle": { "item": "ae2:fluix_crystal" }
+  },
+  "mode": "inscribe",
+  "result": { "count": 1, "id": "ae2intelligence:printed_neural_processor" }
+}

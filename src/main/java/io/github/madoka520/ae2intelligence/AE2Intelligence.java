@@ -85,10 +85,16 @@ public class AE2Intelligence {
     public static final DeferredHolder<MenuType<?>, MenuType<SmartPatternEditMenu>> SMART_PATTERN_EDIT_MENU =
             MENUS.register("smart_pattern_edit", () -> SmartPatternEditMenu.TYPE);
 
-    // 神经处理器：智能样板编码终端的升级材料（工作台一行：工程处理器 + 净化赛特斯石英 + 荧石粉，
-    // 配方见 data/ae2intelligence/recipe/neural_processor.json
+    // 神经处理器：智能样板编码终端的升级材料。处理器家族正统压印链（2026-10-13 用户定稿
+    // "处理器都应该用压印器做，加新的印刷板"）——印刷神经电路板（工程压印板+流萤水晶，
+    // mode inscribe）→ 压印组装（上印刷神经板/中红石/下印刷硅，mode press）
     public static final DeferredItem<Item> NEURAL_PROCESSOR =
             ITEMS.registerSimpleItem("neural_processor", new Item.Properties());
+
+    // 印刷神经电路板：神经处理器的印刷板中间产物（AE2 印刷板家族同形态——
+    // 工程压印板压流萤水晶而成，压印板不消耗）
+    public static final DeferredItem<Item> PRINTED_NEURAL_PROCESSOR =
+            ITEMS.registerSimpleItem("printed_neural_processor", new Item.Properties());
 
     // 加载动画测试物品（开发期验收用）：右键开加载动画预览屏——见 item/LoadingTestItem。
     // **仅开发环境注册**（2026-09-16 用户定稿"只对开发模式可见"）：FMLEnvironment.production
@@ -128,6 +134,7 @@ public class AE2Intelligence {
                         output.accept(SMART_PATTERN_ENCODING_TERMINAL.get());
                         output.accept(SMART_PATTERN_ACCESS_TERMINAL.get());
                         output.accept(PATTERN_CACHE_ITEM.get());
+                        output.accept(PRINTED_NEURAL_PROCESSOR.get());
                         if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
                             output.accept(BuiltInRegistries.ITEM.get(
                                     id("wireless_smart_pattern_encoding_terminal")));
