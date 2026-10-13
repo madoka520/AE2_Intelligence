@@ -36,6 +36,10 @@ public class PatternCacheBlockEntity extends AENetworkedBlockEntity {
 
     public PatternCacheBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
         super(type, pos, blockState);
+        // 与 AE2 全部网络设备同口径：占用 1 个频道（无旗标=被动成员不占频道，
+        // 2026-10-14 用户指出"为什么不占用频道"补上；isActive 语义随之成为
+        // "有电且分到频道"，与界面 stillValid 门禁注释声明的语义真正一致）
+        this.getMainNode().setFlags(appeng.api.networking.GridFlags.REQUIRE_CHANNEL);
     }
 
     /** 世界生成/注册表工厂：绑定本模组的 BE 类型（holder 届时已绑） */
