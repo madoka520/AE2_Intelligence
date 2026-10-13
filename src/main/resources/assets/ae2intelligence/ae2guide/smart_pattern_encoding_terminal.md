@@ -1,7 +1,7 @@
 ---
 navigation:
   parent: ae2intelligence:index.md
-  title: 智能样板编码终端
+  title: Smart Pattern Encoding Terminal
   icon: ae2intelligence:smart_pattern_encoding_terminal
   position: 10
 item_ids:
@@ -9,30 +9,41 @@ item_ids:
 - ae2intelligence:wireless_smart_pattern_encoding_terminal
 ---
 
-# 智能样板编码终端
+# Smart Pattern Encoding Terminal
 
 <RecipeFor id="ae2intelligence:smart_pattern_encoding_terminal" />
 
-可安装在ME线缆任意一侧的部件。空手右键打开**合成树**界面：选定一个目标物品后，它的全部制作路线
-（原版配方 + EMI/JEI 收割的机器配方）会展开成一棵树——产物在上、材料在下，机器行按材料分组
-并列出全部可用工作台。
+A part that attaches to any side of an ME cable. Right-click it with an empty hand to
+open the **crafting tree**: pick a target item and every way to make it (vanilla
+recipes + machine recipes gathered from EMI/JEI) unfolds into a tree — products on
+top, ingredients below, with machine rows grouped by ingredient set and listing every
+usable machine.
 
-## 在树上做什么
+## What you can do on the tree
 
-- **左键**分支：多配方物品选定用哪条路线；再次点击机器图标选定用哪台机器。
-- **右键**节点：截断/恢复该分支（配方可控性的核心——先看全貌再决定展开哪条）。
-- **双击**节点：直接为该产物编码样板（处理样板支持流体/化学品输入）。
-- **批量编码**：搜索行末尾的处理样板图标，为树上**所有还没有样板的物品**一次性生成样板；
-  合成样板进分子装配室，处理样板贴到对应机器的供应器。多配方物品未选定分支时会拒绝
-  整个批量并列名提示——不猜，宁可让你先选。
-- **切换终端**：标题行可切换到 AE2 原版样板编码终端界面（手动编码自定义样板），界面内
-  的返回按钮可回到合成树。
+- **Left-click** a branch: choose which route to use for multi-recipe items; click a
+  machine icon again to choose which machine.
+- **Right-click** a node: truncate or restore that branch (the core of recipe control —
+  see the whole picture first, then decide what to expand).
+- **Double-click** a node: encode a pattern for that product right away (processing
+  patterns support fluid and chemical inputs).
+- **Batch encode**: the pattern icon at the end of the search row generates patterns
+  for **every item on the tree that has none yet**; crafting patterns go to molecular
+  assemblers, processing patterns to providers next to their machines. If any
+  multi-recipe item has no branch selected, the whole batch is refused with a list of
+  the offenders — it would rather make you pick first than guess.
+- **Switch terminal**: the title bar can switch to the vanilla AE2 pattern encoding
+  terminal (for hand-crafting custom patterns); the back button inside returns to the
+  tree.
 
-## 其它
+## Notes
 
-- 配方选择/机器选择/截断/黑名单全部**跨终端共享记忆**（同一网络）。
-- EMI 与 JEI 二选一皆可；配合 Applied Mekanistics 时化学品可直接进入样板输入。
+- Recipe choices, machine choices, truncations and blacklists are **shared across
+  terminals** on the same network.
+- Works with EMI or JEI; with Applied Mekanistics installed, chemicals go straight
+  into pattern inputs.
 <RecipeFor id="ae2intelligence:wireless_smart_pattern_encoding_terminal" />
 
-- **无线智能样板编码终端**：需安装 AE2 无线终端库，可链接 ME 网络远程打开合成树，
-  也可作为无线通用终端（WUT）的一个终端被循环切换。
+- **Wireless Smart Pattern Encoding Terminal**: requires AE2 Wireless Terminal
+  Library; links to your ME network and opens the tree remotely, and can be cycled as
+  one terminal of a Wireless Universal Terminal (WUT).

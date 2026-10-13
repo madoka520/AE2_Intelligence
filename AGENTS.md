@@ -610,6 +610,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 
 ## AE2 指南集成（按 G 物品介绍，2026-09-13）
 
+- **指南已双语（2026-10-14）**：GuideME 分语言目录——根 `ae2guide/`=默认语言 en_us（英文页），`ae2guide_zh_cn/`=中文覆盖（客户端按当前语言优先取、缺页回落根目录；反编译 GuideME 21.1.17 实证：GuideBuilder.defaultLanguage 恒 en_us + LangUtil 的 `_\<lang>/` 路径模板与 strip/getLangFromPageId）。**新增页面必须两份都写**（根英文 + zh_cn 中文），frontmatter 的 item_ids/parent 两份一致（parent 写基础 id 不带语言段）。
 - **hold[G] 提示与 G 键开页全部来自 GuideME 库**（AE2 指南引擎，`guideme.internal.hotkey.OpenGuideHotkey`
   是 ItemTooltipEvent 监听器——归因时漏扫了 guideme jar，教训：查依赖要连传递依赖一起查）。
 - 页面 = markdown 资产：`assets/ae2intelligence/ae2guide/*.md`（加载器 `ResourceManager.listResources`

@@ -1,7 +1,7 @@
 ---
 navigation:
   parent: ae2intelligence:index.md
-  title: 智能样板管理终端
+  title: Smart Pattern Access Terminal
   icon: ae2intelligence:smart_pattern_access_terminal
   position: 20
 item_ids:
@@ -9,26 +9,37 @@ item_ids:
 - ae2intelligence:wireless_smart_pattern_access_terminal
 ---
 
-# 智能样板管理终端
+# Smart Pattern Access Terminal
 
 <RecipeFor id="ae2intelligence:smart_pattern_access_terminal" />
 
-可安装在ME线缆任意一侧的部件。空手右键打开**样板总览**：网络里的每条样板是一个节点
-（图标 = 产物），按产物所属模组分框展示，同模组内"产物 → 输入"的关系用连线呈现。
+A part that attaches to any side of an ME cable. Right-click it with an empty hand to
+open the **pattern overview**: every pattern in the network is a node (icon = its
+product), framed by the mod its product belongs to, with "product → input" links
+drawn inside each frame.
 
-## 在总览上做什么
+## What you can do on the overview
 
-- **搜索**：标题行中央的搜索框，按产物名/输入材料名/物品 ID 过滤。
-- **双击**节点：就地编辑该样板——打开 AE2 原版编码界面（输出槽展示原样板、样板槽锁定），
-  编码后写回供应器原槽位，**不消耗空白样板**，自动切回总览。
-- **右键**节点：把该样板从供应器取出入背包，总览即时刷新。
-- **样板缓存**：右上角按钮打开全局缓存容器（54 格起步，自动扩页），存放暂时不用的样板；
-  与 ME 网络绑定，任何一台智能样板管理终端都能读取，批量编码时也会自动取用部署。
+- **Search**: the search box in the title bar filters by product name, input material
+  name or item ID.
+- **Double-click** a node: edit that pattern in place — the vanilla AE2 encoding UI
+  opens (output slot shows the original pattern, pattern slots locked); encoding
+  writes back to the provider's original slot **without consuming a blank pattern**,
+  then automatically returns to the overview.
+- **Right-click** a node: take that pattern out of its provider into your inventory;
+  the overview refreshes instantly.
+- **Pattern cache**: the top-right button opens the **pattern cache block** on your
+  network (54 slots and grows automatically) that stores spare patterns; batch
+  encoding reuses them automatically, and you get a hint if none is placed.
 
-## 终端融合
+## Terminal fusion
 
-本终端与 AE2 原版样板访问终端（或其它模组的样板终端）在合成格里**合成融合**后仍是
-智能终端，并获得对方的界面切换能力：标题行可来回切换，融合清单随物品保存。
+Craft this terminal together with the vanilla AE2 pattern access terminal (or another
+mod's) in a crafting grid to **fuse** them: the result is still a smart terminal and
+gains the ability to switch to the other terminal's UI from the title bar; the fusion
+list travels with the item.
 <RecipeFor id="ae2intelligence:wireless_smart_pattern_access_terminal" />
 
-**无线智能样板管理终端**需安装 AE2 无线终端库，可远程打开总览，也可装进无线通用终端。
+The **Wireless Smart Pattern Access Terminal** requires AE2 Wireless Terminal Library;
+it opens the overview remotely and can be installed into a Wireless Universal
+Terminal.

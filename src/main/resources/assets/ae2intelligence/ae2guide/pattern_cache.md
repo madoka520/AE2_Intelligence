@@ -7,20 +7,32 @@ navigation:
   position: 40
 ---
 
-# 样板缓存器
+# Pattern Cache
 
-样板缓存是一台**放在 ME 网络上的方块**——暂时没在用的已编码样板都存在它的库存里。
+The pattern cache is a **block placed on your ME network** — all your spare encoded
+patterns live in its inventory.
 
-## 它做什么
+## What it does
 
-- **批量编码的兜底去处**：智能样板编码终端的"生成样板"无处投放时（没有对应机器、供应器槽满），样板会存进网络上的样板缓存器；下次批量生成时会自动取用部署，不重复消耗空白样板。
-- **右键直接打开**：54 格起步的滚动视图，满了自动扩页；只收已编码的样板，空白样板与普通物品放不进去。
-- **实体化**：缓存内容就是方块自身的库存——拆走方块等于把整柜样板搬走，放到哪都能用。
+- **Fallback destination for batch encoding**: when the smart encoding terminal's
+  "generate patterns" has nowhere to place a pattern (no matching machine, provider
+  slots full), it goes into the pattern cache on your network; the next batch
+  reuses and deploys them automatically without wasting blank patterns.
+- **Right-click to open**: a scrolling view starting at 54 slots that grows
+  automatically; only accepts encoded patterns — blanks and ordinary items are
+  rejected.
+- **It's a physical block**: the cache content is the block's own inventory — break
+  it and carry the whole cabinet of patterns wherever you like.
 
-## 怎么用
+## How to use
 
-1. 合成一台（配方：智能处理器 + 箱子 + 福鲁伊克斯水晶），放在线缆旁接入网络。
-2. 右键打开直接存取；或从智能样板管理终端的"样板缓存"按钮远程代开（返回按钮可回总览）。
-3. 网络上放多台时，批量编码按坐标顺序投放；一台也没有时，兜底样板会直接进你的背包。
+1. Craft one (recipe: Smart Processor + Chest + Fluix Crystal) and place it next to
+   a cable to join the network.
+2. Right-click to open it directly, or open it remotely via the "pattern cache"
+   button on the Smart Pattern Access Terminal (the back button returns to the
+   overview).
+3. With several caches on one network, batch encoding fills them in coordinate
+   order; with none, fallback patterns go straight to your inventory.
 
-> 管理终端的缓存按钮在网络上没有缓存器时会红字提示。
+> The terminal's cache button shows a red hint when no pattern cache is placed on
+> the network.
