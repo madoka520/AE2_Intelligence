@@ -126,8 +126,8 @@
         **不做旧数据迁移,PatternCaches/PatternCacheData 两类整体删除**(2026-10-13 用户定稿
         "一次性的代码,模组还没发布"——未发布无存量用户,旧格式存档文件留档无害;PAGE_SIZE 移住
         PatternCacheBlockEntity,两台终端的 Anchor/cacheUuid 字段与 NBT 全删);
-        **频道门禁沿袭**:终端按钮入口看终端自身isActive,stillValid看缓存器方块在场+其节点isActive
-        (有电+有频道,距离/维度不设限);只显示缓存自己的样板,不混网络工作样板;存进去的样板不参与自动合成) =
+        **门禁2026-10-14再定稿:直开缓存器=箱子语义只看方块在场,离线(无电/无频道)也能开(用户定稿"离线状态也应该可以打开");
+        终端按钮入口仍看终端自身isActive;占1频道(REQUIRE_CHANNEL)但缓存不参与网络服务,离线仅影响组网发现;只显示缓存自己的样板,不混网络工作样板;存进去的样板不参与自动合成) =
         crafting/PatternCacheData(全局SavedData,一页54格起步,满页growByPage自动扩页无上限——setSize会清空须
         拷贝回填;存档键"Slots"/id ae2intelligence_pattern_cache) ← menu/PatternCacheMenu(真实容器:
         mayPlace=可解码样板,quickMove双向;stillValid=部件在[距离/维度不设限];**返回总览=界面右上图标返回按钮**
@@ -590,6 +590,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 - **"是物品还是树还是样板"先问清**：用户说"两个一样的物品分开了"实际指处理样板输入格未合并（同类物品合并数量叠加，`PartPatternEditor.fillFromExternalDef`）；"为什么不能截断"指树节点。排查前先确认用户看的是哪个界面。
 - EMI 中文类别名反直觉：smelting=**烧炼**、blasting=**冶炼**。世界交互类别图标=草方块（`category.icon instanceof EmiStack` 兜底，仅 EMI；JEI 分类图标是 IDrawable 提不出 ItemStack，icon=null 走静态兜底）。
 - **纯 JEI 生态限制与桥接补丁**：AE2 本体只带 EMI 插件 → 纯 JEI 环境其配方分类不可见。第三方桥 **AE2 JEI Integration**（modid `ae2jeiintegration`，JEI 作者 mezz 参与维护）补 AE2 本体；**FTB JEI Extras**（modid `ftbjeiextras`，ExtendedAE 作者指路的官方方案）补 ExtendedAE/AdvancedAE——两者分类 uid 都与 RECIPE_TYPE 同构，我们的树查询/收割直接点亮；两个都在 dev 联调的 jei 模式运行时里。都没装时由本模组 `Ae2JeiBridgePlugin`（client/gui）补压印/充电/水晶转化三类。关键点：(1) 分类 uid **必须**用 RECIPE_TYPE id 且走 `RecipeType.createFromVanilla`（equals 比 uid+recipeClass——与附属同构才能把催化剂跨插件挂到它的分类上）；(2) JEI 19 **不会**自动收集 Recipe 子类分类的配方，必须 `registerRecipes` 从客户端 RecipeManager 手动喂（主菜单 Connection 为空跳过，进世界 JEI reload 再回调）；(3) JEI reload 不换 runtime 实例 → JeiBrowser 收割缓存由 `RecipesUpdatedEvent`→`invalidateCaches()` 失效；(4) 无论谁提供分类，桥都把 **ExtendedAE 扩展压印器/充能器**（`extendedae:ex_inscriber/ex_charger`，注册表探测）挂为压印/充电类别工作台位——ExtendedAE 只有 EMI 插件，JEI 侧没人登记（EMI 模式下它登记为 AE2 工作台位）。图标丢失另有**通用兜底**：`Candidate.methodInfo` 的"类型 id 同名物品" + JeiBrowser 的 `CATEGORY_ICON_FALLBACK`（ae2:transform→充能水晶，对齐 EMI 类别图标行为）——改这几处时勿删兜底。
+- **第三方 BE 要被 AE2 电网看见必须自己注册 IN_WORLD_GRID_NODE_HOST 能力**：GridHelper.getNodeHost 走 NeoForge 能力（AECapabilities.IN_WORLD_GRID_NODE_HOST），AE2 只给自家 AEBlockEntities 注册表里的类型批量注册（InitCapabilityProviders 循环）——第三方继承 AENetworkedBlockEntity 后能力默认缺席：线缆不认（无视觉连接、不组网、getMachineNodes 发现不了），节点创建/onReady 照常跑极具迷惑性（2026-10-14 用户实锤"缓存器不与线缆连接"）。修=RegisterCapabilitiesEvent 里 event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, 类型, (be,ctx)->be)。注意事件类在 net.neoforged.neoforge.**capabilities** 包（不是 registries）。
 - **AE2 的 AEBaseEntityBlock(Properties) 构造器不设 blockEntityClass**——AE2 自家方块经注册管线回填 `setBlockEntity(类,类型,ticker,ticker)`，第三方继承者必须自己补这一步（挂 RegisterEvent(BLOCK_ENTITY_TYPE) 后回填，此时方块与 BE 类型均已绑定）；缺了会在 `AENetworkedBlockEntity.onReady→getBlockEntityBlockState` 处 NPE（null.isInstance），**放置即崩服务端**（2026-10-14 样板缓存器实锤，崩溃报告 readied AE2 block entity 一眼定位）。
 - **装配室内部库存槽位**：INV_MAIN = combined(gridInv **10 格**=9 网格+1 隐形输出位, patternInv 1 格)——样板槽是 **第 10 格**（菜单 RestrictedInputSlot 同用 10）；插第 9 格 = 掉进 GUI 不可见的内部输出位（批量编码实锤过）。NEVER 走未过滤合并库存猜槽位，以菜单/源码槽号为准。
 - **`ICraftingMachine.acceptsPlans()` ≠ "能收样板"**：语义是"当前能否接合成工单"——装配室自带样板槽有样板/忙时就 false，但贴它的供应器照样该收合成样板（批量编码曾用它判"贴装配室的供应器"，第一轮占掉自带槽后全部误判→直落缓存，用户实锤）。判"贴着合成机器"只看能力存在。

@@ -173,6 +173,14 @@ public class AE2Intelligence {
                         PATTERN_CACHE_BE.get(), null, null);
             }
         });
+        // AE2 的节点发现走 NeoForge 能力：GridHelper.getNodeHost 读 AECapabilities.IN_WORLD_GRID_NODE_HOST，
+        // AE2 只给自家 AEBlockEntities 注册表里的类型批量注册——第三方 BE 必须自己补，
+        // 否则线缆不认（无视觉连接、不组网、getMachineNodes 也发现不了，2026-10-14 用户实锤
+        // "缓存器不与线缆连接"）。RegisterCapabilitiesEvent 在注册表事件之后，holder 均已绑定
+        modEventBus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) -> {
+            event.registerBlockEntity(appeng.api.AECapabilities.IN_WORLD_GRID_NODE_HOST,
+                    PATTERN_CACHE_BE.get(), (be, ctx) -> be);
+        });
         // AE2WirelessTerminalLibrary 可选联动：库在场才引导无线终端（物品注册/WUT 对接/可链接注册），
         // 缺库整体缺席。守卫必须在调用方——WirelessTerminalHooks 的字节码引用 ItemWT/无线物品类，
         // 无守卫触碰会把这串引用带进主类的链接期校验（2026-10-12 无 wtlib 环境启动即崩的根因：

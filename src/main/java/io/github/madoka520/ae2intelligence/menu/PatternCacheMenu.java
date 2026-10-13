@@ -218,11 +218,11 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         return false;
     }
 
-    /** 有效性 = 缓存器方块仍在世界且<b>有电有频道</b>（isActive；频道丢失瞬间
-     *  stillValid 翻假 vanilla 自动关屏——沿用部件时代的门禁语义，2026-09-19 定稿）：
-     *  <b>距离与维度不设限</b>（无线远程可用；跨维度时服务端按缓存器维度反查，
-     *  客户端不持有其它维度的方块同步、返回 true 交服务端裁决——stillValid 实际
-     *  只有服务端每 tick 调用，客户端分支仅为防御）。缓存器被拆/失去频道关闭界面 */
+    /** 有效性 = 缓存器方块仍在世界即可——<b>箱子语义，离线（无电/无频道）也能开</b>
+     *  （2026-10-14 用户定稿"离线状态也应该可以打开"）：缓存不参与网络服务，掉电/
+     *  没频道不该锁玩家的柜子。<b>距离与维度不设限</b>（跨维度时服务端按缓存器维度
+     *  反查，客户端不持有其它维度的方块同步、返回 true 交服务端裁决——stillValid
+     *  实际只有服务端每 tick 调用，客户端分支仅为防御）。缓存器被拆才关闭界面 */
     @Override
     public boolean stillValid(Player player) {
         Level level = player.level();
@@ -235,11 +235,8 @@ public class PatternCacheMenu extends AbstractContainerMenu {
                 return false;
             }
         }
-        if (level.getBlockEntity(this.cachePos)
-                instanceof io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity be) {
-            return level.isClientSide() || be.getMainNode().isActive();
-        }
-        return false;
+        return level.getBlockEntity(this.cachePos)
+                instanceof io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity;
     }
 
     /** 服务端解析缓存器方块；不在场退 null（vanilla 会随即 stillValid 关闭） */
