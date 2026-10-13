@@ -86,7 +86,7 @@ public class AE2Intelligence {
             MENUS.register("smart_pattern_edit", () -> SmartPatternEditMenu.TYPE);
 
     // 神经处理器：智能样板编码终端的升级材料。处理器家族正统压印链（2026-10-13 用户定稿
-    // "处理器都应该用压印器做，加新的印刷板"）——印刷神经电路板（工程压印板+流萤水晶，
+    // "处理器都应该用压印器做，加新的印刷板"）——印刷神经电路板（工程压印板+紫水晶，
     // mode inscribe）→ 压印组装（上印刷神经板/中红石/下印刷硅，mode press）
     public static final DeferredItem<Item> NEURAL_PROCESSOR =
             ITEMS.registerSimpleItem("neural_processor", new Item.Properties());
