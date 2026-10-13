@@ -8,6 +8,9 @@
 - 无线智能样板编码/管理终端模型 parent ae2wtlib 的物品模型，ae2wtlib 模型素材
   走运行时引用（不分发修改）；本模组自身不再分发无线终端贴图。
 - 终端部件模型引用 AE2 的 `item/part_base` 与部件贴图（运行时引用，不分发修改）。
+- `assets/ae2intelligence/textures/item/printed_neural_processor.png`（智能电路板）：
+  像素级衍生自 AE2 的 `printed_engineering_processor.png`（同一剪影，整板按"进料
+  宝石色"家族规则重着色为紫水晶色阶）。
 
 原许可声明（MIT）：
 
