@@ -126,6 +126,9 @@
         **不做旧数据迁移,PatternCaches/PatternCacheData 两类整体删除**(2026-10-13 用户定稿
         "一次性的代码,模组还没发布"——未发布无存量用户,旧格式存档文件留档无害;PAGE_SIZE 移住
         PatternCacheBlockEntity,两台终端的 Anchor/cacheUuid 字段与 NBT 全删);
+        **拆方块内容随行走(2026-10-14用户实锤"拆掉后样板全消失")**:战利品表只掉方块本身,BE库存无人兜底——
+        PatternCacheBlock.getDrops把库存序列化进掉落物的BLOCK_ENTITY_DATA组件(空缓存不带组件保持可堆叠),
+        放置时vanilla BlockItem经loadAdditional→loadTag原样恢复(AE2 BE载入链源码实证);
         **门禁2026-10-14再定稿:直开缓存器=箱子语义只看方块在场,离线(无电/无频道)也能开(用户定稿"离线状态也应该可以打开");
         终端按钮入口仍看终端自身isActive;占1频道(REQUIRE_CHANNEL)但缓存不参与网络服务,离线仅影响组网发现;只显示缓存自己的样板,不混网络工作样板;存进去的样板不参与自动合成) =
         crafting/PatternCacheData(全局SavedData,一页54格起步,满页growByPage自动扩页无上限——setSize会清空须
