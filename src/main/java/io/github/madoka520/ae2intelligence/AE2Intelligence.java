@@ -162,6 +162,17 @@ public class AE2Intelligence {
         RECIPE_SERIALIZERS.register(modEventBus);
         BLOCKS.register(modEventBus);
         BLOCK_ENTITY_TYPES.register(modEventBus);
+        // AE2 基类方块接线：Properties 构造器不设 blockEntityClass（AE2 自家经注册管线
+        // 回填），第三方必须自己调 setBlockEntity——缺了会在 AENetworkedBlockEntity.onReady
+        // →getBlockEntityBlockState 处 NPE（blockEntityClass 为 null），放置即崩
+        // （2026-10-14 用户实锤）。挂在 BE 类型注册事件后：此时方块与 BE 类型都已绑定
+        modEventBus.addListener((net.neoforged.neoforge.registries.RegisterEvent event) -> {
+            if (event.getRegistryKey().equals(Registries.BLOCK_ENTITY_TYPE)) {
+                PATTERN_CACHE_BLOCK.get().setBlockEntity(
+                        io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity.class,
+                        PATTERN_CACHE_BE.get(), null, null);
+            }
+        });
         // AE2WirelessTerminalLibrary 可选联动：库在场才引导无线终端（物品注册/WUT 对接/可链接注册），
         // 缺库整体缺席。守卫必须在调用方——WirelessTerminalHooks 的字节码引用 ItemWT/无线物品类，
         // 无守卫触碰会把这串引用带进主类的链接期校验（2026-10-12 无 wtlib 环境启动即崩的根因：
