@@ -75,4 +75,16 @@ public final class ClientSetup {
         io.github.madoka520.ae2intelligence.client.gui.TerminalBackButtonHook.onScreenInit(event);
     }
 
+    /** 客户端 tick：应用自定义窗口标题（配置加载后一次性结算，见 WindowTitleHolder） */
+    @SubscribeEvent
+    public static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        WindowTitleHolder.tick(net.minecraft.client.Minecraft.getInstance());
+    }
+
+    /** 配置热重载：窗口标题重新结算 */
+    @SubscribeEvent
+    public static void onConfigReload(net.neoforged.fml.event.config.ModConfigEvent.Reloading event) {
+        WindowTitleHolder.onConfigReload();
+    }
+
 }
