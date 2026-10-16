@@ -5,7 +5,6 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [],
   "client": [
-    "client.CreativeModeInventoryScreenMixin",
-    "client.MinecraftMixin"
+    "client.CreativeModeInventoryScreenMixin"
   ]
 }

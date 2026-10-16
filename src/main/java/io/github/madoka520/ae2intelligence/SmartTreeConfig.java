@@ -78,15 +78,6 @@ public final class SmartTreeConfig {
                     java.util.List.of("ftbquests", "heracles", "betterquesting", "quest", "任务"),
                     o -> o instanceof String);
 
-    /**
-     * 自定义游戏窗口标题：非空时替换原版标题（"Minecraft 1.21.1"），
-     * 供整合包做品牌定制用；空 = 原版行为，普通玩家零影响。
-     */
-    public static final ModConfigSpec.ConfigValue<String> WINDOW_TITLE = BUILDER
-            .comment("Custom game window title. Leave empty for the vanilla title.",
-                    "Intended for modpack branding, e.g. \"All The Mods\".")
-            .define("windowTitle", "");
-
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     /** 工具类只放静态成员，禁止实例化 */
