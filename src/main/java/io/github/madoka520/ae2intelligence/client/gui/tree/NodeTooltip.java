@@ -47,6 +47,22 @@ final class NodeTooltip {
             lines.add(Component.translatable("tooltip.ae2intelligence.tree.edit_pattern")
                     .withStyle(ChatFormatting.GRAY));
         }
+        // 右键截断（资格随真实手势出现/隐藏，已截断的节点提示反向动作——同展开/收起子树的适配式先例）
+        if (NodeGestures.truncatable(hovered)) {
+            lines.add(hovered.kind() == NodeKind.TRUNCATED
+                    ? Component.translatable("tooltip.ae2intelligence.tree.untruncate")
+                            .withStyle(ChatFormatting.GRAY)
+                    : Component.translatable("tooltip.ae2intelligence.tree.truncate")
+                            .withStyle(ChatFormatting.GRAY));
+        }
+        // 中键拉黑物品（已在黑名单的节点提示反向动作——中键是 toggle，写死"拉黑"是错误提示）
+        if (NodeGestures.blacklistable(hovered)) {
+            lines.add(hovered.kind() == NodeKind.BLACKLISTED
+                    ? Component.translatable("tooltip.ae2intelligence.tree.unblacklist_item")
+                            .withStyle(ChatFormatting.DARK_GRAY)
+                    : Component.translatable("tooltip.ae2intelligence.tree.blacklist_item")
+                            .withStyle(ChatFormatting.DARK_GRAY));
+        }
         return lines;
     }
 

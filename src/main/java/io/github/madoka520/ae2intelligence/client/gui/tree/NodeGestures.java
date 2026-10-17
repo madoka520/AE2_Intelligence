@@ -26,6 +26,17 @@ final class NodeGestures {
         return data.label().isEmpty() && data.kind() != NodeKind.FUNCTION;
     }
 
+    /** 右键截断资格：物品节点（样板覆盖态除外——右键是展开/收起子树）与非物品材料
+     *  节点（材料截断同一语义、同一记忆集合）；展开/函数引用节点各有专属右键语义。
+     *  与 {@link NodeClicks#onNodeRightClick} 的实际触达面一致（机器行/配方节点 label
+     *  非空且无材料字段，天然排除） */
+    static boolean truncatable(SmartNodeData data) {
+        return (data.label().isEmpty() || !data.material().isEmpty())
+                && data.kind() != NodeKind.EXPAND
+                && data.kind() != NodeKind.FUNCTION
+                && !data.patternCovered();
+    }
+
     /**
      * 双击进样板编辑资格：任意物品节点（hub/样板覆盖态也行——配方由服务端按
      * "选择记忆 > 首条收割配方 > 原版兜底"解析）；带配方的材料节点与化学品配方机器行同享。
