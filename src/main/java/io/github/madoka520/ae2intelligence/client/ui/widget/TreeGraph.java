@@ -1648,22 +1648,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
         for (TreeNode<T> node : this.flat) {
             if (node.boxed && key.equals(this.presenter.nodeId(node.data))) {
-                // 视口中心 = 函数实现（定义框整个子树包围盒）的中心：平移量按当前
-                // 屏幕几何直接算（包围盒中心 → 视口中心的差值从 pan 里扣）
-                int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
-                this.subtreeBounds(node, bounds);
-                int bcx = (bounds[0] + bounds[2]) / 2;
-                int bcy = (bounds[1] + bounds[3]) / 2;
-                int w = this.canvas.width() > 0 ? this.canvas.width() : this.canvas.viewWidth();
-                int h = this.canvas.height() > 0 ? this.canvas.height() : this.canvas.viewHeight();
-                // 视口中心 = 画布原点 + 半宽/半高（包围盒是全屏坐标，别拿画布局部半宽去减——
-                // 漏掉原点会让框落在中心偏左上正好一个画布局偏移的位置）
-                int vcx = this.canvas.originX() + w / 2;
-                int vcy = this.canvas.originY() + h / 2;
-                // 平移动画飞过去（缩放不变）；用户中途拖拽/缩放会让位（draw 头部中止检测）
-                this.animateViewportTo(this.canvas.zoom(),
-                        this.canvas.panX() - (bcx - vcx),
-                        this.canvas.panY() - (bcy - vcy), PAN_ANIM_MS);
+                // 视口中心 = 函数实现（定义框整个子树包围盒）的中心
+                this.animateCenterToBounds(node, this.canvas.zoom());
                 this.highlightNode = node;
                 this.session.highlightUntil = System.currentTimeMillis() + HIGHLIGHT_MS;
                 this.jumpTargetNode = node;
@@ -1672,26 +1658,52 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
     }
 
+    /** 视口平移动画飞到指定节点子树包围盒的中心（缩放沿给定值不变）——
+     *  跳转落地与后退重定心共用 */
+    private void animateCenterToBounds(TreeNode<T> node, double zoom) {
+        int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        this.subtreeBounds(node, bounds);
+        int bcx = (bounds[0] + bounds[2]) / 2;
+        int bcy = (bounds[1] + bounds[3]) / 2;
+        int w = this.canvas.width() > 0 ? this.canvas.width() : this.canvas.viewWidth();
+        int h = this.canvas.height() > 0 ? this.canvas.height() : this.canvas.viewHeight();
+        // 视口中心 = 画布原点 + 半宽/半高（包围盒是全屏坐标，别拿画布局部半宽去减——
+        // 漏掉原点会让框落在中心偏左上正好一个画布局偏移的位置）
+        int vcx = this.canvas.originX() + w / 2;
+        int vcy = this.canvas.originY() + h / 2;
+        // 平移动画飞过去（缩放不变）；用户中途拖拽/缩放会让位（draw 头部中止检测）
+        this.animateViewportTo(zoom,
+                this.canvas.panX() - (bcx - vcx),
+                this.canvas.panY() - (bcy - vcy), PAN_ANIM_MS);
+    }
+
     /** 后退一步：回到上一次函数跳转前的视口（平移+缩放同插值飞回；栈空无动作）。
      *  返回按钮随落点重锚——退到哪个定义框就锚到哪个框（多级跳转 A→B 后退一步，
      *  按钮出现在一级框 A 上；退回主树则清锚不画）。
-     *  入口 = HUD 返回按钮 / Alt+←（SmartTreeScreen.keyPressed） */
+     *  入口 = HUD 返回按钮 / Alt+←（SmartTreeScreen.keyPressed）。
+     *  <p>退回定义框时按该框<b>当前</b>包围盒重新定心而非恢复原始 pan 快照——
+     *  二级跳转（在函数里再跳函数）会首次揭示新定义组，定义带按种子序垂直堆叠，
+     *  新组排在当前框之前时会把当前框整体推移，快照 pan 指向旧布局位置、恢复即错位
+     *  （2026-10-19 用户实锤"函数里再次跳转函数后点返回定位不对"）。主树恒在
+     *  定义带最前不被移动，fromBoxId=null 的快照仍然精确 */
     public void goBack() {
         if (this.session.jumpBack.isEmpty()) {
             return;
         }
         JumpBackEntry back = this.session.jumpBack.pop();
-        this.animateViewportTo(back.zoom(), back.panX(), back.panY(), PAN_ANIM_MS);
         this.session.jumpTargetNodeId = back.fromBoxId();
         this.jumpTargetNode = null;
         if (back.fromBoxId() != null) {
             for (TreeNode<T> node : this.flat) {
                 if (node.boxed && back.fromBoxId().equals(this.presenter.nodeId(node.data))) {
                     this.jumpTargetNode = node;
-                    break;
+                    this.animateCenterToBounds(node, back.zoom());
+                    return;
                 }
             }
+            // 来源框不在渲染中（理论不可达——跳转来源框必然已揭示）：退化为快照恢复
         }
+        this.animateViewportTo(back.zoom(), back.panX(), back.panY(), PAN_ANIM_MS);
     }
 
     /** 指针是否落在分支导航列表内（上一帧矩形；悬停冻结与点击命中共用） */
