@@ -86,18 +86,26 @@ public final class RecipeSource {
         if (hasReal) {
             candidates.removeIf(c -> c.inputs().isEmpty() && c.materials().isEmpty());
         }
-        // 外部配方只补缺口：与原版候选"材料+产物"完全一致的收割条目剔除——
-        // 否则同一条配方会在机器行出现两个入口（真配方 id + 收割合成 id，
-        // 如 AE2 压印器配方被 EMI 收割后与原版索引条目并列）
-        var realKeys = new HashSet<String>();
+        // 外部配方只补缺口：与原版候选<b>同源</b>（同 dedupeKey 且分类 id == 原版配方
+        // 类型 id——真配方的 typeUid 装配方类型 id、收割条目装查看器分类 id，同一条
+        // 配方两处登记的 id 相同）的收割条目剔除——否则同一条配方会在机器行出现两个
+        // 入口（真配方 id + 收割合成 id，如 AE2 压印器配方被 EMI 收割后与原版索引并列）。
+        // **只比材料+产物的一刀切版本会误杀跨模组真机器**（2026-10-18 用户实锤
+        // "福鲁伊克斯石英磨粉只检测到 AE 系机器"）：磨粉场景全模组圈材料产物高度雷同，
+        // Mek 富集仓（mekanism:enriching）与 AE2 压印器（ae2:inscriber）撞键但分类对
+        // 不上——那是另一台机器，必须保留并入同材料分组（methodNode 机器并列，
+        // 熔炼+高炉同款机制），按内容撞键删除会让跨模组机器永远进不了树
+        var realKeyTypes = new HashSet<String>();
         for (Candidate c : candidates) {
-            if (!c.inputs().isEmpty() && !EXTERNAL_NAMESPACE.equals(c.recipeId().getNamespace())) {
-                realKeys.add(dedupeKey(c));
+            if (!c.inputs().isEmpty() && !EXTERNAL_NAMESPACE.equals(c.recipeId().getNamespace())
+                    && !c.typeUid().isEmpty()) {
+                realKeyTypes.add(dedupeKey(c) + "@" + c.typeUid());
             }
         }
-        if (!realKeys.isEmpty()) {
+        if (!realKeyTypes.isEmpty()) {
             candidates.removeIf(c -> EXTERNAL_NAMESPACE.equals(c.recipeId().getNamespace())
-                    && realKeys.contains(dedupeKey(c)));
+                    && !c.typeUid().isEmpty()
+                    && realKeyTypes.contains(dedupeKey(c) + "@" + c.typeUid()));
         }
         // 诊断：过滤后仍含"全空"候选（物品/流体/化学品皆无）= 该物品的材料链有问题——
         // 外部收割没进 map（外部 0 条）或 hasReal 判定与预期不符
