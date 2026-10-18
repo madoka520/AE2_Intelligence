@@ -69,6 +69,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         /** 右下角数量角标（<=1 不显示） */
         int badge(T data);
 
+        /** 多配方书签竖条（true = 节点框左侧画 2px 竖条，Style.bookmark 色）——
+         *  2026-10-18 用户定稿"存在多种配方的物品节点即使是函数节点也应特别标识" */
+        default boolean bookmark(T data) {
+            return false;
+        }
+
         /** 状态色（方框半透明底 + 描边） */
         int color(T data);
 
@@ -137,7 +143,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
     /** 视觉常量注入（连线/悬停/状态底/选项选中描边/分组定义框/组块框/选项每行图标数），业务从自家色板取值 */
     public record Style(int line, int hoverTint, int statusAlpha, int selectedTint, int functionBox,
-                        int groupBox, int optionWrap) {
+                        int groupBox, int optionWrap, int bookmark) {
     }
 
     /** 双击判定窗口（毫秒）：同身份连点间隔小于此值视为双击 */
@@ -1419,6 +1425,13 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.fill(sx - 1, sy + size - 1, sx + bw, sy + size, status);
         context.fill(sx - 1, sy, sx, sy + size - 1, status);
         context.fill(sx + bw - 1, sy, sx + bw, sy + size - 1, status);
+
+        // 多配方书签竖条（2026-10-18 用户定稿）：左侧 2px 琥珀条，任何形态的节点都标——
+        // 含函数引用/截断/锁定/材料多分支叶子；状态色不变（竖条与语义色并行），
+        // 具体几条配方靠悬停 tooltip。图标居中左右各留 ≥3px 余量，2px 竖条不压内容
+        if (node.bookmark) {
+            context.fill(sx, sy, sx + 2, sy + size - 1, this.style.bookmark());
+        }
 
         // 内容分发：选项行 / 自绘节点 / 文字回退 / 物品图标
         //（材料自绘传量化缩放 iconScale——整像素尺寸交给查看器渲染器，减少半像素边）

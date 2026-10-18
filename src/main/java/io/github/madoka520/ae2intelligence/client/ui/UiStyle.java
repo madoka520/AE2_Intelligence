@@ -52,6 +52,8 @@ public final class UiStyle {
     public static final int MACHINE = 0xFF9BB0C9;
     /** 多配方 hub：黄 */
     public static final int HUB = 0xFFE3C46A;
+    /** 多配方书签竖条（2026-10-18 定稿）：琥珀——与各状态色并行可辨，不占 HUB 黄 */
+    public static final int MULTI_RECIPE_MARK = 0xFFF0A83C;
     /** 截断：金 */
     public static final int TRUNCATED = 0xFFD9B26E;
     /** 网络已有样板：绿 */

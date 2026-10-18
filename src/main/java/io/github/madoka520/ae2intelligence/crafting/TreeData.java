@@ -17,8 +17,8 @@ import java.util.Map;
  * 客户端（{@code SmartTreeScreen.onTreeData}）解码共用这一份格式定义，
  * 避免列布局知识散落两端（加列时只改这里）。
  * <p>
- * 行格式（16 列，分号分隔）：
- * {@code depth;item;branchRecipe;recipeId;truncated;cycle;inputsSummary;blacklisted;amount;processing;patternCovered;patternCollapsed;label;machines;material;fn}
+ * 行格式（17 列，分号分隔）：
+ * {@code depth;item;branchRecipe;recipeId;truncated;cycle;inputsSummary;blacklisted;amount;processing;patternCovered;patternCollapsed;label;machines;material;fn;branchGroups}
  * 其中 recipeId 为 "-" 表示空；label 非空 = 配方/方式节点或材料叶子（门控标记）；
  * machines 为 "配方id@类型uid@兜底图标id" 引用的逗号列表；
  * material 非空 = 非物品材料叶子（"键空间:id 数量"，见 {@link MaterialSpec}——
@@ -38,7 +38,8 @@ public final class TreeData {
                       @Nullable ResourceLocation recipeId, boolean truncated, boolean cycle,
                       String inputsSummary, boolean blacklisted, int amount,
                       boolean processing, boolean patternCovered, boolean patternCollapsed,
-                      String label, List<String> machines, String material, String fn) {
+                      String label, List<String> machines, String material, String fn,
+                      int branchGroups) {
     }
 
     /** 整棵树的解析结果：节点行 + 物品黑名单 + 机器黑名单 + 生效配方选择 + 机器选择 */
@@ -128,6 +129,8 @@ public final class TreeData {
                 .append(node.material == null ? "-" : node.material.format())
                 .append(';')
                 .append(node.fn.isEmpty() ? "-" : node.fn)
+                .append(';')
+                .append(node.branchGroups)
                 .append('\n');
         for (RecipeNode child : node.children) {
             appendRow(sb, child, depth + 1);
@@ -197,8 +200,11 @@ public final class TreeData {
         }
         String material = parts.length >= 15 && !parts[14].equals("-") ? parts[14] : "";
         String fn = parts.length >= 16 && !parts[15].equals("-") ? parts[15] : "";
+        int branchGroups = parts.length >= 17 && !parts[16].equals("-")
+                ? Integer.parseInt(parts[16]) : 0;
         return new Row(Integer.parseInt(parts[0]), new ItemStack(item), branch, own,
                 parts[4].equals("1"), parts[5].equals("1"), inputs, parts[7].equals("1"), amount,
-                processing, patternCovered, patternCollapsed, label, machines, material, fn);
+                processing, patternCovered, patternCollapsed, label, machines, material, fn,
+                branchGroups);
     }
 }

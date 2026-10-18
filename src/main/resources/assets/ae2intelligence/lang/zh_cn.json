@@ -68,6 +68,7 @@
   "tooltip.ae2intelligence.tree.function": "[函数] 子树在定义框展开",
   "tooltip.ae2intelligence.tree.jump_definition": "[左键] 跳转定义",
   "tooltip.ae2intelligence.tree.hub_expanded": "[多配方] 已展开全部分支",
+  "tooltip.ae2intelligence.tree.multi_recipe": "[多配方] 共 %s 条配方",
   "tooltip.ae2intelligence.tree.raw_no_recipe": "(原料) 无配方",
   "tooltip.ae2intelligence.tree.expand_more": "…还有 %s 条配方",
   "tooltip.ae2intelligence.material.amount": "需求 %smB",

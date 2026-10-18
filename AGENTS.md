@@ -23,7 +23,7 @@
 ```
 服务端: RecipeSource(候选溯源:原版索引缓存+查看器外部配方) → RecipeTreeResolver(统一遍历引擎 resolveSubject:
         物品/材料同一条策略链,见关键设计决定 21)
-        → TreeData(16列分号行格式 + #bl/#sel头行) --S2C 分块30K--> 客户端
+        → TreeData(17列分号行格式[第17列branchGroups配方组数,S-53书签竖条] + #bl/#sel头行) --S2C 分块30K--> 客户端
 客户端: gui/SmartTreeScreenHooks(组装) → gui/SmartTreeScreen(壳) → gui/tree/TreeEntries
         (行→SmartNodeData+身份键key+NodeKind+查看器增强) → widget/CanvasComponent(画布:
         视口/拖拽/缩放/点击仲裁) + widget/TreeGraph<T>(通用树:布局/绘制/命中/悬停/

@@ -68,6 +68,7 @@
   "tooltip.ae2intelligence.tree.function": "[Function] subtree expands in its definition box",
   "tooltip.ae2intelligence.tree.jump_definition": "[Left Click] jump to definition",
   "tooltip.ae2intelligence.tree.hub_expanded": "[Multi-recipe] all branches expanded",
+  "tooltip.ae2intelligence.tree.multi_recipe": "[Multi-recipe] %s recipes",
   "tooltip.ae2intelligence.tree.raw_no_recipe": "(Raw) no recipe",
   "tooltip.ae2intelligence.tree.expand_more": "...%s more recipes",
   "tooltip.ae2intelligence.material.amount": "Requires %smB",

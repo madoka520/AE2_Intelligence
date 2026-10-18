@@ -178,7 +178,7 @@ public final class TreeEntries {
                     row.material(), row.fn(),
                     parent != null && parent.recipeId() != null,
                     "x".equals(row.fn()) ? siblingOrdinal - 1 : 0,
-                    key, kind)));
+                    key, kind, row.branchGroups())));
             lastAtDepth.add(row);
             lastKeysAtDepth.add(key);
             childCountAtDepth.add(0);
@@ -249,7 +249,7 @@ public final class TreeEntries {
                 null, null, false, false, false, "", remaining, parentKey,
                 false, false, false, false, label,
                 List.of(), "", "x",
-                false, shown, parentKey + "#expand", NodeKind.EXPAND));
+                false, shown, parentKey + "#expand", NodeKind.EXPAND, 0));
     }
 
     /** 机器槽：同材料组合的全部可用机器。图标/名称优先查看器分类（工作台位），

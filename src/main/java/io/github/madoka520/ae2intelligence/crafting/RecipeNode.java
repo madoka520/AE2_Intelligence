@@ -37,6 +37,9 @@ public final class RecipeNode {
      * "d" = 函数定义（本棵树内首次完整展开，客户端在其子树外画定义框）；"" = 普通节点。
      */
     public String fn = "";
+    /** 配方组数（同材料去重后的分组数；>1 = 多配方——客户端画左侧书签竖条，
+     *  2026-10-18 用户定稿"存在多种配方的物品节点即使是函数节点也应特别标识"） */
+    public int branchGroups = 0;
 
     RecipeNode(ItemStack output, @Nullable ResourceLocation recipeId, ResourceLocation branchRecipe, int amount,
          boolean processing, boolean truncated, boolean cycle, boolean blacklisted,

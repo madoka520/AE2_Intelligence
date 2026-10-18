@@ -35,6 +35,12 @@ final class NodeTooltip {
             lines.add(Component.translatable("tooltip.ae2intelligence.tree.materials", hovered.inputsSummary())
                     .withStyle(ChatFormatting.GRAY));
         }
+        // 多配方计数行（书签竖条的悬停注解；hub 形态已有自己的 [多配方] 状态行不重复）
+        if (hovered.branchGroups() > 1 && hovered.kind() != NodeKind.HUB) {
+            lines.add(Component.translatable("tooltip.ae2intelligence.tree.multi_recipe",
+                            hovered.branchGroups())
+                    .withStyle(ChatFormatting.GOLD));
+        }
         if (NodeGestures.branchSelectable(hovered)) {
             lines.add(Component.translatable("tooltip.ae2intelligence.tree.select_recipe")
                     .withStyle(ChatFormatting.YELLOW));

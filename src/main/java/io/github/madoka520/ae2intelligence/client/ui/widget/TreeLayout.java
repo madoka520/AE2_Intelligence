@@ -337,6 +337,8 @@ final class TreeNode<T> {
     final boolean customPaint;
     /** 行内可点选选项（空列表 = 普通节点） */
     final List<TreeGraph.NodeOption> options;
+    /** 多配方书签竖条（Presenter.bookmark 快照） */
+    final boolean bookmark;
     /** 分组标记：相邻兄弟不同组时布局额外加间隙（如配方分支） */
     final Object branchGroup;
     /** 分组定义框标记（Presenter.boxed 快照）：子树画在半透明框里 */
@@ -366,6 +368,7 @@ final class TreeNode<T> {
         this.badge = presenter.badge(this.data);
         this.customPaint = presenter.customPaint(this.data);
         this.options = presenter.options(this.data);
+        this.bookmark = presenter.bookmark(this.data);
         this.branchGroup = presenter.branchGroup(this.data);
         this.boxed = presenter.boxed(this.data);
         this.group = presenter.groupTitle(this.data);

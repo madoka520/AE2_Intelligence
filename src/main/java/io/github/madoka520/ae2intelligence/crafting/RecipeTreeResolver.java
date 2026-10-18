@@ -622,27 +622,30 @@ public final class RecipeTreeResolver {
      * @param depth        当前递归深度（根 = 0；层级口径见 {@link Branch#emit}）
      */
     private RecipeNode resolveSubject(Params p, Subject s, ResourceLocation branchRecipe, int amount, int depth) {
+        // 候选源（键空间注入）提前算一次：物品 = 合格候选按材料组聚簇；材料 = 机器黑名单
+        // 过滤 + 内容哈希去重后的配方列表。空 = 终端叶子。除主路径外，多配方标记
+        //（书签竖条）也要用它——任何形态（截断/环/样板折叠/引用叶子）都得知道
+        // "这物品/材料有几条配方组"，branches() 纯查询提前无害
+        List<Branch> branches = s.branches(p);
+        int branchGroups = branches.size();
         // 手动截断（金色叶子不展开；物品 id 与材料自描述键同一记忆集合）
         if (p.truncations.contains(s.key())) {
-            return s.truncatedLeaf(branchRecipe, amount);
+            return marked(s.truncatedLeaf(branchRecipe, amount), branchGroups);
         }
         // 网络样板折叠（物品专属；材料恒 null 跳过）
         RecipeNode collapsedByPattern = s.patternCollapsedNode(branchRecipe, amount);
         if (collapsedByPattern != null) {
-            return collapsedByPattern;
+            return marked(collapsedByPattern, branchGroups);
         }
         // 环：祖先路径重复按环处理，优先于函数折叠判定（S-42：环优先）
         if (p.visiting.contains(s.key())) {
-            return s.cycleLeaf(branchRecipe, amount);
+            return marked(s.cycleLeaf(branchRecipe, amount), branchGroups);
         }
         if (depth >= MAX_DEPTH || this.nodeCount >= NODE_BUDGET) {
-            return s.limitLeaf(branchRecipe, amount);
+            return marked(s.limitLeaf(branchRecipe, amount), branchGroups);
         }
-        // 候选源（键空间注入）：物品 = 合格候选按材料组聚簇；材料 = 机器黑名单
-        // 过滤 + 内容哈希去重后的配方列表。空 = 终端叶子
-        List<Branch> branches = s.branches(p);
         if (branches.isEmpty()) {
-            return s.emptyLeaf(p, branchRecipe, amount);
+            return marked(s.emptyLeaf(p, branchRecipe, amount), branchGroups);
         }
         // 函数折叠（S-42）：同类型节点的子树只在首次出现处完整展开（定义框），
         // 后续出现一律引用节点——共享子树不再复制（深层重复材料不再把树撑爆）。
@@ -651,7 +654,7 @@ public final class RecipeTreeResolver {
             RecipeNode ref = s.refLeaf(branchRecipe, amount);
             ref.fn = "r";
             this.refKeys.add(s.key());
-            return ref;
+            return marked(ref, branchGroups);
         }
         // 手动指定的配方优先：收拢到所选配方所在分支（分支内机器仍全部显示，
         // 由客户端按选择记忆高亮被选中的那台机器）。失配自愈：选择的 id 在当前
@@ -692,7 +695,7 @@ public final class RecipeTreeResolver {
                 if (child != null) {
                     single.children.add(child);
                 }
-                return single;
+                return marked(single, branchGroups);
             }
             // 多分支 hub：每组一个"配方节点"，材料各自完整列在配方节点下
             // （不同材料组允许同名材料重复出现——每组材料归属一目了然），
@@ -705,10 +708,16 @@ public final class RecipeTreeResolver {
                     hub.children.add(emitted);
                 }
             }
-            return hub;
+            return marked(hub, branchGroups);
         } finally {
             p.visiting.remove(s.key());
         }
+    }
+
+    /** 多配方标记落点：配方组数写进节点随行下发（>1 客户端画书签竖条，协议第 17 列） */
+    private static RecipeNode marked(RecipeNode node, int branchGroups) {
+        node.branchGroups = branchGroups;
+        return node;
     }
 
     // ---------- 分支发射器：配方节点/机器行及其输入递归 ----------

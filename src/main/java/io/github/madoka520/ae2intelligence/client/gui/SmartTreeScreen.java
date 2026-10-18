@@ -77,7 +77,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      *  仅样板管理图使用，合成树无分组，色值仅占位），取自 UiStyle 色板 */
     static final TreeGraph.Style TREE_STYLE = new TreeGraph.Style(
             UiStyle.LINE, UiStyle.HOVER_TINT, UiStyle.STATUS_ALPHA, UiStyle.FLUIX, UiStyle.FUNCTION,
-            UiStyle.HUB, 3);
+            UiStyle.HUB, 3, UiStyle.MULTI_RECIPE_MARK);
     /** 空白样板的物品 id（样板格显示网络存量） */
     private static final String BLANK_PATTERN_ID = "ae2:blank_pattern";
     /** 面板内容宽（屏幕宽的 55%，下限 240），build 时计算 */

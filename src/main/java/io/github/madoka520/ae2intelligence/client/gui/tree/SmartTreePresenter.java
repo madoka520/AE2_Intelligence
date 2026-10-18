@@ -63,6 +63,12 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return data.kind().color;
     }
 
+    /** 多配方书签竖条：物品/材料节点的配方组数 > 1（任何形态——hub/锁定/截断/函数引用） */
+    @Override
+    public boolean bookmark(SmartNodeData data) {
+        return data.branchGroups() > 1;
+    }
+
     /** 行内选项 = 机器行槽位（图标+选中态；tag=MachineSlot 供点击事件回取） */
     @Override
     public List<TreeGraph.NodeOption> options(SmartNodeData data) {
