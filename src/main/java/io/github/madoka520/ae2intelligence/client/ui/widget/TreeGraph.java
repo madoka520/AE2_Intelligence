@@ -429,6 +429,23 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     public record ClickAnchor(String nodeId, int x, int y) {
     }
 
+    /** 就地重建全部节点的行内选项快照：业务侧原地改了数据里的选项状态后调用
+     *  （如机器级选择本地翻高亮）——选项个数不变、几何不动，不触发重排/重建/动画，
+     *  悬浮展开框与视口完全不受影响（2026-10-18 用户定稿"选择机器仅仅只是选择机器"） */
+    public void refreshOptions() {
+        for (TreeNode<T> node : this.flat) {
+            node.options.clear();
+            node.options.addAll(this.presenter.options(node.data));
+        }
+    }
+
+    /** 遍历全部节点的业务数据（本地就地状态刷新用，配合 {@link #refreshOptions()}） */
+    public void forEachData(java.util.function.Consumer<T> action) {
+        for (TreeNode<T> node : this.flat) {
+            action.accept(node.data);
+        }
+    }
+
     /** 记录点击锚点（onMouseClicked 的全部真实点击路径调用：选项左键/选项中键/节点手势） */
     private void recordClick(TreeNode<T> node, double gx, double gy) {
         String id = this.presenter.nodeId(node.data);

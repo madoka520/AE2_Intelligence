@@ -115,7 +115,7 @@ amount;processing;patternCovered;patternCollapsed;label;machines;material;fn
 | ToggleBlacklist | 物品 id | 部件黑名单 toggle；入单清截断（黑名单优先） |
 | **BatchEncodePatterns** | 部件位 + 节点计划（物品/配方/机器提示，128 条一包） | 批量编码样板（S-46）：跳过网络已有、耗背包空白样板；合成/处理一律贴机器供应器（合成=贴 ICraftingMachine，处理=按机器提示），兜底缓存→背包；统计回报 + 重发树 |
 | **ToggleMachineBlacklist** | 机器键（配方 id 或工作台位物品 id） | 记忆 toggle 机器黑名单（S-20） |
-| SelectRecipe | 父键（物品/材料）+ 配方 id + 机器键 | 写选择+机器记忆；空串=清除；换配方清机器 |
+| SelectRecipe | 父键（物品/材料）+ 配方 id + 机器键 | 写选择+机器记忆；空串=清除；换配方清机器；**配方未变只换机器（机器级选择）= 只写记忆不重发树**（2026-10-18 定稿：客户端本地翻高亮，重发的整树重建会造成悬浮展开框闪烁/视口拖动/高亮被闪烁吞掉） |
 | OpenPatternEditor | itemId/recipeId/materialSpec | 打开处理样板编辑（材料路径 itemId 置空） |
 | TogglePatternExpand | 物品 id | 样板折叠的手动展开 toggle |
 | ExternalRecipes | ExternalRecipeDef 列表 | 稳定键去重合并；新增才重发 |

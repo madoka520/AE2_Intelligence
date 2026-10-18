@@ -714,6 +714,28 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.rebuildTree();
     }
 
+    /**
+     * 机器级选择本地落地（2026-10-18 用户定稿"选择机器仅仅只是选择机器，不应该对
+     * 视图有影响"）：更新选择表 + <b>就地</b>翻转该父节点全部机器行的槽位选中态——
+     * 不重发整树、不重建组件。此前机器选择也走 resendTree：整树重建导致悬浮展开框
+     * 收回再弹出（闪烁）、视口被携带/锚定拖动，高亮变化被闪烁吞掉像"点了没反应"
+     * （用户实锤三连）。服务端在同条件（配方未变只换机器）下跳过重发，与此配对。
+     */
+    public void applyMachineChoiceLocal(String parentKey, String machineKey) {
+        this.machineChoices.put(parentKey, machineKey);
+        if (this.tree != null) {
+            this.tree.forEachData(data -> {
+                if (!parentKey.equals(data.pickParentItemId()) || data.machines().isEmpty()) {
+                    return;
+                }
+                data.machines().replaceAll(slot -> new io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot(
+                        slot.recipeId(), slot.key(), slot.icon(), slot.name(),
+                        slot.key().equals(machineKey)));
+            });
+            this.tree.refreshOptions();
+        }
+    }
+
     /** S-52 本地收回（-5 条，下限 5 删条目回到默认） */
     public void collapseBranchesLocal(String hubKey) {
         int page = this.branchPages.getOrDefault(hubKey, TreeEntries.BRANCH_PAGE);

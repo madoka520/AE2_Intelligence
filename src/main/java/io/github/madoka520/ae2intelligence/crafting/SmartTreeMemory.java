@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -53,6 +54,12 @@ public class SmartTreeMemory extends SavedData {
     /** 只读视图（解析树时读取） */
     public Map<String, String> selectionsView() {
         return Map.copyOf(this.selections);
+    }
+
+    /** 读取当前选择（无 = null）——"配方未变只换机器"的机器级选择判定用 */
+    @Nullable
+    public String getSelection(String itemId) {
+        return this.selections.get(itemId);
     }
 
     /** 设定/清除选择（recipeId 为空串 = 清除） */

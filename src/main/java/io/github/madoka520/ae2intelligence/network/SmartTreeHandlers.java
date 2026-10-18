@@ -274,10 +274,16 @@ public final class SmartTreeHandlers {
             if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(payload.itemId())) {
                 if (player.getServer() != null) {
                     var memory = SmartTreeMemory.get(player.getServer());
+                    // 机器级选择（配方未变只换机器）：只写记忆不重发树——客户端本地翻高亮
+                    //（2026-10-18 用户定稿"选择机器仅仅只是选择机器，不应该对视图有影响"）
+                    boolean machineOnly = !payload.recipeId().isEmpty()
+                            && payload.recipeId().equals(memory.getSelection(payload.itemId()));
                     memory.setSelection(payload.itemId(), payload.recipeId());
                     memory.setMachine(payload.itemId(), payload.recipeId().isEmpty() ? "" : payload.machineId());
+                    if (!machineOnly) {
+                        resendTree(player, part);
+                    }
                 }
-                resendTree(player, part);
                 return;
             }
             var id = ResourceLocation.tryParse(payload.itemId());
@@ -295,8 +301,16 @@ public final class SmartTreeHandlers {
             // 换配方/清除配方时同步清除机器选择（机器选择依附于当前配方）
             if (player.getServer() != null) {
                 var memory = SmartTreeMemory.get(player.getServer());
-                memory.setSelection(payload.itemId(), singleGroup ? "" : payload.recipeId());
+                String effective = singleGroup ? "" : payload.recipeId();
+                // 机器级选择（配方未变只换机器；单配方组选择恒空语义同理）：只写记忆不重发
+                // 树——重发会整树重建，客户端悬浮展开框闪烁/视口被拖动（2026-10-18 定稿）
+                boolean machineOnly = !payload.recipeId().isEmpty()
+                        && effective.equals(memory.getSelection(payload.itemId()));
+                memory.setSelection(payload.itemId(), effective);
                 memory.setMachine(payload.itemId(), payload.recipeId().isEmpty() ? "" : payload.machineId());
+                if (machineOnly) {
+                    return;   // 记忆已落地，树不动
+                }
             }
             if (payload.recipeId().isEmpty() || singleGroup) {
                 part.recipeSelections.remove(item);

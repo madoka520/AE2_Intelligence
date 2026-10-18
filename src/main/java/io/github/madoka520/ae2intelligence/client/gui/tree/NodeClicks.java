@@ -119,10 +119,15 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             var slot = (MachineSlot) option.tag();
             if (hit.pickParentItemId() != null) {
                 boolean machineLevel = hit.singleRecipeGroup() || rowRecipeSelected(hit);
-                // 机器级选择不改行集合、节点不动——关掉视口锚定纯携带视口（2026-09-18
-                // 用户实锤"选择机器不应触发重置视图"）；配方级（首击）会收拢分支，
-                // 布局坐标漂移，保留锚定
-                this.screen.markUserAction(!machineLevel);
+                if (machineLevel) {
+                    // 机器级选择 = 纯选择（2026-10-18 用户定稿"选择机器仅仅只是选择机器"）：
+                    // 本地翻高亮 + 服务端只写记忆不重发树——重发会整树重建，悬浮展开框
+                    // 闪烁、视口被拖动，高亮变化也被闪烁吞掉（用户实锤"没反应/跳动/闪烁"三连）
+                    this.screen.applyMachineChoiceLocal(hit.pickParentItemId(), slot.key());
+                } else {
+                    // 首击 = 配方级选择：结构性变化（收拢分支，布局漂移），保留视口锚定
+                    this.screen.markUserAction(true);
+                }
                 PacketDistributor.sendToServer(new SelectRecipe(
                         this.screen.pos, this.screen.side, hit.pickParentItemId(),
                         slot.recipeId().toString(), machineLevel ? slot.key() : ""));
