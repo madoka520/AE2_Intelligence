@@ -49,7 +49,7 @@
         定义组照收;配方=节点选定或首分支,机器清单=机器行全部槽位图标(选中/首选排首位,2026-10-18定稿'没有首选机器时自动放入列表里其它机器'——Entry.machineItemIds按序匹配,单提示版本在网络没那台机器时错落缓存)) → C2S BatchEncodePatterns
         (128条/包) → 服务端:craftables判重(与绿节点同口径)→编码(合成:encodeCraftingPattern
         shaped按宽高重排3x3稀疏格;处理:材料合并+流体环境 encodeProcessingPattern,收割配方按
-        稳定id反查)→耗空白样板(ME网络存储优先extract,背包兜底)→投放(**合成→只进贴ICraftingMachine的供应器**
+        稳定id反查)→[2026-10-18用户定稿'不足以生成全部样板时拒绝生成并提示':服务端预检 blanksNeeded(逐条按跳过条件数,缓存命中不耗空白扣除) > countBlanks(ME模拟可提取+背包持有,与消耗同源同口径)→整批拒绝红色提示'需N现有M'零编码,执行期竞态仍回落逐条跳过]→耗空白样板(ME网络存储优先extract,背包兜底)→投放(**合成→只进贴ICraftingMachine的供应器**
         [PatternContainer同契约容器,含扩展样板供应器等附属供应器;2026-10-18用户定稿"只能进样板供应器类型的"——**NEVER进分子装配室自带样板槽**,
         AE2源码实证三宗罪:装配室只实现ICraftingMachine不是ICraftingProvider槽内样板网络不可见[不绿点/判重不命中,再跑批量会重复编码]+
         acceptsPlans()=槽空[槽里一旦有样板相邻供应器永远推不了工单给它,装配室被锁死]+它只认手动/漏斗喂3x3格;历史死案勿复活]

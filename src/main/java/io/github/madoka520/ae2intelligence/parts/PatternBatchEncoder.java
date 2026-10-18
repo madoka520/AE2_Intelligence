@@ -88,6 +88,43 @@ final public class PatternBatchEncoder {
         }
         var providers = providers(grid);
 
+        // 预检（2026-10-18 用户定稿"不足以生成全部样板时应拒绝生成并提示"——无部分成功，
+        // 半套样板比没有更误导）：按各条目的跳过条件数出真正要耗空白样板的数量
+        //（缓存命中条目取出部署不耗空白，从需求里扣除），网络存储+背包的空白样板
+        // 挂不上需求 → 整批拒绝，一条都不编。执行期空白被挪走等竞态仍回落到逐条跳过
+        int blanksNeeded = 0;
+        for (var entry : entries) {
+            if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(entry.itemId())) {
+                var def = PartPatternEditor.findChemicalRecipe(part, entry.recipeId());
+                if (def == null) {
+                    continue;   // 配方失效：不耗空白
+                }
+                var output = new io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec(
+                        def.kind(), def.chemicalKey(), Math.max(1, def.outputAmount())).toGenericStack();
+                if (output == null || grid.getCraftingService().isCraftable(output.what())) {
+                    continue;   // 输出无法编码 / 网络已有：不耗空白
+                }
+                blanksNeeded++;
+                continue;
+            }
+            var preLoc = ResourceLocation.tryParse(entry.itemId());
+            Item preItem = preLoc == null ? Items.AIR : BuiltInRegistries.ITEM.get(preLoc);
+            if (preItem == Items.AIR || covered.contains(preItem) || cacheSlots.containsKey(preItem)) {
+                continue;   // 无效物品 / 已有样板 / 缓存取用：不耗空白
+            }
+            blanksNeeded++;
+        }
+        long blanksAvailable = countBlanks(player, grid);
+        if (blanksNeeded > blanksAvailable) {
+            player.sendSystemMessage(Component.translatable(
+                            "message.ae2intelligence.batch.no_blank_refuse",
+                            blanksNeeded, blanksAvailable)
+                    .withStyle(ChatFormatting.RED));
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                    "[批量诊断] 整批拒绝: 空白样板不足 需 {} 现有 {}", blanksNeeded, blanksAvailable);
+            return;
+        }
+
         int crafted = 0;
         int toProvider = 0;
         int toCache = 0;
@@ -669,5 +706,26 @@ final public class PatternBatchEncoder {
         }
         player.getInventory().removeItem(slot, 1);
         return true;
+    }
+
+    /**
+     * 现有空白样板总数（整批拒绝预检用）：ME 网络存储可提取量（模拟，与 {@link #consumeBlank}
+     * 同源同身份）+ 玩家背包持有量（主背包+副手，与消耗兜底同口径）
+     */
+    private static long countBlanks(ServerPlayer player, @Nullable IGrid grid) {
+        var blank = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(BLANK_PATTERN_ID)));
+        long available = 0;
+        if (grid != null) {
+            available += grid.getStorageService().getInventory().extract(
+                    appeng.api.stacks.AEItemKey.of(blank), Integer.MAX_VALUE,
+                    appeng.api.config.Actionable.SIMULATE, new appeng.me.helpers.PlayerSource(player));
+        }
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            var stack = player.getInventory().getItem(i);
+            if (stack.is(blank.getItem())) {
+                available += stack.getCount();
+            }
+        }
+        return available;
     }
 }

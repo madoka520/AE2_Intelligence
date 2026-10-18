@@ -89,6 +89,7 @@
   "message.ae2intelligence.batch.cancelled": "[批量编码] 未执行：%1$s 个节点未指定分支（左键点选分支后再试）：%2$s",
   "message.ae2intelligence.batch.all_encoded": "[批量编码] 树上的物品都已有样板",
   "message.ae2intelligence.batch.no_blanks": "[批量编码] 没有空白样板",
+  "message.ae2intelligence.batch.no_blank_refuse": "[批量编码] 未执行：空白样板不足（需 %1$s 张，现有 %2$s 张）",
   "message.ae2intelligence.batch.requested": "[批量编码] 已请求 %s 条…",
   "message.ae2intelligence.batch.none": "[批量编码] 没有可生成的样板%s",
   "message.ae2intelligence.batch.report": "[批量编码] 生成 %1$s 条（供应器 %2$s / 缓存 %3$s / 背包 %4$s）",

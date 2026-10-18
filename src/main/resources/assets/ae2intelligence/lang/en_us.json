@@ -89,6 +89,7 @@
   "message.ae2intelligence.batch.cancelled": "[Batch Encode] not executed: %1$s nodes have no branch selected (left click a branch, then retry): %2$s",
   "message.ae2intelligence.batch.all_encoded": "[Batch Encode] every item on the tree already has a pattern",
   "message.ae2intelligence.batch.no_blanks": "[Batch Encode] no blank patterns",
+  "message.ae2intelligence.batch.no_blank_refuse": "[Batch Encode] not executed: not enough blank patterns (need %1$s, have %2$s)",
   "message.ae2intelligence.batch.requested": "[Batch Encode] requested %s patterns...",
   "message.ae2intelligence.batch.none": "[Batch Encode] no patterns to generate%s",
   "message.ae2intelligence.batch.report": "[Batch Encode] encoded %1$s patterns (providers %2$s / cache %3$s / inventory %4$s)",
