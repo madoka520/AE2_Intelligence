@@ -45,7 +45,7 @@
         化学品id+数量 → MekanismKey 的 GenericStack 直接进样板输入格)
 批量编码: parts/PatternBatchEncoder(阶段C)：客户端 SmartTreeScreen.onBatchEncode 按当前树行组计划
         (闸门:多配方 hub 未选分支=未指定配方→拒绝整个批量并列名提示,先左键点选——用户定稿)
-        (TreeEntries 重建全树种子——不收"收"折叠影响;跳过材料/引用fn="r"/截断/环/patternCovered,
+        (TreeEntries 重建全树种子——不收"收"折叠影响;跳过材料/引用fn="r"/截断/环[绿节点不筛,服务端裁决covered/缓存两级——2026-10-18缓存样板变绿],
         定义组照收;配方=节点选定或首分支,机器清单=机器行全部槽位图标(选中/首选排首位,2026-10-18定稿'没有首选机器时自动放入列表里其它机器'——Entry.machineItemIds按序匹配,单提示版本在网络没那台机器时错落缓存)) → C2S BatchEncodePatterns
         (128条/包) → 服务端:craftables判重(与绿节点同口径)→编码(合成:encodeCraftingPattern
         shaped按宽高重排3x3稀疏格;处理:材料合并+流体环境 encodeProcessingPattern,收割配方按
@@ -601,7 +601,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 - **AE2 的 AEBaseEntityBlock(Properties) 构造器不设 blockEntityClass**——AE2 自家方块经注册管线回填 `setBlockEntity(类,类型,ticker,ticker)`，第三方继承者必须自己补这一步（挂 RegisterEvent(BLOCK_ENTITY_TYPE) 后回填，此时方块与 BE 类型均已绑定）；缺了会在 `AENetworkedBlockEntity.onReady→getBlockEntityBlockState` 处 NPE（null.isInstance），**放置即崩服务端**（2026-10-14 样板缓存器实锤，崩溃报告 readied AE2 block entity 一眼定位）。
 - **装配室内部库存槽位（历史知识——批量编码 2026-10-18 起已不投放装配室槽，条目转资料）**：INV_MAIN = combined(gridInv **10 格**=9 网格+1 隐形输出位, patternInv 1 格)——样板槽是 **第 10 格**（菜单 RestrictedInputSlot 同用 10）；插第 9 格 = 掉进 GUI 不可见的内部输出位（批量编码实锤过）。NEVER 走未过滤合并库存猜槽位，以菜单/源码槽号为准。
 - **`ICraftingMachine.acceptsPlans()` ≠ "能收样板"**：语义是"当前能否接合成工单"——装配室自带样板槽有样板/忙时就 false，但贴它的供应器照样该收合成样板（批量编码曾用它判"贴装配室的供应器"，第一轮占掉自带槽后全部误判→直落缓存，用户实锤）。判"贴着合成机器"只看能力存在。
-- **绿色样板节点 = 样板在网络供应器里**（craftables 只统计供应器）：放分子装配室样板槽/样板缓存的样板 NEVER 变绿——不是没生成，批量报告的逐去向物品清单（装配室/供应器/缓存/背包）是它们落位的唯一可见反馈。
+- **绿色样板节点 = 已有样板（供应器 + 样板缓存器，2026-10-18 用户定稿"缓存器里的样板也显示绿边框"）**：显示口径 buildPatternState(level,true) 把缓存器全部样板的产物并入 covered；**批量判重刻意保持供应器口径**（buildPatternState(level) 单参）——缓存命中的条目走"缓存取用"部署链（机器在场即部署/不在场跳过），显示口径并入会把该链饿死。**客户端批量预筛不再跳绿节点**（两口径客户端不可分，服务端唯一裁决方，跳过原因进报告）。分子装配室自带样板槽的样板仍不绿（装配室不是 ICraftingProvider，AE2 语义如此）。
 - **网络载荷的字符串字段 NEVER 为 null**（STRING_UTF8 编码遇 null 直接 NPE 断线，批量编码的机器提示字段实锤过）：可空语义一律空串，record 加 compact 构造器规范化（`BatchEncodePatterns.Entry` 范例）。
 - `ae2:inscriber` 配方 **middle 键必填**（top/bottom 可选）；mode "press" 消耗全部材料。
 - 树字符串 >32767 会踢连接 → `sendTreeData` 按 30000 分块，`SmartTreeScreenHooks` 组装。

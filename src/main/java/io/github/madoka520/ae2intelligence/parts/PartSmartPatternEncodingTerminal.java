@@ -279,7 +279,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
                 effectiveTruncations, effectiveMaterialTruncations, effectiveItems,
                 effectiveMachineBlacklist, effectiveMods,
                 effectiveSelections, effectiveMaterialSelections,
-                this.externalRecipes, this.materialRecipes, this.buildPatternState(level));
+                this.externalRecipes, this.materialRecipes, this.buildPatternState(level, true));
         return new ResolvedTree(resolved.root(), resolved.definitions(),
                 effectiveSelections, effectiveMaterialSelections);
     }
@@ -328,8 +328,20 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     /**
      * 网络样板状态。covered = ME 网络合成服务里已有样板产出的物品（含合成/处理样板）；
      * expanded = 用户手动展开过覆盖（全局缓存记忆，右键切换）。
+     * 供应器口径（批量编码判重用——缓存器里的样板走"缓存取用"部署链，
+     * 提前算已有会把那条链饿死）。
      */
     RecipeTreeResolver.PatternState buildPatternState(Level level) {
+        return this.buildPatternState(level, false);
+    }
+
+    /**
+     * 显示口径（2026-10-18 用户定稿"放入缓存器里的样板也应在节点处显示绿色边框"）：
+     * includeCache = true 时把网络上全部样板缓存器里样板的产物物品并入 covered——
+     * 绿点与批量判重/缓存部署的整体语义一致：已有样板（无论在供应器还是缓存）。
+     * 树解析（serializeTree）用这个口径，批量编码用上面的供应器口径。
+     */
+    RecipeTreeResolver.PatternState buildPatternState(Level level, boolean includeCache) {
         var memory = SmartTreeMemory.get(level.getServer());
         var covered = new HashSet<Item>();
         var grid = this.getMainNode().getGrid();
@@ -337,6 +349,22 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
             for (var key : grid.getCraftingService().getCraftables(key -> true)) {
                 if (key instanceof AEItemKey itemKey) {
                     covered.add(itemKey.getItem());
+                }
+            }
+            if (includeCache) {
+                for (var cache : PatternBatchEncoder.cacheMachines(grid)) {
+                    var handler = cache.handler();
+                    for (int s = 0; s < handler.getSlots(); s++) {
+                        var stack = handler.getStackInSlot(s);
+                        if (stack.isEmpty()) {
+                            continue;
+                        }
+                        var details = appeng.api.crafting.PatternDetailsHelper.decodePattern(stack, level);
+                        var output = details == null ? null : details.getPrimaryOutput();
+                        if (output != null && output.what() instanceof AEItemKey key && output.amount() > 0) {
+                            covered.add(key.getItem());
+                        }
+                    }
                 }
             }
         }

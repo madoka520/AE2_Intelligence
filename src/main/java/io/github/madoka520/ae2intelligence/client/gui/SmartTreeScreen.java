@@ -567,9 +567,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             if (!data.material().isEmpty() && materialSpec == null) {
                 continue;   // 材料规格解析失败：按不可编码处理
             }
-            if (materialSpec == null && data.patternCovered()) {
-                continue;   // 网络已有该物品的样板（材料节点无折叠语义，判重由服务端按 AEKey 做）
-            }
+            // 绿节点（已有样板，含缓存器口径）不在此预筛——服务端是唯一裁决方
+            // （covered 供应器口径跳过 / 缓存命中走部署链），客户端筛会把缓存部署饿死
+            // （2026-10-18 缓存样板也变绿后两口径在客户端不可分，统一交服务端报告跳过原因）
             // 未指定的配方（多配方物品/材料未选分支）：拒绝整个批量——数 depth+1 机器行的分支数
             if (data.recipeId() == null) {
                 // 扫完整棵子树数 depth+1 的机器行（分支 DFS 交错——分支1→材料→分支2→材料…，
