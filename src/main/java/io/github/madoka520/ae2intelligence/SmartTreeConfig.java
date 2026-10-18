@@ -64,7 +64,7 @@ public final class SmartTreeConfig {
     public static final ModConfigSpec.BooleanValue ALLOW_TAG_SUBSTITUTION = BUILDER
             .comment("Allow ore-dictionary/tag substitution by default when encoding patterns:",
                     "ingredients defined by tags (e.g. any planks) accept any matching item.",
-                    "Tree rows show such ingredients as 任意<物品>.")
+                    "Tree rows show the vanilla member of such tags as the representative.")
             .define("allowTagSubstitution", true);
 
     /**

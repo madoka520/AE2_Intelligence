@@ -193,11 +193,17 @@ public final class RecipeSource {
     }
 
     /**
-     * 标签成分（可替代材料组）的代表作选择：按标签顺序取第一个"源头"变体——
-     * 即存在一条配方，其输入不全是同标签成员（不是组内纯转换）。
-     * 例：照明面板标签 [亮色, 半暗, 暗色]——半暗由荧石粉/石英玻璃/铁/红石直接合成（源头），
-     * 亮色 ← 半暗、暗色 ← 亮色都是组内转换；选半暗可避免树里多一层无谓转换。
-     * 找不到源头（全为纯转换/无配方）时回退第一个成员（标签通常原版在前，安全）。
+     * 标签成分（可替代材料组）的代表作选择：按"原版优先 + 源头变体"双准则——
+     * <ul>
+     * <li>最优 = 原版（minecraft）成员且是"源头"（存在一条配方，其输入不全是同标签
+     *     成员——不是组内纯转换）。例：{@code c:glass_blocks/cheap} 里原版玻璃
+     *     （沙子烧成）与天境速沙玻璃（流沙烧成）都是源头，但标签成员序随模组加载序
+     *     漂移，机械取首个会随机选中速沙玻璃（2026-10-18 用户实锤"石英玻璃材料只有
+     *     速沙玻璃没有普通玻璃"）——原版成员对玩家永远是更标准的那块玻璃；</li>
+     * <li>其次 = 标签序里第一个源头变体（避开组内纯转换垫层，照明面板标签
+     *     [亮色,半暗,暗色]——半暗由基础材料直接合成，亮/暗只是组内互相转换）；</li>
+     * <li>再次 = 首个原版成员；找不到任何判定时回退第一个成员（标签通常原版在前）。</li>
+     * </ul>
      */
     private Item bestTagRepresentative(ItemStack[] stacks) {
         if (stacks.length <= 1) {
@@ -207,35 +213,55 @@ public final class RecipeSource {
         for (ItemStack stack : stacks) {
             members.add(stack.getItem());
         }
+        Item firstSource = null;
+        Item firstMinecraft = null;
         for (ItemStack stack : stacks) {
             Item member = stack.getItem();
-            for (IndexedRecipe recipe : this.recipeIndex.getOrDefault(member, List.of())) {
-                boolean anyInput = false;
-                boolean pureConversion = true;
-                for (Ingredient ingredient : recipe.holder().value().getIngredients()) {
-                    if (ingredient.isEmpty()) {
-                        continue;
-                    }
-                    anyInput = true;
-                    ItemStack[] options = ingredient.getItems();
-                    boolean allMember = options.length > 0;
-                    for (ItemStack option : options) {
-                        if (!members.contains(option.getItem())) {
-                            allMember = false;
-                            break;
-                        }
-                    }
-                    if (!allMember) {
-                        pureConversion = false;   // 有标签外的材料 → 不是组内转换
+            boolean minecraft = "minecraft".equals(
+                    member.builtInRegistryHolder().key().location().getNamespace());
+            if (minecraft && firstMinecraft == null) {
+                firstMinecraft = member;
+            }
+            boolean source = this.isTagSource(member, members);
+            if (source && firstSource == null) {
+                firstSource = member;
+            }
+            if (minecraft && source) {
+                return member;   // 原版 + 源头 = 最优代表（无论在标签里的次序）
+            }
+        }
+        return firstSource != null ? firstSource
+                : firstMinecraft != null ? firstMinecraft : stacks[0].getItem();
+    }
+
+    /** 成员是否"源头"变体：有配方且输入不全在本标签内（不是组内纯转换） */
+    private boolean isTagSource(Item member, HashSet<Item> members) {
+        for (IndexedRecipe recipe : this.recipeIndex.getOrDefault(member, List.of())) {
+            boolean anyInput = false;
+            boolean pureConversion = true;
+            for (Ingredient ingredient : recipe.holder().value().getIngredients()) {
+                if (ingredient.isEmpty()) {
+                    continue;
+                }
+                anyInput = true;
+                ItemStack[] options = ingredient.getItems();
+                boolean allMember = options.length > 0;
+                for (ItemStack option : options) {
+                    if (!members.contains(option.getItem())) {
+                        allMember = false;
                         break;
                     }
                 }
-                if (anyInput && !pureConversion) {
-                    return member;   // 该变体可直接由外部材料合成：选它
+                if (!allMember) {
+                    pureConversion = false;   // 有标签外的材料 → 不是组内转换
+                    break;
                 }
             }
+            if (anyInput && !pureConversion) {
+                return true;
+            }
         }
-        return stacks[0].getItem();
+        return false;
     }
 
     /** 模组亲和评分：模组物品的配方中，同命名空间输入材料的数量 */

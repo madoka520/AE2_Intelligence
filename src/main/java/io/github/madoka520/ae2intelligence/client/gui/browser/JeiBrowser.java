@@ -252,7 +252,7 @@ public class JeiBrowser implements RecipeBrowser {
             if (stacks.isEmpty()) {
                 continue;
             }
-            ItemStack primary = stacks.get(0);
+            ItemStack primary = representativeStack(stacks);
             if (slot.getRole() == RecipeIngredientRole.OUTPUT) {
                 if (output == null || primary.getCount() > output.getCount()) {
                     output = primary.copy();
@@ -282,6 +282,22 @@ public class JeiBrowser implements RecipeBrowser {
                             (int) Math.min(Integer.MAX_VALUE, Math.max(1, material.amount())),
                             inputs, categoryUid, fluidInputs, chemicalInputs));
         }
+    }
+
+    /**
+     * 槽位代表物品：原版（minecraft）成员优先，否则首个——标签成员序随模组加载序
+     * 漂移，机械取首个会随机选中冷门模组变体（2026-10-18 用户实锤"石英玻璃材料
+     * 只有天境速沙玻璃没有普通玻璃"，同 EmiBrowser.representativeStack /
+     * RecipeSource.bestTagRepresentative 一并修）。
+     */
+    private static ItemStack representativeStack(List<ItemStack> stacks) {
+        for (ItemStack stack : stacks) {
+            if ("minecraft".equals(
+                    stack.getItem().builtInRegistryHolder().key().location().getNamespace())) {
+                return stack;
+            }
+        }
+        return stacks.get(0);
     }
 
     /** 输出槽里的流体/化学品 → 材料产出记录（键与输入侧同约定：注册 id 优先、显示名降级） */

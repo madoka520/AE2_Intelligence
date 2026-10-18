@@ -176,9 +176,9 @@ public class EmiBrowser implements RecipeBrowser {
             if (ingredient.getEmiStacks().isEmpty()) {
                 continue;
             }
-            EmiStack first = ingredient.getEmiStacks().get(0);
-            if (first.isEmpty()) {
-                continue;   // 空栈（id=emi:empty）：曾漏进化学品清单成假键"emi:empty"（2026-09-14 实锤 83 条）
+            EmiStack first = representativeStack(ingredient);
+            if (first == null) {
+                continue;   // 全空（id=emi:empty）：曾漏进化学品清单成假键"emi:empty"（2026-09-14 实锤 83 条）
             }
             // 流体材料：AE2 样板可直接编码（GenericStack(AEFluidKey, mB)），树上挂流体叶子
             var fluid = first.getKeyOfType(net.minecraft.world.level.material.Fluid.class);
@@ -203,6 +203,28 @@ public class EmiBrowser implements RecipeBrowser {
                 inputs.add(single);
             }
         }
+    }
+
+    /**
+     * 标签成分的代表栈：原版（minecraft）成员优先，否则首个非空栈——标签成员序随
+     * 模组加载序漂移，机械取首个会随机选中冷门模组变体（2026-10-18 用户实锤
+     * "石英玻璃材料只有天境速沙玻璃没有普通玻璃"，同修 RecipeSource.bestTagRepresentative）。
+     */
+    @Nullable
+    private static EmiStack representativeStack(EmiIngredient ingredient) {
+        EmiStack first = null;
+        for (EmiStack stack : ingredient.getEmiStacks()) {
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (first == null) {
+                first = stack;
+            }
+            if ("minecraft".equals(stack.getId().getNamespace())) {
+                return stack;
+            }
+        }
+        return first;
     }
 
     /**
