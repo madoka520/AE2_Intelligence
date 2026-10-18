@@ -49,8 +49,11 @@
         定义组照收;配方=节点选定或首分支,机器提示=机器行选中/首选机器图标) → C2S BatchEncodePatterns
         (128条/包) → 服务端:craftables判重(与绿节点同口径)→编码(合成:encodeCraftingPattern
         shaped按宽高重排3x3稀疏格;处理:材料合并+流体环境 encodeProcessingPattern,收割配方按
-        稳定id反查)→耗空白样板(ME网络存储优先extract,背包兜底)→投放(合成→分子装配室INV_MAIN第10格→贴ICraftingMachine供应器
-        →样板缓存;处理→贴机器供应器[方块扫6邻/部件取正面,方块物品==机器提示]→样板缓存——槽满/无匹配机器/无装配室一律进缓存,缓存满才背包,NEVER乱塞不匹配的供应器;生成前查缓存按产物物品判重(产物→槽位索引):命中且网络里有对应机器(装配室有空槽/贴机器供应器有空位)→从缓存取出按正常投放链部署(tryPlaceCrafting/tryPlaceProcessing 无兜底版——失败留在缓存NEVER掉背包,统计"缓存取用N条"并计入去向明细);网络无对应机器→留在缓存跳过("缓存已有N条")
+        稳定id反查)→耗空白样板(ME网络存储优先extract,背包兜底)→投放(**合成→只进贴ICraftingMachine的供应器**
+        [PatternContainer同契约容器,含扩展样板供应器等附属供应器;2026-10-18用户定稿"只能进样板供应器类型的"——**NEVER进分子装配室自带样板槽**,
+        AE2源码实证三宗罪:装配室只实现ICraftingMachine不是ICraftingProvider槽内样板网络不可见[不绿点/判重不命中,再跑批量会重复编码]+
+        acceptsPlans()=槽空[槽里一旦有样板相邻供应器永远推不了工单给它,装配室被锁死]+它只认手动/漏斗喂3x3格;历史死案勿复活]
+        →样板缓存;处理→贴机器供应器[方块扫6邻/部件取正面,方块物品==机器提示]→样板缓存——槽满/无匹配供应器一律进缓存,缓存满才背包,NEVER乱塞不匹配的供应器;生成前查缓存按产物物品判重(产物→槽位索引):命中且网络里有对应机器(贴机器供应器有空位)→从缓存取出按正常投放链部署(tryPlaceCrafting/tryPlaceProcessing 无兜底版——失败留在缓存NEVER掉背包,统计"缓存取用N条"并计入去向明细);网络无对应机器→留在缓存跳过("缓存已有N条")
         →聊天栏统计→重发树
 无线终端: item/WirelessSmartTerminalItem(编码)/item/WirelessSmartAccessTerminalItem(管理,2026-09-12)
         extends ae2wtlib ItemWT(可选联动,缺库条件注册整体缺席——
@@ -595,7 +598,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 - **纯 JEI 生态限制与桥接补丁**：AE2 本体只带 EMI 插件 → 纯 JEI 环境其配方分类不可见。第三方桥 **AE2 JEI Integration**（modid `ae2jeiintegration`，JEI 作者 mezz 参与维护）补 AE2 本体；**FTB JEI Extras**（modid `ftbjeiextras`，ExtendedAE 作者指路的官方方案）补 ExtendedAE/AdvancedAE——两者分类 uid 都与 RECIPE_TYPE 同构，我们的树查询/收割直接点亮；两个都在 dev 联调的 jei 模式运行时里。都没装时由本模组 `Ae2JeiBridgePlugin`（client/gui）补压印/充电/水晶转化三类。关键点：(1) 分类 uid **必须**用 RECIPE_TYPE id 且走 `RecipeType.createFromVanilla`（equals 比 uid+recipeClass——与附属同构才能把催化剂跨插件挂到它的分类上）；(2) JEI 19 **不会**自动收集 Recipe 子类分类的配方，必须 `registerRecipes` 从客户端 RecipeManager 手动喂（主菜单 Connection 为空跳过，进世界 JEI reload 再回调）；(3) JEI reload 不换 runtime 实例 → JeiBrowser 收割缓存由 `RecipesUpdatedEvent`→`invalidateCaches()` 失效；(4) 无论谁提供分类，桥都把 **ExtendedAE 扩展压印器/充能器**（`extendedae:ex_inscriber/ex_charger`，注册表探测）挂为压印/充电类别工作台位——ExtendedAE 只有 EMI 插件，JEI 侧没人登记（EMI 模式下它登记为 AE2 工作台位）。图标丢失另有**通用兜底**：`Candidate.methodInfo` 的"类型 id 同名物品" + JeiBrowser 的 `CATEGORY_ICON_FALLBACK`（ae2:transform→充能水晶，对齐 EMI 类别图标行为）——改这几处时勿删兜底。
 - **第三方 BE 要被 AE2 电网看见必须自己注册 IN_WORLD_GRID_NODE_HOST 能力**：GridHelper.getNodeHost 走 NeoForge 能力（AECapabilities.IN_WORLD_GRID_NODE_HOST），AE2 只给自家 AEBlockEntities 注册表里的类型批量注册（InitCapabilityProviders 循环）——第三方继承 AENetworkedBlockEntity 后能力默认缺席：线缆不认（无视觉连接、不组网、getMachineNodes 发现不了），节点创建/onReady 照常跑极具迷惑性（2026-10-14 用户实锤"缓存器不与线缆连接"）。修=RegisterCapabilitiesEvent 里 event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, 类型, (be,ctx)->be)。注意事件类在 net.neoforged.neoforge.**capabilities** 包（不是 registries）。
 - **AE2 的 AEBaseEntityBlock(Properties) 构造器不设 blockEntityClass**——AE2 自家方块经注册管线回填 `setBlockEntity(类,类型,ticker,ticker)`，第三方继承者必须自己补这一步（挂 RegisterEvent(BLOCK_ENTITY_TYPE) 后回填，此时方块与 BE 类型均已绑定）；缺了会在 `AENetworkedBlockEntity.onReady→getBlockEntityBlockState` 处 NPE（null.isInstance），**放置即崩服务端**（2026-10-14 样板缓存器实锤，崩溃报告 readied AE2 block entity 一眼定位）。
-- **装配室内部库存槽位**：INV_MAIN = combined(gridInv **10 格**=9 网格+1 隐形输出位, patternInv 1 格)——样板槽是 **第 10 格**（菜单 RestrictedInputSlot 同用 10）；插第 9 格 = 掉进 GUI 不可见的内部输出位（批量编码实锤过）。NEVER 走未过滤合并库存猜槽位，以菜单/源码槽号为准。
+- **装配室内部库存槽位（历史知识——批量编码 2026-10-18 起已不投放装配室槽，条目转资料）**：INV_MAIN = combined(gridInv **10 格**=9 网格+1 隐形输出位, patternInv 1 格)——样板槽是 **第 10 格**（菜单 RestrictedInputSlot 同用 10）；插第 9 格 = 掉进 GUI 不可见的内部输出位（批量编码实锤过）。NEVER 走未过滤合并库存猜槽位，以菜单/源码槽号为准。
 - **`ICraftingMachine.acceptsPlans()` ≠ "能收样板"**：语义是"当前能否接合成工单"——装配室自带样板槽有样板/忙时就 false，但贴它的供应器照样该收合成样板（批量编码曾用它判"贴装配室的供应器"，第一轮占掉自带槽后全部误判→直落缓存，用户实锤）。判"贴着合成机器"只看能力存在。
 - **绿色样板节点 = 样板在网络供应器里**（craftables 只统计供应器）：放分子装配室样板槽/样板缓存的样板 NEVER 变绿——不是没生成，批量报告的逐去向物品清单（装配室/供应器/缓存/背包）是它们落位的唯一可见反馈。
 - **网络载荷的字符串字段 NEVER 为 null**（STRING_UTF8 编码遇 null 直接 NPE 断线，批量编码的机器提示字段实锤过）：可空语义一律空串，record 加 compact 构造器规范化（`BatchEncodePatterns.Entry` 范例）。

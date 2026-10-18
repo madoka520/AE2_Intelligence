@@ -28,8 +28,10 @@ usable machine.
 - **Double-click** a node: encode a pattern for that product right away (processing
   patterns support fluid and chemical inputs).
 - **Batch encode**: the pattern icon at the end of the search row generates patterns
-  for **every item on the tree that has none yet**; crafting patterns go to molecular
-  assemblers, processing patterns to providers next to their machines. If any
+  for **every item on the tree that has none yet**; patterns always go to providers
+  next to their machines (crafting patterns to providers next to molecular assemblers,
+  processing patterns to providers next to the matching machine), overflow goes to the
+  pattern cache. If any
   multi-recipe item has no branch selected, the whole batch is refused with a list of
   the offenders — it would rather make you pick first than guess.
 - **Switch terminal**: the title bar can switch to the vanilla AE2 pattern encoding

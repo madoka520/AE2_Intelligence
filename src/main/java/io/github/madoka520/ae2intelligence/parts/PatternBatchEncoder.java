@@ -5,7 +5,6 @@ import appeng.api.implementations.blockentities.ICraftingMachine;
 import appeng.api.networking.IGrid;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.GenericStack;
-import appeng.blockentity.crafting.MolecularAssemblerBlockEntity;
 import appeng.helpers.patternprovider.PatternContainer;
 import io.github.madoka520.ae2intelligence.SmartTreeConfig;
 import io.github.madoka520.ae2intelligence.crafting.RecipeSource;
@@ -39,8 +38,9 @@ import java.util.Set;
  *     空白样板不足、配方失效；</li>
  * <li><b>合成样板</b>（CraftingRecipe）：{@code PatternDetailsHelper.encodeCraftingPattern}
  *     （shaped 配方按宽高重排进 3×3 稀疏网格，shapeless 依序），投放目标 =
- *     分子装配室样板槽（{@code INV_MAIN} 第 9 格，即 combined 库存 grid 0-8 后的一格）；
- *     装配室都满 → 兜底"贴着 ICraftingMachine（装配室）的供应器"→ 再兜底玩家背包；</li>
+ *     <b>贴着 ICraftingMachine（装配室等）的供应器</b>（PatternContainer 同契约容器，
+ *     含扩展样板供应器等附属供应器）；NEVER 进分子装配室自带样板槽（槽内样板网络
+ *     不可见且锁死装配室承接工单，2026-10-18 定稿）；无匹配供应器 → 样板缓存 → 背包；</li>
  * <li><b>处理样板</b>：原版非合成配方按材料合并编码；收割外部配方按稳定 id 反查；
  *     投放目标 = <b>贴着该机器的供应器</b>（枚举 PatternContainer，块形态扫 6 邻、
  *     部件形态取正面，比对机器方块物品 == 客户端机器提示），无匹配 → 玩家背包。</li>
@@ -89,7 +89,6 @@ final public class PatternBatchEncoder {
         var providers = providers(grid);
 
         int crafted = 0;
-        int toAssembler = 0;
         int toProvider = 0;
         int toCache = 0;
         int toPlayer = 0;
@@ -99,7 +98,6 @@ final public class PatternBatchEncoder {
         int skippedNoBlank = 0;
         int skippedInvalid = 0;
         int skippedNoCompat = 0;
-        var namesAssembler = new java.util.ArrayList<String>();
         var namesProvider = new java.util.ArrayList<String>();
         var namesCache = new java.util.ArrayList<String>();
         var namesPlayer = new java.util.ArrayList<String>();
@@ -149,10 +147,6 @@ final public class PatternBatchEncoder {
                     namesPlayer.add(name);
                 } else {
                     switch (where) {
-                        case "assembler" -> {
-                            toAssembler++;
-                            namesAssembler.add(name);
-                        }
                         case "cache" -> {
                             toCache++;
                             namesCache.add(name);
@@ -181,26 +175,18 @@ final public class PatternBatchEncoder {
             }
             var cacheRef = cacheSlots.get(item);
             if (cacheRef != null) {
-                // 缓存里有该物品的样板：网络里有对应机器（供应器/装配室有空位）→ 取出部署；
+                // 缓存里有该物品的样板：网络里有对应机器（贴机器供应器有空位）→ 取出部署；
                 // 没有 → 留在缓存（跳过）。部署走与新生成相同的投放链，但失败 NEVER 掉背包
                 var cached = cacheRef.be().handler().getStackInSlot(cacheRef.slot());
                 String where = cached.getItem() == appeng.core.definitions.AEItems.CRAFTING_PATTERN.get()
-                        ? tryPlaceCrafting(level, grid, providers, cached)
+                        ? tryPlaceCrafting(level, providers, cached)
                         : tryPlaceProcessing(level, providers, cached, entry.machineItemId());
                 if (where != null) {
                     cacheRef.be().handler().setStackInSlot(cacheRef.slot(), ItemStack.EMPTY);
                     fromCache++;
                     var cacheName = entry.itemId();
-                    switch (where) {
-                        case "assembler" -> {
-                            toAssembler++;
-                            namesAssembler.add(cacheName);
-                        }
-                        default -> {
-                            toProvider++;
-                            namesProvider.add(cacheName);
-                        }
-                    }
+                    toProvider++;
+                    namesProvider.add(cacheName);
                     crafted++;
                     io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                             "[批量诊断] {} @ {} → 缓存取用 → {}", entry.itemId(), entry.recipeId(), where);
@@ -228,17 +214,13 @@ final public class PatternBatchEncoder {
             // 投放
             String where;
             if (pattern.getItem() == appeng.core.definitions.AEItems.CRAFTING_PATTERN.get()) {
-                where = placeCrafting(level, grid, providers, pattern, player, caches);
+                where = placeCrafting(level, providers, pattern, player, caches);
             } else {
                 where = placeProcessing(level, providers, pattern, entry.machineItemId(), player, caches);
             }
             crafted++;
             var name = entry.itemId();
             switch (where) {
-                case "assembler" -> {
-                    toAssembler++;
-                    namesAssembler.add(name);
-                }
                 case "provider" -> {
                     toProvider++;
                     namesProvider.add(name);
@@ -271,7 +253,7 @@ final public class PatternBatchEncoder {
             return;
         }
         var report = Component.translatable("message.ae2intelligence.batch.report",
-                        crafted, toAssembler, toProvider, toCache, toPlayer)
+                        crafted, toProvider, toCache, toPlayer)
                 .withStyle(ChatFormatting.GREEN);
         if (skippedExisting > 0) {
             report = report.copy().append(Component.translatable(
@@ -304,9 +286,8 @@ final public class PatternBatchEncoder {
                     .withStyle(ChatFormatting.RED));
         }
         player.sendSystemMessage(report);
-        // 逐去向的物品清单（超过 6 个折叠计数）——合成样板进装配室/缓存的不会在树上
-        // 变绿（craftables 只统计供应器里的样板），清单是它们去向的唯一可见反馈
-        appendDetail(player, "message.ae2intelligence.dest.assembler", namesAssembler, ChatFormatting.AQUA);
+        // 逐去向的物品清单（超过 6 个折叠计数）——进缓存的不会在树上变绿
+        // （craftables 只统计供应器里的样板），清单是它们去向的可见反馈
         appendDetail(player, "message.ae2intelligence.dest.provider", namesProvider, ChatFormatting.GREEN);
         appendDetail(player, "message.ae2intelligence.dest.cache", namesCache, ChatFormatting.YELLOW);
         appendDetail(player, "message.ae2intelligence.dest.player", namesPlayer, ChatFormatting.GRAY);
@@ -431,11 +412,11 @@ final public class PatternBatchEncoder {
 
     // ---------- 投放 ----------
 
-    /** 合成样板投放：装配室样板槽 → 贴装配室的供应器 → 样板缓存器 → 玩家背包 */
-    private static String placeCrafting(Level level, IGrid grid, List<Provider> providers,
+    /** 合成样板投放：贴装配室（ICraftingMachine）的供应器 → 样板缓存器 → 玩家背包 */
+    private static String placeCrafting(Level level, List<Provider> providers,
                                         ItemStack pattern, ServerPlayer player,
                                         List<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity> caches) {
-        String where = tryPlaceCrafting(level, grid, providers, pattern);
+        String where = tryPlaceCrafting(level, providers, pattern);
         return where != null ? where : placeIntoCache(pattern, player, caches);
     }
 
@@ -475,7 +456,7 @@ final public class PatternBatchEncoder {
     private record CacheRef(io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity be, int slot) {
     }
 
-    /** 样板缓存器兜底（槽满/无匹配机器/无装配室）：满页自动<b>扩一页</b>（无上限）；
+    /** 样板缓存器兜底（槽满/无匹配供应器）：满页自动<b>扩一页</b>（无上限）；
      *  网络上没有缓存器时直接进玩家背包（2026-10-13 缓存实体化定稿） */
     private static String placeIntoCache(ItemStack pattern, ServerPlayer player,
                                          List<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity> caches) {
@@ -500,38 +481,13 @@ final public class PatternBatchEncoder {
         return giveToPlayer(player, pattern);
     }
 
-    /** 合成样板投放（无兜底）：装配室样板槽 → 贴装配室的供应器；null = 无处可放
-     *  （新生成与缓存取用共用；缓存取用失败须留在缓存，NEVER 掉背包） */
+    /** 合成样板投放（无兜底）：贴 ICraftingMachine（装配室等）的供应器；null = 无处可放
+     *  （新生成与缓存取用共用；缓存取用失败须留在缓存，NEVER 掉背包）。
+     *  NEVER 投放分子装配室自带样板槽（2026-10-18 定稿）：装配室不是 ICraftingProvider，
+     *  槽内样板网络不可见（不绿点、判重不命中）；且 acceptsPlans()=槽空——槽里一旦有样板，
+     *  相邻供应器就再也推不了合成工单给它，装配室被锁成手动/漏斗喂料的独立合成位 */
     @Nullable
-    private static String tryPlaceCrafting(Level level, IGrid grid, List<Provider> providers, ItemStack pattern) {
-        if (grid != null) {
-            for (Class<?> machineClass : grid.getMachineClasses()) {
-                if (!MolecularAssemblerBlockEntity.class.isAssignableFrom(machineClass)) {
-                    continue;
-                }
-                for (var machine : grid.getMachines(machineClass)) {
-                    if (!(machine instanceof MolecularAssemblerBlockEntity assembler)) {
-                        continue;
-                    }
-                    // INV_MAIN = combined(gridInv 0-9, patternInv 10)：gridInv 是 9+1 格
-                    //（9 格合成网格 + 1 格内部输出位，GUI 不显示）——样板槽是第 10 格
-                    //（AE2 菜单 RestrictedInputSlot 同用 10；曾误插第 9 格 = 隐形输出位，用户实锤"装配室里没有"）
-                    var inv = assembler.getSubInventory(MolecularAssemblerBlockEntity.INV_MAIN);
-                    if (inv.getStackInSlot(10).isEmpty() && inv.insertItem(10, pattern, true).isEmpty()) {
-                        inv.insertItem(10, pattern, false);
-                        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
-                                "[批量诊断] 装配室投放 @ {}（插入后样板槽非空: {}）",
-                                assembler.getBlockPos().toShortString(), !inv.getStackInSlot(10).isEmpty());
-                        return "assembler";
-                    } else {
-                        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
-                                "[批量诊断] 装配室 {} 样板槽不可用（占用: {}）",
-                                assembler.getBlockPos().toShortString(), !inv.getStackInSlot(10).isEmpty());
-                    }
-                }
-            }
-        }
-        // 兜底：贴着 ICraftingMachine（分子装配室等）的供应器——AE2 原生布局同样有效
+    private static String tryPlaceCrafting(Level level, List<Provider> providers, ItemStack pattern) {
         for (var provider : providers) {
             if (provider.facesCraftingMachine(level) && insertIntoProvider(provider.container(), pattern)) {
                 return "provider";
