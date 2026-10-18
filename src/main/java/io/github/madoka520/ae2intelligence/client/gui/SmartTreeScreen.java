@@ -584,7 +584,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                     }
                 }
                 if (branches > 1) {
-                    unselected.add(materialSpec != null ? materialSpec.id()
+                    // 材料节点用键空间描述符的本地化标题（裸 id 如 mekanism:hydrogen 对玩家不友好）
+                    unselected.add(materialSpec != null
+                            ? io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds
+                                    .of(materialSpec.kind()).title(materialSpec, data.label()).getString()
                             : data.stack().getHoverName().getString());
                     continue;
                 }

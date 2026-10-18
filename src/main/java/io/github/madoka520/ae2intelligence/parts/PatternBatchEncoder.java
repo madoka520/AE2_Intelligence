@@ -101,6 +101,13 @@ final public class PatternBatchEncoder {
         var namesProvider = new java.util.ArrayList<String>();
         var namesCache = new java.util.ArrayList<String>();
         var namesPlayer = new java.util.ArrayList<String>();
+        // 跳过原因各自的物品名单（2026-10-18 用户定稿"其他原因也要说明"——只给计数
+        // 不指名，玩家无从知道哪条为什么没生成；名单与去向明细同构折叠展示）
+        var namesExisting = new java.util.ArrayList<String>();
+        var namesCacheSkip = new java.util.ArrayList<String>();
+        var namesNoBlank = new java.util.ArrayList<String>();
+        var namesInvalid = new java.util.ArrayList<String>();
+        var namesNoCompat = new java.util.ArrayList<String>();
 
         for (var entry : entries) {
             // 材料配方（化学品/流体输出的机器配方）：itemId 为自描述材料键（"键空间:id"）——
@@ -111,6 +118,7 @@ final public class PatternBatchEncoder {
                 var def = PartPatternEditor.findChemicalRecipe(part, entry.recipeId());
                 if (def == null) {
                     skippedInvalid++;
+                    namesInvalid.add(entry.itemId());
                     io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                             "[批量诊断] {} @ {} → 跳过(材料配方未命中暂存)", entry.itemId(), entry.recipeId());
                     continue;
@@ -119,6 +127,7 @@ final public class PatternBatchEncoder {
                         def.kind(), def.chemicalKey(), Math.max(1, def.outputAmount())).toGenericStack();
                 if (output == null) {
                     skippedNoCompat++;
+                    namesNoCompat.add(def.chemicalKey());
                     io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                             "[批量诊断] {} @ {} → 跳过(材料输出无法编码:联动缺失/键查不到)",
                             entry.itemId(), entry.recipeId());
@@ -126,6 +135,7 @@ final public class PatternBatchEncoder {
                 }
                 if (grid.getCraftingService().isCraftable(output.what())) {
                     skippedExisting++;
+                    namesExisting.add(def.chemicalKey());
                     io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                             "[批量诊断] {} @ {} → 跳过(已有样板)", entry.itemId(), entry.recipeId());
                     continue;
@@ -133,10 +143,12 @@ final public class PatternBatchEncoder {
                 ItemStack pattern = encodeMaterialRecipe(def);
                 if (pattern.isEmpty()) {
                     skippedInvalid++;
+                    namesInvalid.add(def.chemicalKey());
                     continue;
                 }
                 if (!consumeBlank(player, grid)) {
                     skippedNoBlank++;
+                    namesNoBlank.add(def.chemicalKey());
                     continue;
                 }
                 String where = placeProcessing(level, providers, pattern, entry.machineItemId(), player, caches);
@@ -165,10 +177,14 @@ final public class PatternBatchEncoder {
             Item item = itemLoc == null ? null : BuiltInRegistries.ITEM.get(itemLoc);
             if (item == null || item == Items.AIR) {
                 skippedInvalid++;
+                namesInvalid.add(entry.itemId());
                 continue;
             }
+            // 展示名（跳过原因/去向名单用——原始 id 对玩家不友好）
+            var displayName = item.getDescription().getString();
             if (covered.contains(item)) {
                 skippedExisting++;
+                namesExisting.add(displayName);
                 io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                         "[批量诊断] {} @ {} → 跳过(已有样板)", entry.itemId(), entry.recipeId());
                 continue;
@@ -184,15 +200,15 @@ final public class PatternBatchEncoder {
                 if (where != null) {
                     cacheRef.be().handler().setStackInSlot(cacheRef.slot(), ItemStack.EMPTY);
                     fromCache++;
-                    var cacheName = entry.itemId();
                     toProvider++;
-                    namesProvider.add(cacheName);
+                    namesProvider.add(displayName);
                     crafted++;
                     io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                             "[批量诊断] {} @ {} → 缓存取用 → {}", entry.itemId(), entry.recipeId(), where);
                     continue;
                 }
                 skippedCache++;
+                namesCacheSkip.add(displayName);
                 io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                         "[批量诊断] {} @ {} → 跳过(缓存已有,网络无对应机器)", entry.itemId(), entry.recipeId());
                 continue;
@@ -201,12 +217,14 @@ final public class PatternBatchEncoder {
             ItemStack pattern = encode(part, level, entry);
             if (pattern.isEmpty()) {
                 skippedInvalid++;
+                namesInvalid.add(displayName);
                 io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                         "[批量诊断] {} @ {} → 跳过(编码失败:配方失效)", entry.itemId(), entry.recipeId());
                 continue;
             }
             if (!consumeBlank(player, grid)) {
                 skippedNoBlank++;
+                namesNoBlank.add(displayName);
                 io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                         "[批量诊断] {} @ {} → 跳过(缺空白样板)", entry.itemId(), entry.recipeId());
                 continue;
@@ -219,7 +237,7 @@ final public class PatternBatchEncoder {
                 where = placeProcessing(level, providers, pattern, entry.machineItemId(), player, caches);
             }
             crafted++;
-            var name = entry.itemId();
+            var name = displayName;
             switch (where) {
                 case "provider" -> {
                     toProvider++;
@@ -241,15 +259,33 @@ final public class PatternBatchEncoder {
                     entry.machineItemId());
         }
 
-        if (crafted == 0 && skippedExisting == 0) {
-            // 原因片段作 Component 参数传给翻译键（服务端不解析语言，客户端按自身 locale 渲染）
-            Component reason = skippedInvalid > 0
-                    ? Component.translatable("message.ae2intelligence.batch.reason_invalid", skippedInvalid)
-                    : skippedNoBlank > 0
-                    ? Component.translatable("message.ae2intelligence.batch.reason_no_blank", skippedNoBlank)
-                    : Component.empty();
-            player.sendSystemMessage(Component.translatable("message.ae2intelligence.batch.none", reason)
+        // 一条都没生成：罗列全部非零跳过类目（原来只报失效/缺空白其一，缓存已有、
+        // 需联动等原因会整段沉默——2026-10-18 用户定稿"其他原因也要说明"）
+        if (crafted == 0) {
+            var reasons = Component.empty();
+            if (skippedExisting > 0) {
+                reasons = reasons.append(Component.translatable(
+                        "message.ae2intelligence.batch.skip_existing", skippedExisting));
+            }
+            if (skippedCache > 0) {
+                reasons = reasons.append(Component.translatable(
+                        "message.ae2intelligence.batch.skip_cache", skippedCache));
+            }
+            if (skippedNoBlank > 0) {
+                reasons = reasons.append(Component.translatable(
+                        "message.ae2intelligence.batch.skip_no_blank", skippedNoBlank));
+            }
+            if (skippedNoCompat > 0) {
+                reasons = reasons.append(Component.translatable(
+                        "message.ae2intelligence.batch.skip_no_compat", skippedNoCompat));
+            }
+            if (skippedInvalid > 0) {
+                reasons = reasons.append(Component.translatable(
+                        "message.ae2intelligence.batch.skip_invalid", skippedInvalid));
+            }
+            player.sendSystemMessage(Component.translatable("message.ae2intelligence.batch.none", reasons)
                     .withStyle(ChatFormatting.GRAY));
+            appendSkipDetails(player, namesExisting, namesCacheSkip, namesNoBlank, namesNoCompat, namesInvalid);
             return;
         }
         var report = Component.translatable("message.ae2intelligence.batch.report",
@@ -291,6 +327,20 @@ final public class PatternBatchEncoder {
         appendDetail(player, "message.ae2intelligence.dest.provider", namesProvider, ChatFormatting.GREEN);
         appendDetail(player, "message.ae2intelligence.dest.cache", namesCache, ChatFormatting.YELLOW);
         appendDetail(player, "message.ae2intelligence.dest.player", namesPlayer, ChatFormatting.GRAY);
+        appendSkipDetails(player, namesExisting, namesCacheSkip, namesNoBlank, namesNoCompat, namesInvalid);
+    }
+
+    /** 跳过原因的物品名单（与去向明细同构：空清单跳过、超 6 个折叠计数——
+     *  只给计数不指名，玩家无从知道哪条为什么没生成） */
+    private static void appendSkipDetails(ServerPlayer player,
+                                          List<String> namesExisting, List<String> namesCacheSkip,
+                                          List<String> namesNoBlank, List<String> namesNoCompat,
+                                          List<String> namesInvalid) {
+        appendDetail(player, "message.ae2intelligence.dest.existing", namesExisting, ChatFormatting.GRAY);
+        appendDetail(player, "message.ae2intelligence.dest.cache_skip", namesCacheSkip, ChatFormatting.YELLOW);
+        appendDetail(player, "message.ae2intelligence.dest.no_blank", namesNoBlank, ChatFormatting.YELLOW);
+        appendDetail(player, "message.ae2intelligence.dest.no_compat", namesNoCompat, ChatFormatting.YELLOW);
+        appendDetail(player, "message.ae2intelligence.dest.invalid", namesInvalid, ChatFormatting.RED);
     }
 
     /** 追加一行去向明细（空清单跳过；超过 6 个名字折叠计数）。名字清单的 分隔符/折叠尾缀
