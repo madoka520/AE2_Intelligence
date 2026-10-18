@@ -228,9 +228,15 @@
         自动loadEncodedPattern装载编辑器;智能编码终端优先,AE2原版编码终端兜底;让位时输出槽
         原有内容placeItemBackInInventory还给玩家)→打开 menu/SmartPatternEditMenu(继承
         PatternEncodingTermMenu,MenuTypeBuilder.buildUnregistered 自建TYPE;屏幕=client/gui/
-        SmartPatternEditScreen[AE2编码终端界面原样,唯一差异:init后从children按首行文案
+        SmartPatternEditScreen[AE2编码终端界面原样,两处差异:①init后从children按首行文案
         识别encode按钮换tooltip为"确认编辑/写回供应器原样板不耗空白"——按钮实例在
-        WidgetContainer私有映射不可直取;MEStorageScreen的init是public勿降权限],
+        WidgetContainer私有映射不可直取;MEStorageScreen的init是public勿降权限;
+        ②中键设数量(2026-10-19用户定稿"滚轮调数量是按下而不是滑动"——AE2原版编码终端
+        无此交互,滚轮只接滚动条,属本模组增补):中键点处理输入/输出FakeSlot弹自管EditBox
+        数量输入框(回车确认/Esc取消/框外点击取消,预填当前数量;手工接管keyPressed/charTyped/
+        render不进AE2屏幕子件树),服务端走AEBaseMenu client action setSlotAmount(载荷
+        amount<<6|output<<5|idx)写ConfigInventory.setStack(GenericStack)——GenericStack
+        API顺带兼容流体槽,数量夹取1..99999;合成3x3(hideAmount恒1)与锁定样板槽不参与],
         样式用AE2原版JSON,原版界面原样——**用户定稿"用它自己的"**:
         两个样板槽正常显示[输出槽全程展示正在编辑的原样板],锁定走**菜单服务端层拦截**
         (clicked覆写:指向两槽的下标全拒+PICKUP_ALL双击收集整个编辑器禁用[会从任意
