@@ -13,9 +13,11 @@ import java.util.List;
 /**
  * C2S 批量编码样板（阶段 C）：客户端按当前树行组好计划——树上每个还没有样板的物品节点
  * 一条（引用节点跳过、函数定义组照收），recipeId 为节点选定的配方，
- * machineItemId 为客户端机器行的首选/选中机器物品（服务端据此匹配贴着该机器的供应器）。
+ * machineItemIds 为客户端机器行的<b>全部</b>机器物品清单（选中/首选排首位——服务端按序
+ * 匹配贴着对应机器的供应器投放；2026-10-18 用户定稿"没有首选机器时应自动放入列表里
+ * 其它机器的供应器"——单提示版本在网络里没有那台机器时会把样板错落缓存）。
  * 服务端校验网络已有样板（跳过）、消耗背包空白样板后编码投放
- * （合成样板 → 分子装配室样板槽；处理样板 → 贴机器的供应器），聊天栏回报统计。
+ * （合成样板 → 贴装配室的供应器；处理样板 → 贴机器的供应器），聊天栏回报统计。
  */
 public record BatchEncodePatterns(BlockPos pos, Direction side, List<Entry> entries)
         implements CustomPacketPayload {
@@ -27,17 +29,18 @@ public record BatchEncodePatterns(BlockPos pos, Direction side, List<Entry> entr
             Entry.CODEC.apply(ByteBufCodecs.list(128)), BatchEncodePatterns::entries,
             BatchEncodePatterns::new);
 
-    /** 一条待编码节点：物品 + 配方 id + 机器提示（可空——构造时规范化为空串，
+    /** 一条待编码节点：物品 + 配方 id + 机器清单（构造时规范化：null→空表、滤空串——
      *  STRING_UTF8 编码 NEVER 见 null，曾因 null 直接 NPE 断线） */
-    public record Entry(String itemId, String recipeId, String machineItemId) {
+    public record Entry(String itemId, String recipeId, List<String> machineItemIds) {
         public Entry {
-            machineItemId = machineItemId == null ? "" : machineItemId;
+            machineItemIds = machineItemIds == null ? List.of()
+                    : machineItemIds.stream().filter(s -> s != null && !s.isEmpty()).toList();
         }
 
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Entry::itemId,
                 ByteBufCodecs.STRING_UTF8, Entry::recipeId,
-                ByteBufCodecs.STRING_UTF8, Entry::machineItemId,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)), Entry::machineItemIds,
                 Entry::new);
     }
 

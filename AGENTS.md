@@ -46,7 +46,7 @@
 批量编码: parts/PatternBatchEncoder(阶段C)：客户端 SmartTreeScreen.onBatchEncode 按当前树行组计划
         (闸门:多配方 hub 未选分支=未指定配方→拒绝整个批量并列名提示,先左键点选——用户定稿)
         (TreeEntries 重建全树种子——不收"收"折叠影响;跳过材料/引用fn="r"/截断/环/patternCovered,
-        定义组照收;配方=节点选定或首分支,机器提示=机器行选中/首选机器图标) → C2S BatchEncodePatterns
+        定义组照收;配方=节点选定或首分支,机器清单=机器行全部槽位图标(选中/首选排首位,2026-10-18定稿'没有首选机器时自动放入列表里其它机器'——Entry.machineItemIds按序匹配,单提示版本在网络没那台机器时错落缓存)) → C2S BatchEncodePatterns
         (128条/包) → 服务端:craftables判重(与绿节点同口径)→编码(合成:encodeCraftingPattern
         shaped按宽高重排3x3稀疏格;处理:材料合并+流体环境 encodeProcessingPattern,收割配方按
         稳定id反查)→耗空白样板(ME网络存储优先extract,背包兜底)→投放(**合成→只进贴ICraftingMachine的供应器**

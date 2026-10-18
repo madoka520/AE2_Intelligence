@@ -151,7 +151,7 @@ final public class PatternBatchEncoder {
                     namesNoBlank.add(def.chemicalKey());
                     continue;
                 }
-                String where = placeProcessing(level, providers, pattern, entry.machineItemId(), player, caches);
+                String where = placeProcessing(level, providers, pattern, entry.machineItemIds(), player, caches);
                 crafted++;
                 var name = def.chemicalKey();
                 if (where == null) {
@@ -196,7 +196,7 @@ final public class PatternBatchEncoder {
                 var cached = cacheRef.be().handler().getStackInSlot(cacheRef.slot());
                 String where = cached.getItem() == appeng.core.definitions.AEItems.CRAFTING_PATTERN.get()
                         ? tryPlaceCrafting(level, providers, cached)
-                        : tryPlaceProcessing(level, providers, cached, entry.machineItemId());
+                        : tryPlaceProcessing(level, providers, cached, entry.machineItemIds());
                 if (where != null) {
                     cacheRef.be().handler().setStackInSlot(cacheRef.slot(), ItemStack.EMPTY);
                     fromCache++;
@@ -234,7 +234,7 @@ final public class PatternBatchEncoder {
             if (pattern.getItem() == appeng.core.definitions.AEItems.CRAFTING_PATTERN.get()) {
                 where = placeCrafting(level, providers, pattern, player, caches);
             } else {
-                where = placeProcessing(level, providers, pattern, entry.machineItemId(), player, caches);
+                where = placeProcessing(level, providers, pattern, entry.machineItemIds(), player, caches);
             }
             crafted++;
             var name = displayName;
@@ -255,8 +255,8 @@ final public class PatternBatchEncoder {
             // 本批次已生成的物品立即视为已有（同批重复条目不会二次生成）
             covered.add(item);
             io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
-                    "[批量诊断] {} @ {} → {} (machine={})", entry.itemId(), entry.recipeId(), where,
-                    entry.machineItemId());
+                    "[批量诊断] {} @ {} → {} (machines={})", entry.itemId(), entry.recipeId(), where,
+                    entry.machineItemIds());
         }
 
         // 一条都没生成：罗列全部非零跳过类目（原来只报失效/缺空白其一，缓存已有、
@@ -470,11 +470,13 @@ final public class PatternBatchEncoder {
         return where != null ? where : placeIntoCache(pattern, player, caches);
     }
 
-    /** 处理样板投放：贴着该机器的供应器（方块物品比对客户端机器提示）→ 样板缓存器 → 玩家背包 */
+    /** 处理样板投放：贴着机器清单内任一机器的供应器（按清单序——选中/首选机器优先）→
+     *  样板缓存器 → 玩家背包。2026-10-18 用户定稿"没有首选机器时应自动放入列表里其它
+     *  机器的供应器"——单提示匹配在网络里没有那台机器时会把样板错落缓存 */
     private static String placeProcessing(Level level, List<Provider> providers, ItemStack pattern,
-                                          @Nullable String machineItemId, ServerPlayer player,
+                                          List<String> machineItemIds, ServerPlayer player,
                                           List<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity> caches) {
-        String where = tryPlaceProcessing(level, providers, pattern, machineItemId);
+        String where = tryPlaceProcessing(level, providers, pattern, machineItemIds);
         return where != null ? where : placeIntoCache(pattern, player, caches);
     }
 
@@ -546,11 +548,13 @@ final public class PatternBatchEncoder {
         return null;
     }
 
-    /** 处理样板投放（无兜底）：贴着该机器的供应器；null = 无处可放（缓存取用失败留在缓存） */
+    /** 处理样板投放（无兜底）：贴着机器清单内任一机器的供应器（清单序 = 选中/首选优先，
+     *  前面的机器没有对应供应器时自动落到后面机器的——同一条配方这些机器都能执行）；
+     *  null = 无处可放（缓存取用失败留在缓存） */
     @Nullable
     private static String tryPlaceProcessing(Level level, List<Provider> providers, ItemStack pattern,
-                                             @Nullable String machineItemId) {
-        if (machineItemId != null && !machineItemId.isEmpty()) {
+                                             List<String> machineItemIds) {
+        for (String machineItemId : machineItemIds) {
             for (var provider : providers) {
                 if (provider.facesMachine(level, machineItemId) && insertIntoProvider(provider.container(), pattern)) {
                     return "provider";

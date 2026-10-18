@@ -598,8 +598,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                         data.recipeId(), branches, branches > 1 ? "拦截" : "放行");
             }
             String recipeId = data.recipeId() == null ? null : data.recipeId().toString();
-            String machineItem = null;
-            // 子机器行（depth+1）携带配方与机器槽：单分支照常取
+            // 机器清单 = 子机器行（depth+1）携带的全部机器槽图标（选中/首选排首位——
+            // 服务端按序匹配贴机器供应器；2026-10-18 用户定稿"没有首选机器时自动放入
+            // 列表里其它机器"，同一条配方这些机器都能执行）
+            var machineItems = new ArrayList<String>();
             if (i + 1 < seeds.size() && seeds.get(i + 1).depth() == seeds.get(i).depth() + 1
                     && !seeds.get(i + 1).data().machines().isEmpty()) {
                 var machineRow = seeds.get(i + 1).data();
@@ -610,7 +612,12 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 if (slots != null && !slots.isEmpty()) {
                     var pick = slots.stream().filter(s -> s.selected()).findFirst().orElse(slots.get(0));
                     if (pick != null && !pick.icon().isEmpty()) {
-                        machineItem = BuiltInRegistries.ITEM.getKey(pick.icon().getItem()).toString();
+                        machineItems.add(BuiltInRegistries.ITEM.getKey(pick.icon().getItem()).toString());
+                    }
+                    for (var slot : slots) {
+                        if (slot != pick && !slot.icon().isEmpty()) {
+                            machineItems.add(BuiltInRegistries.ITEM.getKey(slot.icon().getItem()).toString());
+                        }
                     }
                 }
             }
@@ -623,7 +630,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             if (!seen.add(itemId)) {
                 continue;
             }
-            entries.add(new BatchEncodePatterns.Entry(itemId, recipeId, machineItem));
+            entries.add(new BatchEncodePatterns.Entry(itemId, recipeId, machineItems));
         }
         var player = Minecraft.getInstance().player;
         // 有未指定的配方：禁止生成（左键点选分支后再试），一条都不发
