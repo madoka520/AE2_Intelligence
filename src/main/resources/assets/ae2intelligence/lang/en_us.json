@@ -22,6 +22,7 @@
   "gui.ae2intelligence.tree.empty": "(Empty) Click an item below to set it as the target",
   "gui.ae2intelligence.pattern_type.custom": "Custom pattern",
   "gui.ae2intelligence.pattern_edit.confirm": "Confirm Edit\nWrites back to the original pattern in its provider (no blank pattern used)",
+  "gui.ae2intelligence.pattern_edit.amount_hint": "Enter amount, press Enter",
   "gui.ae2intelligence.blacklist.title": "Blacklist",
   "gui.ae2intelligence.blacklist.hint": "Click an entry to remove it · click outside or press ESC to close",
   "gui.ae2intelligence.blacklist.empty": "(blacklist is empty)",

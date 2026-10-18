@@ -22,6 +22,7 @@
   "gui.ae2intelligence.tree.empty": "（空）点击下方物品设为目标",
   "gui.ae2intelligence.pattern_type.custom": "自定义样板",
   "gui.ae2intelligence.pattern_edit.confirm": "确认编辑\n写回供应器里的原样板（不耗空白样板）",
+  "gui.ae2intelligence.pattern_edit.amount_hint": "输入数量，回车确认",
   "gui.ae2intelligence.blacklist.title": "黑名单管理",
   "gui.ae2intelligence.blacklist.hint": "点击条目移除 · 点击外部或 ESC 关闭",
   "gui.ae2intelligence.blacklist.empty": "（黑名单为空）",

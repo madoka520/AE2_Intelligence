@@ -87,6 +87,77 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
         if (!playerInv.player.level().isClientSide()) {
             this.session = PENDING_SESSIONS.remove(playerInv.player.getUUID());
         }
+        // 中键设数量（2026-10-19 用户定稿"滚轮调数量是按下而不是滑动"）：载荷编码
+        // amount<<6 | output<<5 | slotIdx——AE2 原版编码终端没有这个交互，属本模组增补
+        registerClientAction(ACTION_SET_SLOT_AMOUNT, Long.class, this::handleSetSlotAmount);
+    }
+
+    // ---------- 中键设置处理槽数量 ----------
+
+    private static final String ACTION_SET_SLOT_AMOUNT = "setSlotAmount";
+
+    /**
+     * 槽位是否支持中键设数量：处理输入/输出的 FakeSlot（有数量语义的物品格）。
+     * 合成 3x3 槽数量恒 1（hideAmount）、样板槽/空白槽是锁定层，均不参与。
+     */
+    public boolean isAmountEntrySlot(Slot slot) {
+        for (var s : this.getProcessingInputSlots()) {
+            if (s == slot) {
+                return true;
+            }
+        }
+        for (var s : this.getProcessingOutputSlots()) {
+            if (s == slot) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 客户端：请求设置某处理槽的物品数量（编码进 client action 载荷发服务端） */
+    public void setSlotAmountFromClient(Slot slot, int amount) {
+        int idx = -1;
+        boolean output = false;
+        var inputs = this.getProcessingInputSlots();
+        for (int i = 0; i < inputs.length; i++) {
+            if (inputs[i] == slot) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0) {
+            output = true;
+            var outs = this.getProcessingOutputSlots();
+            for (int i = 0; i < outs.length; i++) {
+                if (outs[i] == slot) {
+                    idx = i;
+                    break;
+                }
+            }
+        }
+        if (idx < 0 || idx >= 32) {
+            return;
+        }
+        long enc = (((long) Math.max(1, Math.min(99999, amount))) << 6)
+                | ((output ? 1L : 0L) << 5) | idx;
+        sendClientAction(ACTION_SET_SLOT_AMOUNT, enc);
+    }
+
+    /** 服务端：写回处理输入/输出库存的对应槽（数量夹取 1..99999；空槽无数量语义） */
+    private void handleSetSlotAmount(long enc) {
+        int idx = (int) (enc & 31L);
+        boolean output = (enc & 32L) != 0;
+        int amount = (int) Math.max(1, Math.min(99999, enc >> 6));
+        var logic = this.host.getLogic();
+        var inv = output ? logic.getEncodedOutputInv() : logic.getEncodedInputInv();
+        if (idx < 0 || idx >= inv.size()) {
+            return;
+        }
+        var current = inv.getStack(idx);
+        if (current == null) {
+            return;   // 空槽没有数量语义
+        }
+        inv.setStack(idx, new appeng.api.stacks.GenericStack(current.what(), amount));
     }
 
     /**
