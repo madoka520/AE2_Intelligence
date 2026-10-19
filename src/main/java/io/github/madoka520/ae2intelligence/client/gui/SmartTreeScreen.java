@@ -200,7 +200,13 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.pos = payload.pos();
         this.side = payload.side();
         this.viaWut = payload.viaWut();
+        this.encodingTerminals = payload.encodingTerminals();
     }
+
+    /** 融合的编码终端清单（2026-10-19；内置原版编码终端不在此列，按钮自带） */
+    private final java.util.List<String> encodingTerminals;
+    /** 切换轮换游标（0 = 内置原版，其后为融合清单） */
+    private int encodingSwitchIndex;
 
     /** S2C 打开载荷的客户端入口：切换到智能树屏幕 */
     public static void open(OpenScreen payload) {
@@ -421,15 +427,23 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                             Component.literal("::").append(this.title.copy()).withStyle(ChatFormatting.BOLD))
                     .color(Color.ofRgb(UiStyle.FLUIX))
                     .horizontalSizing(Sizing.fixed(innerW - ItemSlot.SIZE - 4)));
+            // 切换终端按钮（2026-10-19 起支持轮换）：目标 = [内置原版编码终端] +
+            // 无线智能编码终端融合清单——点击轮换到下一个目标发包；tooltip 列全部目标
             var switchIcon = new ItemStack(BuiltInRegistries.ITEM.get(
                     ResourceLocation.parse("ae2:pattern_encoding_terminal")));
             var switchButton = new ItemSlot(switchIcon, UiStyle.HUB)
-                    .onLeftClick(() -> PacketDistributor.sendToServer(
-                            new SwitchEncodingTerminal(this.pos, this.side)));
-            switchButton.tooltip(List.of(
-                    Component.translatable("gui.ae2intelligence.switch_terminal")
-                            .withStyle(ChatFormatting.YELLOW),
-                    switchIcon.getHoverName().copy().withStyle(ChatFormatting.GRAY)));
+                    .onLeftClick(this::cycleEncodingTerminal);
+            var switchTips = new ArrayList<Component>();
+            switchTips.add(Component.translatable("gui.ae2intelligence.switch_terminal")
+                    .withStyle(ChatFormatting.YELLOW));
+            switchTips.add(switchIcon.getHoverName().copy().withStyle(ChatFormatting.GRAY));
+            for (String id : this.encodingTerminals) {
+                var entry = io.github.madoka520.ae2intelligence.compat.FusableEncodingTerminals.byId(id);
+                if (entry != null) {
+                    switchTips.add(entry.title().copy().withStyle(ChatFormatting.GRAY));
+                }
+            }
+            switchButton.tooltip(switchTips);
             titleRow.child(switchButton);
             panel.child(titleRow);
             // header 分隔线（2026-09-13 用户定稿）：标题区与内容区的全息分区线
@@ -715,6 +729,18 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     /** S-52 本地展开（+5 条）：纯视图态——行数据本来就在本地，改分页映射后本地重建
      *  树视图，瞬时生效不发包（2026-09-19 服务端分页拆除） */
+    /**
+     * 切换终端轮换（2026-10-19 用户定稿"无线智能编码终端也可经合成添加同类编码终端"）：
+     * 目标 = [内置原版编码终端] + 融合清单，点击轮换到下一个并发包；空 target = 内置原版。
+     */
+    private void cycleEncodingTerminal() {
+        int size = 1 + this.encodingTerminals.size();
+        this.encodingSwitchIndex = (this.encodingSwitchIndex + 1) % size;
+        String target = this.encodingSwitchIndex == 0 ? ""
+                : this.encodingTerminals.get(this.encodingSwitchIndex - 1);
+        PacketDistributor.sendToServer(new SwitchEncodingTerminal(this.pos, this.side, target));
+    }
+
     public void expandBranchesLocal(String hubKey) {
         int page = Math.max(TreeEntries.BRANCH_PAGE, this.branchPages.getOrDefault(hubKey, TreeEntries.BRANCH_PAGE));
         this.branchPages.put(hubKey, page + TreeEntries.BRANCH_STEP);
