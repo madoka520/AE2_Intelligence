@@ -170,6 +170,25 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart
                     .withStyle(ChatFormatting.RED));
             return;
         }
+        // 物品宿主菜单（2026-10-20，如 ae2wtlib 无线样板管理终端的 WATMenu）：以玩家
+        // 背包里的无线智能管理终端堆为宿主 MenuOpener 代开——ae2wtlib 的
+        // checkPreconditions 只校验其自家 tryOpen 入口，菜单类型的宿主工厂不挑物品。
+        // 背包里没有无线智能管理终端（纯有线融合）时兜底原版样板访问界面（本部件宿主）
+        if (entry.itemHosted()) {
+            var inv = player.getInventory();
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                if (io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminals
+                        .isWirelessSmartAccess(inv.getItem(i))) {
+                    appeng.menu.MenuOpener.open(entry.menu(), player,
+                            appeng.menu.locator.MenuLocators.forInventorySlot(i));
+                    return;
+                }
+            }
+            appeng.menu.MenuOpener.open(
+                    appeng.menu.implementations.PatternAccessTermMenu.TYPE, player,
+                    appeng.menu.locator.MenuLocators.forPart(this));
+            return;
+        }
         appeng.menu.MenuOpener.open(entry.menu(), player,
                 appeng.menu.locator.MenuLocators.forPart(this));
     }

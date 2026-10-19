@@ -65,16 +65,28 @@ public final class FusableTerminals {
     public static final String BUILTIN = "ae2:pattern_access_terminal";
 
     /**
-     * 注册层（物品 id → 菜单供给，覆盖式）。自家特例与外部 API 共用：
+     * 注册层（物品 id → 菜单供给 + 物品宿主标记，覆盖式）。自家特例与外部 API 共用：
      * ExtendedAE 扩展样板终端的菜单硬编码在其部件 onUseWithoutItem 里，
-     * 自动解析只能到原版界面——注册直达其增强界面
+     * 自动解析只能到原版界面——注册直达其增强界面。
+     * <p>ae2wtlib 的<b>无线样板管理终端</b>（2026-10-20 用户实锤"没看到可以添加的
+     * 同类型管理终端合成表"——物品形态不走部件契约，自动检测收不到）经注册层入表；
+     * 其菜单是<b>物品宿主</b>（WATMenu 挂在终端物品堆上），标记 itemHosted——切换时
+     * 以玩家背包里的无线智能管理终端堆为宿主 MenuOpener 代开（ae2wtlib 的
+     * checkPreconditions 只挡它自家 tryOpen 入口，菜单类型自带宿主工厂不挑物品）。
      */
-    private static final Map<String, Supplier<MenuType<?>>> REGISTERED = new ConcurrentHashMap<>();
+    private static final Map<String, Registered> REGISTERED = new ConcurrentHashMap<>();
+
+    /** 注册层条目：菜单供给 + 物品宿主标记（true = 切换须经物品堆代开而非本部件） */
+    private record Registered(Supplier<MenuType<?>> menu, boolean itemHosted) {
+    }
 
     static {
         register(ResourceLocation.parse("extendedae:ex_pattern_access_part"),
                 () -> BuiltInRegistries.MENU.get(
-                        ResourceLocation.parse("extendedae:ex_pattern_access_terminal")));
+                        ResourceLocation.parse("extendedae:ex_pattern_access_terminal")), false);
+        register(ResourceLocation.parse("ae2wtlib:wireless_pattern_access_terminal"),
+                () -> BuiltInRegistries.MENU.get(
+                        ResourceLocation.parse("ae2wtlib:wireless_pattern_access_terminal")), true);
     }
 
     /** 不参与自动检测的自家物品（智能终端不与自己融合；注册层不受此限） */
@@ -85,8 +97,8 @@ public final class FusableTerminals {
     @Nullable
     private static List<Entry> cached;
 
-    /** 一个可融合终端：物品（匹配/图标/名称）+ 菜单（切换时打开） */
-    public record Entry(String id, Item item, MenuType<?> menu) {
+    /** 一个可融合终端：物品（匹配/图标/名称）+ 菜单（切换时打开）+ 物品宿主标记 */
+    public record Entry(String id, Item item, MenuType<?> menu, boolean itemHosted) {
 
         public ItemStack icon() {
             return new ItemStack(this.item);
@@ -105,7 +117,12 @@ public final class FusableTerminals {
      * 宿主的 AE2 家族菜单）。模组不在场时供给返回 null / 物品查不到，条目自动缺席。
      */
     public static void register(ResourceLocation itemId, Supplier<MenuType<?>> menu) {
-        REGISTERED.put(itemId.toString(), menu);
+        register(itemId, menu, false);
+    }
+
+    /** 注册（物品宿主标记版）：itemHosted = true 的终端切换时经物品堆代开（见 Entry） */
+    public static void register(ResourceLocation itemId, Supplier<MenuType<?>> menu, boolean itemHosted) {
+        REGISTERED.put(itemId.toString(), new Registered(menu, itemHosted));
         cached = null;   // 重建（注册通常远早于首次访问，保险起见失效缓存）
     }
 
@@ -121,11 +138,11 @@ public final class FusableTerminals {
                     continue;
                 }
                 Item item = BuiltInRegistries.ITEM.get(loc);
-                MenuType<?> menu = e.getValue().get();
+                MenuType<?> menu = e.getValue().menu().get();
                 if (item == null || item == Items.AIR || menu == null) {
                     continue;   // 模组不在场：条目缺席
                 }
-                out.add(new Entry(e.getKey(), item, menu));
+                out.add(new Entry(e.getKey(), item, menu, e.getValue().itemHosted()));
                 seen.add(e.getKey());
             }
             // ② 自动检测层：部件类实现样板访问终端宿主契约
@@ -139,7 +156,7 @@ public final class FusableTerminals {
                         .isAssignableFrom(partItem.getPartClass())) {
                     continue;
                 }
-                out.add(new Entry(id, item, resolveMenu(partItem)));
+                out.add(new Entry(id, item, resolveMenu(partItem), false));
             }
             cached = out;
             // 诊断（单行，构建一次）：终端清单是否检测到/融合配方可用的最直接证据

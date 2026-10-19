@@ -155,7 +155,7 @@
         ①注册层REGISTERED[物品id→菜单供给,覆盖式;公开入口 api/AE2IntelligenceAPI.
         registerFusableTerminal(其它模组在模组构造器里调——为自动解析不到增强界面的
         终端补菜单,或把不走自动检测的终端整体入表;自家ExtendedAE特例也经此自注册;
-        模组不在场物品/菜单查不到条目自动缺席)]②自动检测层(遍历物品注册表,
+        模组不在场物品/菜单查不到条目自动缺席)]②自动检测层(遍历物品注册表,[2026-10-20补:ae2wtlib无线样板管理终端经注册层入表——物品形态不走部件契约自动检测收不到,用户实锤'没看到可添加的同类型管理终端合成表';其WATMenu是物品宿主,Entry加itemHosted标记,switchTerminal对itemHosted条目以玩家背包里的无线智能管理终端堆为宿主MenuOpener代开(纯有线融合无堆时兜底原版访问界面),ExtendedAE等部件类恒false])
         IPartItem.getPartClass()实现IPatternAccessTermMenuHost——AE2公开API的样板
         访问终端宿主契约,原版/ExtendedAE/未来模组全实现它——即入表,自家智能终端除外;
         菜单解析:临时createPart()反射问getMenuType(Player)[getMenuType不是IPart接口
