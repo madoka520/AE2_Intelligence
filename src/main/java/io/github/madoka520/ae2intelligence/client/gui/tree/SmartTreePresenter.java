@@ -63,12 +63,13 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return data.kind().color;
     }
 
-    /** 多配方书签竖条：物品/材料节点的配方组数 > 1（hub/锁定/截断/函数引用/材料多分支）。
-     *  样板覆盖（绿色折叠）形态豁免——已有样板即配方已定，多配方标记是噪音
-     *  （2026-10-19 用户定稿"已有样板截断的节点不需要书签标识"） */
+    /** 多配方书签竖条：物品/材料节点的配方组数 > 1（hub/锁定/函数引用/材料多分支）。
+     *  终止形态豁免——样板覆盖（绿）配方已定、手动截断（金）用户主动剪掉分支，
+     *  多配方标记都是噪音（2026-10-19 用户定稿"已有样板/截断的节点不需要书签标识"） */
     @Override
     public boolean bookmark(SmartNodeData data) {
-        return data.branchGroups() > 1 && data.kind() != NodeKind.PATTERN;
+        return data.branchGroups() > 1
+                && data.kind() != NodeKind.PATTERN && data.kind() != NodeKind.TRUNCATED;
     }
 
     /** 行内选项 = 机器行槽位（图标+选中态；tag=MachineSlot 供点击事件回取） */

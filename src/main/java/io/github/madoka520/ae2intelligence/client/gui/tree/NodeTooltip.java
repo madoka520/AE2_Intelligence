@@ -35,10 +35,10 @@ final class NodeTooltip {
             lines.add(Component.translatable("tooltip.ae2intelligence.tree.materials", hovered.inputsSummary())
                     .withStyle(ChatFormatting.GRAY));
         }
-        // 多配方计数行（书签竖条的悬停注解；hub 有自己的 [多配方] 状态行、
-        // 样板覆盖（绿）形态已定配方，均不重复——2026-10-19 定稿）
-        if (hovered.branchGroups() > 1
-                && hovered.kind() != NodeKind.HUB && hovered.kind() != NodeKind.PATTERN) {
+        // 多配方计数行（书签竖条的悬停注解）；豁免三类——hub 有自己的 [多配方] 状态行、
+        // 样板覆盖（绿）配方已定、手动截断（金）用户主动剪掉分支（2026-10-19 定稿）
+        if (hovered.branchGroups() > 1 && hovered.kind() != NodeKind.HUB
+                && hovered.kind() != NodeKind.PATTERN && hovered.kind() != NodeKind.TRUNCATED) {
             lines.add(Component.translatable("tooltip.ae2intelligence.tree.multi_recipe",
                             hovered.branchGroups())
                     .withStyle(ChatFormatting.GOLD));
