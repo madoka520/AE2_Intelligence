@@ -114,6 +114,16 @@ final public class PatternBatchEncoder {
             }
             blanksNeeded++;
         }
+        // 缓存器门槛（2026-10-19 用户定稿"没有缓存器则禁止生成样板，NEVER 落背包"）：
+        // 供应器放不下的样板以缓存为唯一去处，网络上一台都没有 = 没有安全的兜底位
+        if (caches.isEmpty()) {
+            player.sendSystemMessage(Component.translatable(
+                            "message.ae2intelligence.batch.no_cache")
+                    .withStyle(ChatFormatting.RED));
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                    "[批量诊断] 整批拒绝: 网络上没有样板缓存器");
+            return;
+        }
         long blanksAvailable = countBlanks(player, grid);
         if (blanksNeeded > blanksAvailable) {
             player.sendSystemMessage(Component.translatable(
@@ -128,7 +138,6 @@ final public class PatternBatchEncoder {
         int crafted = 0;
         int toProvider = 0;
         int toCache = 0;
-        int toPlayer = 0;
         int skippedExisting = 0;
         int fromCache = 0;
         int skippedCache = 0;
@@ -137,7 +146,6 @@ final public class PatternBatchEncoder {
         int skippedNoCompat = 0;
         var namesProvider = new java.util.ArrayList<String>();
         var namesCache = new java.util.ArrayList<String>();
-        var namesPlayer = new java.util.ArrayList<String>();
         // 跳过原因各自的物品名单（2026-10-18 用户定稿"其他原因也要说明"——只给计数
         // 不指名，玩家无从知道哪条为什么没生成；名单与去向明细同构折叠展示）
         var namesExisting = new java.util.ArrayList<String>();
@@ -191,19 +199,14 @@ final public class PatternBatchEncoder {
                 String where = placeProcessing(level, providers, pattern, entry.machineItemIds(), player, caches);
                 crafted++;
                 var name = def.chemicalKey();
-                if (where == null) {
-                    toPlayer++;
-                    namesPlayer.add(name);
-                } else {
-                    switch (where) {
-                        case "cache" -> {
-                            toCache++;
-                            namesCache.add(name);
-                        }
-                        default -> {
-                            toProvider++;
-                            namesProvider.add(name);
-                        }
+                switch (where == null ? "cache" : where) {
+                    case "provider" -> {
+                        toProvider++;
+                        namesProvider.add(name);
+                    }
+                    default -> {
+                        toCache++;
+                        namesCache.add(name);
                     }
                 }
                 io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
@@ -280,13 +283,9 @@ final public class PatternBatchEncoder {
                     toProvider++;
                     namesProvider.add(name);
                 }
-                case "cache" -> {
+                default -> {
                     toCache++;
                     namesCache.add(name);
-                }
-                default -> {
-                    toPlayer++;
-                    namesPlayer.add(name);
                 }
             }
             // 本批次已生成的物品立即视为已有（同批重复条目不会二次生成）
@@ -326,7 +325,7 @@ final public class PatternBatchEncoder {
             return;
         }
         var report = Component.translatable("message.ae2intelligence.batch.report",
-                        crafted, toProvider, toCache, toPlayer)
+                        crafted, toProvider, toCache)
                 .withStyle(ChatFormatting.GREEN);
         if (skippedExisting > 0) {
             report = report.copy().append(Component.translatable(
@@ -363,7 +362,6 @@ final public class PatternBatchEncoder {
         // （craftables 只统计供应器里的样板），清单是它们去向的可见反馈
         appendDetail(player, "message.ae2intelligence.dest.provider", namesProvider, ChatFormatting.GREEN);
         appendDetail(player, "message.ae2intelligence.dest.cache", namesCache, ChatFormatting.YELLOW);
-        appendDetail(player, "message.ae2intelligence.dest.player", namesPlayer, ChatFormatting.GRAY);
         appendSkipDetails(player, namesExisting, namesCacheSkip, namesNoBlank, namesNoCompat, namesInvalid);
     }
 
@@ -546,7 +544,8 @@ final public class PatternBatchEncoder {
     }
 
     /** 样板缓存器兜底（槽满/无匹配供应器）：满页自动<b>扩一页</b>（无上限）；
-     *  网络上没有缓存器时直接进玩家背包（2026-10-13 缓存实体化定稿） */
+     *  缓存器是唯一兜底位——网络无缓存器时整批已在门槛拒绝，NEVER 落背包
+     *  （2026-10-19 用户定稿；2026-10-13 缓存实体化） */
     private static String placeIntoCache(ItemStack pattern, ServerPlayer player,
                                          List<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity> caches) {
         // 样板不可堆叠：按坐标序找第一台有空槽的缓存器直插
@@ -559,15 +558,13 @@ final public class PatternBatchEncoder {
                 }
             }
         }
-        if (!caches.isEmpty()) {
-            // 全部满页：首台扩一页插新页首格
-            var first = caches.get(0);
-            int slot = first.handler().getSlots();
-            first.growByPage();
-            first.handler().setStackInSlot(slot, pattern.copy());
-            return "cache";
-        }
-        return giveToPlayer(player, pattern);
+        // 全部满页：首台扩一页插新页首格（满页自动扩一页无上限；缓存器门槛已保证
+        // 网络至少一台——NEVER 落背包,2026-10-19 用户定稿）
+        var first = caches.get(0);
+        int slot = first.handler().getSlots();
+        first.growByPage();
+        first.handler().setStackInSlot(slot, pattern.copy());
+        return "cache";
     }
 
     /** 合成样板投放（无兜底）：贴 ICraftingMachine（装配室等）的供应器；null = 无处可放
@@ -676,14 +673,6 @@ final public class PatternBatchEncoder {
             }
         }
         return false;
-    }
-
-    /** 背包兜底（满则掉在玩家脚下，不丢东西） */
-    private static String giveToPlayer(ServerPlayer player, ItemStack pattern) {
-        if (!player.getInventory().add(pattern)) {
-            player.drop(pattern, false);
-        }
-        return "player";
     }
 
     /**
