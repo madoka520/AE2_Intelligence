@@ -103,26 +103,8 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         // 屏幕 render 首帧主动发 C2S RequestTree，服务端再采集存储 + 解析发树——
         // 此前的"三连同刻推送"与"TickTask 下一刻推送"都败给了同帧到达/同线程内联执行
         //（用户实锤"加载动画根本不会被看到"）
-        // 编码侧切换清单（2026-10-19 用户定稿"无线智能编码终端也可经合成添加同类
-        // 编码终端"）：玩家背包里的无线智能编码终端携带的融合清单（与管理侧
-        // switchableTerminalsFor 的玩家视角合并同口径）；内置原版编码终端由客户端自带
-        var encodingTerminals = new java.util.ArrayList<String>();
-        var inv = serverPlayer.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            var carried = inv.getItem(i);
-            if (io.github.madoka520.ae2intelligence.item.WirelessSmartTerminals
-                    .isWirelessSmartEncoding(carried)) {
-                for (String id : io.github.madoka520.ae2intelligence.compat.FusableTerminals
-                        .fusedIds(carried)) {
-                    if (io.github.madoka520.ae2intelligence.compat.FusableEncodingTerminals.byId(id) != null
-                            && !encodingTerminals.contains(id)) {
-                        encodingTerminals.add(id);
-                    }
-                }
-            }
-        }
         PacketDistributor.sendToPlayer(serverPlayer, new OpenScreen(
-                tile.getBlockPos(), this.getSide(), viaWut, encodingTerminals));
+                tile.getBlockPos(), this.getSide(), viaWut));
     }
 
     /** 该玩家当前是否处于"经万能终端打开"的会话（重开链路沿用同一按钮可见性） */

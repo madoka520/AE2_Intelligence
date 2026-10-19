@@ -151,8 +151,7 @@
         (2026-09-13 新增:以网络第一台智能编码终端为锚点开树,可换目标,状态与手动操作同源——任务/指南/查看器集成入口;
         机器类按父类注册进机器表,须遍历 getMachineClasses 过滤子类)。API 面保持最小:只收 MC/AE2-api 类型,
         内部 record(物料配方 SPI 等)不冻结进 API。
-终端融合: compat/FusableEncodingTerminals(可融合样板编码终端注册表,编码侧,2026-10-19用户定稿"无线智能编码终端也可经合成添加同类编码终端"——镜像管理侧:内置目标=AE2原版编码终端(免费直达不融合),内置条目=ae2wtlib无线样板编码终端[物品id→菜单id全字符串查表,缺库自动缺席];SmartTerminalFusionRecipe按智能端类型分派注册表[编码端=无线智能编码终端(WirelessSmartTerminals判别,零ItemWT引用)+FusableEncodingTerminals,管理端照旧],网格序不定两段收集后分派;切换=树屏切换按钮轮换[内置+OpenScreen新增encodingTerminals清单(玩家背包无线编码终端携带的融合清单,openTree计算)]→SwitchEncodingTerminal加target字段(空=内置原版)→服务端以无线智能编码终端堆为宿主MenuOpener代开[ae2wtlib checkPreconditions只挡它自家tryOpen入口的物品同一性,菜单类型自带宿主工厂不挑物品——字节码实证];融合目标界面(物品宿主菜单)暂无注入返回按钮,关闭后重开无线终端即回树)。
-        compat/FusableTerminals(可融合样板终端注册表(管理侧,**两层构成注册单一路径**:
+终端融合: compat/FusableTerminals(可融合样板终端注册表,**两层构成注册单一路径**:
         ①注册层REGISTERED[物品id→菜单供给,覆盖式;公开入口 api/AE2IntelligenceAPI.
         registerFusableTerminal(其它模组在模组构造器里调——为自动解析不到增强界面的
         终端补菜单,或把不走自动检测的终端整体入表;自家ExtendedAE特例也经此自注册;

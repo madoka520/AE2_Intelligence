@@ -43,7 +43,7 @@ public class SmartTerminalFusionRecipe extends CustomRecipe {
     public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
         var pair = this.locate(input);
         return pair == null ? ItemStack.EMPTY
-                : FusableTerminals.withFusedIdAdded(pair.smart(), pair.fusedId());
+                : FusableTerminals.withFusedIdAdded(pair.smart(), pair.entry().id());
     }
 
     /** 特殊配方不限网格尺寸 */
@@ -64,67 +64,40 @@ public class SmartTerminalFusionRecipe extends CustomRecipe {
         return SERIALIZER;
     }
 
-    /**
-     * 配料定位：恰好一台智能终端（管理端=有线/无线管理终端；编码端=无线编码终端，
-     * 2026-10-19 用户定稿"无线智能编码终端也可经合成添加同类编码终端"）+ 恰好一个
-     * 未融合过的可融合终端——<b>按智能端类型分派注册表</b>：管理端配
-     * {@link FusableTerminals}（管理侧），编码端配 {@code FusableEncodingTerminals}
-     * （编码侧）。网格扫描顺序不定（对方可能先于智能端入格），两段收集后统一分派。
-     */
+    /** 配料定位：恰好一台智能终端（有线/无线皆可）+ 恰好一个未融合过的可融合终端 */
     @Nullable
     private Fusion locate(CraftingInput input) {
         ItemStack smart = null;
-        boolean encodingKind = false;
-        ItemStack other = null;
+        FusableTerminals.Entry entry = null;
         for (int i = 0; i < input.size(); i++) {
             ItemStack stack = input.getItem(i);
             if (stack.isEmpty()) {
                 continue;
             }
-            boolean accessSmart = stack.is(AE2Intelligence.SMART_PATTERN_ACCESS_TERMINAL)
+            if (stack.is(AE2Intelligence.SMART_PATTERN_ACCESS_TERMINAL)
                     || io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminals
-                            .isWirelessSmartAccess(stack);
-            boolean encodingSmart = !accessSmart
-                    && io.github.madoka520.ae2intelligence.item.WirelessSmartTerminals
-                            .isWirelessSmartEncoding(stack);
-            if (accessSmart || encodingSmart) {
+                            .isWirelessSmartAccess(stack)) {
                 if (smart != null) {
                     return null;   // 两台智能终端（含一有线一无线）
                 }
                 smart = stack;
-                encodingKind = encodingSmart;
             } else {
-                if (other != null) {
-                    return null;   // 多余物品 / 第二个终端
+                var found = FusableTerminals.byItem(stack);
+                if (found == null || entry != null) {
+                    return null;   // 非可融合终端 / 多余物品 / 第二个终端
                 }
-                other = stack;
+                entry = found;
             }
         }
-        if (smart == null || other == null) {
+        if (smart == null || entry == null) {
             return null;
         }
-        String fusedId = encodingKind
-                ? idOf(io.github.madoka520.ae2intelligence.compat.FusableEncodingTerminals.byItem(other))
-                : idOf(FusableTerminals.byItem(other));
-        if (fusedId == null) {
-            return null;   // 非本类可融合终端（编码端只能融编码终端，管理端同理）
-        }
-        if (FusableTerminals.fusedIds(smart).contains(fusedId)) {
+        if (FusableTerminals.fusedIds(smart).contains(entry.id())) {
             return null;   // 该终端已融合过
         }
-        return new Fusion(smart, fusedId);
+        return new Fusion(smart, entry);
     }
 
-    @Nullable
-    private static String idOf(@Nullable FusableTerminals.Entry entry) {
-        return entry == null ? null : entry.id();
-    }
-
-    @Nullable
-    private static String idOf(@Nullable io.github.madoka520.ae2intelligence.compat.FusableEncodingTerminals.Entry entry) {
-        return entry == null ? null : entry.id();
-    }
-
-    private record Fusion(ItemStack smart, String fusedId) {
+    private record Fusion(ItemStack smart, FusableTerminals.Entry entry) {
     }
 }

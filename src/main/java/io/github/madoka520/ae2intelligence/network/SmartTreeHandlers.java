@@ -115,32 +115,7 @@ public final class SmartTreeHandlers {
 
     /** C2S 切换到原版样板编码终端界面（部件继承原版编码终端，以本部件为宿主代开菜单） */
     public static void handleSwitchEncodingTerminal(ServerPlayer player, SwitchEncodingTerminal payload) {
-        withPart(player, payload.pos(), payload.side(), part -> {
-            if (payload.target().isEmpty()) {
-                part.switchToVanillaEncoding(player);
-                return;
-            }
-            // 融合的编码终端（2026-10-19）：以玩家背包里的无线智能编码终端堆为宿主直接
-            // MenuOpener 代开对方菜单——ae2wtlib 的 checkPreconditions 只校验其 tryOpen
-            // 入口的物品同一性，菜单类型自带的宿主工厂本身不挑物品
-            var entry = io.github.madoka520.ae2intelligence.compat.FusableEncodingTerminals.byId(
-                    payload.target());
-            if (entry == null) {
-                return;
-            }
-            var inv = player.getInventory();
-            for (int i = 0; i < inv.getContainerSize(); i++) {
-                var stack = inv.getItem(i);
-                if (io.github.madoka520.ae2intelligence.item.WirelessSmartTerminals
-                        .isWirelessSmartEncoding(stack)
-                        && io.github.madoka520.ae2intelligence.compat.FusableTerminals
-                                .fusedIds(stack).contains(payload.target())) {
-                    appeng.menu.MenuOpener.open(entry.menu(), player,
-                            appeng.menu.locator.MenuLocators.forInventorySlot(i));
-                    return;
-                }
-            }
-        });
+        withPart(player, payload.pos(), payload.side(), part -> part.switchToVanillaEncoding(player));
     }
 
     /** C2S 返回智能合成树：原版编码界面的"返回"按钮——关当前容器后重走开树三连（部件仍在才回） */
