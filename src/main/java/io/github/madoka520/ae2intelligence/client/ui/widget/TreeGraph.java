@@ -1426,11 +1426,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.fill(sx - 1, sy, sx, sy + size - 1, status);
         context.fill(sx + bw - 1, sy, sx + bw, sy + size - 1, status);
 
-        // 多配方书签竖条（2026-10-18 用户定稿）：左侧 2px 琥珀条，任何形态的节点都标——
-        // 含函数引用/截断/锁定/材料多分支叶子；状态色不变（竖条与语义色并行），
-        // 具体几条配方靠悬停 tooltip。图标居中左右各留 ≥3px 余量，2px 竖条不压内容
+        // 多配方四角取景刻线（2026-10-20 用户定稿，书签竖条废弃"太丑"）：框外四角
+        // 各一段 L 形短刻线（取景框语感，与框线留 1px 空隙）——状态色不变并行，
+        // 具体几条配方靠悬停 tooltip。豁免形态见 Presenter.bookmark（样板绿/截断金）
         if (node.bookmark) {
-            context.fill(sx, sy, sx + 2, sy + size - 1, this.style.bookmark());
+            this.drawCornerTicks(context, sx, sy, bw, size, this.style.bookmark());
         }
 
         // 内容分发：选项行 / 自绘节点 / 文字回退 / 物品图标
@@ -1675,6 +1675,22 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.animateViewportTo(zoom,
                 this.canvas.panX() - (bcx - vcx),
                 this.canvas.panY() - (bcy - vcy), PAN_ANIM_MS);
+    }
+
+    /** 四角取景刻线（多配方标记）：框外 1px 空隙处每角一段 L 形（横竖各 4px 长、1px 粗） */
+    private void drawCornerTicks(OwoUIDrawContext context, int sx, int sy, int bw, int size, int color) {
+        final int len = 4;
+        int l = sx - 3, r = sx + bw + 2, t = sy - 3, b = sy + size + 2;
+        // 左上 / 右上
+        context.fill(l, t, l + len, t + 1, color);
+        context.fill(l, t, l + 1, t + len, color);
+        context.fill(r - len, t, r, t + 1, color);
+        context.fill(r - 1, t, r, t + len, color);
+        // 左下 / 右下
+        context.fill(l, b - 1, l + len, b, color);
+        context.fill(l, b - len, l + 1, b, color);
+        context.fill(r - len, b - 1, r, b, color);
+        context.fill(r - 1, b - len, r, b, color);
     }
 
     /** 后退一步：回到上一次函数跳转前的视口（平移+缩放同插值飞回；栈空无动作）。
