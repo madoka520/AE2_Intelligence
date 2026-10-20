@@ -573,15 +573,19 @@ final public class PatternBatchEncoder {
         return "cache";
     }
 
-    /** 合成样板投放（无兜底）：贴 ICraftingMachine（装配室等）的供应器；null = 无处可放
-     *  （新生成与缓存取用共用；缓存取用失败须留在缓存，NEVER 掉背包）。
+    /** 合成样板投放（无兜底）：贴 ICraftingMachine（装配室等）的供应器，或<b>自带
+     *  合成执行能力的样板容器</b>（2026-10-20 用户实锤"工程电路板合成样板被放进缓存器——
+     *  装配矩阵样板核心没被识别"：ExtendedAE 装配矩阵的样板核心是"供应器+执行器"
+     *  融合体，自身直接实现 ICraftingProvider，合成样板放进去即驱动合成核心，不需要
+     *  邻接装配室）；null = 无处可放（新生成与缓存取用共用；缓存取用失败留在缓存）。
      *  NEVER 投放分子装配室自带样板槽（2026-10-18 定稿）：装配室不是 ICraftingProvider，
      *  槽内样板网络不可见（不绿点、判重不命中）；且 acceptsPlans()=槽空——槽里一旦有样板，
      *  相邻供应器就再也推不了合成工单给它，装配室被锁成手动/漏斗喂料的独立合成位 */
     @Nullable
     private static String tryPlaceCrafting(Level level, List<Provider> providers, ItemStack pattern) {
         for (var provider : providers) {
-            if (provider.facesCraftingMachine(level) && insertIntoProvider(provider.container(), pattern)) {
+            if ((provider.facesCraftingMachine(level) || provider.selfCrafting())
+                    && insertIntoProvider(provider.container(), pattern)) {
                 return "provider";
             }
         }
@@ -663,6 +667,15 @@ final public class PatternBatchEncoder {
                 }
             }
             return false;
+        }
+
+        /** 自带合成执行能力（装配矩阵样板核心这类融合体）：PatternContainer 且自身直接
+         *  实现 ICraftingProvider 且不经 AE2 供应器逻辑（PatternProviderLogicHost——
+         *  AE2 原版/扩展供应器都走它，普通供应器自身不挂 ICraftingProvider，判据互斥）。
+         *  插入失败（容量满/过滤器拒收）自然落到下一台/缓存，无需特判 */
+        boolean selfCrafting() {
+            return this.container() instanceof appeng.api.networking.crafting.ICraftingProvider
+                    && !(this.container() instanceof appeng.helpers.patternprovider.PatternProviderLogicHost);
         }
     }
 
