@@ -229,6 +229,12 @@ final public class PatternBatchEncoder {
                         "[批量诊断] {} @ {} → 跳过(已有样板)", entry.itemId(), entry.recipeId());
                 continue;
             }
+            // 排障诊断(临时):判重未命中而走到编码的条目——covered.size 正常应为网络
+            // 供应器全部样板产物数;个位数=合成服务索引异常(供应器离线/无频道),大数但
+            // 缺本物品=该样板未被索引(用户实锤"工程电路板样板在切片器供应器里未检出")
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                    "[批量诊断] 判重未命中→编码 {} (covered.size={}, 缓存命中={})",
+                    entry.itemId(), covered.size(), cacheSlots.containsKey(item));
             var cacheRef = cacheSlots.get(item);
             if (cacheRef != null) {
                 // 缓存里有该物品的样板：网络里有对应机器（贴机器供应器有空位）→ 取出部署；
