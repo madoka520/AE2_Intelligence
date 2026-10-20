@@ -78,7 +78,7 @@
   "tooltip.ae2intelligence.inspector.drop": "拖入物品设为目标",
   "tooltip.ae2intelligence.batch.title": "批量编码样板",
   "tooltip.ae2intelligence.batch.desc": "为树上还没有样板的物品节点生成样板",
-  "tooltip.ae2intelligence.batch.dest": "合成样板→贴装配室的供应器；处理样板→贴机器供应器/缓存",
+  "tooltip.ae2intelligence.batch.dest": "样板→贴机器的供应器；放不下进缓存",
   "tooltip.ae2intelligence.batch.gate": "多配方物品需先左键点选分支",
   "tooltip.ae2intelligence.collapse.left": "左键：收起一层（机器行连同材料）",
   "tooltip.ae2intelligence.collapse.right": "右键：展开一层（仅视图折叠，不碰截断标记）",

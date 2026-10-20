@@ -78,7 +78,7 @@
   "tooltip.ae2intelligence.inspector.drop": "Drop an item to set it as the target",
   "tooltip.ae2intelligence.batch.title": "Batch Encode Patterns",
   "tooltip.ae2intelligence.batch.desc": "Generate patterns for item nodes on the tree that have none yet",
-  "tooltip.ae2intelligence.batch.dest": "Crafting patterns → providers next to assemblers; processing patterns → providers / cache",
+  "tooltip.ae2intelligence.batch.dest": "Patterns → providers next to their machines; overflow → the cache",
   "tooltip.ae2intelligence.batch.gate": "Items with multiple recipes need a branch selected by left click first",
   "tooltip.ae2intelligence.collapse.left": "Left click: collapse one layer (machine rows with their materials)",
   "tooltip.ae2intelligence.collapse.right": "Right click: expand one layer (view-only folding, truncation marks untouched)",
