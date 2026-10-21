@@ -40,7 +40,7 @@ public record BatchEncodePatterns(BlockPos pos, Direction side, List<Entry> entr
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Entry::itemId,
                 ByteBufCodecs.STRING_UTF8, Entry::recipeId,
-                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)), Entry::machineItemIds,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(256)), Entry::machineItemIds,
                 Entry::new);
     }
 

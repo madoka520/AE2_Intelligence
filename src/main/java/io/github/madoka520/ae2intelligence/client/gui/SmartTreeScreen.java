@@ -151,6 +151,13 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     final Map<String, String> recipeSelections = new LinkedHashMap<>();
     /** 当前生效的机器选择（#sel 第 4 列：物品 id → 机器键），同配方下"用哪台机器" */
     final Map<String, String> machineChoices = new LinkedHashMap<>();
+
+    /** 机器级选择的本地覆盖（服务端已写入记忆但尚未被任何树快照确认的条目）——
+     *  收割合并等在途树数据是点击<b>前</b>序列化的快照，machines 段没有刚写入记忆的
+     *  机器选择，直接整表覆盖会把本地高亮抹回旧状态定格（机器级选择又不重发树）；
+     *  2026-10-21 dev 日志实锤"灌注机器怎么选都没反应"的根因。树数据到达时：快照已含
+     *  该键 = 服务端确认，撤销覆盖；未含 = 快照更旧，保留本地值 */
+    private final Map<String, String> localMachineChoices = new LinkedHashMap<>();
     /** 树画布（行数据到达后由 rebuildTree 重建；视口状态/拖拽/缩放归它） */
     @Nullable
     public CanvasComponent canvas;
@@ -311,6 +318,16 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.machineBlacklistItems.addAll(parsed.machineBlacklist());
         this.recipeSelections.putAll(parsed.selections());
         this.machineChoices.putAll(parsed.machines());
+        // 本地机器级选择覆盖合并（见 localMachineChoices 注释）：服务端确认的键撤销覆盖
+        var localIt = this.localMachineChoices.entrySet().iterator();
+        while (localIt.hasNext()) {
+            var e = localIt.next();
+            if (this.machineChoices.containsKey(e.getKey())) {
+                localIt.remove();   // 快照已含此键：服务端权威
+            } else {
+                this.machineChoices.put(e.getKey(), e.getValue());
+            }
+        }
         this.refreshInspectorData();
         // 换目标（根物品变化）重置视口：旧树的缩放/平移对新树毫无意义，
         // 携带过去只会把新树摇出视野（"切物品后树消失，右键收起才回来"的根因）
@@ -730,6 +747,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      */
     public void applyMachineChoiceLocal(String parentKey, String machineKey) {
         this.machineChoices.put(parentKey, machineKey);
+        this.localMachineChoices.put(parentKey, machineKey);
         if (this.tree != null) {
             this.tree.forEachData(data -> {
                 if (!parentKey.equals(data.pickParentItemId()) || data.machines().isEmpty()) {
