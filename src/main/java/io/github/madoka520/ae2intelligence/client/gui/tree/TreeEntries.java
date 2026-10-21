@@ -326,15 +326,6 @@ public final class TreeEntries {
             slots.add(new MachineSlot(machineId, machineId.toString(), icon, name, selected));
         }
         appendWorkstations(slots, row, categoryIds, chosenMachine, machineBlacklist);
-        if (!slots.isEmpty()) {
-            var dbg = new StringBuilder();
-            for (MachineSlot slot : slots) {
-                dbg.append(slot.key()).append(slot.selected() ? "✓" : "·").append(' ');
-            }
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
-                    "[机器选择诊断] 组行 parent={} 选中记忆={} 配方选择={} 槽位: {}",
-                    pickParent, chosenMachine, selectedRecipe, dbg);
-        }
         return slots;
     }
 

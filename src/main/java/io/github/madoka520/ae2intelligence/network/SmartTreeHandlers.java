@@ -302,10 +302,6 @@ public final class SmartTreeHandlers {
             if (player.getServer() != null) {
                 var memory = SmartTreeMemory.get(player.getServer());
                 String effective = singleGroup ? "" : payload.recipeId();
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
-                        "[机器选择诊断] 服务端 item={} recipe={} machine={} 单组={} 存忆选择={} 存忆机器={}",
-                        payload.itemId(), payload.recipeId(), payload.machineId(), singleGroup,
-                        memory.getSelection(payload.itemId()), memory.machinesView().get(payload.itemId()));
                 // 机器级选择（配方未变只换机器；单配方组选择恒空语义同理）：只写记忆不重发
                 // 树——重发会整树重建，客户端悬浮展开框闪烁/视口被拖动（2026-10-18 定稿）
                 boolean machineOnly = !payload.recipeId().isEmpty()

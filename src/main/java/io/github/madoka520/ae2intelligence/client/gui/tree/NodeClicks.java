@@ -119,11 +119,6 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             var slot = (MachineSlot) option.tag();
             if (hit.pickParentItemId() != null) {
                 boolean machineLevel = hit.singleRecipeGroup() || rowRecipeSelected(hit);
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
-                        "[机器选择诊断] 点击 parent={} slotRecipe={} slotKey={} 单组={} 行选中={} → {}",
-                        hit.pickParentItemId(), slot.recipeId(), slot.key(),
-                        hit.singleRecipeGroup(), rowRecipeSelected(hit),
-                        machineLevel ? "机器级" : "配方级(首击)");
                 if (machineLevel) {
                     // 机器级选择 = 纯选择（2026-10-18 用户定稿"选择机器仅仅只是选择机器"）：
                     // 本地翻高亮 + 服务端只写记忆不重发树——重发会整树重建，悬浮展开框
