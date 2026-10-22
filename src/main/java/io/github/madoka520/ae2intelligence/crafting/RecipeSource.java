@@ -73,7 +73,11 @@ public final class RecipeSource {
             // 非物品材料（流体 "id 毫桶数" / 化学品 "数量|键"）统一转成 MaterialSpec，
             // 树叶/渲染/截断/样板编码全部按键空间分派（见 MaterialSpec）
             candidates.add(new Candidate(externalIdOf(ext), outputStack, ext.inputs(),
-                    false, modAffinityScore(outputStack, ext.inputs()), "机器", "minecraft:dispenser",
+                    false, modAffinityScore(outputStack, ext.inputs()), "机器",
+                    // 封包合成分类兜底图标 = 封包合成机(其 JEI 分类 EMI 侧查不到;
+                    // JEI 侧分类可解析时查看器图标优先)——其余外部候选保持发射器
+                    "packagedauto:package_recipe".equals(ext.category())
+                            ? "packagedauto:crafter" : "minecraft:dispenser",
                     null, materialsOf(ext), ext.category() == null ? "" : ext.category()));
         }
         // 只要存在提得出材料的候选（物品/流体/化学品任一），就丢弃全空的条目

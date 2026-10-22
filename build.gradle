@@ -105,6 +105,9 @@ dependencies {
     // 运行时缺库判别恒空(holder 隔离);localRuntime 进 dev 联调
     compileOnly "maven.modrinth:mega:4.11.0"
     localRuntime "maven.modrinth:mega:4.11.0"
+    // PackagedAuto(封包合成)联动:机器内配方持有器的配方并入树(compileOnly 走其公开 API)
+    compileOnly "maven.modrinth:packagedauto:1.21.1-4.0.8.21"
+    localRuntime "maven.modrinth:packagedauto:1.21.1-4.0.8.21"
 
     // （ModernUI 已移除：MUI 渲染管线与 vanilla renderItem 混用有状态污染问题，
     //  两次尝试均回退，界面全部改用纯 fill 渲染；历史版本见分支 backup/pre-mui-ui）

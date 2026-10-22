@@ -27,6 +27,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -228,7 +229,23 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     @Override
     public Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes() {
-        return this.externalRecipes;
+        // 封包合成联动（2026-10-22 用户定稿"检测到封包合成提供的配方"）：机器内配方
+        // 持有器的配方并入外部配方视图——树解析（检测）/配方组计数（闸门口径）/
+        // 编码反查（双击/批量）三处共用同一视图，检测到即可编码
+        var packaged = io.github.madoka520.ae2intelligence.compat.PackagedAutoCompat
+                .recipes(this.getMainNode().getGrid());
+        if (packaged.isEmpty()) {
+            return this.externalRecipes;
+        }
+        var merged = new HashMap<>(this.externalRecipes);
+        for (var e : packaged.entrySet()) {
+            merged.merge(e.getKey(), e.getValue(), (a, b) -> {
+                var union = new ArrayList<>(a);
+                union.addAll(b);
+                return union;
+            });
+        }
+        return merged;
     }
 
     /** 客户端收割的材料配方暂存（键空间 → 材料键两级分组，化学品链上溯用） */
