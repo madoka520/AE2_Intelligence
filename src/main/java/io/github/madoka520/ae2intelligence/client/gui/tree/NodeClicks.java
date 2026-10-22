@@ -183,9 +183,12 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             return;
         }
         // 非物品材料节点：与物品材料同语义的手动截断（金色叶子，可再右键取消）——
-        // 身份键直接用 key（材料键，与物品截断同一记忆集合）
+        // 身份键直接用 key（材料键，与物品截断同一记忆集合）。
+        // markUserAction(false) 纯携带视口：截断/样板收起只删本节点<b>下方</b>的子树，
+        // 节点自身不动，锚定把节点拉回点击位反而整屏平移像"视图重置"（2026-10-22 用户
+        // 实锤）；选配方首击/解锁/拉黑仍是结构性锚定（分支收拢节点位移大，裸携带指空白）
         if (!hit.material().isEmpty()) {
-            this.screen.markUserAction();
+            this.screen.markUserAction(false);
             PacketDistributor.sendToServer(new ToggleTruncation(
                     this.screen.pos, this.screen.side, hit.key()));
             return;
@@ -193,7 +196,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         if (!hit.label().isEmpty()) {
             return;
         }
-        this.screen.markUserAction();
+        this.screen.markUserAction(false);
         if (hit.patternCovered()) {
             PacketDistributor.sendToServer(new TogglePatternExpand(this.screen.pos, this.screen.side, hit.key()));
         } else {

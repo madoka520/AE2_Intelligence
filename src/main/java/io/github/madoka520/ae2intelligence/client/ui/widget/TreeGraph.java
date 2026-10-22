@@ -75,6 +75,14 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             return false;
         }
 
+        /** 子行是否"分支"（分支导航列表只对分支类子行弹）：默认 true 保持既有行为；
+         *  业务侧覆写排除配方/机器行——其子行全是材料，>6 格的配方悬停会弹出
+         *  把材料当分支列的无意义列表（2026-10-22 用户实锤"分页的列表预览
+         *  根本没法看"，材料分页修复后配方行恒全显材料必触发） */
+        default boolean childrenAreBranches(T data) {
+            return true;
+        }
+
         /** 状态色（方框半透明底 + 描边） */
         int color(T data);
 
@@ -1764,6 +1772,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private void drawBranchNav(OwoUIDrawContext context, int mouseX, int mouseY) {
         TreeNode<T> navNode = null;
         if (this.hoveredNode != null
+                && this.presenter.childrenAreBranches(this.hoveredNode.data)
                 && this.hoveredNode.children.size() > BRANCH_NAV_THRESHOLD) {
             navNode = this.hoveredNode;
             this.branchNavCloseAt = 0;   // 悬停多分支节点：显示并取消排定中的关闭

@@ -63,6 +63,13 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return data.kind().color;
     }
 
+    /** 分支导航列表只对分支类子行弹：配方/机器行（label+machines）的子行全是材料，
+     *  悬停弹出"材料→材料"的无意义列表（2026-10-22 用户实锤）——排除之 */
+    @Override
+    public boolean childrenAreBranches(SmartNodeData data) {
+        return data.label().isEmpty() || data.machines().isEmpty();
+    }
+
     /** 多配方取景刻线：物品/材料节点的配方组数 > 1（hub/函数引用/材料多分支）。
      *  配方已定的形态全部豁免——样板覆盖（绿）、手动截断（金）、<b>已锁定配方（紫，
      *  2026-10-20 用户定稿"已经指定了配方的节点不需要标识"）</b>：选择已落地，
