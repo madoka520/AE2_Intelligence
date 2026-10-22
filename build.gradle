@@ -101,6 +101,10 @@ dependencies {
     // owo-lib：声明式 UI 库（NeoForge 版），智能树界面基于它
     compileOnly "maven.modrinth:owo-lib:${owo_version}"
     localRuntime "maven.modrinth:owo-lib:${owo_version}"
+    // MEGA Cells(大宗存储)联动:压缩链树上看可见化——compileOnly 查其公开静态服务,
+    // 运行时缺库判别恒空(holder 隔离);localRuntime 进 dev 联调
+    compileOnly "maven.modrinth:mega:4.11.0"
+    localRuntime "maven.modrinth:mega:4.11.0"
 
     // （ModernUI 已移除：MUI 渲染管线与 vanilla renderItem 混用有状态污染问题，
     //  两次尝试均回退，界面全部改用纯 fill 渲染；历史版本见分支 backup/pre-mui-ui）

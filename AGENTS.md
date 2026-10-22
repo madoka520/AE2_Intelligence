@@ -41,7 +41,7 @@
         AE2键渲染注册表(AEKeyRendering.drawInGui/getDisplayName,AmCompatibility.chemicalKey注册表反查
         MekanismKey,紫块兜底——任何已注册化学品天然可见,与查看器收割索引无关)；屏幕集成在 gui/integration/(SmartTreeEmiPlugin/SmartTreeJeiPlugin/
         Ae2JeiBridgePlugin)，回调汇到 SmartTreeScreen 共用三方法
-联动:   compat/AmCompatibility = Applied Mekanistics optional 桥(holder 隔离,
+联动:   compat/MegaCompatibility = MEGA Cells(大宗存储) optional 桥(2026-10-22 用户定稿'兼容一下mega',compileOnly maven.modrinth:mega——注意 slug 是 mega 不是 megacells): 大宗压缩(锭/粒/块互转)是 MEGA 的运行时服务(CompressionService 扫原版9x合成表攒链,大宗元件自动换算)——无配方对象、无查看器插件,原版索引/收割两通道结构上不可见;联动呈现=TreeEntries.appendMegaBulkMachine: 产物为压缩链非基础档(红石块等)且材料摘要 contains 低档位来源物品的配方行并入'大宗存储元件'机器位(公开静态 API CompressionService.getChain 查询,链有客户端同步副本两端同径;holder 隔离缺库恒空;图标去重+机器黑名单过滤;合成样板投放不看机器清单,选它作机器语义无害)。AmCompatibility = Applied Mekanistics optional 桥(holder 隔离,
         化学品id+数量 → MekanismKey 的 GenericStack 直接进样板输入格)
 批量编码: parts/PatternBatchEncoder(阶段C)：客户端 SmartTreeScreen.onBatchEncode 按当前树行组计划
         (闸门:多配方 hub 未选分支=未指定配方→拒绝整个批量并列名提示,先左键点选——用户定稿)

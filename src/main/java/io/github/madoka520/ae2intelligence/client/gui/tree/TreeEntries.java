@@ -343,6 +343,7 @@ public final class TreeEntries {
             slots.add(new MachineSlot(machineId, machineId.toString(), icon, name, selected));
         }
         appendWorkstations(slots, row, categoryIds, chosenMachine, machineBlacklist);
+        appendMegaBulkMachine(slots, row, machineBlacklist);
         return slots;
     }
 
@@ -382,6 +383,37 @@ public final class TreeEntries {
                         workstation.getHoverName().getString(), key.equals(chosenMachine)));
             }
         }
+    }
+
+    /**
+     * MEGA 大宗压缩联动（2026-10-22 用户定稿"兼容一下 mega"，见 MegaCompatibility）：
+     * 产物为压缩链非基础档变体（红石块这类）且材料摘要含低档位来源物品的配方行，并入
+     * "大宗存储元件"机器位——大宗压缩是 MEGA 的运行时服务（无配方无查看器条目），这是
+     * 同一 9x 转换的"无工作台自动执行方"的可见化。点击可选作机器（合成样板投放不看
+     * 机器清单，语义无害）；图标已出现（工作台位同图标等）不重复；机器黑名单照常过滤。
+     */
+    private static void appendMegaBulkMachine(List<MachineSlot> slots, TreeData.Row row,
+                                              java.util.Set<String> machineBlacklist) {
+        var icon = io.github.madoka520.ae2intelligence.compat.MegaCompatibility.bulkCellIcon();
+        if (icon.isEmpty()) {
+            return;   // megacells 不在场
+        }
+        for (MachineSlot slot : slots) {
+            if (!slot.icon().isEmpty() && slot.icon().getItem() == icon.getItem()) {
+                return;   // 图标去重（slotByIcon 同口径）
+            }
+        }
+        String sourceId = io.github.madoka520.ae2intelligence.compat.MegaCompatibility
+                .bulkSourceId(row.stack().getItem());
+        if (sourceId == null || !row.inputsSummary().contains(sourceId)) {
+            return;   // 不在压缩链 / 材料摘要不含低档位来源（同产物的无关行不误并入）
+        }
+        String key = "megacells:bulk_item_cell";
+        if (machineBlacklist.contains(key)) {
+            return;
+        }
+        slots.add(new MachineSlot(row.recipeId(), key, icon,
+                icon.getHoverName().getString(), false));
     }
 
     /** 服务端兜底图标物品（查看器查不到该机器的分类时用）；未注册/缺失返回 EMPTY */
