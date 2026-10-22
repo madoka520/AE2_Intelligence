@@ -151,7 +151,12 @@ public final class TreeEntries {
             //（不入栈不发射）；保留到最后一条时挂起展开节点（其子树走完、深度回落后
             // 发射；全显时 amount=0 收起态）；分支深度/身份/子树边界全部来自当前
             // 遍历上下文，无独立坐标可错
-            if (parentKey != null) {
+            // S-52 分页只作用于"分支"类父子关系（父=物品 hub/材料节点，子=分支配方/
+            // 机器行）；父=配方/机器行时子行全是<b>材料</b>——材料是配方的完整输入清单，
+            // 砍掉再挂"再展开"节点只会挡视线（2026-10-22 用户实锤"一个物品底下多个材料
+            // 为什么也分页？注意是材料不是分支配方"；材料还按格数展开，>5 格的配方
+            // 几乎必触发误伤）
+            if (parentKey != null && !isMethodRow(parent)) {
                 int total = branchTotal.getOrDefault(parentKey, 0);
                 if (total > BRANCH_PAGE) {
                     int page = Math.min(total,
@@ -192,23 +197,35 @@ public final class TreeEntries {
 
     /**
      * 预遍历：按父键数直接子行数（主遍历的分页 count 判定源）。键计算与主遍历共用
-     * {@link #rowKey}（同一权威——两遍对同一行必须得出同一身份键）
+     * {@link #rowKey}（同一权威——两遍对同一行必须得出同一身份键）。
+     * 父=配方/机器行（isMethodRow）时<b>不计数</b>——其子行全是材料，材料不参与
+     * S-52 分页（2026-10-22 定稿，见主循环同款守卫）
      */
     private static java.util.Map<String, Integer> countDirectChildren(List<TreeData.Row> rows) {
         var counts = new java.util.HashMap<String, Integer>();
         var keyStack = new ArrayList<String>();
+        var rowStack = new ArrayList<TreeData.Row>();
         for (var row : rows) {
             while (keyStack.size() > row.depth()) {
                 keyStack.remove(keyStack.size() - 1);
+                rowStack.remove(rowStack.size() - 1);
             }
             String parentKey = row.depth() > 0 && keyStack.size() == row.depth()
                     ? keyStack.get(row.depth() - 1) : null;
-            if (parentKey != null) {
+            TreeData.Row parentRow = row.depth() > 0 && rowStack.size() == row.depth()
+                    ? rowStack.get(rowStack.size() - 1) : null;
+            if (parentKey != null && !isMethodRow(parentRow)) {
                 counts.merge(parentKey, 1, Integer::sum);
             }
             keyStack.add(rowKey(row, parentKey));
+            rowStack.add(row);
         }
         return counts;
+    }
+
+    /** 配方/机器行（label 非空且带机器列表）——材料叶子 label 非空但 machines 恒空，不误伤 */
+    private static boolean isMethodRow(TreeData.Row row) {
+        return row != null && !row.label().isEmpty() && !row.machines().isEmpty();
     }
 
     /**
