@@ -6,6 +6,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -55,6 +56,21 @@ public final class PackagedAutoCompat {
         return Holder.recipes(grid);
     }
 
+    /**
+     * 探针（/ae2int probe，2026-10-22 排障"无尽封包装样板全部检测不到"）：逐环报告
+     * 虚拟样板链路——AE 解包机的节点活性/装载配方数/暴露样板数 + 其网络的
+     * craftables 总数与目标物品是否在内。返回 null = packagedauto 不在场。
+     */
+    @Nullable
+    public static java.util.List<String> probe(net.minecraft.world.level.Level level,
+                                               net.minecraft.core.BlockPos center,
+                                               net.minecraft.world.item.Item target) {
+        if (!enabled() || level == null || level.isClientSide()) {
+            return null;
+        }
+        return Holder.probe(level, center, target);
+    }
+
     /** 类加载隔离层：packagedauto 缺库时本嵌套类不被加载（对齐 MegaCompatibility 范式） */
     private static final class Holder {
 
@@ -79,6 +95,54 @@ public final class PackagedAutoCompat {
                     }
                 }
             }
+            return out;
+        }
+
+        static java.util.List<String> probe(net.minecraft.world.level.Level level,
+                                            net.minecraft.core.BlockPos center,
+                                            net.minecraft.world.item.Item target) {
+            var out = new java.util.ArrayList<String>();
+            appeng.api.networking.IGrid grid = null;
+            int unpackagers = 0;
+            int encoders = 0;
+            // 扫指令源周围 8 区块半径(覆盖玩家基地的机器布置;1.21.1 Level 无全量 BE 列表)
+            int cChunkX = center.getX() >> 4;
+            int cChunkZ = center.getZ() >> 4;
+            for (int cx = cChunkX - 8; cx <= cChunkX + 8; cx++) {
+                for (int cz = cChunkZ - 8; cz <= cChunkZ + 8; cz++) {
+                    if (!level.hasChunk(cx, cz)) {
+                        continue;
+                    }
+                    for (var be : level.getChunk(cx, cz).getBlockEntities().values()) {
+                        if (be instanceof thelm.packagedauto.integration.appeng.blockentity.AEUnpackagerBlockEntity unpackager) {
+                            unpackagers++;
+                            var node = unpackager.getMainNode();
+                            out.add("AE解包机#" + unpackagers + " @" + be.getBlockPos().toShortString()
+                                    + " 节点=" + (node.isReady() ? "就绪" : "未就绪")
+                                    + (node.getNode() != null && node.getNode().isActive()
+                                            ? "在线" : "[离线]")
+                                    + " 装载配方=" + unpackager.recipeList.size()
+                                    + " 暴露样板=" + unpackager.getAvailablePatterns().size());
+                            if (grid == null && node.getNode() != null) {
+                                grid = node.getNode().getGrid();
+                            }
+                        } else if (be instanceof thelm.packagedauto.block.entity.EncoderBlockEntity) {
+                            encoders++;
+                        }
+                    }
+                }
+            }
+            out.add(0, "封包系机器: AE解包机×" + unpackagers + " 编码器×" + encoders);
+            if (grid == null) {
+                out.add("未找到可用的封包系网络节点");
+                return out;
+            }
+            var craftables = grid.getCraftingService()
+                    .getCraftables(k -> true);
+            var targetKey = appeng.api.stacks.AEItemKey.of(new net.minecraft.world.item.ItemStack(target));
+            boolean hit = craftables.contains(targetKey);
+            out.add("网络craftables总数=" + craftables.size()
+                    + " 目标[" + BuiltInRegistries.ITEM.getKey(target) + "]" + (hit ? "[在内]" : "[不在内]"));
             return out;
         }
 
