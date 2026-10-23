@@ -108,6 +108,11 @@ dependencies {
     // PackagedAuto(封包合成)联动:机器内配方持有器的配方并入树(compileOnly 走其公开 API)
     compileOnly "maven.modrinth:packagedauto:1.21.1-4.0.8.21"
     localRuntime "maven.modrinth:packagedauto:1.21.1-4.0.8.21"
+    // PackagedAvaritia(封包无尽贪婪,附属)+Re:Avaritia(无尽贪婪重生,前置)——只进运行时:
+    // 附属有两条构建线(Neo 版配 AvaritiaNeo / Re 版配 Re:Avaritia 互不兼容),此处对齐
+    // 用户整合包实际用的 Re 线;附属经本体 PackagedAuto 同一套编码器/解包机链路
+    localRuntime "maven.modrinth:re-avaritia:1.21.1-1.4.2-release"
+    localRuntime "maven.modrinth:packagedavaritia:1.21.1-Re-3.0.1.5"
 
     // （ModernUI 已移除：MUI 渲染管线与 vanilla renderItem 混用有状态污染问题，
     //  两次尝试均回退，界面全部改用纯 fill 渲染；历史版本见分支 backup/pre-mui-ui）
