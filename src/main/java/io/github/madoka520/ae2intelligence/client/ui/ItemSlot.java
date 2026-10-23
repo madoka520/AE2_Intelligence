@@ -82,6 +82,14 @@ public class ItemSlot extends ItemComponent {
                         ? net.minecraft.world.item.TooltipFlag.ADVANCED
                         : net.minecraft.world.item.TooltipFlag.NORMAL);
         var shown = lines.stream().filter(c -> !isDeadKeyHint(c)).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+        // 数量被缩写（≥1 万，角标显示 12.3K 之类）时补一行精确数量——AE2 终端同款
+        //（缩写只进角标，精确数在悬停里永远可读）
+        if (this.stack.getCount() >= 10_000) {
+            shown.add(net.minecraft.network.chat.Component.translatable(
+                            "tooltip.ae2intelligence.stack_amount",
+                            java.text.NumberFormat.getIntegerInstance().format(this.stack.getCount()))
+                    .withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
         if (this.warningBadge) {
             shown.add(net.minecraft.network.chat.Component.translatable("tooltip.ae2intelligence.blank_missing")
                     .withStyle(net.minecraft.ChatFormatting.RED));

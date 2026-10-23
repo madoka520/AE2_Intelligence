@@ -8,6 +8,7 @@ import io.wispforest.owo.ui.component.Components;
 import io.wispforest.owo.ui.component.TextBoxComponent;
 import io.wispforest.owo.ui.container.Containers;
 import io.wispforest.owo.ui.container.FlowLayout;
+import io.wispforest.owo.ui.container.ScrollContainer;
 import io.wispforest.owo.ui.core.Color;
 import io.wispforest.owo.ui.core.HorizontalAlignment;
 import io.wispforest.owo.ui.core.Positioning;
@@ -168,8 +169,13 @@ final class ScreenWidgets {
         storageCol.gap(2);
         storageCol.child(sectionLabel(Component.translatable("gui.ae2intelligence.section.storage")));
         screen.storageFlow = Containers.verticalFlow(Sizing.content(), Sizing.content());
-        storageCol.child(Containers.verticalScroll(
-                Sizing.fixed(SmartTreeScreen.GRID_W + 2), Sizing.fixed(54), screen.storageFlow));
+        // 滚动容器用可存取偏移的子类（防 2s 轮询重建子件时 owo 把偏移钳回顶部），
+        // 与 Containers.verticalScroll 同构造零默认值差异；resize 重建 UI 时以
+        // 存档偏移种子新容器（build 随后的 rebuildGrid 捕获/恢复才不会被 0 覆盖）
+        screen.storageScroll = new OffsetScrollContainer(
+                Sizing.fixed(SmartTreeScreen.GRID_W + 2), Sizing.fixed(54), screen.storageFlow);
+        screen.storageScroll.restore(screen.storageScrollKeep);
+        storageCol.child(screen.storageScroll);
 
         // 玩家背包列：:: 区块标签 + 36 格四行网格
         var invCol = Containers.verticalFlow(Sizing.fixed(SmartTreeScreen.GRID_W), Sizing.content());
@@ -276,5 +282,32 @@ final class ScreenWidgets {
         pair.child(Components.label(text));
         parent.child(pair);
         return 6 + 3 + net.minecraft.client.Minecraft.getInstance().font.width(text.getString());
+    }
+
+    /**
+     * 网络存储网格的滚动容器：暴露偏移读写——存储清单 2s 轮询/搜索过滤都会整体
+     * 重建 storageFlow 子件，重建瞬间内容高度塌 0，owo 的钳位
+     * （{@code scrollOffset = clamp(scrollOffset, 0, maxScroll)}）会把偏移拽回 0
+     * 表现为"滚不动，总自己跳回顶部"（2026-10-23 用户实锤）。修法 = 重建前捕获、
+     * 重建后恢复（{@code SmartTreeScreen#rebuildGrid}），恢复时把动画位置一并钉住
+     * 防回弹。owo 未提供公开偏移访问器，子类化透出 protected 字段。
+     */
+    static final class OffsetScrollContainer extends ScrollContainer<FlowLayout> {
+
+        OffsetScrollContainer(Sizing horizontalSizing, Sizing verticalSizing, FlowLayout child) {
+            super(ScrollContainer.ScrollDirection.VERTICAL, horizontalSizing, verticalSizing, child);
+        }
+
+        /** 当前滚动偏移（重建子件前捕获） */
+        double offset() {
+            return this.scrollOffset;
+        }
+
+        /** 恢复滚动偏移：目标位与动画位一起钉住（scrollOffset 是钳位目标，
+         *  currentScrollPosition 是渲染用的动画位，只钉目标会看到一段回弹飞行动画） */
+        void restore(double value) {
+            this.scrollOffset = value;
+            this.currentScrollPosition = value;
+        }
     }
 }

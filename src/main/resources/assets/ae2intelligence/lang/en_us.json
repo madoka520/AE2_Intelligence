@@ -83,6 +83,7 @@
   "tooltip.ae2intelligence.collapse.left": "Left click: collapse one layer (machine rows with their materials)",
   "tooltip.ae2intelligence.collapse.right": "Right click: expand one layer (view-only folding, truncation marks untouched)",
   "tooltip.ae2intelligence.blank_missing": "⚠ No blank patterns in the network — batch encode will skip everything",
+  "tooltip.ae2intelligence.stack_amount": "Amount: %s",
   "tooltip.ae2intelligence.pattern.type": "Type: %s",
   "tooltip.ae2intelligence.pattern.inputs": "Inputs: %s",
   "tooltip.ae2intelligence.pattern.output": "Output: ×%s",

@@ -83,6 +83,7 @@
   "tooltip.ae2intelligence.collapse.left": "左键：收起一层（机器行连同材料）",
   "tooltip.ae2intelligence.collapse.right": "右键：展开一层（仅视图折叠，不碰截断标记）",
   "tooltip.ae2intelligence.blank_missing": "⚠ 网络中没有空白样板——批量编码将全部跳过",
+  "tooltip.ae2intelligence.stack_amount": "数量: %s",
   "tooltip.ae2intelligence.pattern.type": "类型: %s",
   "tooltip.ae2intelligence.pattern.inputs": "输入: %s",
   "tooltip.ae2intelligence.pattern.output": "产物: ×%s",

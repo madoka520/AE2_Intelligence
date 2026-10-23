@@ -98,6 +98,12 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     TextBoxComponent searchBox;
     @Nullable
     FlowLayout storageFlow;
+    /** 存储网格滚动容器（偏移可在重建子件时保留，防 2s 轮询钳回顶部） */
+    @Nullable
+    ScreenWidgets.OffsetScrollContainer storageScroll;
+    /** 存储网格滚动偏移的跨重建/跨 resize 存档（重建前捕获，重建后恢复；
+     *  resize 重建 UI 时 bottomDock 用它种子新容器，防被新容器的 0 偏移覆盖） */
+    double storageScrollKeep;
     @Nullable
     FlowLayout treeFlow;
     @Nullable
@@ -560,10 +566,19 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     // ---------- 重建各区块 ----------
 
-    /** 重建网络存储网格（搜索过滤 + 9 列矩形铺格） */
+    /** 重建网络存储网格（搜索过滤 + 9 列矩形铺格）。
+     *  存储清单 2s 轮询/搜索过滤都会走到这里整体重建子件——重建前捕获滚动偏移、
+     *  重建后恢复（owo 在内容塌 0 的瞬间会把偏移钳回 0，"总自己跳回顶部"的根因，
+     *  见 ScreenWidgets.OffsetScrollContainer 注释） */
     private void rebuildGrid() {
+        if (this.storageScroll != null) {
+            this.storageScrollKeep = this.storageScroll.offset();
+        }
         InventorySections.rebuildStorageGrid(this.storageFlow, this.storageItems,
                 this.searchBox == null ? "" : this.searchBox.getValue(), this::slotItem);
+        if (this.storageScroll != null) {
+            this.storageScroll.restore(this.storageScrollKeep);
+        }
     }
 
     /** 重建玩家背包网格（36 格 = 9 列 × 4 行） */

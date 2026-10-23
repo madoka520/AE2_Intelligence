@@ -494,6 +494,15 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 - **owo 运行时尺寸动画此路不通（2026-09-14 实锤）**：AnimatableProperty<Sizing>.animate 在已挂载
   组件上不触发父容器重排——聚焦变长搜索框做了整版无视觉效果，已整体回滚勿再试；要动效只能像
   TreeGraph 那样自绘每帧重算。
+- **owo ScrollContainer 整体重建子件会把滚动偏移钳回顶部（2026-10-23 用户实锤"自动滚动回顶部"）**：
+  布局期钳位 `scrollOffset=clamp(…,0,maxScroll)`，清空子件瞬间内容高度塌 0 → 偏移归 0，重填不会恢复
+  ——存储网格 2s 轮询/搜索过滤/树交互重发都会走 rebuildGrid 整体重建，全中招。修=ScreenWidgets.
+  OffsetScrollContainer（子类透出 protected scrollOffset/currentScrollPosition，owo 无公开访问器）
+  +屏幕 rebuildGrid 重建前捕获/重建后恢复（两字段一起钉，只钉目标是渲染位的回弹动画）；偏移存屏幕
+  字段 storageScrollKeep，resize 重建 UI 时 bottomDock 用它种子新容器（否则 build 后的 rebuildGrid
+  捕获到新容器的 0 把存档冲掉）。**数量角标长数缩写 = AE2 同款 ReadableNumberConverter.format(n,4)**
+  （AEKeyType.SLOT 同口径）：直印整数的版本 5 位以上向左溢出格子被右邻格底色盖住，看着像"只能看到
+  9999"——缩写后 ≥1 万在 ItemSlot tooltip 追加精确数量行（AE2 终端同款语义，缩写只进角标）。
 - **通用 UI 组件包 client/ui（2026-09-14 定稿，Vue 式）**：ItemSlot/GlyphSlotButton/HoloPanelDecor/
   UiStyle 从 gui 迁入，widget/（画布+树）一并归位——一组件一文件；`UI` 门面提供 props+slot 声明式
   构造（Panel/Modal/Row/Col/Divider，签名如 `UI.Modal(slot, width, onClose)`），业务屏幕经门面组装。
