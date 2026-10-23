@@ -62,19 +62,26 @@ public class SmartTreeEmiPlugin implements EmiPlugin {
                 : new Bounds(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
     }
 
-    /** 从 EMI 拖拽物品到目标格：命中目标格则设为合成树目标（等价 JEI 版的 ghost ingredient） */
+    /** 从 EMI 拖拽到目标格：物品/流体都可设为合成树目标（流体 = 材料键顶级目标，
+     *  2026-10-23 用户定稿"液体可作顶级合成目标"；等价 JEI 版的 ghost ingredient） */
     private static boolean dropStack(SmartTreeScreen screen, EmiIngredient ingredient, int x, int y) {
         Rect2i slot = screen.getTargetSlotBounds();
         if (slot == null || ingredient.getEmiStacks().isEmpty()) {
             return false;
         }
-        ItemStack stack = ingredient.getEmiStacks().get(0).getItemStack();
-        if (stack.isEmpty()) {
-            return false;   // 只接受物品类型（流体等忽略）
+        if (x < slot.getX() || x >= slot.getX() + slot.getWidth()
+                || y < slot.getY() || y >= slot.getY() + slot.getHeight()) {
+            return false;
         }
-        if (x >= slot.getX() && x < slot.getX() + slot.getWidth()
-                && y >= slot.getY() && y < slot.getY() + slot.getHeight()) {
+        var emi = ingredient.getEmiStacks().get(0);
+        ItemStack stack = emi.getItemStack();
+        if (!stack.isEmpty()) {
             screen.setTargetFromBrowser(stack);
+            return true;
+        }
+        // 流体堆（getItemStack 为空）：转自描述材料键（fluid:<id>）作顶级目标
+        if (emi instanceof dev.emi.emi.api.stack.FluidEmiStack fluid) {
+            screen.setTargetFromMaterialKey("fluid:" + fluid.getId());
             return true;
         }
         return false;

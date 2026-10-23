@@ -203,7 +203,14 @@ public final class SmartTreeHandlers {
     /** C2S 设定合成树的目标物品（点击格子/搜索结果/JEI 拖拽三种入口都走这里） */
     public static void handleSetTarget(ServerPlayer player, SetTarget payload) {
         withPart(player, payload.pos(), payload.side(), part -> {
-            part.target = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
+            String key = payload.itemId();
+            // 键形态校验（客户端载荷不可信）：物品 id 须为合法资源地址；材料键
+            // （流体/化学品顶级目标）按自描述形态放行。畸形输入忽略不动目标
+            if (!io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(key)
+                    && ResourceLocation.tryParse(key) == null) {
+                return;
+            }
+            part.targetKey = key;
             // 换目标不清空截断：截断/选择是全局缓存记忆，跨目标、跨终端保留
             resendTree(player, part);
         });

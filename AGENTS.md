@@ -22,7 +22,11 @@
 
 ```
 服务端: RecipeSource(候选溯源:原版索引缓存+查看器外部配方) → RecipeTreeResolver(统一遍历引擎 resolveSubject:
-        物品/材料同一条策略链,见关键设计决定 21)
+        物品/材料同一条策略链,见关键设计决定 21;**顶级目标=目标键**——部件字段 targetKey 字符串
+        (物品 id 单冒号/自描述材料键 ≥2 冒号,流体可作顶级目标 2026-10-23 用户定稿"液体可作顶级合成物品":
+         SetTarget 载荷同键空间+畸形键忽略,resolver 入口按 isMaterialKey 路由材料主体与嵌套材料同构,
+         EMI 拖 FluidEmiStack→fluid:<id>(JEI 19 无流体原料类型只能拖物品),检查卡/换目标视口重置
+         均按根键(材料根 stack 恒空,按物品判全是 minecraft:air 会漏重置),旧存档物品 id 直接兼容))
         → TreeData(17列分号行格式[第17列branchGroups配方组数,S-53书签竖条] + #bl/#sel头行) --S2C 分块30K--> 客户端
 客户端: gui/SmartTreeScreenHooks(组装) → gui/SmartTreeScreen(壳) → gui/tree/TreeEntries
         (行→SmartNodeData+身份键key+NodeKind+查看器增强) → widget/CanvasComponent(画布:

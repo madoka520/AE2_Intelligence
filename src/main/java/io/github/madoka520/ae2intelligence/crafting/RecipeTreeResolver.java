@@ -199,17 +199,23 @@ public final class RecipeTreeResolver {
                                  Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
                                  Map<Item, ResourceLocation> selections,
                                  Map<Item, List<ExternalRecipe>> externalRecipes) {
-        return resolve(recipes, registryAccess, target, truncations, Set.of(), blacklist, Set.of(),
+        return resolve(recipes, registryAccess, BuiltInRegistries.ITEM.getKey(target).toString(),
+                truncations, Set.of(), blacklist, Set.of(),
                 bannedMods, selections, Map.of(), externalRecipes, Map.of(),
                 PatternState.EMPTY);
     }
 
     /**
-     * 完整入口：构建独立解析器（每次调用互不影响）并解析目标物品的合成树。
+     * 完整入口：构建独立解析器（每次调用互不影响）并解析<b>目标键</b>的合成树——
+     * 物品 id（单冒号）走物品主体，自描述材料键（{@code fluid:…}/{@code chem:…}，
+     * 见 {@link MaterialSpec#isMaterialKey}）走材料主体（2026-10-23 用户定稿
+     * "液体可作顶级合成目标"：流体目标 = 材料根，收割上溯/分支/折叠与嵌套材料同构；
+     * 暂无配方数据的流体根先落终端叶子，客户端收割种子含根行，下一轮自然展开）。
      * 一次解析的结果 = 主树根 + 独立的函数定义组：definitions = 被引用过的物品/材料的
      * 定义子树（fn="d"，不挂在主树上——主树里其所有出现都是引用节点 fn="r"，
      * 定义组独立渲染，见 TREE_SPEC S-42）。
      *
+     * @param targetKey            目标键：物品 id 或材料键（自描述形态）
      * @param truncations          按物品的手动截断集合（命中即金色截断叶子）
      * @param materialTruncations  按材料键（自描述形态）的手动截断集合（与物品截断同一记忆存储）
      * @param blacklist            物品黑名单（部件 + 全局配置合并后的生效集合）
@@ -221,7 +227,7 @@ public final class RecipeTreeResolver {
      * @param materialRecipes      客户端收割的材料配方（键空间 → 材料键分组，材料叶子上溯展开用）
      * @param patterns             网络样板状态（covered 折叠为绿色节点 / expanded 手动展开）
      */
-    public static ResolverResult resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
+    public static ResolverResult resolve(RecipeManager recipes, RegistryAccess registryAccess, String targetKey,
                                Set<Item> truncations, Set<String> materialTruncations,
                                Set<Item> blacklist, Set<String> machineBlacklist,
                                Set<String> bannedMods,
@@ -236,7 +242,14 @@ public final class RecipeTreeResolver {
         resolver.patterns = patterns;
         var params = new Params(truncations, materialTruncations, blacklist, machineBlacklist,
                 bannedMods, selections, materialSelections);
-        RecipeNode root = resolver.resolveItem(params, target, null, 1, 0);
+        RecipeNode root;
+        if (MaterialSpec.isMaterialKey(targetKey)) {
+            MaterialSpec spec = MaterialSpec.parse(targetKey);
+            root = resolver.resolveMaterial(params, spec, 0);
+        } else {
+            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(targetKey));
+            root = resolver.resolveItem(params, item, null, 1, 0);
+        }
         // 收尾：出现过引用的物品/材料 → 定义节点标记 "d" 并从主树上摘下成为独立组
         //（原位换成引用节点——同类型物品的全部出现都是引用，定义独立于主树，S-42）
         for (String key : resolver.refKeys) {

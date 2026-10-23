@@ -54,7 +54,13 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     private static final String TAG_RECIPE_SELECTIONS = "smart_recipe_selections";
     private static final String TAG_BANNED_MODS = "smart_banned_mods"; // 兼容旧存档，读入后并入配置
 
-    public Item target = null;
+    /**
+     * 当前合成树目标键：物品 id（单冒号）或自描述材料键（{@code fluid:…}/{@code chem:…}，
+     * 流体/化学品可作顶级目标，2026-10-23 用户定稿）。解析器按键形态路由主体
+     * （{@link io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec#isMaterialKey}），
+     * 与截断/选择的记忆键同一键空间。旧存档存的物品 id 直接兼容（形态即物品键）。
+     */
+    public String targetKey = null;
     public final Set<Item> truncations = new HashSet<>();
     public final Set<Item> blacklist = new HashSet<>();
     private final Set<String> bannedMods = new HashSet<>();
@@ -139,10 +145,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     @Override
     public void readFromNBT(CompoundTag data, HolderLookup.Provider provider) {
         super.readFromNBT(data, provider);
-        this.target = null;
-        if (data.contains(TAG_TARGET)) {
-            this.target = BuiltInRegistries.ITEM.get(ResourceLocation.parse(data.getString(TAG_TARGET)));
-        }
+        this.targetKey = data.contains(TAG_TARGET) ? data.getString(TAG_TARGET) : null;
         readItemIdList(data, TAG_TRUNCATIONS, this.truncations);
         readItemIdList(data, TAG_BLACKLIST, this.blacklist);
         this.recipeSelections.clear();
@@ -186,8 +189,8 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     @Override
     public void writeToNBT(CompoundTag data, HolderLookup.Provider provider) {
         super.writeToNBT(data, provider);
-        if (this.target != null) {
-            data.putString(TAG_TARGET, BuiltInRegistries.ITEM.getKey(this.target).toString());
+        if (this.targetKey != null) {
+            data.putString(TAG_TARGET, this.targetKey);
         }
         writeItemIdList(data, TAG_TRUNCATIONS, this.truncations);
         writeItemIdList(data, TAG_BLACKLIST, this.blacklist);
@@ -213,7 +216,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     /** 序列化当前树（行格式见 {@link TreeData}，服务端编码/客户端解码共用） */
     public String serializeTree() {
         var level = this.getLevel();
-        if (this.target == null || level == null || level.isClientSide() || level.getServer() == null) {
+        if (this.targetKey == null || level == null || level.isClientSide() || level.getServer() == null) {
             return "";
         }
         var resolved = this.resolveTree(level);
@@ -292,7 +295,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         var memory = SmartTreeMemory.get(level.getServer());
         var effectiveMachineBlacklist = memory.machineBlacklistView();
         ResolverResult resolved = RecipeTreeResolver.resolve(
-                level.getServer().getRecipeManager(), level.registryAccess(), this.target,
+                level.getServer().getRecipeManager(), level.registryAccess(), this.targetKey,
                 effectiveTruncations, effectiveMaterialTruncations, effectiveItems,
                 effectiveMachineBlacklist, effectiveMods,
                 effectiveSelections, effectiveMaterialSelections,

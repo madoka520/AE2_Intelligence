@@ -134,6 +134,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     /** 检查卡展示的目标物品（树根物品；空树 = EMPTY → 卡显示占位） */
     ItemStack inspectorStack = ItemStack.EMPTY;
+    /** 流体/化学品顶级目标（树根为材料行时的规格；物品目标 = null——检查卡按键空间渲染） */
+    @Nullable
+    io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec inspectorMaterial;
     /** 目标物品在 ME 网络的存量 */
     int inspectorStored;
     /** 当前树行数（卡上"树节点"参数） */
@@ -183,7 +186,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      * 不产生"只留机器行"的中间态
      */
     private int displayDepth = Integer.MAX_VALUE;
-    /** 上一次树数据的根物品 id（换目标检测：视口随目标切换重置） */
+    /** 上一次树数据的根键（物品 id 或材料键；换目标检测：视口随目标切换重置） */
     private String lastRootId = "";
     /** 换目标（根物品变化）触发的树更新：不携带旧视口（重建走顶级节点居中，SPEC S-30） */
     boolean pendingViewportReset = false;
@@ -236,13 +239,21 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[存储清单] 空白样板格已更新");
     }
 
-    /** 检查卡数据刷新（目标物品/网络存量/树行数/配方锁定态）：树数据与存储清单到达时调用 */
+    /** 检查卡数据刷新（目标物品/流体目标/网络存量/树行数/配方锁定态）：树数据与存储清单到达时调用 */
     private void refreshInspectorData() {
-        this.inspectorStack = this.rows.isEmpty() ? ItemStack.EMPTY : this.rows.get(0).stack();
+        var row0 = this.rows.isEmpty() ? null : this.rows.get(0);
+        this.inspectorStack = row0 == null ? ItemStack.EMPTY : row0.stack();
+        // 流体/化学品目标：树根是材料行（stack 空 + material 列非空）
+        this.inspectorMaterial = row0 != null && this.inspectorStack.isEmpty() && !row0.material().isEmpty()
+                ? io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.parse(row0.material())
+                : null;
         this.inspectorRowCount = this.rows.size();
         this.inspectorStored = 0;
         this.inspectorRecipeLocked = false;
-        if (!this.inspectorStack.isEmpty()) {
+        if (this.inspectorMaterial != null) {
+            // 材料选择的 #sel 键 = 自描述材料键（与物品选择同一张客户端映射）
+            this.inspectorRecipeLocked = this.recipeSelections.containsKey(this.inspectorMaterial.truncationKey());
+        } else if (!this.inspectorStack.isEmpty()) {
             for (ItemStack st : this.storageItems) {
                 if (st.is(this.inspectorStack.getItem())) {
                     this.inspectorStored += st.getCount();
@@ -329,10 +340,20 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             }
         }
         this.refreshInspectorData();
-        // 换目标（根物品变化）重置视口：旧树的缩放/平移对新树毫无意义，
-        // 携带过去只会把新树摇出视野（"切物品后树消失，右键收起才回来"的根因）
-        String rootId = this.rows.isEmpty() ? ""
-                : BuiltInRegistries.ITEM.getKey(this.rows.get(0).stack().getItem()).toString();
+        // 换目标（根键变化）重置视口：旧树的缩放/平移对新树毫无意义，
+        // 携带过去只会把新树摇出视野（"切物品后树消失，右键收起才回来"的根因）。
+        // 根键覆盖材料根（流体顶级目标 stack 恒空，按物品判会把不同流体判成同一
+        // "minecraft:air"——换流体目标不重置的实锤隐患）
+        var row0 = this.rows.isEmpty() ? null : this.rows.get(0);
+        String rootId;
+        if (row0 == null) {
+            rootId = "";
+        } else if (row0.stack().isEmpty() && !row0.material().isEmpty()) {
+            var rootSpec = io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.parse(row0.material());
+            rootId = rootSpec != null ? rootSpec.truncationKey() : row0.material();
+        } else {
+            rootId = BuiltInRegistries.ITEM.getKey(row0.stack().getItem()).toString();
+        }
         if (!rootId.equals(this.lastRootId)) {
             this.lastRootId = rootId;
             this.pendingViewportReset = true;
@@ -886,6 +907,17 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         }
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         PacketDistributor.sendToServer(new SetTarget(this.pos, this.side, itemId));
+    }
+
+    /**
+     * 查看器拖拽流体设为目标（2026-10-23 用户定稿"液体可作顶级合成目标"）：
+     * key 为自描述材料键（{@code fluid:<id>}），服务端按键形态路由材料主体。
+     */
+    public void setTargetFromMaterialKey(String key) {
+        if (key == null || key.isBlank()) {
+            return;
+        }
+        PacketDistributor.sendToServer(new SetTarget(this.pos, this.side, key));
     }
 
     // ---------- 渲染帧 ----------

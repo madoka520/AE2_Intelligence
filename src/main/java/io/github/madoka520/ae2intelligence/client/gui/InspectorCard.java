@@ -18,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import javax.annotation.Nullable;
 
 import java.util.ArrayList;
 
@@ -118,6 +119,10 @@ public class InspectorCard extends BaseComponent {
     @Override
     public void draw(OwoUIDrawContext context, int mouseX, int mouseY, float partialTick, float delta) {
         ItemStack stack = this.screen.inspectorStack;
+        // 流体/化学品顶级目标（2026-10-23）：树根为材料行时按键空间描述符渲染，
+        // 与物品目标共用同一张卡（图标 paint / 名称 title 都来自 MaterialKinds）
+        var material = this.screen.inspectorMaterial;
+        boolean hasTarget = !stack.isEmpty() || material != null;
         // 绘制层整体抬升（z=300）：树画布的物品 3D 模型<b>写深度</b>（前向面 z>0）、
         // 数量角标固定画在 z=200（StackSizeRenderer，沿袭原版/AE2"装饰文字在物品
         // 上方 200"惯例）——本组件的 2D 填充/文字若留在 z≈0 会被底下重叠的节点图标
@@ -132,7 +137,10 @@ public class InspectorCard extends BaseComponent {
         // 小方框（本体）：展开时隐藏（卡接管该区域，2026-09-13 用户定稿）
         if (!this.cardShown) {
             this.drawFrame(context, this.x, this.y, COLLAPSED, COLLAPSED);
-            if (!stack.isEmpty()) {
+            if (material != null) {
+                io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds
+                        .of(material.kind()).paint(context, material, this.x, this.y, COLLAPSED, 1);
+            } else if (!stack.isEmpty()) {
                 this.renderModel(context, stack, this.x, this.y, COLLAPSED / 2, COLLAPSED / 2, 16, 0);
             } else {
                 this.drawCenteredGlyph(context, "?", this.x, this.y, COLLAPSED, UiStyle.DIM_TEXT);
@@ -147,7 +155,7 @@ public class InspectorCard extends BaseComponent {
                 && mouseY >= this.y && mouseY < this.y + COLLAPSED;
         boolean inCard = mouseX >= cardX && mouseX < cardX + WIDTH
                 && mouseY >= this.y && mouseY < this.y + HEIGHT;
-        if (viewerDrag || stack.isEmpty()) {
+        if (viewerDrag || !hasTarget) {
             this.cardShown = false;
         } else if (inBox || (this.cardShown && inCard)) {
             this.cardShown = true;
@@ -156,13 +164,16 @@ public class InspectorCard extends BaseComponent {
         }
         boolean hoverCard = this.cardShown;
         if (hoverCard) {
-            this.drawCard(context, stack);
+            this.drawCard(context, stack, material);
             this.tooltip(java.util.Collections.<Component>emptyList());
         } else {
             // tooltip 每帧按当前目标刷新（目标变了跟着变）；空列表的显式类型见证：
             // List.of() 会与 BaseComponent 的 tooltip(List<ClientTooltipComponent>) 歧义
             var hint = new ArrayList<Component>();
-            hint.add(stack.getHoverName());
+            hint.add(material != null
+                    ? io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds
+                            .of(material.kind()).title(material, material.id())
+                    : stack.getHoverName());
             hint.add(Component.translatable("tooltip.ae2intelligence.inspector.expand").withStyle(ChatFormatting.GRAY));
             hint.add(Component.translatable("tooltip.ae2intelligence.inspector.drop").withStyle(ChatFormatting.GRAY));
             this.tooltip(hint);
@@ -171,25 +182,30 @@ public class InspectorCard extends BaseComponent {
     }
 
     /** 展开检查卡（纯绘制层，向左下铺开：卡片右上角 = 小方框右上角） */
-    private void drawCard(OwoUIDrawContext context, ItemStack stack) {
+    private void drawCard(OwoUIDrawContext context, ItemStack stack,
+                          @Nullable io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec material) {
         int cardX = this.x - (WIDTH - COLLAPSED);
         int cardY = this.y;
-        boolean block = stack.getItem() instanceof BlockItem;
+        boolean block = material == null && stack.getItem() instanceof BlockItem;
         float angle = block ? (System.currentTimeMillis() % 14400L) * SPIN_DEG_PER_MS : 0;
         this.drawFrame(context, cardX, cardY, WIDTH, HEIGHT);
         context.drawText(Component.translatable("gui.ae2intelligence.inspector.title").withStyle(ChatFormatting.BOLD),
                 cardX + 6, cardY + 3, 1.0f, UiStyle.FLUIX);
-        this.drawHeader(context, stack, cardX, cardY);
-        this.drawReticleZone(context, stack, cardX, cardY, angle);
-        this.drawCallouts(context, stack, cardX, cardY);
+        this.drawHeader(context, stack, material, cardX, cardY);
+        this.drawReticleZone(context, stack, material, cardX, cardY, angle);
+        this.drawCallouts(context, stack, material, cardX, cardY);
         this.drawFooter(context, cardX, cardY, angle, block);
     }
 
     /** 页眉右缘：[脉冲灯][TGT-xxx 序列号] + 下缘分隔线（::标题在 drawCard 已画） */
-    private void drawHeader(OwoUIDrawContext context, ItemStack stack, int cardX, int cardY) {
+    private void drawHeader(OwoUIDrawContext context, ItemStack stack,
+                            @Nullable io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec material,
+                            int cardX, int cardY) {
         var font = Minecraft.getInstance().font;
-        String serial = String.format("TGT-%03d",
-                Math.floorMod(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().hashCode(), 999));
+        // 序列号哈希基：材料目标用自描述键（流体/化学品），物品目标用物品 id
+        String key = material != null ? material.truncationKey()
+                : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        String serial = String.format("TGT-%03d", Math.floorMod(key.hashCode(), 999));
         int sx = cardX + WIDTH - 6 - font.width(serial);
         context.drawText(Component.literal(serial), sx, cardY + 3, 1.0f, LABEL_COLOR);
         // 脉冲指示灯：正弦呼吸（260ms 周期渐明渐暗）
@@ -204,7 +220,9 @@ public class InspectorCard extends BaseComponent {
      * 取景环模型区：扫描线底纹（横纹 3px 节距）→ Bresenham 圆环 + 四向刻度 →
      * 旋转模型（方块 3D 光照自转 / 扁平物品平面光照静置）
      */
-    private void drawReticleZone(OwoUIDrawContext context, ItemStack stack, int cardX, int cardY, float angle) {
+    private void drawReticleZone(OwoUIDrawContext context, ItemStack stack,
+                                 @Nullable io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec material,
+                                 int cardX, int cardY, float angle) {
         int mx = cardX + MODEL_CX;
         int my = cardY + MODEL_CY;
         for (int sy = my - 31; sy < my + 32; sy += 3) {
@@ -215,16 +233,34 @@ public class InspectorCard extends BaseComponent {
         context.fill(mx, my + RING_R + 1, mx + 1, my + RING_R + 5, TICK_COLOR);
         context.fill(mx - RING_R - 5, my, mx - RING_R - 1, my + 1, TICK_COLOR);
         context.fill(mx + RING_R + 1, my, mx + RING_R + 5, my + 1, TICK_COLOR);
-        this.renderModel(context, stack, cardX, cardY, MODEL_CX, MODEL_CY, MODEL_PX, angle);
+        if (material != null) {
+            // 流体/化学品目标：2D 键空间图标铺满取景区（16×3.5=56px，无 3D 自转）
+            io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds
+                    .of(material.kind()).paint(context, material, mx - MODEL_PX / 2, my - MODEL_PX / 2,
+                    MODEL_PX, MODEL_PX / 16f);
+        } else {
+            this.renderModel(context, stack, cardX, cardY, MODEL_CX, MODEL_CY, MODEL_PX, angle);
+        }
     }
 
     /** 参数标注列：五行引线标注（两段式文字 = 暗标签 + 亮值）。标签/锁定值走翻译键，
      *  以解析后的实际文案量宽（值列 maxW 随之自适应，en 更长的标签自动压缩值列） */
-    private void drawCallouts(OwoUIDrawContext context, ItemStack stack, int cardX, int cardY) {
-        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    private void drawCallouts(OwoUIDrawContext context, ItemStack stack,
+                              @Nullable io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec material,
+                              int cardX, int cardY) {
+        String name;
+        String id;
+        if (material != null) {
+            name = io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds
+                    .of(material.kind()).title(material, material.id()).getString();
+            id = material.id();
+        } else {
+            id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            name = stack.getHoverName().getString();
+        }
         String shortId = id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
         String[][] rows = {
-                {null, stack.getHoverName().getString()},
+                {null, name},
                 {null, shortId},
                 {tr("gui.ae2intelligence.inspector.stored"), String.valueOf(this.screen.inspectorStored)},
                 {tr("gui.ae2intelligence.inspector.nodes"), String.valueOf(this.screen.inspectorRowCount)},
