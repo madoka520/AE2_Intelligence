@@ -240,7 +240,6 @@ public class EmiBrowser implements RecipeBrowser {
         List<MaterialRecipeDef> result = new ArrayList<>();
         for (String key : chemicalKeys) {
             EmiStack target = this.chemicalStack(key);
-            String kind = io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.CHEMICAL;
             if (target == null) {
                 // 流体键（收割索引只收化学品）：流体注册表反查建 EmiStack——
                 // 热力膨胀熔融体系等"有机器配方的流体"同样上溯
@@ -249,12 +248,19 @@ public class EmiBrowser implements RecipeBrowser {
                         : net.minecraft.core.registries.BuiltInRegistries.FLUID.get(fluidId);
                 if (fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
                     target = EmiStack.of(fluid, 1000);
-                    kind = io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.FLUID;
                 }
             }
             if (target == null) {
                 continue;   // 既不在化学品索引也不是注册流体：没有可反查的 EmiStack
             }
+            // 键空间按<b>解析到的栈类型</b>定，不看哪条查找路径命中（2026-10-25 用户实锤
+            // "盐水没有合成表配方"）：索引回退会从 EMI 全量索引表里捞到【流体】栈——盐水
+            // 在 EMI 索引里在场，经该路径命中时此前保持默认 kind=化学品，产出配方被存进
+            // chem 键空间，而流体根/流体叶子在解析器里按 fluid 键空间查——错位查无、
+            // 机器行全部消失（气态盐水是真化学品不受影响）
+            String kind = target.getKeyOfType(net.minecraft.world.level.material.Fluid.class) != null
+                    ? io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.FLUID
+                    : io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.CHEMICAL;
             for (EmiRecipe recipe : manager.getRecipesByOutput(target)) {
                 if ("minecraft".equals(recipe.getId().getNamespace()) || !recipe.supportsRecipeTree()
                         || "emi".equals(recipe.getCategory().id.getNamespace())) {

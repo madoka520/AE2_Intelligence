@@ -498,6 +498,14 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 - **owo 运行时尺寸动画此路不通（2026-09-14 实锤）**：AnimatableProperty<Sizing>.animate 在已挂载
   组件上不触发父容器重排——聚焦变长搜索框做了整版无视觉效果，已整体回滚勿再试；要动效只能像
   TreeGraph 那样自绘每帧重算。
+- **材料键空间按"解析到的栈类型"定，NEVER 按"哪条查找路径命中"定（2026-10-25 盐水实锤）**：
+  EmiBrowser.harvestChemicals 的 chemicalStack 索引回退会扫 EMI 全量索引表按 id 找栈——
+  盐水是<b>流体</b>但在 EMI 索引里在场，经该路径命中时旧代码保持默认 kind=化学品，产出配方
+  （水→盐水蒸发）存进 chem 键空间，而流体根/流体叶子在解析器里按 fluid 键空间查——错位
+  查无、机器行全部消失（气态盐水是真化学品不受影响才露出马脚）。修=target.getKeyOfType
+  (Fluid.class)!=null ? fluid : chem，两条查找路径统一收口；JEI 侧扫描时按原料类型分类
+  （NeoForgeTypes.FLUID_STACK）本来就对。部件 materialRecipes 是会话级暂存不落盘，
+  错键空间条目重启即清，无需迁移。
 - **owo ScrollContainer 整体重建子件会把滚动偏移钳回顶部（2026-10-23 用户实锤"自动滚动回顶部"）**：
   布局期钳位 `scrollOffset=clamp(…,0,maxScroll)`，清空子件瞬间内容高度塌 0 → 偏移归 0，重填不会恢复
   ——存储网格 2s 轮询/搜索过滤/树交互重发都会走 rebuildGrid 整体重建，全中招。修=ScreenWidgets.
