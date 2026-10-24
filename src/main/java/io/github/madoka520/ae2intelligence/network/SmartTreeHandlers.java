@@ -208,8 +208,10 @@ public final class SmartTreeHandlers {
             // （流体/化学品顶级目标）按自描述形态放行。畸形输入忽略不动目标
             if (!io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(key)
                     && ResourceLocation.tryParse(key) == null) {
+                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[目标] 拒绝畸形键: {}", key);
                 return;
             }
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[目标] 设置: {}", key);
             part.targetKey = key;
             // 换目标不清空截断：截断/选择是全局缓存记忆，跨目标、跨终端保留
             resendTree(player, part);
@@ -380,6 +382,10 @@ public final class SmartTreeHandlers {
                 list.addAll(unique.values());
                 if (!known) {
                     added++;
+                    io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                            "[收割] 材料配方明细: {}>{} 产物x{} 输入物品{} 流体{} 化学品{}",
+                            def.kind(), def.chemicalKey(), def.outputAmount(),
+                            def.inputs().size(), def.fluidInputs(), def.chemicalInputs());
                 }
             }
             io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(

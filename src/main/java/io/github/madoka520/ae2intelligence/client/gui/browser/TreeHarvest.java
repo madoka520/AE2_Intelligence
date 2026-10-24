@@ -144,6 +144,12 @@ public final class TreeHarvest {
                     for (String chem : def.chemicalInputs()) {
                         enqueueChemical(chemQueue, visitedChemicals, chemKeyOf(chem));
                     }
+                    // 流体输入同样并入闭包（2026-10-25 用户实锤"盐水上没看到处理机器"的一半根因：
+                    // 锂的蒸发配方收割到后，其输入盐水被漏在队外——材料配方的输入只入了化学品，
+                    // 流体没人管，得等下一棵树把盐水当叶子再发现，慢一整轮且依赖树上挂出叶子）
+                    for (String fluid : def.fluidInputs()) {
+                        enqueueChemical(chemQueue, visitedChemicals, fluidKeyOf(fluid));
+                    }
                 }
                 progressed = true;
             }
@@ -239,6 +245,12 @@ public final class TreeHarvest {
     private static String chemKeyOf(String formatted) {
         int bar = formatted.indexOf('|');
         return bar >= 0 ? formatted.substring(bar + 1) : formatted;
+    }
+
+    /** 流体输入格式 "流体id 毫桶数"（空格分隔）→ 裸流体 id（化学品的 '|' 分隔与之不同） */
+    private static String fluidKeyOf(String formatted) {
+        int space = formatted.indexOf(' ');
+        return space >= 0 ? formatted.substring(0, space) : formatted;
     }
 
     /**

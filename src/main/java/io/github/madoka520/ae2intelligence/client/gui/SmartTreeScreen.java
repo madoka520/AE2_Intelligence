@@ -904,7 +904,15 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      * 拖放期间卡片保持收起（InspectorCard 内抑制展开），投放目标稳定。
      */
     public net.minecraft.client.renderer.Rect2i getTargetSlotBounds() {
-        return this.inspectorRef == null ? null : this.inspectorRef.targetDropBounds();
+        if (this.inspectorRef == null) {
+            return null;
+        }
+        // 投放容差 ±8px：目标格只有 18px，拖放松手点极易脱靶（2026-10-25 用户拖盐水
+        // 实锤无任何反馈——日志零 SetTarget 记录），EMI/JEI 两个拖放入口共用本边界
+        var b = this.inspectorRef.targetDropBounds();
+        int pad = 8;
+        return new net.minecraft.client.renderer.Rect2i(
+                b.getX() - pad, b.getY() - pad, b.getWidth() + pad * 2, b.getHeight() + pad * 2);
     }
 
     /** 检查卡展开时的悬停阻断区（树组件消费：卡底下不触发节点悬停/机器框展开/
