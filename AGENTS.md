@@ -155,14 +155,14 @@
         **历史死案勿复活**:①"聚合供应器样板槽"版(缓存格=网络全部样板槽的滚动视图)被用户实锤
         "滑一下滚轮就能看到管理终端的样板"——展示必须只含缓存自身;②"纯网络列表"版(右键取/双击编的
         虚拟网格)被否决"缓存是用来存样板的";③"终端自带样板槽"版被否决"应和网络绑定、所有终端共用"
-存储分流: **杂物存储元件**(2026-10-25 用户三轮定稿:先做"动态存储分流器"线缆部件当晚被否改方案——
-        "算了不要这个物品了改成杂物存储元件"+"取巧实际上是多个元件合并的",部件已整体删除勿复活;次轮
-        规格 256k 被否"对大小不满意,改成16k"——**当前=16k 档**)——
-        item/MiscStorageCellItem+cell/MiscCellHandler+cell/MiscCellInventory: **16 个 1k 原生元件合并**的
-        单一元件物品(16×1024B=16384 字节,16×63=1008 类型——AE2 BasicCellInventory 硬钳 63 类型/元件;
-        取 1k 最小页拆分让类型数最大化,4×4k 只 252 类型/1×16k 只 63;每页=BasicCellHandler.INSTANCE.
-        getCellInventory(合成1k元件堆) 原生引擎,页数据以
-        1k 元件物品堆形态存进本物品 misc_cell_pages 组件(List<ItemStack>,逐页 AE2 原生 STORAGE_CELL_INV,
+存储分流: **杂物存储元件**(2026-10-25 用户四轮定稿:①先做"动态存储分流器"线缆部件当晚被否——
+        "算了不要这个物品了改成杂物存储元件"+"取巧实际上是多个元件合并的",部件已整删勿复活;②合并页
+        规格 1k 被否——"改成16k"真义=**合并用页从 1k 元件换成 16k 元件**(曾被误读成总容量缩到 16k
+        改成 16×1k 被用户实锤"你是不是听不懂",已纠正)——**当前=256 页 × 16k 原生元件**)——
+        item/MiscStorageCellItem+cell/MiscCellHandler+cell/MiscCellInventory: **256 个 16k 原生元件合并**的
+        单一元件物品(256×16384B=4,194,304 字节≈4M,256×63=16128 类型;每页=BasicCellHandler.INSTANCE.
+        getCellInventory(合成16k元件堆) 原生引擎,页数据以
+        16k 元件物品堆形态存进本物品 misc_cell_pages 组件(List<ItemStack>,逐页 AE2 原生 STORAGE_CELL_INV,
         驱动器/箱子/端口/工作台全兼容,拆下随身带零丢失);**规则**(阈值=物品网络总量判定线,组件
         misc_cell_threshold 缺省取配置 miscCellDefaultThreshold=1000,手持右键开 MiscCellConfigScreen 调):
         ①被动入库=网络其它存储已有该物品→不收,新类型→收且每类型至多阈值数量(超额流回网络;要拦在主存储
@@ -184,23 +184,24 @@
         .saveAdditional 走原始栈列表)。**落盘链路两形态**(实证):驱动器=saveAdditional→getStackInSlot→
         AppEngCellInventory persist-on-access→元件 persist;ME 箱子=宿主回调 onCellContentChanged 直接
         element.persist()——两者 MiscCellInventory.persist()(逐页 page.persist→组件整体重写,空元件
-        remove 组件保持可堆叠)都天然兼容。路由=已持有页优先(类型不分裂,pageAmounts 逐页镜像 O(1) 查页)
-        →任意有余量页;状态灯聚合(任一页可收新类型=NOT_EMPTY/任一页有余量=TYPES_FULL/否则FULL);
-        待机功耗报 1.5(16k 档,不是 16 页之和——页功耗是内部虚构);canFitInsideCell=空才可嵌套。
-        **注册**:StorageCells.addCellHandler 在主类 FMLCommonSetupEvent(契约:须在 AE2 自身 setup 后;
-        认领集与 BasicCellHandler 不相交=物品不实现 IBasicCellItem,顺序无关);数据组件 DATA_COMPONENTS
+        remove 组件保持可堆叠)都天然兼容。**构造期页归一化**:存档页数据(历史 1k 页)原样搬进全新 16k
+        元件堆(STORAGE_CELL_INV 格式跨档通用,数据预算只大不小=无损升级,不需迁移代码)。路由=已持有页
+        优先(类型不分裂,pageAmounts 逐页镜像 O(1) 查页)→任意有余量页;状态灯聚合(任一页可收新类型=
+        NOT_EMPTY/任一页有余量=TYPES_FULL/否则FULL);待机功耗报 3.0(原生阶梯 256k=2.5 之上外推一档,
+        不是 256 页之和——页功耗是内部虚构);canFitInsideCell=空才可嵌套。**注册**:
+        StorageCells.addCellHandler 在主类 FMLCommonSetupEvent(契约:须在 AE2 自身 setup 后;认领集与
+        BasicCellHandler 不相交=物品不实现 IBasicCellItem,顺序无关);数据组件 DATA_COMPONENTS
         (misc_cell_pages List<ItemStack>=ItemStack.CODEC.listOf()+OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()),
-        misc_cell_threshold=Codec.intRange);配方=4×1k元件+智能处理器。**容量数学(用户两轮质疑后源码实证)**:
-        物品 8 个/字节=AEKeyType 基类默认(AEItemKeys 未覆写,源码注释"Standard value for items is 8")——
-        单类型单页上限 (1024−8)×8=8128 个(与原生 1k 元件一致),超页时 routeIntoPages 第二轮把类型铺到新页
-        (多付 8 字节类型成本+1 类型槽,阈值>8128 才发生),16k 档单类型理论上限 16 页≈13 万个;**类型数×
-        每类型数量是 16k 字节的固定蛋糕**(与合并无关):阈值1000→每类型 8+1000/8=133 字节→满额约 123 种,
-        1008 槽只在每类型≤64 个时用满;tooltip/配置屏已用字节行(MiscStorageCellItem.usedBytesOf 客户端
-        逐页直读组件)让预算看得见。**历史死案勿复活**:①分流器部件(PartDynamicStorageSplitter/SplitterStorage/
+        misc_cell_threshold=Codec.intRange);配方=4×16k元件+智能处理器。**容量数学(用户两轮质疑后源码实证)**:
+        物品 8 个/字节=AEKeyType 基类默认(AEItemKeys 未覆写);**每类型字节成本随页档位走**(AEItems 实证:
+        1k 元件 8 字节/类型,16k 元件 128 字节/类型——tier 缩放,tooltip 字节计算 usedBytesOf 按页堆物品
+        IBasicCellItem.getBytesPerType 实时取):16k 页单类型上限 (16384−128)×8≈13 万个(1k 页只 8128,
+        用户"1k存储空间不大"的关切正解);**16k 页恰好圆上最初规格**:阈值1000 时 16128 槽全部可满额
+        (16128×(128+125)≈4.08M≤4.19M);类型数×每类型数量仍是 4M 字节固定蛋糕,tooltip/配置屏已用字节行
+        让预算看得见。**历史死案勿复活**:①分流器部件(PartDynamicStorageSplitter/SplitterStorage/
         SplitterMenu/SplitterScreen 已删,当日晚被用户否决);②自写 16384 类型元件引擎(BasicCellInventory
-        构造器私有+硬钳 63,自绕=重写全套字节运算——用户"多个元件合并"取巧方案绕开);③256k 规格(用户
-        "对大小不满意改成16k"定稿否决,改 PAGE_COUNT 一处常量即切档——旧测试元件组件>16 页会被静默截断,
-        未发布无存量不做迁移)
+        构造器私有+硬钳 63,自绕=重写全套字节运算——用户"多个元件合并"取巧方案绕开);③"总容量缩到 16k
+        (16×1k 页)"版——对用户"改成16k"的误读,被实锤后纠正为 256×16k 页
 公开 API: api/AE2IntelligenceAPI——①registerFusableTerminal(融合菜单注册)；②openSmartTree(IGrid,ServerPlayer,Item)
         (2026-09-13 新增:以网络第一台智能编码终端为锚点开树,可换目标,状态与手动操作同源——任务/指南/查看器集成入口;
         机器类按父类注册进机器表,须遍历 getMachineClasses 过滤子类)。API 面保持最小:只收 MC/AE2-api 类型,

@@ -26,12 +26,13 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 杂物存储元件的<b>合并库存</b>：16 个 1k 原生元件（{@link BasicCellInventory}，
- * 每页 1024 字节/63 类型）合并成一个 16k 字节/1008 类型的单一元件——页数据以
- * 1k 元件物品堆形态存进本物品的 {@code misc_cell_pages} 组件，AE2 原生
- * STORAGE_CELL_INV 格式逐页保存，拆下随身携带零丢失。取 1k 最小页拆分是为了
- * 类型数最大化（16k 总预算下 16 页 × 63 = 1008 类型，比 4×4k 或 1×16k 多一个
- * 数量级——杂物抽屉要的是类型不是单类容量）。
+ * 杂物存储元件的<b>合并库存</b>：256 个 16k 原生元件（{@link BasicCellInventory}，
+ * 每页 16384 字节/63 类型/每类型 128 字节）合并成一个 4M 字节/16128 类型的单一
+ * 元件——页数据以 16k 元件物品堆形态存进本物品的 {@code misc_cell_pages} 组件，
+ * AE2 原生 STORAGE_CELL_INV 格式逐页保存，拆下随身携带零丢失。取 16k 页是用户
+ * 定稿（2026-10-25"把 1k 原生元件改成 16k 的原生元件合并"——1k 页单类型只装
+ * 8128 个太小）；16k 页单类型 ~13 万个，且阈值 1000 时 16128 槽全部可满额
+ * （16128×(128+1000/8)≈4.08M ≤ 4.19M）。
  * <p>
  * <b>杂物规则</b>（阈值 = 物品网络总量判定线，手持右键可调）：
  * <ul>
@@ -58,14 +59,14 @@ import org.jetbrains.annotations.Nullable;
  */
 public class MiscCellInventory implements StorageCell {
 
-    /** 合并页数：16 × 1k 页 = 16384 字节（16k 档），每页 63 类型 → 共 1008 类型 */
-    static final int PAGE_COUNT = 16;
-    /** 类型总上限（16 页 × AE2 原生每页 63 类型硬上限） */
+    /** 合并页数：256 × 16k 页 = 4,194,304 字节（4M），每页 63 类型 → 共 16128 类型 */
+    static final int PAGE_COUNT = 256;
+    /** 类型总上限（256 页 × AE2 原生每页 63 类型硬上限） */
     public static final int TOTAL_TYPES = PAGE_COUNT * 63;
-    /** 字节总预算（16 × 1024，与原生 16k 元件同容量） */
-    public static final long TOTAL_BYTES = PAGE_COUNT * 1024L;
-    /** 整体待机功耗（对齐 AE2 16k 档，不是 16 页之和——页功耗是内部虚构） */
-    private static final double IDLE_DRAIN = 1.5;
+    /** 字节总预算（256 × 16384，相当于 16 个原生 256k 元件） */
+    public static final long TOTAL_BYTES = PAGE_COUNT * 16384L;
+    /** 整体待机功耗（4M 档位在 AE2 原生阶梯 256k=2.5 之上外推一档，不是 256 页之和——页功耗是内部虚构） */
+    private static final double IDLE_DRAIN = 3.0;
 
     private final ItemStack stack;
     @Nullable
@@ -95,20 +96,18 @@ public class MiscCellInventory implements StorageCell {
         this.pageAmounts = new Object2LongOpenHashMap[PAGE_COUNT];
         var storedPages = stack.getOrDefault(AE2Intelligence.MISC_CELL_PAGES.get(), java.util.List.<ItemStack>of());
         for (int i = 0; i < PAGE_COUNT; i++) {
-            // 页堆 = 存档里的 1k 元件堆拷贝（无存档 = 全新 1k 元件堆），AE2 原生处理器逐页建库存；
-            // 数据异常（页堆不是元件物品——理论不可达）防御性退全新页
-            ItemStack pageStack = i < storedPages.size() && !storedPages.get(i).isEmpty()
-                    ? storedPages.get(i).copy()
-                    : AEItems.ITEM_CELL_1K.stack();
+            // 页堆统一为全新 16k 元件堆；存档页数据原样搬入（STORAGE_CELL_INV 格式跨档通用——
+            // 历史版本的 1k 页无损升级为 16k 页，数据预算只大不小）
+            ItemStack pageStack = AEItems.ITEM_CELL_16K.stack();
+            if (i < storedPages.size() && !storedPages.get(i).isEmpty()) {
+                var data = storedPages.get(i).get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
+                if (data != null && !data.isEmpty()) {
+                    pageStack.set(appeng.api.ids.AEComponents.STORAGE_CELL_INV, data);
+                }
+            }
             this.pageStacks[i] = pageStack;
             this.pageAmounts[i] = new Object2LongOpenHashMap<>();
-            var page = BasicCellHandler.INSTANCE.getCellInventory(pageStack, this::onPageChanged);
-            if (page == null) {
-                pageStack = AEItems.ITEM_CELL_1K.stack();
-                this.pageStacks[i] = pageStack;
-                page = BasicCellHandler.INSTANCE.getCellInventory(pageStack, this::onPageChanged);
-            }
-            this.pages[i] = page;
+            this.pages[i] = BasicCellHandler.INSTANCE.getCellInventory(pageStack, this::onPageChanged);
         }
         // 建立镜像（单遍：逐页收集，页镜像 + 全局合计；构造期一次性 O(全部类型)，之后增量维护）
         for (int i = 0; i < PAGE_COUNT; i++) {

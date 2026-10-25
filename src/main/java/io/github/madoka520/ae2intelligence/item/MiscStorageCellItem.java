@@ -17,9 +17,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.List;
 
 /**
- * 杂物存储元件（物品）：16 个 1k 原生元件合并成的单一元件物品——16k 字节、
- * 1008 类型（每页 63 类型是 AE2 原生元件硬上限，16 页合并达成；取 1k 最小页
- * 拆分让类型数最大化）。
+ * 杂物存储元件（物品）：256 个 16k 原生元件合并成的单一元件物品——4M 字节、
+ * 16128 类型（每页 63 类型是 AE2 原生元件硬上限，256 页合并达成；16k 页单类型
+ * 可存 ~13 万个，阈值 1000 时全部类型槽都能满额）。
  * <p>
  * 行为（合并库存 {@link io.github.madoka520.ae2intelligence.cell.MiscCellInventory}）：
  * 网络里尚不存在的新类型物品自动收入（每类型至多阈值数量）；IO 端口可把网络总量
@@ -61,9 +61,9 @@ public class MiscStorageCellItem extends Item {
         return count;
     }
 
-    /** 已用字节数（逐页按 AE2 原生口径合计：类型×8 + 物品数/8 每页向上取整；
-     *  物品 8 个/字节是 AEKeyType 基类默认，AEItemKeys 未覆写——单类型单页上限
-     *  (1024−8)×8=8128 个，与原生 1k 元件一致） */
+    /** 已用字节数（逐页按 AE2 原生口径合计：类型×每类型字节 + 物品数/8 每页向上取整。
+     *  每类型字节成本随页档位走（1k 页 8 / 16k 页 128——从页堆物品的 IBasicCellItem
+     *  实时读，历史遗留 1k 页组件也算得准）；物品 8 个/字节是 AEKeyType 基类默认 */
     public static long usedBytesOf(ItemStack stack) {
         long bytes = 0;
         for (ItemStack page : stack.getOrDefault(AE2Intelligence.MISC_CELL_PAGES.get(),
@@ -74,7 +74,9 @@ public class MiscStorageCellItem extends Item {
             for (var genericStack : list) {
                 items += genericStack.amount();
             }
-            bytes += list.size() * 8L + (items + 7) / 8;
+            int bytesPerType = page.getItem() instanceof appeng.api.storage.cells.IBasicCellItem basicCell
+                    ? basicCell.getBytesPerType(page) : 8;
+            bytes += list.size() * (long) bytesPerType + (items + 7) / 8;
         }
         return bytes;
     }

@@ -7,7 +7,7 @@
     ".C."
   ],
   "key": {
-    "C": { "item": "ae2:item_storage_cell_1k" },
+    "C": { "item": "ae2:item_storage_cell_16k" },
     "N": { "item": "ae2intelligence:neural_processor" }
   },
   "result": {
