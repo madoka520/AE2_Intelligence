@@ -16,8 +16,8 @@ recipe-by-recipe workflow with a whole crafting tree:
 - [Smart Pattern Access Terminal](smart_pattern_access_terminal.md): a map of every
   pattern in your network, with in-place editing, taking out, and the pattern cache.
 - [Pattern Cache](pattern_cache.md): the network block that stores your spare patterns.
-- [Smart Item Storage Cell](smart_item_storage_cell.md): the network's misc drawer —
-  auto-captures new item types and rebalances by a quantity threshold via the IO Port.
+- [ME Smart Storage Cells](smart_item_storage_cell.md) (16k–4m tiers): the network's
+  misc drawer — auto-captures new item types, upgrades keep contents, rebalances via the IO Port.
 - [Smart Processor](neural_processor.md): the core crafting material for both terminals
   and the pattern cache.
 

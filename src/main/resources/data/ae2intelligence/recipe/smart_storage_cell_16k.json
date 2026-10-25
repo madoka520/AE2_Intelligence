@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "MISC",
+  "ingredients": [
+    {
+      "item": "ae2:item_cell_housing"
+    },
+    {
+      "item": "ae2:cell_component_16k"
+    },
+    {
+      "item": "ae2intelligence:neural_processor"
+    }
+  ],
+  "result": {
+    "id": "ae2intelligence:smart_storage_cell_16k",
+    "count": 1
+  }
+}

@@ -127,8 +127,12 @@
   "message.ae2intelligence.tree_cmd.raw": " （原材料）",
   "message.ae2intelligence.pattern_cache.no_channel": "终端无频道，无法访问样板缓存",
   "message.ae2intelligence.pattern_cache.no_machine": "网络上没有样板缓存器（需先放置一台）",
-  "item.ae2intelligence.misc_storage_cell": "智能物品存储元件",
-  "gui.ae2intelligence.misc_cell": "智能物品存储元件",
+  "item.ae2intelligence.misc_storage_cell": "4m ME智能存储元件",
+  "gui.ae2intelligence.misc_cell": "ME智能存储元件",
   "gui.ae2intelligence.misc_cell.threshold": "Limit",
-  "gui.ae2intelligence.misc_cell.input_hint": "输入 Limit 后回车"
+  "gui.ae2intelligence.misc_cell.input_hint": "输入 Limit 后回车",
+  "item.ae2intelligence.smart_storage_cell_16k": "16k ME智能存储元件",
+  "item.ae2intelligence.smart_storage_cell_64k": "64k ME智能存储元件",
+  "item.ae2intelligence.smart_storage_cell_256k": "256k ME智能存储元件",
+  "item.ae2intelligence.smart_storage_cell_1m": "1m ME智能存储元件"
 }

@@ -25,24 +25,20 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 杂物存储元件的<b>合并库存</b>：261 个 16k 原生元件（{@link BasicCellInventory}，
- * 每页 16384 字节/63 类型/每类型 128 字节）合并成 4,276,224 字节的单一元件，
- * 整元件类型上限<b>精确 16384</b>（逻辑值，路由层闸门；页级硬件槽 16443 富余供
- * 跨页溢出——AE2 每元件硬钳 63 类型且 63 不整除 16384，任何页数都凑不出恰好
- * 16384，故硬件取 261 页再在路由封顶）。页数据以 16k 元件物品堆形态存进本物品的
+ * ME 智能存储元件的<b>合并库存</b>（分档家族 16k→4m）：每档是若干 16k 原生元件页
+ * （{@link BasicCellInventory}，每页 16384 字节/63 类型/每类型 128 字节）的合并体，
+ * 页数随物品档位（1/4/16/64/261 页）。页数据以 16k 元件物品堆形态存进本物品的
  * {@code misc_cell_pages} 组件，AE2 原生 STORAGE_CELL_INV 格式逐页保存，拆下随身
- * 携带零丢失。取 16k 页是用户定稿（2026-10-25"把 1k 原生元件改成 16k 的原生元件
- * 合并"——1k 页单类型只装 8128 个太小）；16k 页单类型 ~13 万个，且阈值 1000 时
- * 16384 槽全部可满额（16384×(128+1000/8)≈4.15M ≤ 4.28M）。
+ * 携带零丢失；升级链配方（SmartCellUpgradeRecipe）原样搬运页数据。
  * <p>
- * <b>杂物规则</b>（阈值 = 物品网络总量判定线，手持右键可调）：
+ * <b>杂物规则</b>（Limit = 物品网络总量判定线，手持右键可调）：
  * <ul>
  * <li><b>被动入库</b>（普通网络插入）：网络其它存储已有该物品 → 不收；新类型 → 收，
- * 每类型至多阈值数量（超出部分流回网络其它存储）。要拦在主存储之前请把所在驱动器
+ * 每类型至多 Limit 数量（超出部分流回网络其它存储）。要拦在主存储之前请把所在驱动器
  * 优先级调高。</li>
  * <li><b>IO 端口搬入</b>（元件在端口里、方向=从网络取）：网络总量（含本元件持有）
- * &lt; 阈值的物品才收——把散在主存储里的少量杂物吸进元件。</li>
- * <li><b>IO 端口搬出</b>（方向=清空到网络）：网络总量 ≥ 阈值的物品才放行——杂物
+ * &lt; Limit 的物品才收——把散在主存储里的少量杂物吸进元件。</li>
+ * <li><b>IO 端口搬出</b>（方向=清空到网络）：网络总量 ≥ Limit 的物品才放行——杂物
  * 长成主流物品后经端口"毕业"回主存储。</li>
  * </ul>
  * IO 端口方向识别 = 动作源是 IO 端口本机 + 本库存无宿主（端口取元件不传宿主，
@@ -60,25 +56,18 @@ import org.jetbrains.annotations.Nullable;
  */
 public class MiscCellInventory implements StorageCell {
 
-    /**
-     * 合并页数：261 × 16k 页 = 4,276,224 字节。**类型总上限是逻辑值 16384**——AE2 每个
-     * 真元件硬钳 63 类型（BasicCellInventory.MAX_ITEM_TYPES），16384 不能被 63 整除
-     * （256 页=16128 差 256 / 260 页=16380 差 4），故取 261 页硬件（16443 个页槽 ≥ 16384）
-     * + 路由层整元件类型上限精确 16384（2026-10-25 用户定稿"为什么类型不是16384"）
-     */
-    static final int PAGE_COUNT = 261;
-    /** 类型总上限（逻辑值：插入路由对新类型封顶；页级硬件槽 261×63=16443 略有富余供跨页溢出） */
-    public static final int TOTAL_TYPES = 16384;
-    /** 字节总预算（261 × 16384） */
-    public static final long TOTAL_BYTES = PAGE_COUNT * 16384L;
-    /** 整体待机功耗（4M 档位在 AE2 原生阶梯 256k=2.5 之上外推一档，不是 256 页之和——页功耗是内部虚构） */
+    /** 该档合并页数与类型上限（从物品实例读：16k=1/63 → 4m=261/16384，
+     *  4m 档页级硬件槽 261×63=16443 富余供跨页溢出，路由层逻辑封顶 16384） */
+    private final int pageCount;
+    private final int totalTypes;
+    /** 整体待机功耗（档位在 AE2 原生阶梯 256k=2.5 之上外推一档，不是页数之和——页功耗是内部虚构） */
     private static final double IDLE_DRAIN = 3.0;
 
     private final ItemStack stack;
     @Nullable
     private ISaveProvider saveProvider;
-    private final ItemStack[] pageStacks = new ItemStack[PAGE_COUNT];
-    private final BasicCellInventory[] pages = new BasicCellInventory[PAGE_COUNT];
+    private final ItemStack[] pageStacks;
+    private final BasicCellInventory[] pages;
     /** 各页当前持有镜像（AEKey → 数量）——路由"已持有页优先"用，O(1) 查页 */
     private final Object2LongOpenHashMap<AEKey>[] pageAmounts;
     /** 全元件持有镜像（各页合计）——阈值判定用 */
@@ -95,9 +84,16 @@ public class MiscCellInventory implements StorageCell {
     MiscCellInventory(ItemStack stack, @Nullable ISaveProvider saveProvider) {
         this.stack = stack;
         this.saveProvider = saveProvider;
-        this.pageAmounts = new Object2LongOpenHashMap[PAGE_COUNT];
+        var cellItem = stack.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem smart
+                ? smart
+                : null;
+        this.pageCount = cellItem != null ? cellItem.pageCount() : 261;
+        this.totalTypes = cellItem != null ? cellItem.totalTypes() : 16384;
+        this.pageStacks = new ItemStack[this.pageCount];
+        this.pages = new BasicCellInventory[this.pageCount];
+        this.pageAmounts = new Object2LongOpenHashMap[this.pageCount];
         var storedPages = stack.getOrDefault(AE2Intelligence.MISC_CELL_PAGES.get(), java.util.List.<ItemStack>of());
-        for (int i = 0; i < PAGE_COUNT; i++) {
+        for (int i = 0; i < this.pageCount; i++) {
             // 页堆统一为全新 16k 元件堆；存档页数据原样搬入（STORAGE_CELL_INV 格式跨档通用——
             // 历史版本的 1k 页无损升级为 16k 页，数据预算只大不小）
             ItemStack pageStack = AEItems.ITEM_CELL_16K.stack();
@@ -112,7 +108,7 @@ public class MiscCellInventory implements StorageCell {
             this.pages[i] = BasicCellHandler.INSTANCE.getCellInventory(pageStack, this::onPageChanged);
         }
         // 建立镜像（单遍：逐页收集，页镜像 + 全局合计；构造期一次性 O(全部类型)，之后增量维护）
-        for (int i = 0; i < PAGE_COUNT; i++) {
+        for (int i = 0; i < this.pageCount; i++) {
             var pageCounter = new KeyCounter();
             this.pages[i].getAvailableStacks(pageCounter);
             for (var entry : pageCounter) {
@@ -135,7 +131,7 @@ public class MiscCellInventory implements StorageCell {
     /** 当前阈值（活读组件——右键改阈值立即生效，无需重建库存；单一实现在物品侧
      *  thresholdOf，开屏载荷/tooltip 与此处共用） */
     long threshold() {
-        return io.github.madoka520.ae2intelligence.item.MiscStorageCellItem.thresholdOf(this.stack);
+        return io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.thresholdOf(this.stack);
     }
 
     // ---------- StorageCell 合并视图 ----------
@@ -145,8 +141,8 @@ public class MiscCellInventory implements StorageCell {
         if (this.persisted) {
             return;
         }
-        var list = new java.util.ArrayList<ItemStack>(PAGE_COUNT);
-        for (int i = 0; i < PAGE_COUNT; i++) {
+        var list = new java.util.ArrayList<ItemStack>(this.pageCount);
+        for (int i = 0; i < this.pageCount; i++) {
             this.pages[i].persist();   // 页内写回页堆（原生 STORAGE_CELL_INV 组件）
             list.add(this.pageStacks[i]);
         }
@@ -187,7 +183,7 @@ public class MiscCellInventory implements StorageCell {
             return CellState.EMPTY;
         }
         // 整元件类型满 16384 时按"类型满"口径（页级 canHoldNewItem 可能仍真——硬件槽 16443 富余）
-        if (this.amounts.size() < TOTAL_TYPES) {
+        if (this.amounts.size() < this.totalTypes) {
             for (var page : this.pages) {
                 if (page.canHoldNewItem()) {
                     return CellState.NOT_EMPTY;
@@ -258,7 +254,7 @@ public class MiscCellInventory implements StorageCell {
 
     /** 整元件类型上限闸门：该类型已在元件中（加量），或类型数未满 16384（新类型） */
     private boolean canAcceptType(AEKey what) {
-        return this.amounts.getLong(what) > 0 || this.amounts.size() < TOTAL_TYPES;
+        return this.amounts.getLong(what) > 0 || this.amounts.size() < this.totalTypes;
     }
 
     @Override
@@ -273,7 +269,7 @@ public class MiscCellInventory implements StorageCell {
             }
         }
         long extracted = 0;
-        for (int i = 0; i < PAGE_COUNT && extracted < amount; i++) {
+        for (int i = 0; i < this.pageCount && extracted < amount; i++) {
             if (this.pageAmounts[i].getLong(what) <= 0) {
                 continue;
             }
@@ -294,7 +290,7 @@ public class MiscCellInventory implements StorageCell {
     /** 路由进页：已持有该类型的页优先（类型不分裂），再找有空余的页 */
     private long routeIntoPages(AEKey what, long amount, Actionable mode, IActionSource source) {
         long remaining = amount;
-        for (int i = 0; i < PAGE_COUNT && remaining > 0; i++) {
+        for (int i = 0; i < this.pageCount && remaining > 0; i++) {
             if (this.pageAmounts[i].getLong(what) <= 0) {
                 continue;
             }
@@ -306,7 +302,7 @@ public class MiscCellInventory implements StorageCell {
                 }
             }
         }
-        for (int i = 0; i < PAGE_COUNT && remaining > 0; i++) {
+        for (int i = 0; i < this.pageCount && remaining > 0; i++) {
             long inserted = this.pages[i].insert(what, remaining, mode, source);
             if (inserted > 0) {
                 remaining -= inserted;

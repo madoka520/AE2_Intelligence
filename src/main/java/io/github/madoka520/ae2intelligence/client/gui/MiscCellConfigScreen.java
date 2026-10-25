@@ -35,20 +35,17 @@ public class MiscCellConfigScreen extends Screen {
     private final HoloPanelDecor holoDecor = HoloPanelDecor.holo();
     /** 阈值本地值（按钮/输入框即改即显；C2S 应用到手中元件） */
     private int threshold;
-    private final int storedTypes;
     private EditBox input;
 
-    private MiscCellConfigScreen(int threshold, int storedTypes) {
+    private MiscCellConfigScreen(int threshold) {
         super(Component.translatable("gui.ae2intelligence.misc_cell"));
-        this.threshold = threshold;
-        this.storedTypes = storedTypes;
+        this.threshold = Math.max(1, threshold);
     }
 
     /** S2C 开屏入口 */
     public static void open(OpenMiscCellConfig payload) {
         var minecraft = net.minecraft.client.Minecraft.getInstance();
-        minecraft.setScreen(new MiscCellConfigScreen(
-                Math.max(1, payload.threshold()), Math.max(0, payload.storedTypes())));
+        minecraft.setScreen(new MiscCellConfigScreen(payload.threshold()));
     }
 
     /** 输入框 + 步进按钮两行（上负下正，档位 ±1/±10/±100/±1000） */
@@ -135,22 +132,24 @@ public class MiscCellConfigScreen extends Screen {
         guiGraphics.drawString(this.font,
                 Component.translatable("gui.ae2intelligence.misc_cell.threshold"),
                 x + 8, y + LABEL_Y, UiStyle.DIM_TEXT, false);
-        // 字节/类型用量：与 AE2 元件 tooltip 同款助手（同文案/比率配色；手持元件客户端直读——
-        // 开屏后玩家改了手里拿的东西就显示当前手持的）
+        // 字节/类型用量：与 AE2 元件 tooltip 同款助手（同文案/比率配色），总量按手持元件档位取；
+        // 开屏后玩家改了手里拿的东西就显示当前手持的（不再手持智能元件则跳过）
         var player = this.minecraft != null ? this.minecraft.player : null;
         if (player != null) {
             var held = player.getMainHandItem();
-            if (held.getItem() instanceof io.github.madoka520.ae2intelligence.item.MiscStorageCellItem) {
+            if (held.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem cell) {
                 guiGraphics.drawString(this.font,
                         appeng.core.localization.Tooltips.bytesUsed(
-                                io.github.madoka520.ae2intelligence.item.MiscStorageCellItem.usedBytesOf(held),
-                                MiscCellInventory.TOTAL_BYTES),
+                                io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.usedBytesOf(held),
+                                cell.totalBytes()),
                         x + 8, y + STATS_Y, UiStyle.DIM_TEXT, false);
+                guiGraphics.drawString(this.font,
+                        appeng.core.localization.Tooltips.typesUsed(
+                                io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.typeCountOf(held),
+                                cell.totalTypes()),
+                        x + 8, y + STATS_Y + 11, UiStyle.DIM_TEXT, false);
             }
         }
-        guiGraphics.drawString(this.font,
-                appeng.core.localization.Tooltips.typesUsed(this.storedTypes, MiscCellInventory.TOTAL_TYPES),
-                x + 8, y + STATS_Y + 11, UiStyle.DIM_TEXT, false);
     }
 
     /** 自绘面板底（按钮/输入框等控件由超类绘制） */

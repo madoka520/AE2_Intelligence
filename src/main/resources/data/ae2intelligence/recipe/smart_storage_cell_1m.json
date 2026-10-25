@@ -1,0 +1,22 @@
+{
+  "type": "ae2intelligence:smart_cell_upgrade",
+  "category": "MISC",
+  "ingredients": [
+    {
+      "item": "ae2intelligence:smart_storage_cell_256k"
+    },
+    {
+      "item": "ae2:cell_component_256k"
+    },
+    {
+      "item": "ae2:cell_component_256k"
+    },
+    {
+      "item": "ae2:cell_component_256k"
+    }
+  ],
+  "result": {
+    "id": "ae2intelligence:smart_storage_cell_1m",
+    "count": 1
+  }
+}

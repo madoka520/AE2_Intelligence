@@ -1,17 +1,22 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    " C ",
-    "CNC",
-    " C "
+  "type": "ae2intelligence:smart_cell_upgrade",
+  "category": "MISC",
+  "ingredients": [
+    {
+      "item": "ae2intelligence:smart_storage_cell_1m"
+    },
+    {
+      "item": "ae2intelligence:smart_storage_cell_1m"
+    },
+    {
+      "item": "ae2intelligence:smart_storage_cell_1m"
+    },
+    {
+      "item": "ae2intelligence:smart_storage_cell_1m"
+    }
   ],
-  "key": {
-    "C": { "item": "ae2:item_storage_cell_16k" },
-    "N": { "item": "ae2intelligence:neural_processor" }
-  },
   "result": {
-    "count": 1,
-    "id": "ae2intelligence:misc_storage_cell"
+    "id": "ae2intelligence:misc_storage_cell",
+    "count": 1
   }
 }

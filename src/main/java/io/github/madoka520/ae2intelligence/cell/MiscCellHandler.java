@@ -5,7 +5,7 @@ import appeng.api.storage.StorageCells;
 import appeng.api.storage.cells.ICellHandler;
 import appeng.api.storage.cells.ISaveProvider;
 import appeng.api.storage.cells.StorageCell;
-import io.github.madoka520.ae2intelligence.item.MiscStorageCellItem;
+import io.github.madoka520.ae2intelligence.item.SmartStorageCellItem;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,7 +35,7 @@ public class MiscCellHandler implements ICellHandler {
 
     @Override
     public boolean isCell(ItemStack is) {
-        return is != null && is.getItem() instanceof MiscStorageCellItem;
+        return is != null && is.getItem() instanceof SmartStorageCellItem;
     }
 
     @Override

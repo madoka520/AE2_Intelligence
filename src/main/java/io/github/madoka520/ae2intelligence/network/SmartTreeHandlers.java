@@ -473,7 +473,7 @@ public final class SmartTreeHandlers {
         int value = Math.max(1, Math.min(payload.threshold(), 1_000_000_000));
         for (var hand : net.minecraft.world.InteractionHand.values()) {
             var held = player.getItemInHand(hand);
-            if (held.getItem() instanceof io.github.madoka520.ae2intelligence.item.MiscStorageCellItem) {
+            if (held.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem) {
                 held.set(io.github.madoka520.ae2intelligence.AE2Intelligence.MISC_CELL_THRESHOLD.get(), value);
                 return;
             }

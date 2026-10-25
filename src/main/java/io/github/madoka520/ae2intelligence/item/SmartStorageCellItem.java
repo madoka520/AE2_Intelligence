@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -17,34 +18,65 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 智能物品存储元件（物品）：261 个 16k 原生元件合并成的单一元件物品——
- * 4,276,224 字节、类型上限精确 16384（AE2 每元件硬钳 63 类型且 63 不整除
- * 16384，页级硬件 16443 槽富余、路由层封顶 16384）。
+ * ME 智能存储元件（物品族，2026-10-25 用户定稿分档家族+升级链）：每档是若干
+ * 16k 原生元件页的合并体（见 {@link io.github.madoka520.ae2intelligence.cell.MiscCellInventory}），
+ * 命名与定价随 AE2 元件档位风格——
+ * <pre>16k(1页/63型) → 64k(4页/252) → 256k(16页/1008) → 1m(64页/4032) → 4m(261页/16384)</pre>
+ * 16k = 元件外壳 + 16k 存储组件 + 智能处理器（基础配方）；每上一档 = 低档元件 ×1 +
+ * 同档存储组件 ×3（字节严格 ×4，镜像 AE2 组件档位定价）；4m = 1m 元件 ×4。
+ * 升级配方（{@link io.github.madoka520.ae2intelligence.crafting.SmartCellUpgradeRecipe}）
+ * 保留低档元件内的页数据与 Limit，升级不吞内容。
  * <p>
- * 行为（合并库存 {@link io.github.madoka520.ae2intelligence.cell.MiscCellInventory}）：
- * 网络里尚不存在的新类型物品自动收入（每类型至多阈值数量）；IO 端口可把网络总量
- * &lt; 阈值的物品搬入、≥ 阈值的物品搬出。阈值手持右键调整。
+ * 行为：网络里尚不存在的新类型物品自动收入（每类型至多 Limit 数量）；IO 端口可把
+ * 网络总量 &lt; Limit 的物品搬入、≥ Limit 的物品搬出。Limit 手持右键调整。
  * 数据为 AE2 原生元件格式（逐页 STORAGE_CELL_INV），可被驱动器/箱子/端口正常识别。
  */
-public class MiscStorageCellItem extends Item {
+public class SmartStorageCellItem extends Item {
 
-    public MiscStorageCellItem(Properties properties) {
+    /** 每页 16k 原生元件的字节数 */
+    public static final long BYTES_PER_PAGE = 16384L;
+    /** 整族类型上限硬顶（4m 档为 16384=2^14 用户定稿值；低档天然低于此值） */
+    public static final int TYPE_CAP = 16384;
+    /** AE2 原生每页（每元件）的 63 类型硬上限 */
+    public static final int TYPES_PER_PAGE = 63;
+
+    private final int pageCount;
+    private final int totalTypes;
+
+    public SmartStorageCellItem(Properties properties, int pageCount) {
         super(properties);
+        this.pageCount = pageCount;
+        this.totalTypes = (int) Math.min((long) pageCount * TYPES_PER_PAGE, TYPE_CAP);
     }
 
-    /** 手持右键 → 打开阈值配置界面（服务端只发开屏包；手持物品在两手之一） */
+    /** 该档合并页数 */
+    public int pageCount() {
+        return this.pageCount;
+    }
+
+    /** 该档类型上限（页数×63，封顶 16384） */
+    public int totalTypes() {
+        return this.totalTypes;
+    }
+
+    /** 该档字节预算（页数 × 16384） */
+    public long totalBytes() {
+        return (long) this.pageCount * BYTES_PER_PAGE;
+    }
+
+    /** 手持右键 → 打开 Limit 配置界面（服务端只发开屏包；手持物品在两手之一） */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand usedHand) {
         ItemStack stack = player.getItemInHand(usedHand);
-        if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
+        if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
             PacketDistributor.sendToPlayer(serverPlayer,
                     new io.github.madoka520.ae2intelligence.network.records.OpenMiscCellConfig(
-                            thresholdOf(stack), typeCountOf(stack)));
+                            thresholdOf(stack)));
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
 
-    /** 当前阈值（组件优先，缺省取全局配置默认） */
+    /** 当前 Limit（组件优先，缺省取全局配置默认；单一实现，开屏载荷/tooltip/库存判定共用） */
     public static int thresholdOf(ItemStack stack) {
         Integer value = stack.get(AE2Intelligence.MISC_CELL_THRESHOLD.get());
         return value != null ? value : SmartTreeConfig.MISC_CELL_DEFAULT_THRESHOLD.get();
@@ -62,8 +94,8 @@ public class MiscStorageCellItem extends Item {
     }
 
     /** 已用字节数（逐页按 AE2 原生口径合计：类型×每类型字节 + 物品数/8 每页向上取整。
-     *  每类型字节成本随页档位走（1k 页 8 / 16k 页 128——从页堆物品的 IBasicCellItem
-     *  实时读，历史遗留 1k 页组件也算得准）；物品 8 个/字节是 AEKeyType 基类默认 */
+     *  每类型字节成本随页档位走（16k 页 128——从页堆物品的 IBasicCellItem 实时读，
+     *  历史遗留 1k 页组件也算得准）；物品 8 个/字节是 AEKeyType 基类默认 */
     public static long usedBytesOf(ItemStack stack) {
         long bytes = 0;
         for (ItemStack page : stack.getOrDefault(AE2Intelligence.MISC_CELL_PAGES.get(),
@@ -82,16 +114,13 @@ public class MiscStorageCellItem extends Item {
     }
 
     /** tooltip：与 AE2 原生元件完全同款（同 Tooltips 助手/同本地化/同比率配色，
-     *  2026-10-25 用户定稿"tooltip 应和 ae 系列同类型物品相同"）+ 阈值一行专属数据；
+     *  2026-10-25 用户定稿"tooltip 应和 ae 系列同类型物品相同"）+ Limit 一行专属数据；
      *  使用说明只在 AE2 指南页 */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        lines.add(appeng.core.localization.Tooltips.bytesUsed(
-                usedBytesOf(stack),
-                io.github.madoka520.ae2intelligence.cell.MiscCellInventory.TOTAL_BYTES));
-        lines.add(appeng.core.localization.Tooltips.typesUsed(
-                typeCountOf(stack),
-                io.github.madoka520.ae2intelligence.cell.MiscCellInventory.TOTAL_TYPES));
+        var cell = (SmartStorageCellItem) stack.getItem();
+        lines.add(appeng.core.localization.Tooltips.bytesUsed(usedBytesOf(stack), cell.totalBytes()));
+        lines.add(appeng.core.localization.Tooltips.typesUsed(typeCountOf(stack), cell.totalTypes()));
         lines.add(Component.translatable("gui.ae2intelligence.misc_cell.threshold")
                 .append(": ")
                 .append(io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(
@@ -102,7 +131,7 @@ public class MiscStorageCellItem extends Item {
      *  取前 N 个物品图标，随 AE2 的 tooltip 配置；本元件无升级卡槽传空表，showAmounts 同款），
      *  渲染器复用 AE2 为该组件注册的客户端渲染 */
     @Override
-    public Optional<net.minecraft.world.inventory.tooltip.TooltipComponent> getTooltipImage(ItemStack stack) {
+    public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
         var inventory = io.github.madoka520.ae2intelligence.cell.MiscCellHandler.INSTANCE
                 .getCellInventory(stack, null);
         var content = new java.util.ArrayList<appeng.api.stacks.GenericStack>();
