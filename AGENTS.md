@@ -188,9 +188,15 @@
         **注册**:StorageCells.addCellHandler 在主类 FMLCommonSetupEvent(契约:须在 AE2 自身 setup 后;
         认领集与 BasicCellHandler 不相交=物品不实现 IBasicCellItem,顺序无关);数据组件 DATA_COMPONENTS
         (misc_cell_pages List<ItemStack>=ItemStack.CODEC.listOf()+OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()),
-        misc_cell_threshold=Codec.intRange);配方=4×1k元件+智能处理器。**历史死案勿复活**:①分流器部件
-        (PartDynamicStorageSplitter/SplitterStorage/SplitterMenu/SplitterScreen 已删,当日晚被用户否决);
-        ②自写 16384 类型元件引擎(BasicCellInventory 构造器私有+硬钳 63,自绕=重写全套字节运算——
+        misc_cell_threshold=Codec.intRange);配方=4×1k元件+智能处理器。**容量数学(2026-10-25 用户质疑"1k合并
+        会不会每类型只能存很少"后源码实证)**: 物品 8 个/字节=AEKeyType 基类默认(AEItemKeys 未覆写,源码注释
+        "Standard value for items is 8")——单类型单页上限 (1024−8)×8=8128 个(与原生 1k 元件一致),超页时
+        routeIntoPages 第二轮把类型铺到新页(多付 8 字节类型成本+1 类型槽,阈值>8128 才发生),单类型理论上限
+        =整 256k 预算≈209 万个(与真 256k 元件同);**类型数×每类型数量是 256k 字节的固定蛋糕**(与合并无关):
+        阈值1000→每类型 8+1000/8=133 字节→满额约 1970 种,16128 槽只在每类型≤64 个时用满;tooltip/配置屏
+        已用字节行(MiscStorageCellItem.usedBytesOf 客户端逐页直读组件)让预算看得见。**历史死案勿复活**:
+        ①分流器部件(PartDynamicStorageSplitter/SplitterStorage/SplitterMenu/SplitterScreen 已删,当日晚被
+        用户否决);②自写 16384 类型元件引擎(BasicCellInventory 构造器私有+硬钳 63,自绕=重写全套字节运算——
         用户"多个元件合并"取巧方案绕开)
 公开 API: api/AE2IntelligenceAPI——①registerFusableTerminal(融合菜单注册)；②openSmartTree(IGrid,ServerPlayer,Item)
         (2026-09-13 新增:以网络第一台智能编码终端为锚点开树,可换目标,状态与手动操作同源——任务/指南/查看器集成入口;

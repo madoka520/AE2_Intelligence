@@ -92,11 +92,24 @@ public class MiscCellConfigScreen extends Screen {
         guiGraphics.drawString(this.font,
                 Component.translatable("gui.ae2intelligence.misc_cell.tip_rule_io"),
                 x + 8, y + HINT_Y + 11, UiStyle.DIM_TEXT, false);
+        // 字节/类型用量（手持元件客户端直读——开屏后玩家改了手里拿的东西就显示当前手持的）
+        var player = this.minecraft != null ? this.minecraft.player : null;
+        if (player != null) {
+            var held = player.getMainHandItem();
+            if (held.getItem() instanceof io.github.madoka520.ae2intelligence.item.MiscStorageCellItem) {
+                guiGraphics.drawString(this.font,
+                        Component.translatable("gui.ae2intelligence.misc_cell.bytes_used",
+                                MiscCellInventory.formatAmount(
+                                        io.github.madoka520.ae2intelligence.item.MiscStorageCellItem.usedBytesOf(held)),
+                                MiscCellInventory.formatAmount(MiscCellInventory.TOTAL_BYTES)),
+                        x + 8, y + TYPES_Y, UiStyle.DIM_TEXT, false);
+            }
+        }
         guiGraphics.drawString(this.font,
                 Component.translatable("gui.ae2intelligence.misc_cell.stored_types",
                         MiscCellInventory.formatAmount(this.storedTypes),
                         MiscCellInventory.formatAmount(MiscCellInventory.TOTAL_TYPES)),
-                x + 8, y + TYPES_Y, UiStyle.PATTERN, false);
+                x + 8, y + TYPES_Y + 11, UiStyle.PATTERN, false);
     }
 
     /** 自绘面板底（按钮等控件由超类绘制） */

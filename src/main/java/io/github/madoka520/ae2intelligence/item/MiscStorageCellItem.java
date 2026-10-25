@@ -60,12 +60,35 @@ public class MiscStorageCellItem extends Item {
         return count;
     }
 
-    /** tooltip：阈值/已存类型 + 规则两行（状态行"[标签] 完整事实"格式） */
+    /** 已用字节数（逐页按 AE2 原生口径合计：类型×8 + 物品数/8 每页向上取整；
+     *  物品 8 个/字节是 AEKeyType 基类默认，AEItemKeys 未覆写——单类型单页上限
+     *  (1024−8)×8=8128 个，与原生 1k 元件一致） */
+    public static long usedBytesOf(ItemStack stack) {
+        long bytes = 0;
+        for (ItemStack page : stack.getOrDefault(AE2Intelligence.MISC_CELL_PAGES.get(),
+                java.util.List.<ItemStack>of())) {
+            var list = page.getOrDefault(appeng.api.ids.AEComponents.STORAGE_CELL_INV,
+                    java.util.List.<appeng.api.stacks.GenericStack>of());
+            long items = 0;
+            for (var genericStack : list) {
+                items += genericStack.amount();
+            }
+            bytes += list.size() * 8L + (items + 7) / 8;
+        }
+        return bytes;
+    }
+
+    /** tooltip：阈值/已用字节/已存类型 + 规则两行（状态行"[标签] 完整事实"格式） */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.translatable("gui.ae2intelligence.misc_cell.threshold")
                 .append(": ")
                 .append(io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(thresholdOf(stack)))
+                .withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("gui.ae2intelligence.misc_cell.bytes_used",
+                        io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(usedBytesOf(stack)),
+                        io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(
+                                io.github.madoka520.ae2intelligence.cell.MiscCellInventory.TOTAL_BYTES))
                 .withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("gui.ae2intelligence.misc_cell.stored_types",
                         io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(typeCountOf(stack)),

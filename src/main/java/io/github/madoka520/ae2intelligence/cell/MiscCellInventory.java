@@ -60,6 +60,8 @@ public class MiscCellInventory implements StorageCell {
     static final int PAGE_COUNT = 256;
     /** 类型总上限（256 页 × AE2 原生每页 63 类型硬上限） */
     public static final int TOTAL_TYPES = PAGE_COUNT * 63;
+    /** 字节总预算（256 × 1024，与原生 256k 元件同容量） */
+    public static final long TOTAL_BYTES = PAGE_COUNT * 1024L;
     /** 整体待机功耗（对齐 AE2 256k 档，不是 256 页之和——页功耗是内部虚构） */
     private static final double IDLE_DRAIN = 2.5;
 

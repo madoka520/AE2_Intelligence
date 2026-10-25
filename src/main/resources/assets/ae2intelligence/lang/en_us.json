@@ -130,6 +130,7 @@
   "item.ae2intelligence.misc_storage_cell": "Misc Storage Cell",
   "gui.ae2intelligence.misc_cell": "Misc Storage Cell",
   "gui.ae2intelligence.misc_cell.threshold": "Quantity Threshold",
+  "gui.ae2intelligence.misc_cell.bytes_used": "%s / %s bytes used",
   "gui.ae2intelligence.misc_cell.stored_types": "%s / %s types stored",
   "gui.ae2intelligence.misc_cell.tip_rule_new": "New item types are auto-captured (items already stored are skipped)",
   "gui.ae2intelligence.misc_cell.tip_rule_io": "IO Port: below threshold in, at/above threshold out",
