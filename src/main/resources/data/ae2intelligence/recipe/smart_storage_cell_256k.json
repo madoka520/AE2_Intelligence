@@ -1,6 +1,6 @@
 {
   "type": "ae2intelligence:smart_cell_upgrade",
-  "category": "MISC",
+  "category": "misc",
   "ingredients": [
     {
       "item": "ae2intelligence:smart_storage_cell_64k"

@@ -36,7 +36,7 @@ public class SmartCellUpgradeRecipe extends ShapelessRecipe {
         public static final MapCodec<SmartCellUpgradeRecipe> CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
                         Codec.STRING.optionalFieldOf("group", "").forGetter(ShapelessRecipe::getGroup),
-                        CraftingBookCategory.CODEC.fieldOf("category")
+                        CraftingBookCategory.CODEC.optionalFieldOf("category", CraftingBookCategory.MISC)
                                 .forGetter(ShapelessRecipe::category),
                         ItemStack.STRICT_CODEC.fieldOf("result").forGetter(SmartCellUpgradeRecipe::resultOf),
                         Ingredient.CODEC_NONEMPTY.listOf().fieldOf("ingredients")
