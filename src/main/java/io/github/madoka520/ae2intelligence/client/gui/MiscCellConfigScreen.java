@@ -8,30 +8,35 @@ import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.network.records.OpenMiscCellConfig;
 import io.github.madoka520.ae2intelligence.network.records.SetMiscCellThreshold;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * 杂物存储元件的阈值配置界面（手持元件右键打开；纯屏幕无容器）：
- * 阈值 ±1/±10/±100 步进（本地乐观更新 + C2S 应用到手中元件），已存类型数展示，
- * 全息面板观感同样板缓存屏。Esc/E 关闭。
+ * 智能物品存储元件的阈值配置界面（手持元件右键打开；纯屏幕无容器）：
+ * 数值输入框（回车应用，服务端钳幅回推）+ ±1/±10/±100/±1000 步进两行
+ * （左负右正），字节/类型用量展示。使用说明在 AE2 指南页（tooltip 不写）。
+ * Esc/E 关闭（输入框聚焦时 E 正常打字）。
  */
 public class MiscCellConfigScreen extends Screen {
 
     /** 面板尺寸 */
     private static final int PANEL_W = 176;
-    private static final int PANEL_H = 132;
+    private static final int PANEL_H = 126;
     /** 配置区坐标（面板内） */
-    private static final int THRESHOLD_LABEL_Y = 20;
-    private static final int THRESHOLD_BTN_Y = 32;
-    private static final int HINT_Y = 62;
-    private static final int TYPES_Y = 100;
+    private static final int LABEL_Y = 18;
+    private static final int INPUT_Y = 30;
+    private static final int BTN_ROW1_Y = 52;
+    private static final int BTN_ROW2_Y = 70;
+    private static final int DIVIDER_Y = 90;
+    private static final int STATS_Y = 96;
 
     private final HoloPanelDecor holoDecor = HoloPanelDecor.holo();
-    /** 阈值本地值（按钮即点即显；服务端应用后无需回读——下一次右键看到的就是新值） */
+    /** 阈值本地值（按钮/输入框即改即显；C2S 应用到手中元件） */
     private int threshold;
     private final int storedTypes;
+    private EditBox input;
 
     private MiscCellConfigScreen(int threshold, int storedTypes) {
         super(Component.translatable("gui.ae2intelligence.misc_cell"));
@@ -46,27 +51,77 @@ public class MiscCellConfigScreen extends Screen {
                 Math.max(1, payload.threshold()), Math.max(0, payload.storedTypes())));
     }
 
-    /** 阈值步进按钮组：±1/±10/±100（左负右正） */
+    /** 输入框 + 步进按钮两行（上负下正，档位 ±1/±10/±100/±1000） */
     @Override
     protected void init() {
         super.init();
         int x = (this.width - PANEL_W) / 2;
         int y = (this.height - PANEL_H) / 2;
-        int[][] buttons = {{30, -100}, {22, -10}, {16, -1}, {16, 1}, {22, 10}, {30, 100}};
+        this.input = new EditBox(this.font, x + 44, y + INPUT_Y, 88, 16,
+                Component.translatable("gui.ae2intelligence.misc_cell.threshold"));
+        this.input.setMaxLength(10);
+        this.input.setValue(String.valueOf(this.threshold));
+        this.input.setHint(Component.translatable("gui.ae2intelligence.misc_cell.input_hint"));
+        this.input.setFilter(text -> text.isEmpty()
+                || (text.length() <= 10 && text.chars().allMatch(Character::isDigit)));
+        this.addRenderableWidget(this.input);
+        int[][] negatives = {{38, -1000}, {32, -100}, {26, -10}, {20, -1}};
         int bx = 8;
-        for (int[] spec : buttons) {
-            int width = spec[0];
-            int delta = spec[1];
-            this.addRenderableWidget(new HoloButton(x + bx, y + THRESHOLD_BTN_Y, width, 16,
-                    Component.literal((delta > 0 ? "+" : "") + delta), () -> this.adjust(delta)));
-            bx += width + 2;
+        for (int[] spec : negatives) {
+            this.addRenderableWidget(new HoloButton(x + bx, y + BTN_ROW1_Y, spec[0], 16,
+                    Component.literal(String.valueOf(spec[1])), () -> this.adjust(spec[1])));
+            bx += spec[0] + 2;
+        }
+        int[][] positives = {{20, 1}, {26, 10}, {32, 100}, {38, 1000}};
+        bx = 8;
+        for (int[] spec : positives) {
+            this.addRenderableWidget(new HoloButton(x + bx, y + BTN_ROW2_Y, spec[0], 16,
+                    Component.literal("+" + spec[1]), () -> this.adjust(spec[1])));
+            bx += spec[0] + 2;
         }
     }
 
-    /** 调整阈值：本地夹幅即时显示 + C2S 应用到手中元件 */
+    /** 步进按钮：本地夹幅即时显示（同步刷新输入框）+ C2S 应用到手中元件 */
     private void adjust(int delta) {
-        this.threshold = (int) Math.max(1, Math.min(this.threshold + (long) delta, 1_000_000_000L));
+        this.apply((int) Math.max(1L, Math.min(this.threshold + (long) delta, 1_000_000_000L)));
+    }
+
+    /** 应用阈值：更新本地值与输入框并发 C2S */
+    private void apply(int value) {
+        this.threshold = (int) Math.max(1L, Math.min((long) value, 1_000_000_000L));
+        this.input.setValue(String.valueOf(this.threshold));
         PacketDistributor.sendToServer(new SetMiscCellThreshold(this.threshold));
+    }
+
+    /** 回车提交输入框（解析失败保持原值）；输入框聚焦时 E 键不关屏 */
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER
+                || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+            if (this.getFocused() == this.input) {
+                this.apply(parseIntOrCurrent(this.input.getValue()));
+                return true;
+            }
+        }
+        if (super.keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+        if (this.minecraft.options.keyInventory.matches(keyCode, scanCode)
+                && this.getFocused() != this.input) {
+            this.onClose();
+            return true;
+        }
+        return false;
+    }
+
+    /** 解析输入框数字（空/非法回退当前值），十亿上限内取值 */
+    private int parseIntOrCurrent(String text) {
+        try {
+            long parsed = Long.parseLong(text);
+            return (int) Math.max(1, Math.min(parsed, 1_000_000_000L));
+        } catch (NumberFormatException ignored) {
+            return this.threshold;
+        }
     }
 
     @Override
@@ -76,22 +131,10 @@ public class MiscCellConfigScreen extends Screen {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         int x = (this.width - PANEL_W) / 2;
         int y = (this.height - PANEL_H) / 2;
-        // 标题
         guiGraphics.drawString(this.font, this.title, x + 8, y + 7, UiStyle.FLUIX, false);
-        // 阈值标签 + 数值（右对齐）
         guiGraphics.drawString(this.font,
                 Component.translatable("gui.ae2intelligence.misc_cell.threshold"),
-                x + 8, y + THRESHOLD_LABEL_Y, UiStyle.DIM_TEXT, false);
-        String value = MiscCellInventory.formatAmount(this.threshold);
-        guiGraphics.drawString(this.font, value, x + PANEL_W - 8 - this.font.width(value),
-                y + THRESHOLD_LABEL_Y, UiStyle.FLUIX, false);
-        // 规则两行 + 类型数
-        guiGraphics.drawString(this.font,
-                Component.translatable("gui.ae2intelligence.misc_cell.tip_rule_new"),
-                x + 8, y + HINT_Y, UiStyle.DIM_TEXT, false);
-        guiGraphics.drawString(this.font,
-                Component.translatable("gui.ae2intelligence.misc_cell.tip_rule_io"),
-                x + 8, y + HINT_Y + 11, UiStyle.DIM_TEXT, false);
+                x + 8, y + LABEL_Y, UiStyle.DIM_TEXT, false);
         // 字节/类型用量（手持元件客户端直读——开屏后玩家改了手里拿的东西就显示当前手持的）
         var player = this.minecraft != null ? this.minecraft.player : null;
         if (player != null) {
@@ -102,17 +145,17 @@ public class MiscCellConfigScreen extends Screen {
                                 MiscCellInventory.formatAmount(
                                         io.github.madoka520.ae2intelligence.item.MiscStorageCellItem.usedBytesOf(held)),
                                 MiscCellInventory.formatAmount(MiscCellInventory.TOTAL_BYTES)),
-                        x + 8, y + TYPES_Y, UiStyle.DIM_TEXT, false);
+                        x + 8, y + STATS_Y, UiStyle.DIM_TEXT, false);
             }
         }
         guiGraphics.drawString(this.font,
                 Component.translatable("gui.ae2intelligence.misc_cell.stored_types",
                         MiscCellInventory.formatAmount(this.storedTypes),
                         MiscCellInventory.formatAmount(MiscCellInventory.TOTAL_TYPES)),
-                x + 8, y + TYPES_Y + 11, UiStyle.PATTERN, false);
+                x + 8, y + STATS_Y + 11, UiStyle.PATTERN, false);
     }
 
-    /** 自绘面板底（按钮等控件由超类绘制） */
+    /** 自绘面板底（按钮/输入框等控件由超类绘制） */
     @Override
     public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
@@ -121,19 +164,7 @@ public class MiscCellConfigScreen extends Screen {
         guiGraphics.fill(x, y, x + PANEL_W, y + PANEL_H, UiStyle.PANEL_BG);
         PixelShapes.outline(guiGraphics, x, y, PANEL_W, PANEL_H, UiStyle.PANEL_BORDER);
         this.holoDecor.paint(guiGraphics, x, y, PANEL_W, PANEL_H);
-    }
-
-    /** E 键同 Esc 关闭 */
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (super.keyPressed(keyCode, scanCode, modifiers)) {
-            return true;
-        }
-        if (this.minecraft.options.keyInventory.matches(keyCode, scanCode)) {
-            this.onClose();
-            return true;
-        }
-        return false;
+        guiGraphics.fill(x + 8, y + DIVIDER_Y, x + PANEL_W - 8, y + DIVIDER_Y + 1, UiStyle.LINE);
     }
 
     @Override

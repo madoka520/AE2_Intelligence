@@ -7,8 +7,8 @@ navigation:
 
 # AE2 Smart Crafting
 
-This addon gives your ME network two "smart" terminals, replacing the recipe-by-recipe
-workflow with a whole crafting tree:
+This addon gives your ME network a family of "smart" devices, replacing the
+recipe-by-recipe workflow with a whole crafting tree:
 
 - [Smart Pattern Encoding Terminal](smart_pattern_encoding_terminal.md): right-click to
   open the full crafting tree of a target item — view, select and batch-encode patterns
@@ -16,6 +16,8 @@ workflow with a whole crafting tree:
 - [Smart Pattern Access Terminal](smart_pattern_access_terminal.md): a map of every
   pattern in your network, with in-place editing, taking out, and the pattern cache.
 - [Pattern Cache](pattern_cache.md): the network block that stores your spare patterns.
+- [Smart Item Storage Cell](smart_item_storage_cell.md): the network's misc drawer —
+  auto-captures new item types and rebalances by a quantity threshold via the IO Port.
 - [Smart Processor](neural_processor.md): the core crafting material for both terminals
   and the pattern cache.
 

@@ -127,12 +127,10 @@
   "message.ae2intelligence.tree_cmd.raw": " (raw material)",
   "message.ae2intelligence.pattern_cache.no_channel": "Terminal has no channel: pattern cache unavailable",
   "message.ae2intelligence.pattern_cache.no_machine": "No pattern cache on this network (place one first)",
-  "item.ae2intelligence.misc_storage_cell": "Misc Storage Cell",
-  "gui.ae2intelligence.misc_cell": "Misc Storage Cell",
+  "item.ae2intelligence.misc_storage_cell": "Smart Item Storage Cell",
+  "gui.ae2intelligence.misc_cell": "Smart Item Storage Cell",
   "gui.ae2intelligence.misc_cell.threshold": "Quantity Threshold",
+  "gui.ae2intelligence.misc_cell.input_hint": "Type a threshold, then Enter",
   "gui.ae2intelligence.misc_cell.bytes_used": "%s / %s bytes used",
-  "gui.ae2intelligence.misc_cell.stored_types": "%s / %s types stored",
-  "gui.ae2intelligence.misc_cell.tip_rule_new": "New item types are auto-captured (items already stored are skipped)",
-  "gui.ae2intelligence.misc_cell.tip_rule_io": "IO Port: below threshold in, at/above threshold out",
-  "gui.ae2intelligence.misc_cell.tip_config": "[Right-Click] Set threshold"
+  "gui.ae2intelligence.misc_cell.stored_types": "%s / %s types stored"
 }

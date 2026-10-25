@@ -81,7 +81,8 @@ public class MiscStorageCellItem extends Item {
         return bytes;
     }
 
-    /** tooltip：阈值/已用字节/已存类型 + 规则两行（状态行"[标签] 完整事实"格式） */
+    /** tooltip：阈值/已用字节/已存类型三行数据（使用说明在 AE2 指南页，2026-10-25
+     *  用户定稿"不要在物品gui上写使用说明"） */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.translatable("gui.ae2intelligence.misc_cell.threshold")
@@ -98,11 +99,5 @@ public class MiscStorageCellItem extends Item {
                         io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(
                                 io.github.madoka520.ae2intelligence.cell.MiscCellInventory.TOTAL_TYPES))
                 .withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("gui.ae2intelligence.misc_cell.tip_rule_new")
-                .withStyle(ChatFormatting.DARK_GRAY));
-        lines.add(Component.translatable("gui.ae2intelligence.misc_cell.tip_rule_io")
-                .withStyle(ChatFormatting.DARK_GRAY));
-        lines.add(Component.translatable("gui.ae2intelligence.misc_cell.tip_config")
-                .withStyle(ChatFormatting.DARK_AQUA));
     }
 }
