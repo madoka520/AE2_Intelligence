@@ -135,24 +135,22 @@ public class MiscCellConfigScreen extends Screen {
         guiGraphics.drawString(this.font,
                 Component.translatable("gui.ae2intelligence.misc_cell.threshold"),
                 x + 8, y + LABEL_Y, UiStyle.DIM_TEXT, false);
-        // 字节/类型用量（手持元件客户端直读——开屏后玩家改了手里拿的东西就显示当前手持的）
+        // 字节/类型用量：与 AE2 元件 tooltip 同款助手（同文案/比率配色；手持元件客户端直读——
+        // 开屏后玩家改了手里拿的东西就显示当前手持的）
         var player = this.minecraft != null ? this.minecraft.player : null;
         if (player != null) {
             var held = player.getMainHandItem();
             if (held.getItem() instanceof io.github.madoka520.ae2intelligence.item.MiscStorageCellItem) {
                 guiGraphics.drawString(this.font,
-                        Component.translatable("gui.ae2intelligence.misc_cell.bytes_used",
-                                MiscCellInventory.formatAmount(
-                                        io.github.madoka520.ae2intelligence.item.MiscStorageCellItem.usedBytesOf(held)),
-                                MiscCellInventory.formatAmount(MiscCellInventory.TOTAL_BYTES)),
+                        appeng.core.localization.Tooltips.bytesUsed(
+                                io.github.madoka520.ae2intelligence.item.MiscStorageCellItem.usedBytesOf(held),
+                                MiscCellInventory.TOTAL_BYTES),
                         x + 8, y + STATS_Y, UiStyle.DIM_TEXT, false);
             }
         }
         guiGraphics.drawString(this.font,
-                Component.translatable("gui.ae2intelligence.misc_cell.stored_types",
-                        MiscCellInventory.formatAmount(this.storedTypes),
-                        MiscCellInventory.formatAmount(MiscCellInventory.TOTAL_TYPES)),
-                x + 8, y + STATS_Y + 11, UiStyle.PATTERN, false);
+                appeng.core.localization.Tooltips.typesUsed(this.storedTypes, MiscCellInventory.TOTAL_TYPES),
+                x + 8, y + STATS_Y + 11, UiStyle.DIM_TEXT, false);
     }
 
     /** 自绘面板底（按钮/输入框等控件由超类绘制） */

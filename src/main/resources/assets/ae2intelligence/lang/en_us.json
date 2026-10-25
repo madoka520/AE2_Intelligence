@@ -130,7 +130,5 @@
   "item.ae2intelligence.misc_storage_cell": "Smart Item Storage Cell",
   "gui.ae2intelligence.misc_cell": "Smart Item Storage Cell",
   "gui.ae2intelligence.misc_cell.threshold": "Quantity Threshold",
-  "gui.ae2intelligence.misc_cell.input_hint": "Type a threshold, then Enter",
-  "gui.ae2intelligence.misc_cell.bytes_used": "%s / %s bytes used",
-  "gui.ae2intelligence.misc_cell.stored_types": "%s / %s types stored"
+  "gui.ae2intelligence.misc_cell.input_hint": "Type a threshold, then Enter"
 }

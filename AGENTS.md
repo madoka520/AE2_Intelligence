@@ -166,7 +166,13 @@
         聚焦时 E 键不关屏）、**图标换 AE2 元件同系列**（像素级衍生 item_storage_cell_16k.png：外壳/高光
         原样，仅 19 个核心色像素 34,176,174→智能紫 150,70,200——AE2 五档核心色蓝/长春花蓝/青绿/绿/浅绿
         无紫档一眼可辨；THIRD-PARTY-NOTICES 已登记；InputConstants 无 NUMPAD_ENTER 常量须用
-        GLFW.GLFW_KEY_KP_ENTER，编译实锤）——**当前=256 页 × 16k 原生元件**)——
+        GLFW.GLFW_KEY_KP_ENTER，编译实锤）；⑥**tooltip 换 AE2 原生同款**（用户实锤"你的tooltip
+        应该和ae系列同类型物品相同"）——直接调 appeng.core.localization.Tooltips.bytesUsed/
+        typesUsed（AE2 元件 tooltip 的同一助手：文案/数字格式/比率配色/本地化逐字节继承），
+        阈值一行专属数据排在其后不加样式色；配置屏的用量两行同款处理；自有 bytes_used/
+        stored_types 语言键删除（语言精简为 名称/标题/阈值/输入提示 四键）；**系列一致性铁律
+        已写入个人 skill mc-scifi-gui §四并推送到 skills 仓库**（本地第三方 minecraft-modding
+        skill 的 checklist 也补了检查项）——**当前=256 页 × 16k 原生元件**)——
         item/MiscStorageCellItem+cell/MiscCellHandler+cell/MiscCellInventory: **256 个 16k 原生元件合并**的
         单一元件物品(256×16384B=4,194,304 字节≈4M,256×63=16128 类型;每页=BasicCellHandler.INSTANCE.
         getCellInventory(合成16k元件堆) 原生引擎,页数据以

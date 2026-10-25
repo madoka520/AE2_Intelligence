@@ -2,7 +2,6 @@ package io.github.madoka520.ae2intelligence.item;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.SmartTreeConfig;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -81,23 +80,20 @@ public class MiscStorageCellItem extends Item {
         return bytes;
     }
 
-    /** tooltip：阈值/已用字节/已存类型三行数据（使用说明在 AE2 指南页，2026-10-25
-     *  用户定稿"不要在物品gui上写使用说明"） */
+    /** tooltip：与 AE2 原生元件完全同款（同 Tooltips 助手/同本地化/同比率配色，
+     *  2026-10-25 用户定稿"tooltip 应和 ae 系列同类型物品相同"）+ 阈值一行专属数据；
+     *  使用说明只在 AE2 指南页 */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        lines.add(appeng.core.localization.Tooltips.bytesUsed(
+                usedBytesOf(stack),
+                io.github.madoka520.ae2intelligence.cell.MiscCellInventory.TOTAL_BYTES));
+        lines.add(appeng.core.localization.Tooltips.typesUsed(
+                typeCountOf(stack),
+                io.github.madoka520.ae2intelligence.cell.MiscCellInventory.TOTAL_TYPES));
         lines.add(Component.translatable("gui.ae2intelligence.misc_cell.threshold")
                 .append(": ")
-                .append(io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(thresholdOf(stack)))
-                .withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("gui.ae2intelligence.misc_cell.bytes_used",
-                        io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(usedBytesOf(stack)),
-                        io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(
-                                io.github.madoka520.ae2intelligence.cell.MiscCellInventory.TOTAL_BYTES))
-                .withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("gui.ae2intelligence.misc_cell.stored_types",
-                        io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(typeCountOf(stack)),
-                        io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(
-                                io.github.madoka520.ae2intelligence.cell.MiscCellInventory.TOTAL_TYPES))
-                .withStyle(ChatFormatting.GRAY));
+                .append(io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(
+                        thresholdOf(stack))));
     }
 }
