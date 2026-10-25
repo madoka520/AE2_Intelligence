@@ -23,8 +23,9 @@ A single storage cell that is **261 merged 16k cells**: 4,276,224 bytes, 16,384 
 ## How to use
 
 1. Craft one (4 × 16k storage cells + smart processor).
-2. Put it into a **drive** (or ME chest) and set that drive's **priority above your main storage** — new items must reach this cell first.
+2. Put it into a **dedicated drive** (not the same drive as your main cells — priority applies to the whole drive; the ME chest has no priority setting either), and set that drive's **priority above your main drives** (drive GUI +/- buttons, e.g. 1 while main is 0).
 3. **Right-click** the cell in hand to set the threshold: ±1 / ±10 / ±100 / ±1000 step buttons, or type a number and press Enter.
 4. To rebalance, run the cell through an IO Port once in each direction as described above.
 
+> **New items went to main storage instead?** Almost certainly the priority: at equal priority AE2 assigns brand-new item types by **mount order** — whichever drive joined the network first absorbs them, and this cell is never even asked. The cell cannot influence this itself (drives do not forward a cell's storage preference), so just raise the drive priority.
 > A higher threshold keeps more of each misc item, but reduces how many types fit — this cell is built for "many types, few of each".
