@@ -14,6 +14,7 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 智能物品存储元件（物品）：261 个 16k 原生元件合并成的单一元件物品——
