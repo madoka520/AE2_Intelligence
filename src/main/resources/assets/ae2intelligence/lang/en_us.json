@@ -126,5 +126,18 @@
   "message.ae2intelligence.tree_cmd.cycle": " [Cycle, stopped]",
   "message.ae2intelligence.tree_cmd.raw": " (raw material)",
   "message.ae2intelligence.pattern_cache.no_channel": "Terminal has no channel: pattern cache unavailable",
-  "message.ae2intelligence.pattern_cache.no_machine": "No pattern cache on this network (place one first)"
+  "message.ae2intelligence.pattern_cache.no_machine": "No pattern cache on this network (place one first)",
+  "item.ae2intelligence.storage_splitter": "Dynamic Storage Splitter",
+  "gui.ae2intelligence.storage_splitter": "Dynamic Storage Splitter",
+  "gui.ae2intelligence.storage_splitter.normal": "Normal Storage",
+  "gui.ae2intelligence.storage_splitter.bulk": "Bulk Storage",
+  "gui.ae2intelligence.storage_splitter.threshold": "Threshold",
+  "gui.ae2intelligence.storage_splitter.priority": "Priority",
+  "gui.ae2intelligence.storage_splitter.hint_below": "Network total below threshold -> Normal Storage",
+  "gui.ae2intelligence.storage_splitter.hint_at": "Network total at/above threshold -> Bulk Storage",
+  "gui.ae2intelligence.storage_splitter.status.absent": "No storage cell",
+  "gui.ae2intelligence.storage_splitter.status.empty": "Cell is empty",
+  "gui.ae2intelligence.storage_splitter.status.not_empty": "Cell in use",
+  "gui.ae2intelligence.storage_splitter.status.types_full": "Cell types full",
+  "gui.ae2intelligence.storage_splitter.status.full": "Cell is full"
 }

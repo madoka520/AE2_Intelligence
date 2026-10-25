@@ -21,6 +21,7 @@ import io.github.madoka520.ae2intelligence.network.records.SwitchEncodingTermina
 import io.github.madoka520.ae2intelligence.network.records.StorageItems;
 import io.github.madoka520.ae2intelligence.network.records.SetTarget;
 import io.github.madoka520.ae2intelligence.network.records.SetCacheScroll;
+import io.github.madoka520.ae2intelligence.network.records.SetSplitterConfig;
 import io.github.madoka520.ae2intelligence.network.records.SelectRecipe;
 import io.github.madoka520.ae2intelligence.network.records.ReturnToTree;
 import io.github.madoka520.ae2intelligence.network.records.ReturnToManager;
@@ -131,6 +132,8 @@ public final class SmartTreeNetwork {
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleBatchEncode(serverPlayer(ctx), payload)));
         registrar.playToServer(SetCacheScroll.TYPE, SetCacheScroll.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleSetCacheScroll(serverPlayer(ctx), payload)));
+        registrar.playToServer(SetSplitterConfig.TYPE, SetSplitterConfig.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleSetSplitterConfig(serverPlayer(ctx), payload)));
         registrar.playToServer(ReturnToManager.TYPE, ReturnToManager.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleReturnToManager(serverPlayer(ctx), payload)));
         registrar.playToServer(CycleWutTerminal.TYPE, CycleWutTerminal.CODEC, (payload, ctx) ->

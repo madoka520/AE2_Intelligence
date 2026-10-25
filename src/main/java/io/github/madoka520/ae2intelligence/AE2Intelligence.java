@@ -85,6 +85,12 @@ public class AE2Intelligence {
     public static final DeferredHolder<MenuType<?>, MenuType<SmartPatternEditMenu>> SMART_PATTERN_EDIT_MENU =
             MENUS.register("smart_pattern_edit", () -> SmartPatternEditMenu.TYPE);
 
+    // 动态存储分流器菜单：客户端工厂从打开包读 部件位置+朝向（同样板缓存菜单模式）
+    public static final DeferredHolder<MenuType<?>, MenuType<io.github.madoka520.ae2intelligence.menu.SplitterMenu>> SPLITTER_MENU =
+            MENUS.register("storage_splitter", () -> IMenuTypeExtension.create(
+                    (id, inv, buf) -> new io.github.madoka520.ae2intelligence.menu.SplitterMenu(
+                            id, inv, buf.readBlockPos(), buf.readEnum(Direction.class))));
+
     // 智能处理器：智能样板编码终端的升级材料。处理器家族正统压印链（2026-10-13 用户定稿
     // "处理器都应该用压印器做，加新的印刷板"）——智能电路板（工程压印板+紫水晶，
     // mode inscribe）→ 压印组装（上印刷神经板/中红石/下印刷硅，mode press）
@@ -120,6 +126,14 @@ public class AE2Intelligence {
                     props -> new PartItem<>(props, io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal.class,
                             io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal::new));
 
+    // 动态存储分流器：按每种物品的网络总量把新入库物品分流到两格元件仓
+    // （普通/批量，阈值判定与路由见部件类注释）
+    public static final DeferredItem<PartItem<io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter>>
+            STORAGE_SPLITTER =
+            ITEMS.registerItem("storage_splitter",
+                    props -> new PartItem<>(props, io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter.class,
+                            io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter::new));
+
     // 本模组专属的创造物品栏：以后新增物品都在 displayItems 里登记一行
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN_TAB =
             CREATIVE_MODE_TABS.register("main", () -> CreativeModeTab.builder()
@@ -133,6 +147,7 @@ public class AE2Intelligence {
                         }
                         output.accept(SMART_PATTERN_ENCODING_TERMINAL.get());
                         output.accept(SMART_PATTERN_ACCESS_TERMINAL.get());
+                        output.accept(STORAGE_SPLITTER.get());
                         output.accept(PATTERN_CACHE_ITEM.get());
                         output.accept(PRINTED_NEURAL_PROCESSOR.get());
                         if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
@@ -156,6 +171,13 @@ public class AE2Intelligence {
                     "AE2 Intelligence 需要 EMI 或 JEI 其中之一作为客户端前置（都装时优先使用 EMI），请至少安装其中一个");
         }
         modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, SmartTreeConfig.SPEC);
+        // 分流器部件模型烘焙登记（@PartModels 注解只有 AE2 自家注册管线会扫，第三方手动登记；
+        // 须在模型冻结前——模组构造期早于任何资源加载，安全）
+        appeng.api.parts.PartModels.registerModels(
+                io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter.MODEL_BASE,
+                io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter.MODELS_OFF_ID,
+                io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter.MODELS_ON_ID,
+                io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter.MODELS_CHANNEL_ID);
         ITEMS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
         MENUS.register(modEventBus);

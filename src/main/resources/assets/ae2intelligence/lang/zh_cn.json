@@ -126,5 +126,18 @@
   "message.ae2intelligence.tree_cmd.cycle": " [环，已停]",
   "message.ae2intelligence.tree_cmd.raw": " （原材料）",
   "message.ae2intelligence.pattern_cache.no_channel": "终端无频道，无法访问样板缓存",
-  "message.ae2intelligence.pattern_cache.no_machine": "网络上没有样板缓存器（需先放置一台）"
+  "message.ae2intelligence.pattern_cache.no_machine": "网络上没有样板缓存器（需先放置一台）",
+  "item.ae2intelligence.storage_splitter": "动态存储分流器",
+  "gui.ae2intelligence.storage_splitter": "动态存储分流器",
+  "gui.ae2intelligence.storage_splitter.normal": "普通存储",
+  "gui.ae2intelligence.storage_splitter.bulk": "批量存储",
+  "gui.ae2intelligence.storage_splitter.threshold": "分流阈值",
+  "gui.ae2intelligence.storage_splitter.priority": "优先级",
+  "gui.ae2intelligence.storage_splitter.hint_below": "网络总量低于阈值 → 普通存储",
+  "gui.ae2intelligence.storage_splitter.hint_at": "网络总量达到阈值 → 批量存储",
+  "gui.ae2intelligence.storage_splitter.status.absent": "未装存储元件",
+  "gui.ae2intelligence.storage_splitter.status.empty": "元件为空",
+  "gui.ae2intelligence.storage_splitter.status.not_empty": "元件使用中",
+  "gui.ae2intelligence.storage_splitter.status.types_full": "元件类型已满",
+  "gui.ae2intelligence.storage_splitter.status.full": "元件已满"
 }

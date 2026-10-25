@@ -47,6 +47,8 @@ public final class ClientSetup {
     public static void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
         event.register(AE2Intelligence.PATTERN_CACHE_MENU.get(), PatternCacheScreen::new);
         event.register(AE2Intelligence.SMART_PATTERN_EDIT_MENU.get(), ClientSetup::createEditScreen);
+        event.register(AE2Intelligence.SPLITTER_MENU.get(),
+                io.github.madoka520.ae2intelligence.client.gui.SplitterScreen::new);
     }
 
     /** 就地编辑屏幕工厂（lambda 隐式参数推不出泛型，落成显式类型的方法引用） */

@@ -464,6 +464,15 @@ public final class SmartTreeHandlers {
         }
     }
 
+    /** C2S 分流器配置（阈值/优先级）：定位不靠坐标——只对当前打开的分流器菜单生效 */
+    public static void handleSetSplitterConfig(ServerPlayer player,
+            io.github.madoka520.ae2intelligence.network.records.SetSplitterConfig payload) {
+        if (player != null && player.containerMenu
+                instanceof io.github.madoka520.ae2intelligence.menu.SplitterMenu menu) {
+            menu.serverSetConfig(payload.threshold(), payload.priority());
+        }
+    }
+
     /** C2S 返回样板管理总览：子界面"返回"按钮——关当前容器后重发总览（部件仍在才回） */
     public static void handleReturnToManager(ServerPlayer player, ReturnToManager payload) {
         if (player == null) {

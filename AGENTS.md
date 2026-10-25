@@ -155,6 +155,30 @@
         **历史死案勿复活**:①"聚合供应器样板槽"版(缓存格=网络全部样板槽的滚动视图)被用户实锤
         "滑一下滚轮就能看到管理终端的样板"——展示必须只含缓存自身;②"纯网络列表"版(右键取/双击编的
         虚拟网格)被否决"缓存是用来存样板的";③"终端自带样板槽"版被否决"应和网络绑定、所有终端共用"
+存储分流: parts/PartDynamicStorageSplitter 动态存储分流器(2026-10-25 新增,可放线缆部件,右键开配置屏)——
+        按每种物品的**网络总量**把新入库物品分流到两格元件仓:总量<阈值(默认1000,配置splitterDefaultThreshold
+        只作新部件初值,界面逐台可调)→普通仓(SLOT_NORMAL),≥阈值→批量仓(SLOT_BULK);**存储代理方案是
+        唯一可行解**(AE2 API 没有决定"某次插入落到哪台第三方存储"的钩子——NetworkStorage 全局优先级遍历),
+        故元件放本部件里,以 IStorageProvider 挂**单个稳定包装器** parts/SplitterStorage(StorageBusPart 稳定
+        handler + DriveBlockEntity 元件生命周期两模式合体),insert 里按总量分流:单次插入跨阈值在算术上劈开
+        (900+500=100进普通/400进批量,无"卡中间"态);**不吞物品三段兜底**=目标仓溢出→另一仓→仍未接收量如实
+        返回(NetworkStorage 继续流低优先级存储/退还插入者);提取两仓均开放(普通先)。**一致性关键勿改**:
+        总量判定=max(网络缓存 getCachedInventory, 本地两仓镜像 bayTotals)——缓存若在插入循环内惰性重建会被
+        mountsInUse 递归守卫挡成空表(StorageService.updateCachedStacks 源码实证),镜像兜底;镜像 MODULATE
+        增量维护/换元件重算,同刻连续插入自洽。**换元件/换阈值 NEVER 重挂载**(稳定包装器,存储缓存每刻惰性
+        重建自动感知),只有优先级/在线状态/元件0↔1边界才 requestUpdate。元件生命周期=AppEngCellInventory
+        persist-on-access(内容写回元件物品,AE2 原生格式,拆下随身带零丢失)+部件NBT自存元件仓(该类无NBT方法,
+        ItemStack.save/parse 自存空槽不落tag)+ISaveProvider回调=markForSave+待机功耗1.0+元件idleDrain。
+        isPreferredStorageFor=任一仓已持有该键(对齐AE2元件语义);**要拦在驱动器之前必须把部件优先级调高于
+        驱动器**(NetworkStorage 同优先级两段式:preferred 先,平优先级会被"已持有该物品的驱动器"抢先)。
+        界面=menu/SplitterMenu+client/gui/SplitterScreen(vanilla容器屏+HoloPanelDecor范式同缓存屏):阈值
+        ±1/±10/±100、优先级±1/±10步进(client/ui/HoloButton 自绘按钮,vanilla Button 小尺寸贴图碎裂)、
+        两仓状态灯(CellState 同驱动器LED语义)、DataSlot 后备字段模式(get读部件活值/set落客户端字段,
+        同步与乐观更新 clientSetConfig 直写双用),C2S SetSplitterConfig 定位不靠坐标=只对当前打开的菜单生效。
+        部件模型=4个part JSON+PIL生成正面贴图(分流字形:青主干/绿上支/橙下支,与界面两仓色一致);**第三方
+        @PartModels 注解没人扫,必须手动 PartModels.registerModels(主类构造期)**;IPart 继承 ISubMenuHost,
+        returnToMainMenu/getMainMenuIcon 必须实现(AEBasePart 不带默认);IAEItemFilter 签名是 InternalInventory
+        不是 AppEngInternalInventory(编译实锤)
 公开 API: api/AE2IntelligenceAPI——①registerFusableTerminal(融合菜单注册)；②openSmartTree(IGrid,ServerPlayer,Item)
         (2026-09-13 新增:以网络第一台智能编码终端为锚点开树,可换目标,状态与手动操作同源——任务/指南/查看器集成入口;
         机器类按父类注册进机器表,须遍历 getMachineClasses 过滤子类)。API 面保持最小:只收 MC/AE2-api 类型,
