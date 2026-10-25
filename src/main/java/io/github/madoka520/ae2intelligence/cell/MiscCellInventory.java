@@ -26,13 +26,15 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 杂物存储元件的<b>合并库存</b>：256 个 16k 原生元件（{@link BasicCellInventory}，
- * 每页 16384 字节/63 类型/每类型 128 字节）合并成一个 4M 字节/16128 类型的单一
- * 元件——页数据以 16k 元件物品堆形态存进本物品的 {@code misc_cell_pages} 组件，
- * AE2 原生 STORAGE_CELL_INV 格式逐页保存，拆下随身携带零丢失。取 16k 页是用户
- * 定稿（2026-10-25"把 1k 原生元件改成 16k 的原生元件合并"——1k 页单类型只装
- * 8128 个太小）；16k 页单类型 ~13 万个，且阈值 1000 时 16128 槽全部可满额
- * （16128×(128+1000/8)≈4.08M ≤ 4.19M）。
+ * 杂物存储元件的<b>合并库存</b>：261 个 16k 原生元件（{@link BasicCellInventory}，
+ * 每页 16384 字节/63 类型/每类型 128 字节）合并成 4,276,224 字节的单一元件，
+ * 整元件类型上限<b>精确 16384</b>（逻辑值，路由层闸门；页级硬件槽 16443 富余供
+ * 跨页溢出——AE2 每元件硬钳 63 类型且 63 不整除 16384，任何页数都凑不出恰好
+ * 16384，故硬件取 261 页再在路由封顶）。页数据以 16k 元件物品堆形态存进本物品的
+ * {@code misc_cell_pages} 组件，AE2 原生 STORAGE_CELL_INV 格式逐页保存，拆下随身
+ * 携带零丢失。取 16k 页是用户定稿（2026-10-25"把 1k 原生元件改成 16k 的原生元件
+ * 合并"——1k 页单类型只装 8128 个太小）；16k 页单类型 ~13 万个，且阈值 1000 时
+ * 16384 槽全部可满额（16384×(128+1000/8)≈4.15M ≤ 4.28M）。
  * <p>
  * <b>杂物规则</b>（阈值 = 物品网络总量判定线，手持右键可调）：
  * <ul>
@@ -59,11 +61,16 @@ import org.jetbrains.annotations.Nullable;
  */
 public class MiscCellInventory implements StorageCell {
 
-    /** 合并页数：256 × 16k 页 = 4,194,304 字节（4M），每页 63 类型 → 共 16128 类型 */
-    static final int PAGE_COUNT = 256;
-    /** 类型总上限（256 页 × AE2 原生每页 63 类型硬上限） */
-    public static final int TOTAL_TYPES = PAGE_COUNT * 63;
-    /** 字节总预算（256 × 16384，相当于 16 个原生 256k 元件） */
+    /**
+     * 合并页数：261 × 16k 页 = 4,276,224 字节。**类型总上限是逻辑值 16384**——AE2 每个
+     * 真元件硬钳 63 类型（BasicCellInventory.MAX_ITEM_TYPES），16384 不能被 63 整除
+     * （256 页=16128 差 256 / 260 页=16380 差 4），故取 261 页硬件（16443 个页槽 ≥ 16384）
+     * + 路由层整元件类型上限精确 16384（2026-10-25 用户定稿"为什么类型不是16384"）
+     */
+    static final int PAGE_COUNT = 261;
+    /** 类型总上限（逻辑值：插入路由对新类型封顶；页级硬件槽 261×63=16443 略有富余供跨页溢出） */
+    public static final int TOTAL_TYPES = 16384;
+    /** 字节总预算（261 × 16384） */
     public static final long TOTAL_BYTES = PAGE_COUNT * 16384L;
     /** 整体待机功耗（4M 档位在 AE2 原生阶梯 256k=2.5 之上外推一档，不是 256 页之和——页功耗是内部虚构） */
     private static final double IDLE_DRAIN = 3.0;
@@ -186,19 +193,20 @@ public class MiscCellInventory implements StorageCell {
         if (this.amounts.isEmpty()) {
             return CellState.EMPTY;
         }
-        boolean canHoldNewType = false;
-        boolean canHoldMoreItems = false;
-        for (var page : this.pages) {
-            if (page.canHoldNewItem()) {
-                canHoldNewType = true;
-                break;
-            }
-            if (page.getRemainingItemCount() > 0) {
-                canHoldMoreItems = true;
+        // 整元件类型满 16384 时按"类型满"口径（页级 canHoldNewItem 可能仍真——硬件槽 16443 富余）
+        if (this.amounts.size() < TOTAL_TYPES) {
+            for (var page : this.pages) {
+                if (page.canHoldNewItem()) {
+                    return CellState.NOT_EMPTY;
+                }
             }
         }
-        if (canHoldNewType) {
-            return CellState.NOT_EMPTY;
+        boolean canHoldMoreItems = false;
+        for (var page : this.pages) {
+            if (page.getRemainingItemCount() > 0) {
+                canHoldMoreItems = true;
+                break;
+            }
         }
         return canHoldMoreItems ? CellState.TYPES_FULL : CellState.FULL;
     }
@@ -235,9 +243,10 @@ public class MiscCellInventory implements StorageCell {
                 }
                 long remaining = amount - returnable;
                 if (remaining > 0) {
-                    // 主动搬入：网络总量（不含本元件，端口元件不挂载）+ 本元件持有 < 阈值才收
+                    // 主动搬入：网络总量（不含本元件，端口元件不挂载）+ 本元件持有 < 阈值才收；
+                    // 整元件新类型另受 16384 逻辑上限（已持有的类型加量不受限）
                     long total = this.networkTotal(what, source) + mine;
-                    if (total < this.threshold()) {
+                    if (total < this.threshold() && this.canAcceptType(what)) {
                         accepted += this.routeIntoPages(what, remaining, mode, source);
                     }
                 }
@@ -253,12 +262,18 @@ public class MiscCellInventory implements StorageCell {
         if (this.existsElsewhere(what, source, mine)) {
             return 0;
         }
-        // 新类型 → 收，每类型至多阈值数量（超出部分如实返回，流回网络其它存储）
+        // 新类型 → 收，每类型至多阈值数量（超出部分如实返回，流回网络其它存储）；
+        // 整元件新类型另受 16384 逻辑上限（已持有的类型加量不受限）
         long room = this.threshold() - mine;
-        if (room <= 0) {
+        if (room <= 0 || !this.canAcceptType(what)) {
             return 0;
         }
         return this.routeIntoPages(what, Math.min(amount, room), mode, source);
+    }
+
+    /** 整元件类型上限闸门：该类型已在元件中（加量），或类型数未满 16384（新类型） */
+    private boolean canAcceptType(AEKey what) {
+        return this.amounts.getLong(what) > 0 || this.amounts.size() < TOTAL_TYPES;
     }
 
     @Override

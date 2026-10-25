@@ -174,7 +174,7 @@
         已写入个人 skill mc-scifi-gui §四并推送到 skills 仓库**（本地第三方 minecraft-modding
         skill 的 checklist 也补了检查项）——**当前=256 页 × 16k 原生元件**)——
         item/MiscStorageCellItem+cell/MiscCellHandler+cell/MiscCellInventory: **256 个 16k 原生元件合并**的
-        单一元件物品(256×16384B=4,194,304 字节≈4M,256×63=16128 类型;每页=BasicCellHandler.INSTANCE.
+        单一元件物品(261×16384B=4,276,224 字节≈4.28M,类型上限精确 16384(逻辑值,路由闸门;页槽 261×63=16443 富余供跨页溢出);每页=BasicCellHandler.INSTANCE.
         getCellInventory(合成16k元件堆) 原生引擎,页数据以
         16k 元件物品堆形态存进本物品 misc_cell_pages 组件(List<ItemStack>,逐页 AE2 原生 STORAGE_CELL_INV,
         驱动器/箱子/端口/工作台全兼容,拆下随身带零丢失);**规则**(阈值=物品网络总量判定线,组件
@@ -210,8 +210,8 @@
         物品 8 个/字节=AEKeyType 基类默认(AEItemKeys 未覆写);**每类型字节成本随页档位走**(AEItems 实证:
         1k 元件 8 字节/类型,16k 元件 128 字节/类型——tier 缩放,tooltip 字节计算 usedBytesOf 按页堆物品
         IBasicCellItem.getBytesPerType 实时取):16k 页单类型上限 (16384−128)×8≈13 万个(1k 页只 8128,
-        用户"1k存储空间不大"的关切正解);**16k 页恰好圆上最初规格**:阈值1000 时 16128 槽全部可满额
-        (16128×(128+125)≈4.08M≤4.19M);类型数×每类型数量仍是 4M 字节固定蛋糕,tooltip/配置屏已用字节行
+        用户"1k存储空间不大"的关切正解);**16k 页恰好圆上最初规格**:阈值1000 时 16384 槽全部可满额
+        (16384×(128+125)≈4.15M≤4.28M);类型数×每类型数量仍是 4.28M 字节固定蛋糕,tooltip/配置屏已用字节行
         让预算看得见。**历史死案勿复活**:①分流器部件(PartDynamicStorageSplitter/SplitterStorage/
         SplitterMenu/SplitterScreen 已删,当日晚被用户否决);②自写 16384 类型元件引擎(BasicCellInventory
         构造器私有+硬钳 63,自绕=重写全套字节运算——用户"多个元件合并"取巧方案绕开);③"总容量缩到 16k

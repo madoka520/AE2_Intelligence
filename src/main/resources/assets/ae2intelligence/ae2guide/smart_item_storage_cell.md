@@ -9,7 +9,7 @@ navigation:
 
 # Smart Item Storage Cell
 
-A single storage cell that is **256 merged 16k cells**: 4M bytes, 16,128 item types. It acts as the network's "misc drawer" — keeping low-quantity items from eating type slots in your main storage cells.
+A single storage cell that is **261 merged 16k cells**: 4,276,224 bytes, 16,384 item types. It acts as the network's "misc drawer" — keeping low-quantity items from eating type slots in your main storage cells.
 
 ## What it does
 
