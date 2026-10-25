@@ -3,6 +3,7 @@ item_ids:
 - ae2intelligence:misc_storage_cell
 navigation:
   parent: ae2intelligence:index.md
+  title: Smart Item Storage Cell
   icon: ae2intelligence:misc_storage_cell
   position: 50
 ---

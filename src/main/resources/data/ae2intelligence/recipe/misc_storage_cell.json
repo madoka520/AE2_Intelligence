@@ -2,9 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    ".C.",
+    " C ",
     "CNC",
-    ".C."
+    " C "
   ],
   "key": {
     "C": { "item": "ae2:item_storage_cell_16k" },

@@ -3,6 +3,7 @@ item_ids:
 - ae2intelligence:misc_storage_cell
 navigation:
   parent: ae2intelligence:index.md
+  title: 智能物品存储元件
   icon: ae2intelligence:misc_storage_cell
   position: 50
 ---

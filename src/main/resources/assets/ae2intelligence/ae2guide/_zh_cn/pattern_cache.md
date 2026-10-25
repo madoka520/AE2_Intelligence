@@ -3,6 +3,7 @@ item_ids:
   - ae2intelligence:pattern_cache
 navigation:
   parent: ae2intelligence:index.md
+  title: 样板缓存器
   icon: ae2intelligence:pattern_cache
   position: 40
 ---
