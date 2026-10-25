@@ -120,8 +120,9 @@ public class AE2Intelligence {
                     props -> new PartItem<>(props, io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal.class,
                             io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal::new));
 
-    // 杂物存储元件：256 个 1k 原生元件合并成的单一物品（256k 字节/16128 类型），
-    // 只收网络里尚不存在的新类型物品，每类型至多阈值数量（见 cell/ 包注释）
+    // 杂物存储元件：16 个 1k 原生元件合并成的单一物品（16k 字节/1008 类型，
+    // 1k 最小页拆分让类型数最大化），只收网络里尚不存在的新类型物品，
+    // 每类型至多阈值数量（见 cell/ 包注释）
     public static final DeferredItem<Item> MISC_STORAGE_CELL =
             ITEMS.registerItem("misc_storage_cell",
                     props -> new io.github.madoka520.ae2intelligence.item.MiscStorageCellItem(props.stacksTo(1)));

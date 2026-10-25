@@ -26,10 +26,12 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 杂物存储元件的<b>合并库存</b>：256 个 1k 原生元件（{@link BasicCellInventory}，
- * 每页 1024 字节/63 类型）合并成一个 256k 字节/16128 类型的单一元件——页数据以
+ * 杂物存储元件的<b>合并库存</b>：16 个 1k 原生元件（{@link BasicCellInventory}，
+ * 每页 1024 字节/63 类型）合并成一个 16k 字节/1008 类型的单一元件——页数据以
  * 1k 元件物品堆形态存进本物品的 {@code misc_cell_pages} 组件，AE2 原生
- * STORAGE_CELL_INV 格式逐页保存，拆下随身携带零丢失。
+ * STORAGE_CELL_INV 格式逐页保存，拆下随身携带零丢失。取 1k 最小页拆分是为了
+ * 类型数最大化（16k 总预算下 16 页 × 63 = 1008 类型，比 4×4k 或 1×16k 多一个
+ * 数量级——杂物抽屉要的是类型不是单类容量）。
  * <p>
  * <b>杂物规则</b>（阈值 = 物品网络总量判定线，手持右键可调）：
  * <ul>
@@ -56,14 +58,14 @@ import org.jetbrains.annotations.Nullable;
  */
 public class MiscCellInventory implements StorageCell {
 
-    /** 合并页数：256 × 1k 页 = 262144 字节（256k），每页 63 类型 → 共 16128 类型 */
-    static final int PAGE_COUNT = 256;
-    /** 类型总上限（256 页 × AE2 原生每页 63 类型硬上限） */
+    /** 合并页数：16 × 1k 页 = 16384 字节（16k 档），每页 63 类型 → 共 1008 类型 */
+    static final int PAGE_COUNT = 16;
+    /** 类型总上限（16 页 × AE2 原生每页 63 类型硬上限） */
     public static final int TOTAL_TYPES = PAGE_COUNT * 63;
-    /** 字节总预算（256 × 1024，与原生 256k 元件同容量） */
+    /** 字节总预算（16 × 1024，与原生 16k 元件同容量） */
     public static final long TOTAL_BYTES = PAGE_COUNT * 1024L;
-    /** 整体待机功耗（对齐 AE2 256k 档，不是 256 页之和——页功耗是内部虚构） */
-    private static final double IDLE_DRAIN = 2.5;
+    /** 整体待机功耗（对齐 AE2 16k 档，不是 16 页之和——页功耗是内部虚构） */
+    private static final double IDLE_DRAIN = 1.5;
 
     private final ItemStack stack;
     @Nullable

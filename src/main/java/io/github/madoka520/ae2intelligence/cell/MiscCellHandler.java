@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 杂物存储元件的元件处理器（{@link StorageCells#addCellHandler} 登记，主类
  * FMLCommonSetupEvent 注册）：认领本模组的杂物元件物品并返回其<b>合并库存</b>
- * （256 页 1k 原生元件，见 {@link MiscCellInventory}）。
+ * （16 页 1k 原生元件，见 {@link MiscCellInventory}）。
  * <p>
  * <b>按物品堆实例缓存合并库存</b>（MapMaker weakKeys = 身份相等 + 弱引用）：
  * IO 端口每刻都会重取元件库存，驱动器在元件更换时重建——同一堆实例复用同一库存，

@@ -17,8 +17,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.List;
 
 /**
- * 杂物存储元件（物品）：256 个 1k 原生元件合并成的单一元件物品——256k 字节、
- * 16128 类型（每页 63 类型是 AE2 原生元件硬上限，256 页合并达成）。
+ * 杂物存储元件（物品）：16 个 1k 原生元件合并成的单一元件物品——16k 字节、
+ * 1008 类型（每页 63 类型是 AE2 原生元件硬上限，16 页合并达成；取 1k 最小页
+ * 拆分让类型数最大化）。
  * <p>
  * 行为（合并库存 {@link io.github.madoka520.ae2intelligence.cell.MiscCellInventory}）：
  * 网络里尚不存在的新类型物品自动收入（每类型至多阈值数量）；IO 端口可把网络总量
