@@ -129,6 +129,6 @@
   "message.ae2intelligence.pattern_cache.no_machine": "网络上没有样板缓存器（需先放置一台）",
   "item.ae2intelligence.misc_storage_cell": "智能物品存储元件",
   "gui.ae2intelligence.misc_cell": "智能物品存储元件",
-  "gui.ae2intelligence.misc_cell.threshold": "数量阈值",
-  "gui.ae2intelligence.misc_cell.input_hint": "输入阈值后回车"
+  "gui.ae2intelligence.misc_cell.threshold": "Limit",
+  "gui.ae2intelligence.misc_cell.input_hint": "输入 Limit 后回车"
 }

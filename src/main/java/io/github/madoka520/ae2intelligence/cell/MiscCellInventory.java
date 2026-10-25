@@ -90,10 +90,6 @@ public class MiscCellInventory implements StorageCell {
     private AEKey memoKey;
     private long memoAmount;
     private int memoTick = -1;
-    /** IO 端口操作区段标志：期间页变更不通知宿主（宿主可能已过期——元件刚从驱动器
-     *  移入端口；对已卸载区块的 BE 触发 blockEntityChanged 有加载区块/崩溃风险），
-     *  落盘由端口路径的显式 persist 负责 */
-    private boolean ioOperation;
 
     @SuppressWarnings("unchecked")
     MiscCellInventory(ItemStack stack, @Nullable ISaveProvider saveProvider) {
@@ -128,14 +124,12 @@ public class MiscCellInventory implements StorageCell {
         }
     }
 
-    /** 处理器缓存命中时更新宿主：null 不覆盖——嵌套元件检查/tooltip 也会以 null
-     *  取库存（BasicCellInventory.innerInsert 的嵌套防护、客户端 tooltip），把已挂载
-     *  元件的宿主洗掉会让驱动器失去落盘回调。IO 端口（真 null 宿主）不依赖宿主链：
-     *  端口路径的变更走显式立即落盘。 */
+    /** 处理器缓存命中时更新宿主：null 也生效——IO 端口（真持有者，取元件不传宿主）需要
+     *  清掉从驱动器带来的旧宿主，否则 ioDirect 判定失效（元件从驱动器移入端口后端口条件
+     *  整体失效的根因）；嵌套元件检查的 null 调用只作用于"正在被插入"的堆，不可能命中
+     *  挂载中的堆，洗掉也无碍 */
     void attach(@Nullable ISaveProvider saveProvider) {
-        if (saveProvider != null) {
-            this.saveProvider = saveProvider;
-        }
+        this.saveProvider = saveProvider;
     }
 
     /** 当前阈值（活读组件——右键改阈值立即生效，无需重建库存；单一实现在物品侧
@@ -165,10 +159,10 @@ public class MiscCellInventory implements StorageCell {
     }
 
     /** 页内容变化回调（页的 ISaveProvider）：标记整体脏并沿宿主链落盘；
-     *  无宿主（IO端口内/预览）或处于 IO 操作区段 → 立即落盘（端口路径自管落盘） */
+     *  无宿主（IO端口内/预览）→ 立即落盘（同 BasicCellInventory 的 null 宿主语义） */
     private void onPageChanged() {
         this.persisted = false;
-        if (this.saveProvider != null && !this.ioOperation) {
+        if (this.saveProvider != null) {
             this.saveProvider.saveChanges();
         } else {
             this.persist();
@@ -231,28 +225,20 @@ public class MiscCellInventory implements StorageCell {
         }
         long mine = this.amounts.getLong(what);
         if (this.isIoPortDirect(source)) {
-            this.ioOperation = true;
+            // 同刻返回备忘：端口搬出时网络塞不下退回的部分无条件接住（返回链不查返回值，拒收=吞物品）
+            long returnable = mode == Actionable.MODULATE ? this.consumeMemo(what, amount)
+                    : this.peekMemo(what);
             long accepted = 0;
-            try {
-                // 同刻返回备忘：端口搬出时网络塞不下退回的部分无条件接住（返回链不查返回值，拒收=吞物品）
-                long returnable = mode == Actionable.MODULATE ? this.consumeMemo(what, amount)
-                        : this.peekMemo(what);
-                if (returnable > 0) {
-                    accepted = this.routeIntoPages(what, returnable, mode, source);
-                }
-                long remaining = amount - returnable;
-                if (remaining > 0) {
-                    // 主动搬入：网络总量（不含本元件，端口元件不挂载）+ 本元件持有 < 阈值才收；
-                    // 整元件新类型另受 16384 逻辑上限（已持有的类型加量不受限）
-                    long total = this.networkTotal(what, source) + mine;
-                    if (total < this.threshold() && this.canAcceptType(what)) {
-                        accepted += this.routeIntoPages(what, remaining, mode, source);
-                    }
-                }
-            } finally {
-                this.ioOperation = false;
-                if (mode == Actionable.MODULATE && accepted > 0) {
-                    this.persist();   // 端口内元件不依赖宿主链——立即落盘保组件新鲜
+            if (returnable > 0) {
+                accepted = this.routeIntoPages(what, returnable, mode, source);
+            }
+            long remaining = amount - returnable;
+            if (remaining > 0) {
+                // 主动搬入：网络总量（不含本元件，端口元件不挂载）+ 本元件持有 < 阈值才收；
+                // 整元件新类型另受 16384 逻辑上限（已持有的类型加量不受限）
+                long total = this.networkTotal(what, source) + mine;
+                if (total < this.threshold() && this.canAcceptType(what)) {
+                    accepted += this.routeIntoPages(what, remaining, mode, source);
                 }
             }
             return accepted;
@@ -286,27 +272,21 @@ public class MiscCellInventory implements StorageCell {
                 return 0;
             }
         }
-        this.ioOperation = ioDirect;
         long extracted = 0;
-        try {
-            for (int i = 0; i < PAGE_COUNT && extracted < amount; i++) {
-                if (this.pageAmounts[i].getLong(what) <= 0) {
-                    continue;
-                }
-                long got = this.pages[i].extract(what, amount - extracted, mode, source);
-                if (got > 0) {
-                    extracted += got;
-                    if (mode == Actionable.MODULATE) {
-                        this.adjust(i, what, -got);
-                    }
+        for (int i = 0; i < PAGE_COUNT && extracted < amount; i++) {
+            if (this.pageAmounts[i].getLong(what) <= 0) {
+                continue;
+            }
+            long got = this.pages[i].extract(what, amount - extracted, mode, source);
+            if (got > 0) {
+                extracted += got;
+                if (mode == Actionable.MODULATE) {
+                    this.adjust(i, what, -got);
                 }
             }
-        } finally {
-            this.ioOperation = false;
-            if (extracted > 0 && mode == Actionable.MODULATE && ioDirect) {
-                this.recordMemo(what, extracted);
-                this.persist();   // 端口内元件不依赖宿主链——立即落盘保组件新鲜
-            }
+        }
+        if (extracted > 0 && mode == Actionable.MODULATE && ioDirect) {
+            this.recordMemo(what, extracted);
         }
         return extracted;
     }

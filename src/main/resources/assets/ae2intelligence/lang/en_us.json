@@ -129,6 +129,6 @@
   "message.ae2intelligence.pattern_cache.no_machine": "No pattern cache on this network (place one first)",
   "item.ae2intelligence.misc_storage_cell": "Smart Item Storage Cell",
   "gui.ae2intelligence.misc_cell": "Smart Item Storage Cell",
-  "gui.ae2intelligence.misc_cell.threshold": "Quantity Threshold",
-  "gui.ae2intelligence.misc_cell.input_hint": "Type a threshold, then Enter"
+  "gui.ae2intelligence.misc_cell.threshold": "Limit",
+  "gui.ae2intelligence.misc_cell.input_hint": "Type a limit, then Enter"
 }

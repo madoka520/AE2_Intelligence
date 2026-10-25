@@ -96,4 +96,29 @@ public class MiscStorageCellItem extends Item {
                 .append(io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(
                         thresholdOf(stack))));
     }
+
+    /** tooltip 图标区：与 AE2 原生元件同款（同一 StorageCellTooltipComponent——内容按数量降序
+     *  取前 N 个物品图标，随 AE2 的 tooltip 配置；本元件无升级卡槽传空表，showAmounts 同款），
+     *  渲染器复用 AE2 为该组件注册的客户端渲染 */
+    @Override
+    public Optional<net.minecraft.world.inventory.tooltip.TooltipComponent> getTooltipImage(ItemStack stack) {
+        var inventory = io.github.madoka520.ae2intelligence.cell.MiscCellHandler.INSTANCE
+                .getCellInventory(stack, null);
+        var content = new java.util.ArrayList<appeng.api.stacks.GenericStack>();
+        boolean hasMoreContent = false;
+        if (appeng.core.AEConfig.instance().isTooltipShowCellContent()) {
+            var available = inventory.getAvailableStacks();
+            for (var entry : available) {
+                content.add(new appeng.api.stacks.GenericStack(entry.getKey(), entry.getLongValue()));
+            }
+            content.sort(java.util.Comparator.comparingLong(appeng.api.stacks.GenericStack::amount).reversed());
+            int maxShown = appeng.core.AEConfig.instance().getTooltipMaxCellContentShown();
+            hasMoreContent = content.size() > maxShown;
+            if (hasMoreContent) {
+                content.subList(maxShown, content.size()).clear();
+            }
+        }
+        return Optional.of(new appeng.items.storage.StorageCellTooltipComponent(
+                java.util.List.of(), content, hasMoreContent, true));
+    }
 }
