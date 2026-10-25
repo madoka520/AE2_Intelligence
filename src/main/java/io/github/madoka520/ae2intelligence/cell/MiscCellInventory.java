@@ -17,7 +17,6 @@ import appeng.me.cells.BasicCellHandler;
 import appeng.me.cells.BasicCellInventory;
 import appeng.util.ReadableNumberConverter;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-import io.github.madoka520.ae2intelligence.SmartTreeConfig;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -139,10 +138,10 @@ public class MiscCellInventory implements StorageCell {
         }
     }
 
-    /** 当前阈值（活读组件——右键改阈值立即生效，无需重建库存） */
+    /** 当前阈值（活读组件——右键改阈值立即生效，无需重建库存；单一实现在物品侧
+     *  thresholdOf，开屏载荷/tooltip 与此处共用） */
     long threshold() {
-        Integer value = this.stack.get(AE2Intelligence.MISC_CELL_THRESHOLD.get());
-        return value != null ? value : SmartTreeConfig.MISC_CELL_DEFAULT_THRESHOLD.get().longValue();
+        return io.github.madoka520.ae2intelligence.item.MiscStorageCellItem.thresholdOf(this.stack);
     }
 
     // ---------- StorageCell 合并视图 ----------
