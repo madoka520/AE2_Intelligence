@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    ".C.",
+    "CNC",
+    ".C."
+  ],
+  "key": {
+    "C": { "item": "ae2:item_storage_cell_1k" },
+    "N": { "item": "ae2intelligence:neural_processor" }
+  },
+  "result": {
+    "count": 1,
+    "id": "ae2intelligence:misc_storage_cell"
+  }
+}

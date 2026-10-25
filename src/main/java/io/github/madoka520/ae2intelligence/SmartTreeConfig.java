@@ -68,14 +68,15 @@ public final class SmartTreeConfig {
             .define("allowTagSubstitution", true);
 
     /**
-     * 动态存储分流器的默认分流阈值：物品的网络总量低于阈值进普通存储元件，
-     * 达到阈值进批量存储元件。新放置的分流器部件取此默认值，界面内可逐台调整。
+     * 杂物存储元件的默认数量阈值：物品的网络总量低于阈值视为"杂物"（新类型自动收入、
+     * IO 端口搬入搬出的判定线）。新元件未显式设置阈值时取此默认，手持右键可逐个调整。
      */
-    public static final ModConfigSpec.IntValue SPLITTER_DEFAULT_THRESHOLD = BUILDER
-            .comment("Default quantity threshold for the dynamic storage splitter:",
-                    "items whose network-wide total is below this go into the normal cell,",
-                    "at or above this go into the bulk cell. Per-part adjustable in its GUI.")
-            .defineInRange("splitterDefaultThreshold", 1000, 1, 1_000_000_000);
+    public static final ModConfigSpec.IntValue MISC_CELL_DEFAULT_THRESHOLD = BUILDER
+            .comment("Default quantity threshold for the misc storage cell:",
+                    "items whose network-wide total is below this count as 'misc'",
+                    "(auto-captured when new to the network; moved in/out via the ME IO Port).",
+                    "Per-cell adjustable by right-clicking the cell item.")
+            .defineInRange("miscCellDefaultThreshold", 1000, 1, 1_000_000_000);
 
     /**
      * 收割类别黑名单：命中 id（前缀匹配）或本地化标题（包含匹配）的查看器类别整类跳过——

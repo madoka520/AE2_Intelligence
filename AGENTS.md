@@ -155,30 +155,43 @@
         **历史死案勿复活**:①"聚合供应器样板槽"版(缓存格=网络全部样板槽的滚动视图)被用户实锤
         "滑一下滚轮就能看到管理终端的样板"——展示必须只含缓存自身;②"纯网络列表"版(右键取/双击编的
         虚拟网格)被否决"缓存是用来存样板的";③"终端自带样板槽"版被否决"应和网络绑定、所有终端共用"
-存储分流: parts/PartDynamicStorageSplitter 动态存储分流器(2026-10-25 新增,可放线缆部件,右键开配置屏)——
-        按每种物品的**网络总量**把新入库物品分流到两格元件仓:总量<阈值(默认1000,配置splitterDefaultThreshold
-        只作新部件初值,界面逐台可调)→普通仓(SLOT_NORMAL),≥阈值→批量仓(SLOT_BULK);**存储代理方案是
-        唯一可行解**(AE2 API 没有决定"某次插入落到哪台第三方存储"的钩子——NetworkStorage 全局优先级遍历),
-        故元件放本部件里,以 IStorageProvider 挂**单个稳定包装器** parts/SplitterStorage(StorageBusPart 稳定
-        handler + DriveBlockEntity 元件生命周期两模式合体),insert 里按总量分流:单次插入跨阈值在算术上劈开
-        (900+500=100进普通/400进批量,无"卡中间"态);**不吞物品三段兜底**=目标仓溢出→另一仓→仍未接收量如实
-        返回(NetworkStorage 继续流低优先级存储/退还插入者);提取两仓均开放(普通先)。**一致性关键勿改**:
-        总量判定=max(网络缓存 getCachedInventory, 本地两仓镜像 bayTotals)——缓存若在插入循环内惰性重建会被
-        mountsInUse 递归守卫挡成空表(StorageService.updateCachedStacks 源码实证),镜像兜底;镜像 MODULATE
-        增量维护/换元件重算,同刻连续插入自洽。**换元件/换阈值 NEVER 重挂载**(稳定包装器,存储缓存每刻惰性
-        重建自动感知),只有优先级/在线状态/元件0↔1边界才 requestUpdate。元件生命周期=AppEngCellInventory
-        persist-on-access(内容写回元件物品,AE2 原生格式,拆下随身带零丢失)+部件NBT自存元件仓(该类无NBT方法,
-        ItemStack.save/parse 自存空槽不落tag)+ISaveProvider回调=markForSave+待机功耗1.0+元件idleDrain。
-        isPreferredStorageFor=任一仓已持有该键(对齐AE2元件语义);**要拦在驱动器之前必须把部件优先级调高于
-        驱动器**(NetworkStorage 同优先级两段式:preferred 先,平优先级会被"已持有该物品的驱动器"抢先)。
-        界面=menu/SplitterMenu+client/gui/SplitterScreen(vanilla容器屏+HoloPanelDecor范式同缓存屏):阈值
-        ±1/±10/±100、优先级±1/±10步进(client/ui/HoloButton 自绘按钮,vanilla Button 小尺寸贴图碎裂)、
-        两仓状态灯(CellState 同驱动器LED语义)、DataSlot 后备字段模式(get读部件活值/set落客户端字段,
-        同步与乐观更新 clientSetConfig 直写双用),C2S SetSplitterConfig 定位不靠坐标=只对当前打开的菜单生效。
-        部件模型=4个part JSON+PIL生成正面贴图(分流字形:青主干/绿上支/橙下支,与界面两仓色一致);**第三方
-        @PartModels 注解没人扫,必须手动 PartModels.registerModels(主类构造期)**;IPart 继承 ISubMenuHost,
-        returnToMainMenu/getMainMenuIcon 必须实现(AEBasePart 不带默认);IAEItemFilter 签名是 InternalInventory
-        不是 AppEngInternalInventory(编译实锤)
+存储分流: **杂物存储元件**(2026-10-25 用户两轮定稿:先做"动态存储分流器"线缆部件当晚被否改方案——
+        "算了不要这个物品了改成杂物存储元件"+"取巧实际上是多个元件合并的",部件已整体删除勿复活)——
+        item/MiscStorageCellItem+cell/MiscCellHandler+cell/MiscCellInventory: **256 个 1k 原生元件合并**的
+        单一元件物品(256×1024B=256k 字节,256×63=16128 类型——AE2 BasicCellInventory 硬钳 63 类型/元件,
+        16384 只能逼近;每页=BasicCellHandler.INSTANCE.getCellInventory(合成1k元件堆) 原生引擎,页数据以
+        1k 元件物品堆形态存进本物品 misc_cell_pages 组件(List<ItemStack>,逐页 AE2 原生 STORAGE_CELL_INV,
+        驱动器/箱子/端口/工作台全兼容,拆下随身带零丢失);**规则**(阈值=物品网络总量判定线,组件
+        misc_cell_threshold 缺省取配置 miscCellDefaultThreshold=1000,手持右键开 MiscCellConfigScreen 调):
+        ①被动入库=网络其它存储已有该物品→不收,新类型→收且每类型至多阈值数量(超额流回网络;要拦在主存储
+        前须把所在驱动器优先级调高);②IO 端口搬入(从网络取方向)=网络总量(含本元件持有)<阈值才收;
+        ③IO 端口搬出(清空到网络方向)=总量≥阈值才放行(杂物"毕业"回主存储)。**IO 方向识别=动作源
+        machine() instanceof IOPortBlockEntity 且本库存无宿主**——端口取元件不传 ISaveProvider,挂载中的
+        元件被网络间接触达(端口经 NetworkStorage 提取/插入其它杂物元件)永不套端口条件;两方向都会以端口
+        自身 MachineSource 调元件的 insert/extract(IOPortBlockEntity.transferContents 源码实证)。
+        **网格获取**(判定网络总量必需,元件库存本身拿不到网格):从动作源反查 machine().getActionableNode()
+        .getGrid()——AEBaseMenu 实证终端玩家动作者是 PlayerSource(player, 终端宿主)带 via;解析不到→开闸
+        兜底(当作不存在,物品绝不因此丢失);缓存读数<本元件自身持有(挂载中物理不可能)=读数被插入循环
+        mountsInUse 递归守卫挡成空表→同样开闸。**IO 搬出返回备忘**:端口清空方向网络塞不下的部分经
+        src.insert 无返回值检查塞回本元件(拒收=吞物品)——同刻提取备忘无条件放行(serverTick 同刻校验)。
+        **处理器缓存**=MapMaker weakKeys(身份相等)按物品堆实例缓存合并库存:IO 端口每刻重取库存/嵌套元件
+        检查(BasicCellInventory.innerInsert 的 canFitInsideCell)/tooltip 都会以 null 宿主调
+        getCellInventory——**attach(null) 不覆盖宿主**(否则洗掉驱动器回调);**IO 操作区段标志 ioOperation**:
+        期间页变更不通知宿主(宿主可能已过期=元件刚从驱动器移入端口,对卸载区块 BE 触发 blockEntityChanged
+        有加载区块风险),落盘由端口路径显式 persist() 负责(端口不 persist-on-access,AEBaseInvBlockEntity
+        .saveAdditional 走原始栈列表)。**落盘链路两形态**(实证):驱动器=saveAdditional→getStackInSlot→
+        AppEngCellInventory persist-on-access→元件 persist;ME 箱子=宿主回调 onCellContentChanged 直接
+        element.persist()——两者 MiscCellInventory.persist()(256 页逐页 page.persist→组件整体重写,空元件
+        remove 组件保持可堆叠)都天然兼容。路由=已持有页优先(类型不分裂,pageAmounts 逐页镜像 O(1) 查页)
+        →任意有余量页;状态灯聚合(任一页可收新类型=NOT_EMPTY/任一页有余量=TYPES_FULL/否则FULL);
+        待机功耗报 2.5(256k 档,不是 256 页之和——页功耗是内部虚构);canFitInsideCell=空才可嵌套。
+        **注册**:StorageCells.addCellHandler 在主类 FMLCommonSetupEvent(契约:须在 AE2 自身 setup 后;
+        认领集与 BasicCellHandler 不相交=物品不实现 IBasicCellItem,顺序无关);数据组件 DATA_COMPONENTS
+        (misc_cell_pages List<ItemStack>=ItemStack.CODEC.listOf()+OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()),
+        misc_cell_threshold=Codec.intRange);配方=4×1k元件+智能处理器。**历史死案勿复活**:①分流器部件
+        (PartDynamicStorageSplitter/SplitterStorage/SplitterMenu/SplitterScreen 已删,当日晚被用户否决);
+        ②自写 16384 类型元件引擎(BasicCellInventory 构造器私有+硬钳 63,自绕=重写全套字节运算——
+        用户"多个元件合并"取巧方案绕开)
 公开 API: api/AE2IntelligenceAPI——①registerFusableTerminal(融合菜单注册)；②openSmartTree(IGrid,ServerPlayer,Item)
         (2026-09-13 新增:以网络第一台智能编码终端为锚点开树,可换目标,状态与手动操作同源——任务/指南/查看器集成入口;
         机器类按父类注册进机器表,须遍历 getMachineClasses 过滤子类)。API 面保持最小:只收 MC/AE2-api 类型,

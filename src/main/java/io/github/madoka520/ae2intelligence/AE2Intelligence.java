@@ -85,12 +85,6 @@ public class AE2Intelligence {
     public static final DeferredHolder<MenuType<?>, MenuType<SmartPatternEditMenu>> SMART_PATTERN_EDIT_MENU =
             MENUS.register("smart_pattern_edit", () -> SmartPatternEditMenu.TYPE);
 
-    // 动态存储分流器菜单：客户端工厂从打开包读 部件位置+朝向（同样板缓存菜单模式）
-    public static final DeferredHolder<MenuType<?>, MenuType<io.github.madoka520.ae2intelligence.menu.SplitterMenu>> SPLITTER_MENU =
-            MENUS.register("storage_splitter", () -> IMenuTypeExtension.create(
-                    (id, inv, buf) -> new io.github.madoka520.ae2intelligence.menu.SplitterMenu(
-                            id, inv, buf.readBlockPos(), buf.readEnum(Direction.class))));
-
     // 智能处理器：智能样板编码终端的升级材料。处理器家族正统压印链（2026-10-13 用户定稿
     // "处理器都应该用压印器做，加新的印刷板"）——智能电路板（工程压印板+紫水晶，
     // mode inscribe）→ 压印组装（上印刷神经板/中红石/下印刷硅，mode press）
@@ -126,13 +120,36 @@ public class AE2Intelligence {
                     props -> new PartItem<>(props, io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal.class,
                             io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal::new));
 
-    // 动态存储分流器：按每种物品的网络总量把新入库物品分流到两格元件仓
-    // （普通/批量，阈值判定与路由见部件类注释）
-    public static final DeferredItem<PartItem<io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter>>
-            STORAGE_SPLITTER =
-            ITEMS.registerItem("storage_splitter",
-                    props -> new PartItem<>(props, io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter.class,
-                            io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter::new));
+    // 杂物存储元件：256 个 1k 原生元件合并成的单一物品（256k 字节/16128 类型），
+    // 只收网络里尚不存在的新类型物品，每类型至多阈值数量（见 cell/ 包注释）
+    public static final DeferredItem<Item> MISC_STORAGE_CELL =
+            ITEMS.registerItem("misc_storage_cell",
+                    props -> new io.github.madoka520.ae2intelligence.item.MiscStorageCellItem(props.stacksTo(1)));
+
+    /** 数据组件注册表（杂物元件的页数据/阈值） */
+    public static final DeferredRegister<net.minecraft.core.component.DataComponentType<?>> DATA_COMPONENTS =
+            DeferredRegister.create(net.minecraft.core.registries.Registries.DATA_COMPONENT_TYPE, MOD_ID);
+
+    /** 杂物元件页数据：每页 = 一个 1k 原生元件物品堆（自带 AE2 原生 STORAGE_CELL_INV 数据） */
+    public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
+            net.minecraft.core.component.DataComponentType<java.util.List<ItemStack>>> MISC_CELL_PAGES =
+            DATA_COMPONENTS.register("misc_cell_pages", () ->
+                    net.minecraft.core.component.DataComponentType
+                            .<java.util.List<ItemStack>>builder()
+                            .persistent(ItemStack.CODEC.listOf())
+                            .networkSynchronized(ItemStack.OPTIONAL_STREAM_CODEC.apply(
+                                    net.minecraft.network.codec.ByteBufCodecs.list()))
+                            .build());
+
+    /** 杂物元件数量阈值（物品网络总量 < 阈值 视为"杂物"；缺省取配置默认） */
+    public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
+            net.minecraft.core.component.DataComponentType<Integer>> MISC_CELL_THRESHOLD =
+            DATA_COMPONENTS.register("misc_cell_threshold", () ->
+                    net.minecraft.core.component.DataComponentType
+                            .<Integer>builder()
+                            .persistent(com.mojang.serialization.Codec.intRange(1, 1_000_000_000))
+                            .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT)
+                            .build());
 
     // 本模组专属的创造物品栏：以后新增物品都在 displayItems 里登记一行
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN_TAB =
@@ -147,7 +164,7 @@ public class AE2Intelligence {
                         }
                         output.accept(SMART_PATTERN_ENCODING_TERMINAL.get());
                         output.accept(SMART_PATTERN_ACCESS_TERMINAL.get());
-                        output.accept(STORAGE_SPLITTER.get());
+                        output.accept(MISC_STORAGE_CELL.get());
                         output.accept(PATTERN_CACHE_ITEM.get());
                         output.accept(PRINTED_NEURAL_PROCESSOR.get());
                         if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
@@ -171,19 +188,17 @@ public class AE2Intelligence {
                     "AE2 Intelligence 需要 EMI 或 JEI 其中之一作为客户端前置（都装时优先使用 EMI），请至少安装其中一个");
         }
         modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, SmartTreeConfig.SPEC);
-        // 分流器部件模型烘焙登记（@PartModels 注解只有 AE2 自家注册管线会扫，第三方手动登记；
-        // 须在模型冻结前——模组构造期早于任何资源加载，安全）
-        appeng.api.parts.PartModels.registerModels(
-                io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter.MODEL_BASE,
-                io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter.MODELS_OFF_ID,
-                io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter.MODELS_ON_ID,
-                io.github.madoka520.ae2intelligence.parts.PartDynamicStorageSplitter.MODELS_CHANNEL_ID);
+        // 杂物存储元件的元件处理器登记（StorageCells 按 isCell 认领——本模组物品不实现
+        // IBasicCellItem，与 AE2 内置 BasicCellHandler 的认领集不相交，注册顺序无关）；
+        // 须在 AE2 的 FMLCommonSetupEvent 之后注册（其 javadoc 契约）
+        modEventBus.addListener(this::commonSetup);
         ITEMS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
         MENUS.register(modEventBus);
         RECIPE_SERIALIZERS.register(modEventBus);
         BLOCKS.register(modEventBus);
         BLOCK_ENTITY_TYPES.register(modEventBus);
+        DATA_COMPONENTS.register(modEventBus);
         // AE2 基类方块接线：Properties 构造器不设 blockEntityClass（AE2 自家经注册管线
         // 回填），第三方必须自己调 setBlockEntity——缺了会在 AENetworkedBlockEntity.onReady
         // →getBlockEntityBlockState 处 NPE（blockEntityClass 为 null），放置即崩
@@ -211,5 +226,11 @@ public class AE2Intelligence {
             io.github.madoka520.ae2intelligence.compat.WirelessTerminalHooks.register(modEventBus);
         }
         LOGGER.info("AE2 Intelligence loaded");
+    }
+
+    /** 公共初始化：登记杂物元件处理器（须在 AE2 自身的 FMLCommonSetupEvent 之后，契约见 StorageCells.addCellHandler） */
+    private void commonSetup(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) {
+        event.enqueueWork(() -> appeng.api.storage.StorageCells.addCellHandler(
+                io.github.madoka520.ae2intelligence.cell.MiscCellHandler.INSTANCE));
     }
 }

@@ -464,12 +464,19 @@ public final class SmartTreeHandlers {
         }
     }
 
-    /** C2S 分流器配置（阈值/优先级）：定位不靠坐标——只对当前打开的分流器菜单生效 */
-    public static void handleSetSplitterConfig(ServerPlayer player,
-            io.github.madoka520.ae2intelligence.network.records.SetSplitterConfig payload) {
-        if (player != null && player.containerMenu
-                instanceof io.github.madoka520.ae2intelligence.menu.SplitterMenu menu) {
-            menu.serverSetConfig(payload.threshold(), payload.priority());
+    /** C2S 杂物元件阈值：应用到玩家手中（主手/副手）的杂物存储元件上 */
+    public static void handleSetMiscCellThreshold(ServerPlayer player,
+            io.github.madoka520.ae2intelligence.network.records.SetMiscCellThreshold payload) {
+        if (player == null) {
+            return;
+        }
+        int value = Math.max(1, Math.min(payload.threshold(), 1_000_000_000));
+        for (var hand : net.minecraft.world.InteractionHand.values()) {
+            var held = player.getItemInHand(hand);
+            if (held.getItem() instanceof io.github.madoka520.ae2intelligence.item.MiscStorageCellItem) {
+                held.set(io.github.madoka520.ae2intelligence.AE2Intelligence.MISC_CELL_THRESHOLD.get(), value);
+                return;
+            }
         }
     }
 
