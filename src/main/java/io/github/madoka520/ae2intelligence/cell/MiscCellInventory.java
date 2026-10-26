@@ -65,6 +65,9 @@ public class MiscCellInventory implements StorageCell {
     private final ItemStack stack;
     @Nullable
     private ISaveProvider saveProvider;
+    /** 物品实例（页规格来源；非本族物品的防御场景为 null） */
+    @Nullable
+    private final io.github.madoka520.ae2intelligence.item.SmartStorageCellItem cellItem;
     /** 该档合并页数与类型上限（从物品实例读；页级硬件槽富余供跨页溢出，路由层逻辑封顶） */
     private final int pageCount;
     private final int totalTypes;
@@ -95,9 +98,10 @@ public class MiscCellInventory implements StorageCell {
     MiscCellInventory(ItemStack stack, @Nullable ISaveProvider saveProvider) {
         this.stack = stack;
         this.saveProvider = saveProvider;
-        var cellItem = stack.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem smart
+        this.cellItem = stack.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem smart
                 ? smart
                 : null;
+        var cellItem = this.cellItem;
         this.pageCount = cellItem != null ? cellItem.pageCount() : 261;
         this.totalTypes = cellItem != null ? cellItem.totalTypes() : 16384;
         this.idleDrain = this.pageCount <= 64 ? 2.5
@@ -144,10 +148,13 @@ public class MiscCellInventory implements StorageCell {
         return page;
     }
 
-    /** 共享空页模板（按需创建一次；页堆各自 copy，模板本身不进库存） */
+    /** 共享空页模板（按需创建一次；页堆各自 copy，模板本身不进库存）——
+     *  页元件规格随档位（1k/4k 档用自家规格页，16k 起用 16k 页） */
     private ItemStack freshTemplate() {
         if (this.freshTemplate == null) {
-            this.freshTemplate = AEItems.ITEM_CELL_16K.stack();
+            this.freshTemplate = this.cellItem != null
+                    ? new ItemStack(this.cellItem.pageItem())
+                    : AEItems.ITEM_CELL_16K.stack();
         }
         return this.freshTemplate;
     }

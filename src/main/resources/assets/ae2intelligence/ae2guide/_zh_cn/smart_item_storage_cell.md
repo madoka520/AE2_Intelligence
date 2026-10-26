@@ -1,6 +1,8 @@
 ---
 item_ids:
 - ae2intelligence:smart_cell_housing
+- ae2intelligence:smart_storage_cell_1k
+- ae2intelligence:smart_storage_cell_4k
 - ae2intelligence:smart_storage_cell_16k
 - ae2intelligence:smart_storage_cell_64k
 - ae2intelligence:smart_storage_cell_256k
@@ -19,6 +21,8 @@ navigation:
 
 | 档位 | 容量 | 类型数 |
 |---|---|---|
+| 1k | 1,024 字节 | 63 |
+| 4k | 4,096 字节 | 63 |
 | 16k | 16,384 字节 | 63 |
 | 64k | 65,536 字节 | 252 |
 | 256k | 262,144 字节 | 1,008 |
@@ -41,8 +45,8 @@ navigation:
 
 ## 合成与升级
 
-- **直接合成**（同化学品元件"外壳+组件"两件套惯例）：16k / 64k / 256k = **[ME智能元件外壳](item:ae2intelligence:smart_cell_housing)** + 对应档存储组件；装了 **MEGA Cells** 时，1m / 4m 还能用智能外壳 + MEGA 对应组件直接合成。智能外壳 = 原版元件外壳配方**底排金属换成紫水晶碎片**——"智能"溢价全在这一处材料上。
-- **升级**（同 AE2 原版元件升级方式）：低档元件 + **高一档存储组件** → 高档元件，**旧组件原样退还**（净花费就是两档差额），且升级**保留元件里已存的物品和 Limit 设置**——攒满了直接升。16k→64k→256k 用 AE2 组件；装了 MEGA 时 256k→1m→4m→16m→64m→256m 一路用 MEGA 组件。
+- **直接合成**（同化学品元件"外壳+组件"两件套惯例）：1k / 4k / 16k / 64k / 256k = **[ME智能元件外壳](item:ae2intelligence:smart_cell_housing)** + 对应档存储组件；装了 **MEGA Cells** 时，1m / 4m 还能用智能外壳 + MEGA 对应组件直接合成。智能外壳 = 原版元件外壳配方**底排金属换成紫水晶碎片**——"智能"溢价全在这一处材料上。
+- **升级**（同 AE2 原版元件升级方式）：低档元件 + **高一档存储组件** → 高档元件，**旧组件原样退还**（净花费就是两档差额），且升级**保留元件里已存的物品和 Limit 设置**——攒满了直接升。1k→4k→16k→64k→256k 用 AE2 组件；装了 MEGA 时 256k→1m→4m→16m→64m→256m 一路用 MEGA 组件。
 - **不装 MEGA 时最高到 256k**——1m 及以上属 MEGA 级容量档（同 AE2 原版 256k 封顶、扩容靠 MEGA 的思路）。
 
 ## 怎么用

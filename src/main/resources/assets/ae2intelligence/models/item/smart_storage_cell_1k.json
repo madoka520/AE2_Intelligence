@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ae2intelligence:item/smart_storage_cell_1k"
+  }
+}

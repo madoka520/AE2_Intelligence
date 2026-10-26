@@ -33,19 +33,27 @@ import java.util.Optional;
  */
 public class SmartStorageCellItem extends Item {
 
-    /** 每页 16k 原生元件的字节数 */
-    public static final long BYTES_PER_PAGE = 16384L;
-    /** 整族类型上限硬顶（4m 档为 16384=2^14 用户定稿值；低档天然低于此值） */
+    /** 整族类型上限硬顶（4m 起为 16384=2^14 用户定稿值；低档天然低于此值） */
     public static final int TYPE_CAP = 16384;
     /** AE2 原生每页（每元件）的 63 类型硬上限 */
     public static final int TYPES_PER_PAGE = 63;
 
     private final int pageCount;
+    private final long bytesPerPage;
+    private final java.util.function.Supplier<net.minecraft.world.item.Item> pageItem;
     private final int totalTypes;
 
-    public SmartStorageCellItem(Properties properties, int pageCount) {
+    /**
+     * @param pageCount    合并页数（1k/4k 档各 1 页自家规格元件；16k 起为 N 页 16k 元件）
+     * @param bytesPerPage 每页字节数（随页元件规格：1k/4k/16k = 1024/4096/16384）
+     * @param pageItem     页元件物品（懒取——物品注册期不可直接 .get()，运行期解析）
+     */
+    public SmartStorageCellItem(Properties properties, int pageCount, long bytesPerPage,
+                                java.util.function.Supplier<net.minecraft.world.item.Item> pageItem) {
         super(properties);
         this.pageCount = pageCount;
+        this.bytesPerPage = bytesPerPage;
+        this.pageItem = pageItem;
         this.totalTypes = (int) Math.min((long) pageCount * TYPES_PER_PAGE, TYPE_CAP);
     }
 
@@ -59,9 +67,14 @@ public class SmartStorageCellItem extends Item {
         return this.totalTypes;
     }
 
-    /** 该档字节预算（页数 × 16384） */
+    /** 该档字节预算（页数 × 每页字节数） */
     public long totalBytes() {
-        return (long) this.pageCount * BYTES_PER_PAGE;
+        return (long) this.pageCount * this.bytesPerPage;
+    }
+
+    /** 该档页元件物品（懒解析） */
+    public net.minecraft.world.item.Item pageItem() {
+        return this.pageItem.get();
     }
 
     /** 手持右键 → 打开 Limit 配置界面（服务端只发开屏包；手持物品在两手之一） */

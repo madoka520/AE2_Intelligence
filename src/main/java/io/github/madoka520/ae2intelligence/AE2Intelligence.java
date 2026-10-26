@@ -129,30 +129,46 @@ public class AE2Intelligence {
     // 命名仿 AE 风格"）：每档 = 若干 16k 原生元件页合并（页数 1/4/16/64/261），
     // 字节 16k/64k/256k/1m/4.28M，类型上限 63/252/1008/4032/16384（见 cell/ 包注释）；
     // 4m 档沿用历史 id misc_storage_cell（测试存量兼容）
+    public static final DeferredItem<Item> SMART_CELL_1K =
+            ITEMS.registerItem("smart_storage_cell_1k",
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(
+                            props.stacksTo(1), 1, 1024L, () -> appeng.core.definitions.AEItems.ITEM_CELL_1K.asItem()));
+    public static final DeferredItem<Item> SMART_CELL_4K =
+            ITEMS.registerItem("smart_storage_cell_4k",
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(
+                            props.stacksTo(1), 1, 4096L, () -> appeng.core.definitions.AEItems.ITEM_CELL_4K.asItem()));
     public static final DeferredItem<Item> SMART_CELL_16K =
             ITEMS.registerItem("smart_storage_cell_16k",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 1));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(
+                            props.stacksTo(1), 1, 16384L, () -> appeng.core.definitions.AEItems.ITEM_CELL_16K.asItem()));
     public static final DeferredItem<Item> SMART_CELL_64K =
             ITEMS.registerItem("smart_storage_cell_64k",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 4));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(
+                            props.stacksTo(1), 4, 16384L, () -> appeng.core.definitions.AEItems.ITEM_CELL_16K.asItem()));
     public static final DeferredItem<Item> SMART_CELL_256K =
             ITEMS.registerItem("smart_storage_cell_256k",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 16));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(
+                            props.stacksTo(1), 16, 16384L, () -> appeng.core.definitions.AEItems.ITEM_CELL_16K.asItem()));
     public static final DeferredItem<Item> SMART_CELL_1M =
             ITEMS.registerItem("smart_storage_cell_1m",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 64));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(
+                            props.stacksTo(1), 64, 16384L, () -> appeng.core.definitions.AEItems.ITEM_CELL_16K.asItem()));
     public static final DeferredItem<Item> MISC_STORAGE_CELL =
             ITEMS.registerItem("misc_storage_cell",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 261));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(
+                            props.stacksTo(1), 261, 16384L, () -> appeng.core.definitions.AEItems.ITEM_CELL_16K.asItem()));
     public static final DeferredItem<Item> SMART_CELL_16M =
             ITEMS.registerItem("smart_storage_cell_16m",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 1024));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(
+                            props.stacksTo(1), 1024, 16384L, () -> appeng.core.definitions.AEItems.ITEM_CELL_16K.asItem()));
     public static final DeferredItem<Item> SMART_CELL_64M =
             ITEMS.registerItem("smart_storage_cell_64m",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 4096));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(
+                            props.stacksTo(1), 4096, 16384L, () -> appeng.core.definitions.AEItems.ITEM_CELL_16K.asItem()));
     public static final DeferredItem<Item> SMART_CELL_256M =
             ITEMS.registerItem("smart_storage_cell_256m",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 16384));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(
+                            props.stacksTo(1), 16384, 16384L, () -> appeng.core.definitions.AEItems.ITEM_CELL_16K.asItem()));
 
     /** 数据组件注册表（杂物元件的页数据/阈值） */
     public static final DeferredRegister<net.minecraft.core.component.DataComponentType<?>> DATA_COMPONENTS =
@@ -193,6 +209,8 @@ public class AE2Intelligence {
                         output.accept(SMART_PATTERN_ENCODING_TERMINAL.get());
                         output.accept(SMART_PATTERN_ACCESS_TERMINAL.get());
                         output.accept(SMART_CELL_HOUSING.get());
+                        output.accept(SMART_CELL_1K.get());
+                        output.accept(SMART_CELL_4K.get());
                         output.accept(SMART_CELL_16K.get());
                         output.accept(SMART_CELL_64K.get());
                         output.accept(SMART_CELL_256K.get());
