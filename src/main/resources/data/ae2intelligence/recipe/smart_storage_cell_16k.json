@@ -3,13 +3,10 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "ae2:item_cell_housing"
+      "item": "ae2intelligence:smart_cell_housing"
     },
     {
       "item": "ae2:cell_component_16k"
-    },
-    {
-      "item": "ae2intelligence:neural_processor"
     }
   ],
   "result": {

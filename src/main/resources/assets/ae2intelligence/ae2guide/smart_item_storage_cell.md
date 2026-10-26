@@ -36,17 +36,18 @@ The network's "misc drawer" family — keeping low-quantity items from eating ty
 
 ## Crafting and upgrading
 
-- **16k tier** = cell housing + 16k storage component + smart processor.
-- **Direct crafting**: the 64k / 256k tiers can also be crafted outright with a
-  **[ME Smart Cell Housing](item:ae2intelligence:smart_cell_housing)** + the matching storage
-  component — the smart housing is the vanilla cell housing recipe with the **bottom metal row
-  replaced by amethyst shards**, and it already carries the "smart" premium, so no smart processor
-  is needed (same "housing + component" convention as chemical cells). With **MEGA Cells**
-  installed, the **1m** and **4m** tiers can also be crafted directly from the smart housing +
-  MEGA's matching storage component.
-- **One tier up** = 1 × lower-tier cell + **3 × same-tier storage components** (16k→64k uses 16k components, 64k→256k uses 64k, 256k→1m uses 256k) — the cost of each tier is strictly proportional to its bytes.
-- **4m tier** = 4 × 1m cells.
-- **Upgrades keep their contents**: the upgrade recipe carries the lower cell's stored items and limit setting into the new tier — fill it up, then upgrade.
+- **Direct crafting** (the "housing + component" two-ingredient convention of chemical cells):
+  16k / 64k / 256k = **[ME Smart Cell Housing](item:ae2intelligence:smart_cell_housing)** + the
+  matching storage component; with **MEGA Cells** installed, the 1m / 4m tiers can also be crafted
+  from the smart housing + MEGA's matching component. The smart housing is the vanilla cell housing
+  recipe with the **bottom metal row replaced by amethyst shards** — the entire "smart" premium
+  lives in that one material.
+- **Upgrading** (the vanilla AE2 cell upgrade): lower-tier cell + **one next-tier storage
+  component** → higher-tier cell, with the **old component returned** (the net cost is exactly the
+  tier difference), and the cell's **stored items and limit setting carry over** — fill it up, then
+  upgrade. 16k→64k→256k use AE2 components; with MEGA installed, 256k→1m→4m use MEGA components.
+- **Without MEGA the family tops out at 256k** — the 1m / 4m tiers are MEGA-class capacities (the
+  same way vanilla AE2 caps at 256k and defers bigger cells to MEGA).
 
 ## How to use
 

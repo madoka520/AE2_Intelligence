@@ -72,13 +72,6 @@ public class AE2Intelligence {
             SMART_TERMINAL_FUSION = RECIPE_SERIALIZERS.register("smart_terminal_fusion",
             () -> io.github.madoka520.ae2intelligence.crafting.SmartTerminalFusionRecipe.SERIALIZER);
 
-    // 智能存储元件升级链配方（ShapelessRecipe 子类：JSON 走原版无序格式、JEI/配方书
-    // 原生展示；assemble 把低档元件的页数据与 Limit 原样搬进结果——升级不吞内容）
-    public static final DeferredHolder<net.minecraft.world.item.crafting.RecipeSerializer<?>,
-            net.minecraft.world.item.crafting.RecipeSerializer<io.github.madoka520.ae2intelligence.crafting.SmartCellUpgradeRecipe>>
-            SMART_CELL_UPGRADE = RECIPE_SERIALIZERS.register("smart_cell_upgrade",
-            () -> io.github.madoka520.ae2intelligence.crafting.SmartCellUpgradeRecipe.SERIALIZER);
-
     // 样板缓存空间的容器类型：客户端工厂从打开包读 双锚点（终端锚+缓存器锚）+维度
     public static final DeferredHolder<MenuType<?>, MenuType<PatternCacheMenu>> PATTERN_CACHE_MENU =
             MENUS.register("pattern_cache", () -> IMenuTypeExtension.create(

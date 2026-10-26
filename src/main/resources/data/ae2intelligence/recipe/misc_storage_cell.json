@@ -1,22 +1,13 @@
 {
-  "type": "ae2intelligence:smart_cell_upgrade",
-  "category": "misc",
-  "ingredients": [
+  "neoforge:conditions": [
     {
-      "item": "ae2intelligence:smart_storage_cell_1m"
-    },
-    {
-      "item": "ae2intelligence:smart_storage_cell_1m"
-    },
-    {
-      "item": "ae2intelligence:smart_storage_cell_1m"
-    },
-    {
-      "item": "ae2intelligence:smart_storage_cell_1m"
+      "type": "neoforge:mod_loaded",
+      "modid": "megacells"
     }
   ],
-  "result": {
-    "id": "ae2intelligence:misc_storage_cell",
-    "count": 1
-  }
+  "type": "ae2:storage_cell_upgrade",
+  "input_cell": "ae2intelligence:smart_storage_cell_1m",
+  "input_component": "megacells:cell_component_4m",
+  "result_cell": "ae2intelligence:misc_storage_cell",
+  "result_component": "megacells:cell_component_1m"
 }
