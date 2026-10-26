@@ -33,8 +33,10 @@ import java.util.Optional;
  */
 public class SmartStorageCellItem extends Item {
 
-    /** 整族类型上限硬顶（4m 起为 16384=2^14 用户定稿值） */
+    /** 整族类型上限硬顶（1m 起为 16384——任何整合包的物品种类实际封顶） */
     public static final int TYPE_CAP = 16384;
+    /** AE2 原生每页（每元件）的 63 类型硬上限 */
+    public static final int TYPES_PER_PAGE = 63;
 
     private final int pageCount;
     private final long bytesPerPage;
@@ -42,20 +44,22 @@ public class SmartStorageCellItem extends Item {
     private final int totalTypes;
 
     /**
+     * 类型上限 = 页数 × 63 封顶 16384（<b>物理满额</b>，2026-10-25 用户定稿"杂物元件类型少+贵没意义"
+     * ——门槛不再另设：合并的本意就是"N 个原版元件压进一个元件位"，类型给满，
+     * 每 1k 组件当量的类型槽与原版元件恒等=63，价值=类型平价+元件位压缩+智能功能；
+     * 4k 起用 1k 元件做页即为此——同字节下类型槽密度是 16k 页的 4 倍）。
+     *
      * @param pageCount    合并页数
      * @param bytesPerPage 每页字节数（随页元件规格：1k/16k = 1024/16384）
-     * @param typeCount    类型上限（2026-10-25 用户定稿"类型数都是 2 的幂"：64/256/1024/4096/16384；
-     *                     门槛 ≤ 页数×63 物理槽——4k 起用 1k 元件做页换取 4 倍类型槽密度，
-     *                     档位字节数不变；1k 档单元件物理上限 63 是全族唯一例外，AE2 硬钳）
      * @param pageItem     页元件物品（懒取——物品注册期不可直接 .get()，运行期解析）
      */
-    public SmartStorageCellItem(Properties properties, int pageCount, long bytesPerPage, int typeCount,
+    public SmartStorageCellItem(Properties properties, int pageCount, long bytesPerPage,
                                 java.util.function.Supplier<net.minecraft.world.item.Item> pageItem) {
         super(properties);
         this.pageCount = pageCount;
         this.bytesPerPage = bytesPerPage;
         this.pageItem = pageItem;
-        this.totalTypes = Math.min(typeCount, TYPE_CAP);
+        this.totalTypes = (int) Math.min((long) pageCount * TYPES_PER_PAGE, TYPE_CAP);
     }
 
     /** 该档合并页数 */
