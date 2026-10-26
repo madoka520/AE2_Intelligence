@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "aba",
+    "b b",
+    "eee"
+  ],
+  "key": {
+    "a": {
+      "item": "ae2:quartz_glass"
+    },
+    "b": {
+      "tag": "c:dusts/redstone"
+    },
+    "e": {
+      "item": "minecraft:amethyst_shard"
+    }
+  },
+  "result": {
+    "id": "ae2intelligence:smart_cell_housing",
+    "count": 1
+  }
+}

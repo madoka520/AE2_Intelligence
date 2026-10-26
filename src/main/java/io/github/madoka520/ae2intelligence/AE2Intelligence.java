@@ -127,6 +127,11 @@ public class AE2Intelligence {
                     props -> new PartItem<>(props, io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal.class,
                             io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal::new));
 
+    // ME智能元件外壳：智能元件家族的高级外壳（原版外壳配方底排金属换紫水晶碎片），
+    // 用于直接合成 64k 及以上档位（16k 基础配方仍用原版外壳）
+    public static final DeferredItem<Item> SMART_CELL_HOUSING =
+            ITEMS.registerSimpleItem("smart_cell_housing", new Item.Properties());
+
     // ME 智能存储元件（分档家族 16k→4m，2026-10-25 用户定稿"低配做几档、低级合高级、
     // 命名仿 AE 风格"）：每档 = 若干 16k 原生元件页合并（页数 1/4/16/64/261），
     // 字节 16k/64k/256k/1m/4.28M，类型上限 63/252/1008/4032/16384（见 cell/ 包注释）；
@@ -185,6 +190,7 @@ public class AE2Intelligence {
                         }
                         output.accept(SMART_PATTERN_ENCODING_TERMINAL.get());
                         output.accept(SMART_PATTERN_ACCESS_TERMINAL.get());
+                        output.accept(SMART_CELL_HOUSING.get());
                         output.accept(SMART_CELL_16K.get());
                         output.accept(SMART_CELL_64K.get());
                         output.accept(SMART_CELL_256K.get());
