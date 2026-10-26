@@ -23,9 +23,11 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * ME 智能存储元件的<b>扁平存储引擎</b>（2026-10-25 用户定稿换自研引擎——页合并架构的
- * 63/页硬钳、随页规格变的类型字节、各档不统一的页组合把规则搅成了三层绕；
- * 扁平引擎一句话：**每种物品 8 字节 + 每 8 个物品 1 字节，全族统一；类型上限随档位**）。
+ * ME 智能存储元件的<b>扁平存储引擎</b>（2026-10-25 用户两轮定稿：先弃页合并换扁平引擎，
+ * 再定稿 <b>Limit 驱动容量</b>——"类型根据设定的数量上限来决定，并且不能超出上限"）：
+ * <b>物品位 = 字节 × 8；每种 ≤ Limit；类型上限 = 物品位 ÷ Limit（至少 1，封顶 16,384）</b>。
+ * Limit 是唯一的容量旋钮——改 Limit，类型上限即时跟随；类型数 × Limit 恰好用尽物品位，
+ * 账只有一条。物品位按字节换算（8 个/字节，AE2 惯例）。
  * <p>
  * 数据直接用 AE2 原生 {@code STORAGE_CELL_INV} 组件（GenericStack 扁平列表）存在
  * 物品上；旧页合并数据（{@code misc_cell_pages}）读入时自动摊平迁移，persist 时
@@ -56,16 +58,16 @@ import org.jetbrains.annotations.Nullable;
  */
 public class MiscCellInventory implements StorageCell {
 
-    /** 统一字节规则：每种物品的类型开销与每字节物品数 */
-    public static final long BYTES_PER_TYPE = 8;
+    /** 每字节物品数（AE2 惯例 8 个/字节——物品位 = 字节 × 8） */
     public static final long ITEMS_PER_BYTE = 8;
+    /** 类型上限硬顶（整合包物品种类实际封顶） */
+    public static final int TYPE_CAP = 16384;
 
     private final ItemStack stack;
     @Nullable
     private ISaveProvider saveProvider;
-    /** 该档字节预算与类型上限（从物品实例读） */
+    /** 该档字节预算（从物品实例读；类型上限由 Limit 动态导出，不再是档位参数） */
     private final long totalBytes;
-    private final int totalTypes;
 
     /** 扁平持有表（AEKey → 数量）——唯一的存储状态 */
     private final Object2LongOpenHashMap<AEKey> amounts = new Object2LongOpenHashMap<>();
@@ -86,7 +88,6 @@ public class MiscCellInventory implements StorageCell {
                 ? smart
                 : null;
         this.totalBytes = cellItem != null ? cellItem.totalBytes() : 4_194_304L;
-        this.totalTypes = cellItem != null ? cellItem.totalTypes() : 16384;
         this.loadAmounts();
     }
 
@@ -135,24 +136,26 @@ public class MiscCellInventory implements StorageCell {
         return io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.thresholdOf(this.stack);
     }
 
-    // ---------- 字节账（统一规则：每种 8B + 每 8 个物品 1B） ----------
+    // ---------- Limit 驱动的容量模型 ----------
 
-    /** 已用字节 = 类型数×8 + 物品数向上取整/8 */
-    private long usedBytes() {
-        return this.amounts.size() * BYTES_PER_TYPE + (this.totalItems + ITEMS_PER_BYTE - 1) / ITEMS_PER_BYTE;
+    /** 物品位（该档能装的总物品数 = 字节 × 8） */
+    private long itemSlots() {
+        return this.totalBytes * ITEMS_PER_BYTE;
     }
 
-    /** 还能收下多少个该物品（字节口径，含部分字节余量的精确计算；amount 为外部给的上限） */
-    private long capacityFor(AEKey what, long amount) {
-        long itemBytes = (this.totalItems + ITEMS_PER_BYTE - 1) / ITEMS_PER_BYTE;
-        long typeBytes = this.amounts.size() * BYTES_PER_TYPE + (this.amounts.getLong(what) > 0 ? 0 : BYTES_PER_TYPE);
-        long freeBytes = this.totalBytes - typeBytes - itemBytes;
-        if (freeBytes <= 0) {
-            return 0;
-        }
-        // 现有部分字节的剩余空间（totalItems 未填满 itemBytes×8）计入容量
-        long capacity = (itemBytes + freeBytes) * ITEMS_PER_BYTE - this.totalItems;
-        return Math.min(amount, capacity);
+    /** 类型上限 = 物品位 ÷ Limit（至少 1——Limit 高过元件容量时保底能收 1 种；
+     *  封顶 16,384）。Limit 是唯一旋钮：右键改 Limit，本值即时跟随 */
+    public int typeCap() {
+        long limit = Math.max(1, this.threshold());
+        long cap = this.itemSlots() / limit;
+        return (int) Math.max(1, Math.min(cap, TYPE_CAP));
+    }
+
+    /** 还能收下多少个该物品：字节兜底收口（正常路径由 Limit×类型上限 保证不越界，
+     *  这里防"Limit 调高后老类型按新 Limit 加量"挤爆物品位的边角） */
+    private long capacityFor(long amount) {
+        long capacity = this.itemSlots() - this.totalItems;
+        return Math.min(amount, Math.max(0, capacity));
     }
 
     // ---------- StorageCell 视图 ----------
@@ -223,11 +226,17 @@ public class MiscCellInventory implements StorageCell {
         if (this.amounts.isEmpty()) {
             return CellState.EMPTY;
         }
-        // 新类型最低成本 = 8B 类型头 + 1 个物品 ≈ 9B；类型未满且字节够 → 还能收新类型
-        if (this.amounts.size() < this.totalTypes && this.usedBytes() + BYTES_PER_TYPE + 1 <= this.totalBytes) {
-            return CellState.NOT_EMPTY;
+        if (this.amounts.size() < this.typeCap()) {
+            return CellState.NOT_EMPTY;   // 还能收新类型
         }
-        return this.usedBytes() < this.totalBytes ? CellState.TYPES_FULL : CellState.FULL;
+        // 类型满：任一类型未到 Limit 仍可加量
+        long limit = this.threshold();
+        for (var amount : this.amounts.values()) {
+            if (amount < limit) {
+                return CellState.TYPES_FULL;
+            }
+        }
+        return CellState.FULL;
     }
 
     @Override
@@ -282,9 +291,9 @@ public class MiscCellInventory implements StorageCell {
         return this.store(what, Math.min(amount, room), mode);
     }
 
-    /** 实际入库：字节容量收口 + 记账（Limit/类型闸门在调用侧已过） */
+    /** 实际入库：物品位兜底收口 + 记账（Limit/类型闸门在调用侧已过） */
     private long store(AEKey what, long amount, Actionable mode) {
-        long accepted = this.capacityFor(what, amount);
+        long accepted = this.capacityFor(amount);
         if (accepted > 0 && mode == Actionable.MODULATE) {
             this.amounts.put(what, this.amounts.getLong(what) + accepted);
             this.totalItems += accepted;
@@ -293,9 +302,9 @@ public class MiscCellInventory implements StorageCell {
         return accepted;
     }
 
-    /** 整元件类型上限闸门：该类型已在元件中（加量），或类型数未满（新类型） */
+    /** 整元件类型上限闸门：该类型已在元件中（加量），或类型数未满导出上限（新类型） */
     private boolean canAcceptType(AEKey what) {
-        return this.amounts.getLong(what) > 0 || this.amounts.size() < this.totalTypes;
+        return this.amounts.getLong(what) > 0 || this.amounts.size() < this.typeCap();
     }
 
     @Override

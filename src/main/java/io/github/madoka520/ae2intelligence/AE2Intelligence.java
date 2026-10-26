@@ -131,34 +131,34 @@ public class AE2Intelligence {
     // 4m 档沿用历史 id misc_storage_cell（测试存量兼容）
     public static final DeferredItem<Item> SMART_CELL_1K =
             ITEMS.registerItem("smart_storage_cell_1k",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 1024L, 64));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 1024L));
     public static final DeferredItem<Item> SMART_CELL_4K =
             ITEMS.registerItem("smart_storage_cell_4k",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 4096L, 256));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 4096L));
     public static final DeferredItem<Item> SMART_CELL_16K =
             ITEMS.registerItem("smart_storage_cell_16k",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 16384L, 1024));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 16384L));
     public static final DeferredItem<Item> SMART_CELL_64K =
             ITEMS.registerItem("smart_storage_cell_64k",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 65536L, 4096));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 65536L));
     public static final DeferredItem<Item> SMART_CELL_256K =
             ITEMS.registerItem("smart_storage_cell_256k",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 262144L, 16384));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 262144L));
     public static final DeferredItem<Item> SMART_CELL_1M =
             ITEMS.registerItem("smart_storage_cell_1m",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 1048576L, 16384));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 1048576L));
     public static final DeferredItem<Item> MISC_STORAGE_CELL =
             ITEMS.registerItem("misc_storage_cell",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 4194304L, 16384));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 4194304L));
     public static final DeferredItem<Item> SMART_CELL_16M =
             ITEMS.registerItem("smart_storage_cell_16m",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 16777216L, 16384));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 16777216L));
     public static final DeferredItem<Item> SMART_CELL_64M =
             ITEMS.registerItem("smart_storage_cell_64m",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 67108864L, 16384));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 67108864L));
     public static final DeferredItem<Item> SMART_CELL_256M =
             ITEMS.registerItem("smart_storage_cell_256m",
-                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 268435456L, 16384));
+                    props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 268435456L));
 
     /** 数据组件注册表（杂物元件的页数据/阈值） */
     public static final DeferredRegister<net.minecraft.core.component.DataComponentType<?>> DATA_COMPONENTS =

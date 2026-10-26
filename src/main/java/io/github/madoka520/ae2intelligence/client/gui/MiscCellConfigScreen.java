@@ -146,7 +146,7 @@ public class MiscCellConfigScreen extends Screen {
                 guiGraphics.drawString(this.font,
                         appeng.core.localization.Tooltips.typesUsed(
                                 io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.typeCountOf(held),
-                                cell.totalTypes()),
+                                io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.typeCapOf(held)),
                         x + 8, y + STATS_Y + 11, UiStyle.DIM_TEXT, false);
             }
         }

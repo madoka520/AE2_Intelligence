@@ -33,35 +33,30 @@ import java.util.Optional;
  */
 public class SmartStorageCellItem extends Item {
 
-    /** 整族类型上限硬顶（256k 起触顶——任何整合包的物品种类实际封顶） */
-    public static final int TYPE_CAP = 16384;
-
     private final long totalBytes;
-    private final int totalTypes;
 
     /**
-     * 扁平引擎规格（2026-10-25 用户定稿换自研引擎）：字节规则全族统一
-     * （每种物品 8 字节 + 每 8 个物品 1 字节），类型上限随档位 = KB × 64 封顶 16384
-     * （1k=64 → 4k=256 → 16k=1024 → 64k=4096 → 256k=16384 → 1m 起触顶）——
-     * 与原版元件严格平价（原版每 KB 63 种），整齐 ×4 阶梯，一句话可解释。
+     * 扁平引擎 + Limit 驱动容量（2026-10-25 用户两轮定稿）：
+     * <b>物品位 = 字节 × 8；每种 ≤ Limit；类型上限 = 物品位 ÷ Limit（1~16,384）</b>——
+     * Limit 是唯一旋钮，类型上限随它即时导出，没有独立的档位类型参数。
      *
      * @param totalBytes 该档字节预算（1k=1024 … 256m=268435456）
-     * @param totalTypes 该档类型上限
      */
-    public SmartStorageCellItem(Properties properties, long totalBytes, int totalTypes) {
+    public SmartStorageCellItem(Properties properties, long totalBytes) {
         super(properties);
         this.totalBytes = totalBytes;
-        this.totalTypes = Math.min(totalTypes, TYPE_CAP);
-    }
-
-    /** 该档类型上限（封顶 16384） */
-    public int totalTypes() {
-        return this.totalTypes;
     }
 
     /** 该档字节预算 */
     public long totalBytes() {
         return this.totalBytes;
+    }
+
+    /** 该堆的类型上限（物品位 ÷ Limit，至少 1 封顶 16,384；tooltip/界面共用） */
+    public static int typeCapOf(ItemStack stack) {
+        long bytes = stack.getItem() instanceof SmartStorageCellItem cell ? cell.totalBytes() : 4_194_304L;
+        long limit = Math.max(1, thresholdOf(stack));
+        return (int) Math.max(1, Math.min(bytes * 8 / limit, 16384));
     }
 
     /** 手持右键 → 打开 Limit 配置界面（服务端只发开屏包；手持物品在两手之一） */
@@ -132,7 +127,7 @@ public class SmartStorageCellItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         var cell = (SmartStorageCellItem) stack.getItem();
         lines.add(appeng.core.localization.Tooltips.bytesUsed(usedBytesOf(stack), cell.totalBytes()));
-        lines.add(appeng.core.localization.Tooltips.typesUsed(typeCountOf(stack), cell.totalTypes()));
+        lines.add(appeng.core.localization.Tooltips.typesUsed(typeCountOf(stack), typeCapOf(stack)));
         lines.add(Component.translatable("gui.ae2intelligence.misc_cell.threshold")
                 .append(": ")
                 .append(io.github.madoka520.ae2intelligence.cell.MiscCellInventory.formatAmount(
