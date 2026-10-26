@@ -34,11 +34,13 @@ The network's "misc drawer" family — keeping low-quantity items from eating ty
 
 One rule: **item slots = bytes × 8 (types cost no bytes); type limit = item slots ÷ limit (min 1,
 capped at 16,384); each type holds at most the limit** — types × limit exactly fills the cell at any
-limit, so no item slots are ever wasted. **The limit can be set to 0 = flush mode** (allowed even while the cell has items): at 0 the cell
-takes nothing in, and the IO Port "empty to network" direction moves everything out — empty it this
-way, then restore a normal limit. Other than that, **the limit can only be changed while the cell is
-empty** (once items are stored it locks and the type limit stays put) — fewer of each for more types,
-more of each for depth; set it via right-click while empty, then put the cell to work.
+limit, so no item slots are ever wasted. **The limit can be changed any time, but raising it is auto-clamped** — the allowed maximum is
+item slots ÷ stored types (so the type limit never drops below what's already stored; stored items
+are never affected by the setting); lowering it, and setting 0, are always allowed. **Limit 0 is
+flush mode**: the cell takes nothing in, and the IO Port "empty to network" direction moves
+everything out — **if you set it by accident, just change the limit back** (the previous value is
+always within the allowed range); no need to empty the cell first. Fewer of each for more types,
+more of each for depth — set it via right-click, then put the cell to work.
 
 The 16m / 64m / 256m tiers require **MEGA Cells** (they mirror MEGA's own tier lineup; the
 type count caps at 16,384 — higher tiers exist to **support a higher limit**, i.e. more of

@@ -140,6 +140,5 @@
   "item.ae2intelligence.smart_storage_cell_64m": "64m ME智能存储元件",
   "item.ae2intelligence.smart_storage_cell_256m": "256m ME智能存储元件",
   "item.ae2intelligence.smart_storage_cell_1k": "1k ME智能存储元件",
-  "item.ae2intelligence.smart_storage_cell_4k": "4k ME智能存储元件",
-  "gui.ae2intelligence.misc_cell.flush": "清空模式（Limit = 0）"
+  "item.ae2intelligence.smart_storage_cell_4k": "4k ME智能存储元件"
 }

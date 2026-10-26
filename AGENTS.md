@@ -229,7 +229,13 @@
         态/服务端拒改红字],存续期间 tooltip x/N 稳定——教训: 两难正解=加状态门禁,'何时可调'与'值是多少'
         分开管)→㉑**清空模式轮**(2026-10-27"物品上限可设 0 用于清空元件": Limit=0=只出不进——被动
         room=0 全拒/IO 搬入恒拒/IO 搬出恒过,配 IO 端口清空方向整件倒空;空置门禁例外'非空仅允许设 0'
-        [value>0 才拦];组件 codec intRange 下限 0;getStatus 的 0 特例=FULL 亮灯;客户端锁定态给'设为 0'按钮——**红字提示/聊天提示随后按用户定稿'不需要给提示 不是有guideme吗'删除**(拒改静默,使用说明一律在指南页;同轮补上清空轮断言失败丢失的 apply/adjust 下限 0)。
+        [value>0 才拦];组件 codec intRange 下限 0;getStatus 的 0 特例=FULL 亮灯;客户端锁定态给'设为 0'按钮——**红字提示/聊天提示随后按用户定稿'不需要给提示 不是有guideme吗'删除**(拒改静默,使用说明一律在指南页;同轮补上清空轮断言失败丢失的 apply/adjust 下限 0);㉒b **空置门禁整体废→动态钳幅**(2026-10-27 用户实锤"误设清空模式没法恢复,必须先清空?")——
+        空置门禁+拒改是钝器,产生误设陷阱家族(设0后非空锁死/下调后想调回同锁死);精确约束=maxLimitOf
+        (物品位÷已存类型数,保证新 Limit 的类型上限≥已存类型数,存量永不被设置失效): 上调受钳幅/下调与0
+        恒可随时改——误设清空模式直接改回原值即可(stored≤cap(原值)⇒原值≤maxLimit 恒成立);载荷 locked
+        字段删(编辑器恒可用),hasStoredData 删,清空按钮删(步进/输入直达 0),flush 语言键删;客户端 apply 与
+        服务端 handler 同口径钳幅(client 算手持 maxLimit,server 权威钳);教训: **门禁类设计先找'状态失效'
+        的精确谓词,别用'先清空'这种一步到位的钝门**——误操作回退路径必须无成本。
         **当前架构终态**: item/SmartStorageCellItem(props,totalBytes 单参)+cell/MiscCellHandler(weakKeys
         实例缓存,attach(null) 清宿主——IO 端口判定 ioDirect=动作源是 IOPortBlockEntity 且无宿主)+
         cell/MiscCellInventory(扁平 KV 表 amounts+totalItems 增量,物品位=字节×8,类型不占字节;typeCap=

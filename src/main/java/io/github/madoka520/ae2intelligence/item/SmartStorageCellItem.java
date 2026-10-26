@@ -62,23 +62,18 @@ public class SmartStorageCellItem extends Item {
         return (int) Math.max(1, Math.min(bytes * 8 / limit, 16384));
     }
 
-    /** 元件是否存有物品（扁平 STORAGE_CELL_INV 非空，或旧页格式任一页有数据）——
-     *  Limit 修改的空置门禁判定（客户端锁定 UI / 服务端拒改共用） */
-    public static boolean hasStoredData(ItemStack stack) {
-        var flat = stack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
-        if (flat != null && !flat.isEmpty()) {
-            return true;
+    /** 当前状态下允许的 Limit 上限（动态钳幅，2026-10-27 用户实锤"误设清空模式没法恢复"后
+     *  以精确约束取代空置门禁）：物品位 ÷ 已存类型数——保证按新 Limit 导出的类型上限
+     *  不低于已存类型数，存量状态永不被设置失效。下调与设 0（清空模式）恒在范围内
+     *  （0 的类型上限=物品位，天然容纳一切存量）——误设清空模式直接改回原值即可
+     *  （原值满足 stored ≤ cap(原值)，恒 ≤ 本上限），无需先清空。空元件=全局上限 */
+    public static long maxLimitOf(ItemStack stack) {
+        int stored = typeCountOf(stack);
+        if (stored <= 0) {
+            return 1_000_000_000L;
         }
-        var pages = stack.get(AE2Intelligence.MISC_CELL_PAGES.get());
-        if (pages != null) {
-            for (ItemStack page : pages) {
-                var data = page.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
-                if (data != null && !data.isEmpty()) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        long bytes = stack.getItem() instanceof SmartStorageCellItem cell ? cell.totalBytes() : 4_194_304L;
+        return Math.min(bytes * 8 / stored, 1_000_000_000L);
     }
 
     /** 手持右键 → 打开 Limit 配置界面（服务端只发开屏包；手持物品在两手之一） */
@@ -88,7 +83,7 @@ public class SmartStorageCellItem extends Item {
         if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
             PacketDistributor.sendToPlayer(serverPlayer,
                     new io.github.madoka520.ae2intelligence.network.records.OpenMiscCellConfig(
-                            thresholdOf(stack), hasStoredData(stack)));
+                            thresholdOf(stack)));
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }

@@ -35,34 +35,23 @@ public class MiscCellConfigScreen extends Screen {
     private final HoloPanelDecor holoDecor = HoloPanelDecor.holo();
     /** 阈值本地值（按钮/输入框即改即显；C2S 应用到手中元件） */
     private int threshold;
-    /** 空置锁定：元件存有物品时 Limit 不可改（类型上限随 Limit 动态导出，存续期间须稳定） */
-    private final boolean locked;
     private EditBox input;
 
-    private MiscCellConfigScreen(int threshold, boolean locked) {
+    private MiscCellConfigScreen(int threshold) {
         super(Component.translatable("gui.ae2intelligence.misc_cell"));
-        this.threshold = Math.max(1, threshold);
-        this.locked = locked;
+        this.threshold = Math.max(0, threshold);
     }
 
     /** S2C 开屏入口 */
     public static void open(OpenMiscCellConfig payload) {
         var minecraft = net.minecraft.client.Minecraft.getInstance();
-        minecraft.setScreen(new MiscCellConfigScreen(payload.threshold(), payload.locked()));
+        minecraft.setScreen(new MiscCellConfigScreen(payload.threshold()));
     }
 
-    /** 编辑控件；锁定态（非空）只建一枚"设为 0"清空模式按钮——0 是唯一允许的非空改动 */
+    /** 输入框 + 步进按钮两行（上负下正，档位 ±1/±10/±100/±1000）——恒可用（钳幅见 apply） */
     @Override
     protected void init() {
         super.init();
-        if (this.locked) {
-            int x = (this.width - PANEL_W) / 2;
-            int y = (this.height - PANEL_H) / 2;
-            this.addRenderableWidget(new HoloButton(x + 8, y + INPUT_Y, PANEL_W - 16, 16,
-                    Component.translatable("gui.ae2intelligence.misc_cell.flush"),
-                    () -> this.apply(0)));
-            return;
-        }
         int x = (this.width - PANEL_W) / 2;
         int y = (this.height - PANEL_H) / 2;
         this.input = new EditBox(this.font, x + 44, y + INPUT_Y, 88, 16,
