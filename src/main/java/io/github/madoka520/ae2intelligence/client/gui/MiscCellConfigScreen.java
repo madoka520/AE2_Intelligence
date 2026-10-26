@@ -91,12 +91,12 @@ public class MiscCellConfigScreen extends Screen {
 
     /** 步进按钮：本地夹幅即时显示（同步刷新输入框）+ C2S 应用到手中元件 */
     private void adjust(int delta) {
-        this.apply((int) Math.max(1L, Math.min(this.threshold + (long) delta, 1_000_000_000L)));
+        this.apply((int) Math.max(0L, Math.min(this.threshold + (long) delta, 1_000_000_000L)));
     }
 
     /** 应用阈值：更新本地值与输入框并发 C2S */
     private void apply(int value) {
-        this.threshold = (int) Math.max(1L, Math.min((long) value, 1_000_000_000L));
+        this.threshold = (int) Math.max(0L, Math.min((long) value, 1_000_000_000L));
         this.input.setValue(String.valueOf(this.threshold));
         PacketDistributor.sendToServer(new SetMiscCellThreshold(this.threshold));
     }
@@ -126,7 +126,7 @@ public class MiscCellConfigScreen extends Screen {
     private int parseIntOrCurrent(String text) {
         try {
             long parsed = Long.parseLong(text);
-            return (int) Math.max(1, Math.min(parsed, 1_000_000_000L));
+            return (int) Math.max(0, Math.min(parsed, 1_000_000_000L));
         } catch (NumberFormatException ignored) {
             return this.threshold;
         }

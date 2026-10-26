@@ -141,8 +141,5 @@
   "item.ae2intelligence.smart_storage_cell_256m": "256m ME智能存储元件",
   "item.ae2intelligence.smart_storage_cell_1k": "1k ME智能存储元件",
   "item.ae2intelligence.smart_storage_cell_4k": "4k ME智能存储元件",
-  "gui.ae2intelligence.misc_cell.locked": "元件内存有物品：仅可设为 0 用于清空",
-  "message.ae2intelligence.misc_cell.locked": "元件内存有物品时只能设为 0（清空模式），恢复正常 Limit 需先清空元件",
-  "gui.ae2intelligence.misc_cell.flush": "清空模式（Limit = 0）",
-  "gui.ae2intelligence.misc_cell.locked_zero": "恢复正常 Limit 需先清空元件"
+  "gui.ae2intelligence.misc_cell.flush": "清空模式（Limit = 0）"
 }

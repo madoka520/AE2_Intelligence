@@ -477,11 +477,9 @@ public final class SmartTreeHandlers {
                 // 空置门禁（2026-10-25 用户定稿：类型上限随 Limit 动态导出，非空改 Limit
                 // 会让存续元件的类型上限在玩家脚下移动——只许空置时改；例外=设 0 清空模式
                 // （2026-10-27 用户定稿"物品上限可设 0 用于清空元件"——0 正是为非空元件准备的）
+                // 拒改静默（提示不进聊天栏——使用说明一律在 AE2 指南页，2026-10-27 用户定稿）
                 if (value > 0
                         && io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.hasStoredData(held)) {
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
-                            "message.ae2intelligence.misc_cell.locked")
-                            .withStyle(net.minecraft.ChatFormatting.RED));
                     return;
                 }
                 held.set(io.github.madoka520.ae2intelligence.AE2Intelligence.MISC_CELL_THRESHOLD.get(), value);

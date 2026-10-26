@@ -229,8 +229,7 @@
         态/服务端拒改红字],存续期间 tooltip x/N 稳定——教训: 两难正解=加状态门禁,'何时可调'与'值是多少'
         分开管)→㉑**清空模式轮**(2026-10-27"物品上限可设 0 用于清空元件": Limit=0=只出不进——被动
         room=0 全拒/IO 搬入恒拒/IO 搬出恒过,配 IO 端口清空方向整件倒空;空置门禁例外'非空仅允许设 0'
-        [value>0 才拦];组件 codec intRange 下限 0;getStatus 的 0 特例=FULL 亮灯;客户端锁定态给'设为 0'
-        按钮+红字双行)。
+        [value>0 才拦];组件 codec intRange 下限 0;getStatus 的 0 特例=FULL 亮灯;客户端锁定态给'设为 0'按钮——**红字提示/聊天提示随后按用户定稿'不需要给提示 不是有guideme吗'删除**(拒改静默,使用说明一律在指南页;同轮补上清空轮断言失败丢失的 apply/adjust 下限 0)。
         **当前架构终态**: item/SmartStorageCellItem(props,totalBytes 单参)+cell/MiscCellHandler(weakKeys
         实例缓存,attach(null) 清宿主——IO 端口判定 ioDirect=动作源是 IOPortBlockEntity 且无宿主)+
         cell/MiscCellInventory(扁平 KV 表 amounts+totalItems 增量,物品位=字节×8,类型不占字节;typeCap=
