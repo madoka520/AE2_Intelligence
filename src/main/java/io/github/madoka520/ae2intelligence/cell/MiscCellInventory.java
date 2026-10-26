@@ -5,16 +5,14 @@ import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.IActionSource;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
+import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.MEStorage;
 import appeng.api.storage.cells.CellState;
 import appeng.api.storage.cells.ISaveProvider;
 import appeng.api.storage.cells.StorageCell;
-import appeng.blockentity.storage.IOPortBlockEntity;
-import appeng.core.definitions.AEItems;
-import appeng.me.cells.BasicCellHandler;
-import appeng.me.cells.BasicCellInventory;
 import appeng.util.ReadableNumberConverter;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
@@ -25,23 +23,19 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * ME 智能存储元件的<b>合并库存</b>（分档家族 16k→256m）：每档是若干 16k 原生元件页
- * （{@link BasicCellInventory}，每页 16384 字节/63 类型/每类型 128 字节）的合并体，
- * 页数随物品档位。页数据以 16k 元件物品堆形态存进本物品的 {@code misc_cell_pages}
- * 组件，AE2 原生 STORAGE_CELL_INV 格式逐页保存，拆下随身携带零丢失；升级走 AE2
- * 原生 {@code ae2:storage_cell_upgrade}（transmuteCopy 保留全部数据组件，页数据
- * 与 Limit 免费搬运）。
+ * ME 智能存储元件的<b>扁平存储引擎</b>（2026-10-25 用户定稿换自研引擎——页合并架构的
+ * 63/页硬钳、随页规格变的类型字节、各档不统一的页组合把规则搅成了三层绕；
+ * 扁平引擎一句话：**每种物品 8 字节 + 每 8 个物品 1 字节，全族统一；类型上限随档位**）。
  * <p>
- * <b>页懒加载（256m=16384 页的规模前提）</b>：构造期只读组件数据建键→数量镜像
- * （{@code amounts} 全局 + {@code pageAmounts} 逐页，均按需分配），页库存句柄与
- * 页堆首次触碰才创建——空元件近零开销；存储缓存每刻重建的 getAvailableStacks 直接
- * 遍历镜像零构造；persist 对未构造页原样回写存档条目（或共享空模板，序列化按值读）。
+ * 数据直接用 AE2 原生 {@code STORAGE_CELL_INV} 组件（GenericStack 扁平列表）存在
+ * 物品上；旧页合并数据（{@code misc_cell_pages}）读入时自动摊平迁移，persist 时
+ * 写扁平并清掉旧组件。容量/类型上限从物品实例读。
  * <p>
  * <b>杂物规则</b>（Limit = 物品网络总量判定线，手持右键可调）：
  * <ul>
  * <li><b>被动入库</b>（普通网络插入）：网络其它存储已有该物品 → 不收；新类型 → 收，
  * 每类型至多 Limit 数量（超出部分流回网络其它存储）。要拦在主存储之前请把所在驱动器
- * 优先级调高。</li>
+ * 优先级调高。只收物品键（AEItemKey）。</li>
  * <li><b>IO 端口搬入</b>（元件在端口里、方向=从网络取）：网络总量（含本元件持有）
  * &lt; Limit 的物品才收——把散在主存储里的少量杂物吸进元件。</li>
  * <li><b>IO 端口搬出</b>（方向=清空到网络）：网络总量 ≥ Limit 的物品才放行——杂物
@@ -62,30 +56,21 @@ import org.jetbrains.annotations.Nullable;
  */
 public class MiscCellInventory implements StorageCell {
 
+    /** 统一字节规则：每种物品的类型开销与每字节物品数 */
+    public static final long BYTES_PER_TYPE = 8;
+    public static final long ITEMS_PER_BYTE = 8;
+
     private final ItemStack stack;
     @Nullable
     private ISaveProvider saveProvider;
-    /** 物品实例（页规格来源；非本族物品的防御场景为 null） */
-    @Nullable
-    private final io.github.madoka520.ae2intelligence.item.SmartStorageCellItem cellItem;
-    /** 该档合并页数与类型上限（从物品实例读；页级硬件槽富余供跨页溢出，路由层逻辑封顶） */
-    private final int pageCount;
+    /** 该档字节预算与类型上限（从物品实例读） */
+    private final long totalBytes;
     private final int totalTypes;
-    /** 待机功耗随档位阶梯（原生阶梯 256k=2.5 之上外推；页功耗是内部虚构不是页数之和） */
-    private final double idleDrain;
 
-    /** 懒加载页库存句柄（null=未触碰；页堆 {@link #pageStacks} 与之同步懒创建） */
-    private final BasicCellInventory[] pages;
-    private final ItemStack[] pageStacks;
-    /** 存档里未动过的原始页条目（未构造页 persist 时原样回写） */
-    private final java.util.List<ItemStack> storedPages;
-    /** 共享空页模板（未构造且无存档数据的页 persist 时的占位；序列化按值读，共享实例安全） */
-    private ItemStack freshTemplate;
-
-    /** 逐页持有镜像（null=该页从未有数据；O(1) 查"哪页持有该键"） */
-    private final Object2LongOpenHashMap<AEKey>[] pageAmounts;
-    /** 全元件持有镜像（各页合计）——Limit 判定用 */
+    /** 扁平持有表（AEKey → 数量）——唯一的存储状态 */
     private final Object2LongOpenHashMap<AEKey> amounts = new Object2LongOpenHashMap<>();
+    /** 物品总数（增量维护，字节计算 O(1)） */
+    private long totalItems;
     private boolean persisted = true;
 
     // IO 搬出返回备忘（同一服务器刻内：刚被端口提取的量无条件接回，防吞物品）
@@ -94,79 +79,48 @@ public class MiscCellInventory implements StorageCell {
     private long memoAmount;
     private int memoTick = -1;
 
-    @SuppressWarnings("unchecked")
     MiscCellInventory(ItemStack stack, @Nullable ISaveProvider saveProvider) {
         this.stack = stack;
         this.saveProvider = saveProvider;
-        this.cellItem = stack.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem smart
+        var cellItem = stack.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem smart
                 ? smart
                 : null;
-        var cellItem = this.cellItem;
-        this.pageCount = cellItem != null ? cellItem.pageCount() : 261;
+        this.totalBytes = cellItem != null ? cellItem.totalBytes() : 4_194_304L;
         this.totalTypes = cellItem != null ? cellItem.totalTypes() : 16384;
-        this.idleDrain = this.pageCount <= 64 ? 2.5
-                : this.pageCount <= 261 ? 3.0
-                : this.pageCount <= 1024 ? 3.5
-                : this.pageCount <= 4096 ? 4.0 : 4.5;
-        this.pages = new BasicCellInventory[this.pageCount];
-        this.pageStacks = new ItemStack[this.pageCount];
-        this.pageAmounts = new Object2LongOpenHashMap[this.pageCount];
-        this.storedPages = stack.getOrDefault(AE2Intelligence.MISC_CELL_PAGES.get(),
-                java.util.List.<ItemStack>of());
-        // 镜像直接从组件数据建（零页库存构造）：逐页登记、全局合计——只触碰有数据的页
-        for (int i = 0; i < this.pageCount && i < this.storedPages.size(); i++) {
-            var pageStack = this.storedPages.get(i);
-            if (pageStack.isEmpty()) {
-                continue;
+        this.loadAmounts();
+    }
+
+    /** 读入扁平 STORAGE_CELL_INV；旧页合并数据（misc_cell_pages）摊平迁移（跨页同键数量求和） */
+    private void loadAmounts() {
+        var flat = this.stack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
+        if (flat != null) {
+            for (var genericStack : flat) {
+                this.addRaw(genericStack.what(), genericStack.amount());
             }
-            var data = pageStack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
-            if (data == null || data.isEmpty()) {
-                continue;
-            }
-            var pageMap = this.amountsOf(i);
-            for (var genericStack : data) {
-                if (genericStack.amount() > 0) {
-                    pageMap.put(genericStack.what(), genericStack.amount());
-                    this.amounts.mergeLong(genericStack.what(), genericStack.amount(), Long::sum);
+            return;
+        }
+        // 旧页格式：逐页摊平（persist 时写扁平并清掉旧组件）
+        var pages = this.stack.get(AE2Intelligence.MISC_CELL_PAGES.get());
+        if (pages != null) {
+            for (ItemStack page : pages) {
+                var data = page.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
+                if (data == null) {
+                    continue;
+                }
+                for (var genericStack : data) {
+                    this.addRaw(genericStack.what(), genericStack.amount());
                 }
             }
         }
     }
 
-    /** 页库存句柄（首次触碰才创建：存档页数据原样搬进全新 16k 页堆——STORAGE_CELL_INV
-     *  跨档通用，历史 1k 页无损升级；无存档则全新 16k 元件堆） */
-    private BasicCellInventory page(int i) {
-        var page = this.pages[i];
-        if (page == null) {
-            ItemStack pageStack = i < this.storedPages.size() && !this.storedPages.get(i).isEmpty()
-                    ? this.storedPages.get(i).copy()
-                    : this.freshTemplate().copy();
-            this.pageStacks[i] = pageStack;
-            page = BasicCellHandler.INSTANCE.getCellInventory(pageStack, this::onPageChanged);
-            this.pages[i] = page;
+    /** 载入用：无符号登记（不 markDirty——载入不算变更） */
+    private void addRaw(AEKey what, long amount) {
+        if (what == null || amount <= 0) {
+            return;
         }
-        return page;
-    }
-
-    /** 共享空页模板（按需创建一次；页堆各自 copy，模板本身不进库存）——
-     *  页元件规格随档位（1k/4k 档用自家规格页，16k 起用 16k 页） */
-    private ItemStack freshTemplate() {
-        if (this.freshTemplate == null) {
-            this.freshTemplate = this.cellItem != null
-                    ? new ItemStack(this.cellItem.pageItem())
-                    : AEItems.ITEM_CELL_16K.stack();
-        }
-        return this.freshTemplate;
-    }
-
-    /** 逐页镜像（按需分配；空页不占内存——256m 档 16384 页的规模前提） */
-    private Object2LongOpenHashMap<AEKey> amountsOf(int i) {
-        var map = this.pageAmounts[i];
-        if (map == null) {
-            map = new Object2LongOpenHashMap<>();
-            this.pageAmounts[i] = map;
-        }
-        return map;
+        this.amounts.put(what, this.amounts.getLong(what) + amount);
+        this.totalItems += amount;
     }
 
     /** 处理器缓存命中时更新宿主：null 也生效——IO 端口（真持有者，取元件不传宿主）需要
@@ -181,35 +135,51 @@ public class MiscCellInventory implements StorageCell {
         return io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.thresholdOf(this.stack);
     }
 
-    // ---------- StorageCell 合并视图 ----------
+    // ---------- 字节账（统一规则：每种 8B + 每 8 个物品 1B） ----------
+
+    /** 已用字节 = 类型数×8 + 物品数向上取整/8 */
+    private long usedBytes() {
+        return this.amounts.size() * BYTES_PER_TYPE + (this.totalItems + ITEMS_PER_BYTE - 1) / ITEMS_PER_BYTE;
+    }
+
+    /** 还能收下多少个该物品（字节口径，含部分字节余量的精确计算；amount 为外部给的上限） */
+    private long capacityFor(AEKey what, long amount) {
+        long itemBytes = (this.totalItems + ITEMS_PER_BYTE - 1) / ITEMS_PER_BYTE;
+        long typeBytes = this.amounts.size() * BYTES_PER_TYPE + (this.amounts.getLong(what) > 0 ? 0 : BYTES_PER_TYPE);
+        long freeBytes = this.totalBytes - typeBytes - itemBytes;
+        if (freeBytes <= 0) {
+            return 0;
+        }
+        // 现有部分字节的剩余空间（totalItems 未填满 itemBytes×8）计入容量
+        long capacity = (itemBytes + freeBytes) * ITEMS_PER_BYTE - this.totalItems;
+        return Math.min(amount, capacity);
+    }
+
+    // ---------- StorageCell 视图 ----------
 
     @Override
     public void persist() {
         if (this.persisted) {
             return;
         }
-        var list = new java.util.ArrayList<ItemStack>(this.pageCount);
-        for (int i = 0; i < this.pageCount; i++) {
-            if (this.pages[i] != null) {
-                this.pages[i].persist();   // 页内写回页堆（原生 STORAGE_CELL_INV 组件）
-                list.add(this.pageStacks[i]);
-            } else if (i < this.storedPages.size() && !this.storedPages.get(i).isEmpty()) {
-                list.add(this.storedPages.get(i));   // 未动过的页：存档条目原样保留
-            } else {
-                list.add(this.freshTemplate());      // 空页占位（共享模板，序列化按值读）
-            }
-        }
         if (this.amounts.isEmpty()) {
-            this.stack.remove(AE2Intelligence.MISC_CELL_PAGES.get());
+            this.stack.remove(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
         } else {
-            this.stack.set(AE2Intelligence.MISC_CELL_PAGES.get(), list);
+            var list = new java.util.ArrayList<GenericStack>(this.amounts.size());
+            for (var entry : this.amounts.object2LongEntrySet()) {
+                if (entry.getLongValue() > 0) {
+                    list.add(new GenericStack(entry.getKey(), entry.getLongValue()));
+                }
+            }
+            this.stack.set(appeng.api.ids.AEComponents.STORAGE_CELL_INV, list);
         }
+        // 旧页格式组件清理（迁移完成/新元件天然无）
+        this.stack.remove(AE2Intelligence.MISC_CELL_PAGES.get());
         this.persisted = true;
     }
 
-    /** 页内容变化回调（页的 ISaveProvider）：标记整体脏并沿宿主链落盘；
-     *  无宿主（IO端口内/预览）→ 立即落盘（同 BasicCellInventory 的 null 宿主语义） */
-    private void onPageChanged() {
+    /** 变更标记：沿宿主链落盘；无宿主（IO端口内/预览）→ 立即落盘 */
+    private void markDirty() {
         this.persisted = false;
         if (this.saveProvider != null) {
             this.saveProvider.saveChanges();
@@ -218,26 +188,34 @@ public class MiscCellInventory implements StorageCell {
         }
     }
 
-    /** 合并上报：直接遍历镜像——零页库存构造（存储缓存每刻重建走这里，
-     *  16k 页规模下不构造任何页） */
     @Override
     public void getAvailableStacks(KeyCounter out) {
-        for (int i = 0; i < this.pageCount; i++) {
-            var map = this.pageAmounts[i];
-            if (map == null) {
-                continue;
-            }
-            for (var entry : map.object2LongEntrySet()) {
-                if (entry.getLongValue() > 0) {
-                    out.add(entry.getKey(), entry.getLongValue());
-                }
+        for (var entry : this.amounts.object2LongEntrySet()) {
+            if (entry.getLongValue() > 0) {
+                out.add(entry.getKey(), entry.getLongValue());
             }
         }
     }
 
     @Override
     public double getIdleDrain() {
-        return this.idleDrain;
+        // 待机功耗随档位阶梯（原生阶梯上下衔接外推）
+        if (this.totalBytes <= 1024) {
+            return 1.0;
+        } else if (this.totalBytes <= 4096) {
+            return 1.5;
+        } else if (this.totalBytes <= 16384) {
+            return 2.0;
+        } else if (this.totalBytes <= 65536) {
+            return 2.5;
+        } else if (this.totalBytes <= 262144) {
+            return 3.0;
+        } else if (this.totalBytes <= 1048576) {
+            return 3.5;
+        } else if (this.totalBytes <= 4194304) {
+            return 4.0;
+        }
+        return 4.5;
     }
 
     @Override
@@ -245,20 +223,11 @@ public class MiscCellInventory implements StorageCell {
         if (this.amounts.isEmpty()) {
             return CellState.EMPTY;
         }
-        // 整元件类型满时按"类型满"口径；未构造页恒可收新类型（空页），不必构造
-        if (this.amounts.size() < this.totalTypes) {
-            for (int i = 0; i < this.pageCount; i++) {
-                if (this.pages[i] == null || this.pages[i].canHoldNewItem()) {
-                    return CellState.NOT_EMPTY;
-                }
-            }
+        // 新类型最低成本 = 8B 类型头 + 1 个物品 ≈ 9B；类型未满且字节够 → 还能收新类型
+        if (this.amounts.size() < this.totalTypes && this.usedBytes() + BYTES_PER_TYPE + 1 <= this.totalBytes) {
+            return CellState.NOT_EMPTY;
         }
-        for (int i = 0; i < this.pageCount; i++) {
-            if (this.pages[i] != null && this.pages[i].getRemainingItemCount() > 0) {
-                return CellState.TYPES_FULL;
-            }
-        }
-        return CellState.FULL;
+        return this.usedBytes() < this.totalBytes ? CellState.TYPES_FULL : CellState.FULL;
     }
 
     @Override
@@ -277,8 +246,8 @@ public class MiscCellInventory implements StorageCell {
     @Override
     public long insert(AEKey what, long amount, Actionable mode, IActionSource source) {
         MEStorage.checkPreconditions(what, amount, mode, source);
-        if (amount <= 0) {
-            return 0;
+        if (amount <= 0 || !(what instanceof AEItemKey)) {
+            return 0;   // 物品元件：只收物品键（与页引擎时代的物品元件语义一致）
         }
         long mine = this.amounts.getLong(what);
         if (this.isIoPortDirect(source)) {
@@ -287,7 +256,7 @@ public class MiscCellInventory implements StorageCell {
                     : this.peekMemo(what);
             long accepted = 0;
             if (returnable > 0) {
-                accepted = this.routeIntoPages(what, returnable, mode, source);
+                accepted = this.store(what, returnable, mode);
             }
             long remaining = amount - returnable;
             if (remaining > 0) {
@@ -295,7 +264,7 @@ public class MiscCellInventory implements StorageCell {
                 // 整元件新类型另受类型上限（已持有的类型加量不受限）
                 long total = this.networkTotal(what, source) + mine;
                 if (total < this.threshold() && this.canAcceptType(what)) {
-                    accepted += this.routeIntoPages(what, remaining, mode, source);
+                    accepted += this.store(what, remaining, mode);
                 }
             }
             return accepted;
@@ -310,7 +279,18 @@ public class MiscCellInventory implements StorageCell {
         if (room <= 0 || !this.canAcceptType(what)) {
             return 0;
         }
-        return this.routeIntoPages(what, Math.min(amount, room), mode, source);
+        return this.store(what, Math.min(amount, room), mode);
+    }
+
+    /** 实际入库：字节容量收口 + 记账（Limit/类型闸门在调用侧已过） */
+    private long store(AEKey what, long amount, Actionable mode) {
+        long accepted = this.capacityFor(what, amount);
+        if (accepted > 0 && mode == Actionable.MODULATE) {
+            this.amounts.put(what, this.amounts.getLong(what) + accepted);
+            this.totalItems += accepted;
+            this.markDirty();
+        }
+        return accepted;
     }
 
     /** 整元件类型上限闸门：该类型已在元件中（加量），或类型数未满（新类型） */
@@ -329,65 +309,24 @@ public class MiscCellInventory implements StorageCell {
                 return 0;
             }
         }
-        long extracted = 0;
-        for (int i = 0; i < this.pageCount && extracted < amount; i++) {
-            var map = this.pageAmounts[i];
-            if (map == null || map.getLong(what) <= 0) {
-                continue;
+        long current = this.amounts.getLong(what);
+        if (current <= 0) {
+            return 0;
+        }
+        long taken = Math.min(amount, current);
+        if (mode == Actionable.MODULATE) {
+            if (taken >= current) {
+                this.amounts.removeLong(what);
+            } else {
+                this.amounts.put(what, current - taken);
             }
-            long got = this.page(i).extract(what, amount - extracted, mode, source);
-            if (got > 0) {
-                extracted += got;
-                if (mode == Actionable.MODULATE) {
-                    this.adjust(i, what, -got);
-                }
-            }
+            this.totalItems -= taken;
+            this.markDirty();
         }
-        if (extracted > 0 && mode == Actionable.MODULATE && ioDirect) {
-            this.recordMemo(what, extracted);
+        if (taken > 0 && mode == Actionable.MODULATE && ioDirect) {
+            this.recordMemo(what, taken);
         }
-        return extracted;
-    }
-
-    /** 路由进页：已持有该类型的页优先（类型不分裂），再找有空余的页 */
-    private long routeIntoPages(AEKey what, long amount, Actionable mode, IActionSource source) {
-        long remaining = amount;
-        for (int i = 0; i < this.pageCount && remaining > 0; i++) {
-            var map = this.pageAmounts[i];
-            if (map == null || map.getLong(what) <= 0) {
-                continue;
-            }
-            long inserted = this.page(i).insert(what, remaining, mode, source);
-            if (inserted > 0) {
-                remaining -= inserted;
-                if (mode == Actionable.MODULATE) {
-                    this.adjust(i, what, inserted);
-                }
-            }
-        }
-        for (int i = 0; i < this.pageCount && remaining > 0; i++) {
-            long inserted = this.page(i).insert(what, remaining, mode, source);
-            if (inserted > 0) {
-                remaining -= inserted;
-                if (mode == Actionable.MODULATE) {
-                    this.adjust(i, what, inserted);
-                }
-            }
-        }
-        return amount - remaining;
-    }
-
-    /** 维护页/全局镜像（MODULATE 后调用；归零移除防无限增长） */
-    private void adjust(int page, AEKey what, long delta) {
-        var pageMap = this.amountsOf(page);
-        pageMap.put(what, pageMap.getLong(what) + delta);
-        if (pageMap.getLong(what) <= 0) {
-            pageMap.removeLong(what);
-        }
-        this.amounts.put(what, this.amounts.getLong(what) + delta);
-        if (this.amounts.getLong(what) <= 0) {
-            this.amounts.removeLong(what);
-        }
+        return taken;
     }
 
     // ---------- 条件判定的支撑 ----------
@@ -398,7 +337,7 @@ public class MiscCellInventory implements StorageCell {
         if (this.saveProvider != null) {
             return false;
         }
-        return source.machine().filter(m -> m instanceof IOPortBlockEntity).isPresent();
+        return source.machine().filter(m -> m instanceof appeng.blockentity.storage.IOPortBlockEntity).isPresent();
     }
 
     /** 网络其它存储是否已持有该物品（被动入库判定）。解析不到网格 → 开闸兜底

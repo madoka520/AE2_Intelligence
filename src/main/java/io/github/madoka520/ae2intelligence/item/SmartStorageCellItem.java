@@ -33,53 +33,35 @@ import java.util.Optional;
  */
 public class SmartStorageCellItem extends Item {
 
-    /** 整族类型上限硬顶（1m 起为 16384——任何整合包的物品种类实际封顶） */
+    /** 整族类型上限硬顶（256k 起触顶——任何整合包的物品种类实际封顶） */
     public static final int TYPE_CAP = 16384;
-    /** AE2 原生每页（每元件）的 63 类型硬上限 */
-    public static final int TYPES_PER_PAGE = 63;
 
-    private final int pageCount;
-    private final long bytesPerPage;
-    private final java.util.function.Supplier<net.minecraft.world.item.Item> pageItem;
+    private final long totalBytes;
     private final int totalTypes;
 
     /**
-     * 类型上限 = 页数 × 63 封顶 16384（<b>物理满额</b>，2026-10-25 用户定稿"杂物元件类型少+贵没意义"
-     * ——门槛不再另设：合并的本意就是"N 个原版元件压进一个元件位"，类型给满，
-     * 每 1k 组件当量的类型槽与原版元件恒等=63，价值=类型平价+元件位压缩+智能功能；
-     * 4k 起用 1k 元件做页即为此——同字节下类型槽密度是 16k 页的 4 倍）。
+     * 扁平引擎规格（2026-10-25 用户定稿换自研引擎）：字节规则全族统一
+     * （每种物品 8 字节 + 每 8 个物品 1 字节），类型上限随档位 = KB × 64 封顶 16384
+     * （1k=64 → 4k=256 → 16k=1024 → 64k=4096 → 256k=16384 → 1m 起触顶）——
+     * 与原版元件严格平价（原版每 KB 63 种），整齐 ×4 阶梯，一句话可解释。
      *
-     * @param pageCount    合并页数
-     * @param bytesPerPage 每页字节数（随页元件规格：1k/16k = 1024/16384）
-     * @param pageItem     页元件物品（懒取——物品注册期不可直接 .get()，运行期解析）
+     * @param totalBytes 该档字节预算（1k=1024 … 256m=268435456）
+     * @param totalTypes 该档类型上限
      */
-    public SmartStorageCellItem(Properties properties, int pageCount, long bytesPerPage,
-                                java.util.function.Supplier<net.minecraft.world.item.Item> pageItem) {
+    public SmartStorageCellItem(Properties properties, long totalBytes, int totalTypes) {
         super(properties);
-        this.pageCount = pageCount;
-        this.bytesPerPage = bytesPerPage;
-        this.pageItem = pageItem;
-        this.totalTypes = (int) Math.min((long) pageCount * TYPES_PER_PAGE, TYPE_CAP);
+        this.totalBytes = totalBytes;
+        this.totalTypes = Math.min(totalTypes, TYPE_CAP);
     }
 
-    /** 该档合并页数 */
-    public int pageCount() {
-        return this.pageCount;
-    }
-
-    /** 该档类型上限（页数×63，封顶 16384） */
+    /** 该档类型上限（封顶 16384） */
     public int totalTypes() {
         return this.totalTypes;
     }
 
-    /** 该档字节预算（页数 × 每页字节数） */
+    /** 该档字节预算 */
     public long totalBytes() {
-        return (long) this.pageCount * this.bytesPerPage;
-    }
-
-    /** 该档页元件物品（懒解析） */
-    public net.minecraft.world.item.Item pageItem() {
-        return this.pageItem.get();
+        return this.totalBytes;
     }
 
     /** 手持右键 → 打开 Limit 配置界面（服务端只发开屏包；手持物品在两手之一） */
@@ -100,8 +82,13 @@ public class SmartStorageCellItem extends Item {
         return value != null ? value : SmartTreeConfig.MISC_CELL_DEFAULT_THRESHOLD.get();
     }
 
-    /** 已存类型数（客户端从同步组件直读，不建库存：各页列表长度合计） */
+    /** 已存类型数（客户端从同步组件直读，不建库存；扁平 STORAGE_CELL_INV 优先，
+     *  旧页格式兜底——迁移前 tooltip 也算得准） */
     public static int typeCountOf(ItemStack stack) {
+        var flat = stack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
+        if (flat != null) {
+            return flat.size();
+        }
         int count = 0;
         for (ItemStack page : stack.getOrDefault(AE2Intelligence.MISC_CELL_PAGES.get(),
                 java.util.List.<ItemStack>of())) {
@@ -111,10 +98,17 @@ public class SmartStorageCellItem extends Item {
         return count;
     }
 
-    /** 已用字节数（逐页按 AE2 原生口径合计：类型×每类型字节 + 物品数/8 每页向上取整。
-     *  每类型字节成本随页档位走（16k 页 128——从页堆物品的 IBasicCellItem 实时读，
-     *  历史遗留 1k 页组件也算得准）；物品 8 个/字节是 AEKeyType 基类默认 */
+    /** 已用字节数（扁平引擎统一口径：类型数×8 + 物品数向上取整/8；
+     *  旧页格式兜底按各页元件规格算——迁移前 tooltip 也算得准） */
     public static long usedBytesOf(ItemStack stack) {
+        var flat = stack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
+        if (flat != null) {
+            long items = 0;
+            for (var genericStack : flat) {
+                items += genericStack.amount();
+            }
+            return flat.size() * 8L + (items + 7) / 8;
+        }
         long bytes = 0;
         for (ItemStack page : stack.getOrDefault(AE2Intelligence.MISC_CELL_PAGES.get(),
                 java.util.List.<ItemStack>of())) {
