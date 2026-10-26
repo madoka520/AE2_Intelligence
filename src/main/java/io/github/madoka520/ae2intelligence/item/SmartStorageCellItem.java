@@ -33,10 +33,8 @@ import java.util.Optional;
  */
 public class SmartStorageCellItem extends Item {
 
-    /** 整族类型上限硬顶（4m 起为 16384=2^14 用户定稿值；低档天然低于此值） */
+    /** 整族类型上限硬顶（4m 起为 16384=2^14 用户定稿值） */
     public static final int TYPE_CAP = 16384;
-    /** AE2 原生每页（每元件）的 63 类型硬上限 */
-    public static final int TYPES_PER_PAGE = 63;
 
     private final int pageCount;
     private final long bytesPerPage;
@@ -44,17 +42,20 @@ public class SmartStorageCellItem extends Item {
     private final int totalTypes;
 
     /**
-     * @param pageCount    合并页数（1k/4k 档各 1 页自家规格元件；16k 起为 N 页 16k 元件）
-     * @param bytesPerPage 每页字节数（随页元件规格：1k/4k/16k = 1024/4096/16384）
+     * @param pageCount    合并页数
+     * @param bytesPerPage 每页字节数（随页元件规格：1k/16k = 1024/16384）
+     * @param typeCount    类型上限（2026-10-25 用户定稿"类型数都是 2 的幂"：64/256/1024/4096/16384；
+     *                     门槛 ≤ 页数×63 物理槽——4k 起用 1k 元件做页换取 4 倍类型槽密度，
+     *                     档位字节数不变；1k 档单元件物理上限 63 是全族唯一例外，AE2 硬钳）
      * @param pageItem     页元件物品（懒取——物品注册期不可直接 .get()，运行期解析）
      */
-    public SmartStorageCellItem(Properties properties, int pageCount, long bytesPerPage,
+    public SmartStorageCellItem(Properties properties, int pageCount, long bytesPerPage, int typeCount,
                                 java.util.function.Supplier<net.minecraft.world.item.Item> pageItem) {
         super(properties);
         this.pageCount = pageCount;
         this.bytesPerPage = bytesPerPage;
         this.pageItem = pageItem;
-        this.totalTypes = (int) Math.min((long) pageCount * TYPES_PER_PAGE, TYPE_CAP);
+        this.totalTypes = Math.min(typeCount, TYPE_CAP);
     }
 
     /** 该档合并页数 */

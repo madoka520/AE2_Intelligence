@@ -24,16 +24,18 @@ The network's "misc drawer" family — keeping low-quantity items from eating ty
 
 | Tier | Capacity | Types |
 |---|---|---|
-| 1k | 1,024 bytes | 63 |
-| 4k | 4,096 bytes | 63 |
-| 16k | 16,384 bytes | 63 |
-| 64k | 65,536 bytes | 252 |
-| 256k | 262,144 bytes | 1,008 |
-| 1m | 1,048,576 bytes | 4,032 |
+| 1k | 1,024 bytes | 63* |
+| 4k | 4,096 bytes | 64 |
+| 16k | 16,384 bytes | 64 |
+| 64k | 65,536 bytes | 256 |
+| 256k | 262,144 bytes | 1,024 |
+| 1m | 1,048,576 bytes | 4,096 |
 | 4m | 4,276,224 bytes | 16,384 |
 | 16m | 16,777,216 bytes | 16,384 |
 | 64m | 67,108,864 bytes | 16,384 |
 | 256m | 268,435,456 bytes | 16,384 |
+
+\* The 1k tier is the family's only exception: a single AE2 cell has a hard cap of 63 types, and no merge can fit 64 into 1,024 bytes.
 
 The 16m / 64m / 256m tiers require **MEGA Cells** (they mirror MEGA's own tier lineup; the
 type count caps at 16,384 — higher tiers exist to **support a higher limit**, i.e. more of
