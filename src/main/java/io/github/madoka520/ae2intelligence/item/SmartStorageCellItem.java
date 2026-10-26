@@ -34,17 +34,22 @@ import java.util.Optional;
 public class SmartStorageCellItem extends Item {
 
     private final long totalBytes;
+    private final int totalTypes;
 
     /**
-     * 扁平引擎 + Limit 驱动容量（2026-10-25 用户两轮定稿）：
-     * <b>物品位 = 字节 × 8；每种 ≤ Limit；类型上限 = 物品位 ÷ Limit（1~16,384）</b>——
-     * Limit 是唯一旋钮，类型上限随它即时导出，没有独立的档位类型参数。
+     * 扁平引擎 + <b>类型上限定死</b>（2026-10-25 用户第三轮定稿"禁止玩家改动类型上限，
+     * 直接定死"——动态导出（物品位÷Limit）有"调大 Limit 类型上限反而变小"的反直觉联动，
+     * 且与 AE2 惯例相悖：原版元件类型数是固定值，tooltip 的 x/N 不该在玩家脚下移动）：
+     * <b>物品位 = 字节 × 8（类型不占字节）；类型上限 = 档位固定值（KB × 64，封顶 16,384）；
+     * 每种 ≤ Limit</b>——Limit 只管每类深度与 IO 毕业线，不再影响类型数。
      *
      * @param totalBytes 该档字节预算（1k=1024 … 256m=268435456）
+     * @param totalTypes 该档类型上限（固定：1k=64 … 256k 起触顶 16,384）
      */
-    public SmartStorageCellItem(Properties properties, long totalBytes) {
+    public SmartStorageCellItem(Properties properties, long totalBytes, int totalTypes) {
         super(properties);
         this.totalBytes = totalBytes;
+        this.totalTypes = Math.min(totalTypes, 16384);
     }
 
     /** 该档字节预算 */
@@ -52,11 +57,14 @@ public class SmartStorageCellItem extends Item {
         return this.totalBytes;
     }
 
-    /** 该堆的类型上限（物品位 ÷ Limit，至少 1 封顶 16,384；tooltip/界面共用） */
+    /** 该档类型上限（固定值，不受 Limit 影响） */
+    public int totalTypes() {
+        return this.totalTypes;
+    }
+
+    /** 该堆的类型上限（档位固定值；tooltip/界面共用——不再随 Limit 变动） */
     public static int typeCapOf(ItemStack stack) {
-        long bytes = stack.getItem() instanceof SmartStorageCellItem cell ? cell.totalBytes() : 4_194_304L;
-        long limit = Math.max(1, thresholdOf(stack));
-        return (int) Math.max(1, Math.min(bytes * 8 / limit, 16384));
+        return stack.getItem() instanceof SmartStorageCellItem cell ? cell.totalTypes() : 16384;
     }
 
     /** 手持右键 → 打开 Limit 配置界面（服务端只发开屏包；手持物品在两手之一） */

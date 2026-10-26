@@ -22,23 +22,24 @@ navigation:
 
 The network's "misc drawer" family — keeping low-quantity items from eating type slots in your main storage cells. Every tier is a **merge of native 16k storage cells**:
 
-| Tier | Capacity | Item slots (bytes×8) | At Limit 1000 | At Limit 100 |
-|---|---|---|---|---|
-| 1k | 1,024 bytes | 8,192 | 8 types | 81 types |
-| 4k | 4,096 bytes | 32,768 | 32 types | 327 types |
-| 16k | 16,384 bytes | 131,072 | 131 types | 1,310 types |
-| 64k | 65,536 bytes | 524,288 | 524 types | 5,242 types |
-| 256k | 262,144 bytes | 2,097,152 | 2,097 types | 16,384 (cap) |
-| 1m | 1,048,576 bytes | 8,388,608 | 8,388 types | 16,384 (cap) |
-| 4m | 4,194,304 bytes | 33,554,432 | 16,384 (cap) | 16,384 (cap) |
-| 16m | 16,777,216 bytes | 134,217,728 | 16,384 (cap) | 16,384 (cap) |
-| 64m | 67,108,864 bytes | 536,870,912 | 16,384 (cap) | 16,384 (cap) |
-| 256m | 268,435,456 bytes | 2,147,483,648 | 16,384 (cap) | 16,384 (cap) |
+| Tier | Capacity | Item slots (bytes×8) | Types (fixed) |
+|---|---|---|---|
+| 1k | 1,024 bytes | 8,192 | 64 |
+| 4k | 4,096 bytes | 32,768 | 256 |
+| 16k | 16,384 bytes | 131,072 | 1,024 |
+| 64k | 65,536 bytes | 524,288 | 4,096 |
+| 256k | 262,144 bytes | 2,097,152 | 16,384 |
+| 1m | 1,048,576 bytes | 8,388,608 | 16,384 |
+| 4m | 4,194,304 bytes | 33,554,432 | 16,384 |
+| 16m | 16,777,216 bytes | 134,217,728 | 16,384 |
+| 64m | 67,108,864 bytes | 536,870,912 | 16,384 |
+| 256m | 268,435,456 bytes | 2,147,483,648 | 16,384 |
 
-One rule, one knob (**the limit drives everything**): **item slots = bytes × 8; each type holds at
-most the limit; type limit = item slots ÷ limit (min 1, capped at 16,384)** — types × limit exactly
-fills the cell, and the type limit follows the limit live as you change it; lower the limit for more
-types, raise it for more depth each.
+Three rules: **the type count is a fixed property of the tier** (KB × 64, capped at 16,384 from 256k
+on — same convention as vanilla cells, unaffected by any setting); **item slots = bytes × 8** (types
+cost no bytes, only items do); **each type holds at most the limit** (the limit only controls per-type
+depth and the IO Port graduation line). When type-full, each type can reach item slots ÷ types
+(16k tier = 128); for more depth per type, raise the limit or upgrade the tier.
 
 The 16m / 64m / 256m tiers require **MEGA Cells** (they mirror MEGA's own tier lineup; the
 type count caps at 16,384 — higher tiers exist to **support a higher limit**, i.e. more of
