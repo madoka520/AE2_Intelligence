@@ -135,5 +135,8 @@
   "item.ae2intelligence.smart_storage_cell_64k": "64k ME智能存储元件",
   "item.ae2intelligence.smart_storage_cell_256k": "256k ME智能存储元件",
   "item.ae2intelligence.smart_storage_cell_1m": "1m ME智能存储元件",
-  "item.ae2intelligence.smart_cell_housing": "ME智能元件外壳"
+  "item.ae2intelligence.smart_cell_housing": "ME智能元件外壳",
+  "item.ae2intelligence.smart_storage_cell_16m": "16m ME智能存储元件",
+  "item.ae2intelligence.smart_storage_cell_64m": "64m ME智能存储元件",
+  "item.ae2intelligence.smart_storage_cell_256m": "256m ME智能存储元件"
 }

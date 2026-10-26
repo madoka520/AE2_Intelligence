@@ -24,6 +24,13 @@ The network's "misc drawer" family — keeping low-quantity items from eating ty
 | 256k | 262,144 bytes | 1,008 |
 | 1m | 1,048,576 bytes | 4,032 |
 | 4m | 4,276,224 bytes | 16,384 |
+| 16m | 16,777,216 bytes | 16,384 |
+| 64m | 67,108,864 bytes | 16,384 |
+| 256m | 268,435,456 bytes | 16,384 |
+
+The 16m / 64m / 256m tiers require **MEGA Cells** (they mirror MEGA's own tier lineup; the
+type count caps at 16,384 — higher tiers exist to **support a higher limit**, i.e. more of
+each misc item).
 
 ## What it does
 
@@ -45,8 +52,8 @@ The network's "misc drawer" family — keeping low-quantity items from eating ty
 - **Upgrading** (the vanilla AE2 cell upgrade): lower-tier cell + **one next-tier storage
   component** → higher-tier cell, with the **old component returned** (the net cost is exactly the
   tier difference), and the cell's **stored items and limit setting carry over** — fill it up, then
-  upgrade. 16k→64k→256k use AE2 components; with MEGA installed, 256k→1m→4m use MEGA components.
-- **Without MEGA the family tops out at 256k** — the 1m / 4m tiers are MEGA-class capacities (the
+  upgrade. 16k→64k→256k use AE2 components; with MEGA installed, 256k→1m→4m→16m→64m→256m use MEGA components.
+- **Without MEGA the family tops out at 256k** — 1m and above are MEGA-class capacities (the
   same way vanilla AE2 caps at 256k and defers bigger cells to MEGA).
 
 ## How to use
