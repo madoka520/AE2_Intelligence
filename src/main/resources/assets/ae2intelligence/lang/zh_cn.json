@@ -140,5 +140,7 @@
   "item.ae2intelligence.smart_storage_cell_64m": "64m ME智能存储元件",
   "item.ae2intelligence.smart_storage_cell_256m": "256m ME智能存储元件",
   "item.ae2intelligence.smart_storage_cell_1k": "1k ME智能存储元件",
-  "item.ae2intelligence.smart_storage_cell_4k": "4k ME智能存储元件"
+  "item.ae2intelligence.smart_storage_cell_4k": "4k ME智能存储元件",
+  "gui.ae2intelligence.misc_cell.locked": "元件内存有物品时无法修改 Limit（类型上限随 Limit 变动，清空后再调）",
+  "message.ae2intelligence.misc_cell.locked": "元件内存有物品时无法修改 Limit（类型上限随 Limit 变动，清空后再调）"
 }

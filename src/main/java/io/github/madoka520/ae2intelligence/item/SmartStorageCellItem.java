@@ -34,22 +34,19 @@ import java.util.Optional;
 public class SmartStorageCellItem extends Item {
 
     private final long totalBytes;
-    private final int totalTypes;
 
     /**
-     * 扁平引擎 + <b>类型上限定死</b>（2026-10-25 用户第三轮定稿"禁止玩家改动类型上限，
-     * 直接定死"——动态导出（物品位÷Limit）有"调大 Limit 类型上限反而变小"的反直觉联动，
-     * 且与 AE2 惯例相悖：原版元件类型数是固定值，tooltip 的 x/N 不该在玩家脚下移动）：
-     * <b>物品位 = 字节 × 8（类型不占字节）；类型上限 = 档位固定值（KB × 64，封顶 16,384）；
-     * 每种 ≤ Limit</b>——Limit 只管每类深度与 IO 毕业线，不再影响类型数。
+     * 扁平引擎 + <b>动态类型上限 + 空置锁定</b>（2026-10-25 用户第四轮定稿：
+     * 定死版在低 Limit 下浪费物品位（64k 档 Limit 64 只用一半），改为动态导出 +
+     * 空置门禁）：<b>物品位 = 字节 × 8（类型不占字节）；类型上限 = 物品位 ÷ Limit
+     * （至少 1，封顶 16,384）；每种 ≤ Limit；Limit 只在元件空置时可改</b>——
+     * 存续期间类型上限稳定不动，空置调整即时跟随。
      *
      * @param totalBytes 该档字节预算（1k=1024 … 256m=268435456）
-     * @param totalTypes 该档类型上限（固定：1k=64 … 256k 起触顶 16,384）
      */
-    public SmartStorageCellItem(Properties properties, long totalBytes, int totalTypes) {
+    public SmartStorageCellItem(Properties properties, long totalBytes) {
         super(properties);
         this.totalBytes = totalBytes;
-        this.totalTypes = Math.min(totalTypes, 16384);
     }
 
     /** 该档字节预算 */
@@ -57,14 +54,31 @@ public class SmartStorageCellItem extends Item {
         return this.totalBytes;
     }
 
-    /** 该档类型上限（固定值，不受 Limit 影响） */
-    public int totalTypes() {
-        return this.totalTypes;
+    /** 该堆的类型上限（物品位 ÷ Limit，至少 1 封顶 16,384；tooltip/界面共用——
+     *  Limit 仅空置可改，存续期间本值稳定） */
+    public static int typeCapOf(ItemStack stack) {
+        long bytes = stack.getItem() instanceof SmartStorageCellItem cell ? cell.totalBytes() : 4_194_304L;
+        long limit = Math.max(1, thresholdOf(stack));
+        return (int) Math.max(1, Math.min(bytes * 8 / limit, 16384));
     }
 
-    /** 该堆的类型上限（档位固定值；tooltip/界面共用——不再随 Limit 变动） */
-    public static int typeCapOf(ItemStack stack) {
-        return stack.getItem() instanceof SmartStorageCellItem cell ? cell.totalTypes() : 16384;
+    /** 元件是否存有物品（扁平 STORAGE_CELL_INV 非空，或旧页格式任一页有数据）——
+     *  Limit 修改的空置门禁判定（客户端锁定 UI / 服务端拒改共用） */
+    public static boolean hasStoredData(ItemStack stack) {
+        var flat = stack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
+        if (flat != null && !flat.isEmpty()) {
+            return true;
+        }
+        var pages = stack.get(AE2Intelligence.MISC_CELL_PAGES.get());
+        if (pages != null) {
+            for (ItemStack page : pages) {
+                var data = page.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
+                if (data != null && !data.isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** 手持右键 → 打开 Limit 配置界面（服务端只发开屏包；手持物品在两手之一） */
@@ -74,7 +88,7 @@ public class SmartStorageCellItem extends Item {
         if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
             PacketDistributor.sendToPlayer(serverPlayer,
                     new io.github.madoka520.ae2intelligence.network.records.OpenMiscCellConfig(
-                            thresholdOf(stack)));
+                            thresholdOf(stack), hasStoredData(stack)));
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }

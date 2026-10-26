@@ -35,23 +35,29 @@ public class MiscCellConfigScreen extends Screen {
     private final HoloPanelDecor holoDecor = HoloPanelDecor.holo();
     /** 阈值本地值（按钮/输入框即改即显；C2S 应用到手中元件） */
     private int threshold;
+    /** 空置锁定：元件存有物品时 Limit 不可改（类型上限随 Limit 动态导出，存续期间须稳定） */
+    private final boolean locked;
     private EditBox input;
 
-    private MiscCellConfigScreen(int threshold) {
+    private MiscCellConfigScreen(int threshold, boolean locked) {
         super(Component.translatable("gui.ae2intelligence.misc_cell"));
         this.threshold = Math.max(1, threshold);
+        this.locked = locked;
     }
 
     /** S2C 开屏入口 */
     public static void open(OpenMiscCellConfig payload) {
         var minecraft = net.minecraft.client.Minecraft.getInstance();
-        minecraft.setScreen(new MiscCellConfigScreen(payload.threshold()));
+        minecraft.setScreen(new MiscCellConfigScreen(payload.threshold(), payload.locked()));
     }
 
-    /** 输入框 + 步进按钮两行（上负下正，档位 ±1/±10/±100/±1000） */
+    /** 输入框 + 步进按钮两行（上负下正，档位 ±1/±10/±100/±1000）；锁定态不建任何编辑控件 */
     @Override
     protected void init() {
         super.init();
+        if (this.locked) {
+            return;
+        }
         int x = (this.width - PANEL_W) / 2;
         int y = (this.height - PANEL_H) / 2;
         this.input = new EditBox(this.font, x + 44, y + INPUT_Y, 88, 16,
