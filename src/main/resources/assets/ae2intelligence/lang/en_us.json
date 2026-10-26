@@ -141,6 +141,8 @@
   "item.ae2intelligence.smart_storage_cell_256m": "256m ME Smart Storage Cell",
   "item.ae2intelligence.smart_storage_cell_1k": "1k ME Smart Storage Cell",
   "item.ae2intelligence.smart_storage_cell_4k": "4k ME Smart Storage Cell",
-  "gui.ae2intelligence.misc_cell.locked": "The limit can only be changed while the cell is empty (the type cap follows it — empty the cell first)",
-  "message.ae2intelligence.misc_cell.locked": "The limit can only be changed while the cell is empty (the type cap follows it — empty the cell first)"
+  "gui.ae2intelligence.misc_cell.locked": "Cell has items stored: only setting 0 (flush) is allowed",
+  "message.ae2intelligence.misc_cell.locked": "Only 0 (flush mode) can be set while the cell has items — empty it first to restore a normal limit",
+  "gui.ae2intelligence.misc_cell.flush": "Flush mode (limit = 0)",
+  "gui.ae2intelligence.misc_cell.locked_zero": "Restore a normal limit after emptying the cell"
 }

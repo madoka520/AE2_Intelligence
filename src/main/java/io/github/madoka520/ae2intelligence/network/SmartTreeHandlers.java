@@ -470,13 +470,15 @@ public final class SmartTreeHandlers {
         if (player == null) {
             return;
         }
-        int value = Math.max(1, Math.min(payload.threshold(), 1_000_000_000));
+        int value = Math.max(0, Math.min(payload.threshold(), 1_000_000_000));
         for (var hand : net.minecraft.world.InteractionHand.values()) {
             var held = player.getItemInHand(hand);
             if (held.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem) {
                 // 空置门禁（2026-10-25 用户定稿：类型上限随 Limit 动态导出，非空改 Limit
-                // 会让存续元件的类型上限在玩家脚下移动——只许空置时改）
-                if (io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.hasStoredData(held)) {
+                // 会让存续元件的类型上限在玩家脚下移动——只许空置时改；例外=设 0 清空模式
+                // （2026-10-27 用户定稿"物品上限可设 0 用于清空元件"——0 正是为非空元件准备的）
+                if (value > 0
+                        && io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.hasStoredData(held)) {
                     player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                             "message.ae2intelligence.misc_cell.locked")
                             .withStyle(net.minecraft.ChatFormatting.RED));

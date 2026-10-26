@@ -216,6 +216,28 @@
         SplitterMenu/SplitterScreen 已删,当日晚被用户否决);②自写 16384 类型元件引擎(BasicCellInventory
         构造器私有+硬钳 63,自绕=重写全套字节运算——用户"多个元件合并"取巧方案绕开);③"总容量缩到 16k
         (16×1k 页)"版——对用户"改成16k"的误读,被实锤后纠正为 256×16k 页
+        ;**演化补记(2026-10-25~27 第十二~二十二轮,此前各轮 python 补丁因锚点漂移未入库——本段为重建)**:
+        ⑫16k 页定稿后'自写引擎'死案被正式推翻(用户"还是很不实用而且逻辑也很复杂")——弃页合并换**自研
+        扁平引擎**(KV 表+统一规则);⑬补齐 MEGA 三档 16m/64m/256m(当时在页架构下做了页懒加载重构——扁平
+        化后随页架构一并删除);⑭补齐低档 1k/4k(当时靠页规格参数化,扁平化后页规格参数全删);⑮五处清单
+        教训(注册/创造页/配方两套/指南表/指南 item_ids——加档要过一遍,汇总表不为省行合并档位);⑯类型
+        门槛 2 的幂轮→⑰物理满额轮("类型这么少+造价这么贵很没意义")→**扁平引擎定稿**(一句话规则: 每种
+        8B+每 8 个 1B,类型上限=KB×64 封顶 16384,与原版平价)→⑱Limit 驱动轮("类型根据设定的数量上限来
+        决定,并且不能超出上限": 类型上限=物品位÷Limit 动态导出)→⑲定死轮("禁止玩家修改类型上限直接
+        定死": 回归档位固定参数——教训: 旋钮联动是复杂度之源)→⑳**v5 动态+空置锁定轮**("允许修改物品
+        上限,类型动态跟着变,但只允许空置时改": 动态导出回归+hasStoredData 门禁双侧[客户端 locked 只读
+        态/服务端拒改红字],存续期间 tooltip x/N 稳定——教训: 两难正解=加状态门禁,'何时可调'与'值是多少'
+        分开管)→㉑**清空模式轮**(2026-10-27"物品上限可设 0 用于清空元件": Limit=0=只出不进——被动
+        room=0 全拒/IO 搬入恒拒/IO 搬出恒过,配 IO 端口清空方向整件倒空;空置门禁例外'非空仅允许设 0'
+        [value>0 才拦];组件 codec intRange 下限 0;getStatus 的 0 特例=FULL 亮灯;客户端锁定态给'设为 0'
+        按钮+红字双行)。
+        **当前架构终态**: item/SmartStorageCellItem(props,totalBytes 单参)+cell/MiscCellHandler(weakKeys
+        实例缓存,attach(null) 清宿主——IO 端口判定 ioDirect=动作源是 IOPortBlockEntity 且无宿主)+
+        cell/MiscCellInventory(扁平 KV 表 amounts+totalItems 增量,物品位=字节×8,类型不占字节;typeCap=
+        物品位÷Limit 至少 1 封顶 16384;Limit=0 清空模式;AEItemKey 闸;旧 misc_cell_pages 读入摊平迁移+
+        persist 清旧组件;数据=AE2 原生 STORAGE_CELL_INV 扁平组件)。十档家族 1k→256m(bytes 单参);
+        配方: 直接=智能外壳+对应组件(≤256k 用 AE2 组件,1m+ 用 megacells 组件 mod_loaded 条件),
+        升级全走 AE2 原生 ae2:storage_cell_upgrade 十级旧组件退还;智能外壳=原版外壳底排金属换紫水晶
 公开 API: api/AE2IntelligenceAPI——①registerFusableTerminal(融合菜单注册)；②openSmartTree(IGrid,ServerPlayer,Item)
         (2026-09-13 新增:以网络第一台智能编码终端为锚点开树,可换目标,状态与手动操作同源——任务/指南/查看器集成入口;
         机器类按父类注册进机器表,须遍历 getMachineClasses 过滤子类)。API 面保持最小:只收 MC/AE2-api 类型,

@@ -181,7 +181,7 @@ public class AE2Intelligence {
             DATA_COMPONENTS.register("misc_cell_threshold", () ->
                     net.minecraft.core.component.DataComponentType
                             .<Integer>builder()
-                            .persistent(com.mojang.serialization.Codec.intRange(1, 1_000_000_000))
+                            .persistent(com.mojang.serialization.Codec.intRange(0, 1_000_000_000))
                             .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT)
                             .build());
 

@@ -51,11 +51,16 @@ public class MiscCellConfigScreen extends Screen {
         minecraft.setScreen(new MiscCellConfigScreen(payload.threshold(), payload.locked()));
     }
 
-    /** 输入框 + 步进按钮两行（上负下正，档位 ±1/±10/±100/±1000）；锁定态不建任何编辑控件 */
+    /** 编辑控件；锁定态（非空）只建一枚"设为 0"清空模式按钮——0 是唯一允许的非空改动 */
     @Override
     protected void init() {
         super.init();
         if (this.locked) {
+            int x = (this.width - PANEL_W) / 2;
+            int y = (this.height - PANEL_H) / 2;
+            this.addRenderableWidget(new HoloButton(x + 8, y + INPUT_Y, PANEL_W - 16, 16,
+                    Component.translatable("gui.ae2intelligence.misc_cell.flush"),
+                    () -> this.apply(0)));
             return;
         }
         int x = (this.width - PANEL_W) / 2;

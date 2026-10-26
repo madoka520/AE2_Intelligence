@@ -228,6 +228,10 @@ public class MiscCellInventory implements StorageCell {
         if (this.amounts.isEmpty()) {
             return CellState.EMPTY;
         }
+        // 清空模式（Limit=0）：一律不收——按已满口径亮灯，提示玩家这是"只出不进"态
+        if (this.threshold() <= 0) {
+            return CellState.FULL;
+        }
         if (this.totalItems >= this.itemSlots()) {
             return CellState.FULL;   // 物品位耗尽
         }
