@@ -8,6 +8,9 @@ item_ids:
 - ae2intelligence:smart_storage_cell_256k
 - ae2intelligence:smart_storage_cell_1m
 - ae2intelligence:misc_storage_cell
+- ae2intelligence:smart_storage_cell_16m
+- ae2intelligence:smart_storage_cell_64m
+- ae2intelligence:smart_storage_cell_256m
 navigation:
   parent: ae2intelligence:index.md
   title: ME智能存储元件
