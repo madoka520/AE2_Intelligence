@@ -20,64 +20,114 @@ navigation:
 
 # ME Smart Storage Cells
 
-The network's "misc drawer" family — keeping low-quantity items from eating type slots in your main storage cells. Every tier is a **merge of native 16k storage cells**:
+<Column>
+  <Row>
+    <ItemImage id="smart_storage_cell_1k" scale="3" />
+    <ItemImage id="smart_storage_cell_4k" scale="3" />
+    <ItemImage id="smart_storage_cell_16k" scale="3" />
+    <ItemImage id="smart_storage_cell_64k" scale="3" />
+    <ItemImage id="smart_storage_cell_256k" scale="3" />
+  </Row>
+  <Row>
+    <ItemImage id="smart_storage_cell_1m" scale="3" />
+    <ItemImage id="misc_storage_cell" scale="3" />
+    <ItemImage id="smart_storage_cell_16m" scale="3" />
+    <ItemImage id="smart_storage_cell_64m" scale="3" />
+    <ItemImage id="smart_storage_cell_256m" scale="3" />
+  </Row>
+</Column>
 
-| Tier | Capacity | Item slots (bytes×8) | At Limit 1000 | At Limit 100 |
-|---|---|---|---|---|
-| 1k | 1,024 bytes | 8,192 | 8 types | 81 types |
-| 4k | 4,096 bytes | 32,768 | 32 types | 327 types |
-| 16k | 16,384 bytes | 131,072 | 131 types | 1,310 types |
-| 64k | 65,536 bytes | 524,288 | 524 types | 5,242 types |
-| 256k | 262,144 bytes | 2,097,152 | 2,097 types | 16,384 (cap) |
-| 1m | 1,048,576 bytes | 8,388,608 | 8,388 types | 16,384 (cap) |
-| 4m and up | 33M+ | 33M+ | 16,384 (cap) | 16,384 (cap) |
+ME Smart Storage Cells are [storage cells](ae2:items-blocks-machines/storage_cells.md) aimed at **low-quantity
+items**. On a conventional cell, each of the 63 type slots can end up occupied by a handful of items, eroding the
+space available for bulk storage; smart cells absorb exactly those items, keeping the main storage cells clean.
 
-One rule: **item slots = bytes × 8 (types cost no bytes); type limit = item slots ÷ limit (min 1,
-capped at 16,384); each type holds at most the limit** — types × limit exactly fills the cell at any
-limit, so no item slots are ever wasted. **The limit can be changed any time, but raising it is auto-clamped** — the allowed maximum never
-exceeds the cell's **byte budget** (1k cell ≤ 1,024, 16k ≤ 16,384, and so on), and never exceeds
-item slots ÷ stored types (so the type limit never drops below what's already stored; stored items
-are never affected — limit ≤ bytes also guarantees at least 8 types, so the default 1,000 is valid
-even on the smallest cell); lowering it, and setting 0, are always allowed. **Limit 0 is
-flush mode**: the cell takes nothing in, and the IO Port "empty to network" direction moves
-everything out — **if you set it by accident, just change the limit back** (the previous value is
-always within the allowed range); no need to empty the cell first. Fewer of each for more types,
-more of each for depth — set it via right-click, then put the cell to work.
+They follow the standard AE2 capacity ladder of 1k through 256k storage components — extended to 1m through 256m
+[MEGA Cells](https://modrinth.com/mod/megacells) components when that mod is installed — assembled with a dedicated
+housing, for ten tiers in total. Like any cell, they go into an <ItemLink id="ae2:drive" /> or
+<ItemLink id="ae2:chest" />.
 
-The 16m / 64m / 256m tiers require **MEGA Cells** (they mirror MEGA's own tier lineup; the
-type count caps at 16,384 — higher tiers exist to **support a higher limit**, i.e. more of
-each misc item).
+## Behavior
 
-## What it does
+The cell is governed by a configurable **quantity limit**, 1,000 by default, adjusted by right-clicking the cell
+in hand. The limit is the decision line for three things at once:
 
-- **Auto-captures new types**: item types that do **not yet exist** anywhere in the network automatically enter this cell, up to the **limit** per type (default 1,000). Items already stored in the network are skipped, and amounts beyond the limit flow back to other storage.
-- The **limit** defines what counts as "misc": an item whose network-wide total is below the limit belongs here; once it reaches the limit it becomes a mainstream item for your main storage.
-- **Rebalance it with the ME IO Port** (place the cell into the port):
-  - Direction **insert into network / pull from network**: moves items whose network total is below the limit into this cell.
-  - Direction **empty to network**: moves items whose total has reached the limit back into network storage ("graduating" them).
-- Regular access is unrestricted: view and withdraw the contents from any terminal at any time. The cell data uses the native AE2 format — carry it around without losing anything.
+- **New type capture**: item types not yet stored anywhere on the network automatically enter this cell, at most
+  `limit` of each; types already stored elsewhere do not, and amounts beyond the limit flow to other storage.
+- **Misc-versus-mainstream boundary**: an item whose network-wide total is below the limit belongs to this cell;
+  once the total reaches the limit, the item is treated as mainstream and stays with the main storage.
+- **IO Port sorting criterion**: with the cell placed in an <ItemLink id="ae2:io_port" />, the *empty into network*
+  direction moves items whose total is below the limit into the cell, while the *extract from network* direction
+  moves items whose total has reached the limit back out.
 
-## Crafting and upgrading
+Access from a terminal is unrestricted. The cell keeps its data in the native AE2 format on the item itself, so it
+can be carried around without losing its contents.
 
-- **Direct crafting** (the "housing + component" two-ingredient convention of chemical cells):
-  1k / 4k / 16k / 64k / 256k = **[ME Smart Cell Housing](item:ae2intelligence:smart_cell_housing)** + the
-  matching storage component; with **MEGA Cells** installed, the 1m / 4m tiers can also be crafted
-  from the smart housing + MEGA's matching component. The smart housing is the vanilla cell housing
-  recipe with the **bottom metal row replaced by amethyst shards** — the entire "smart" premium
-  lives in that one material.
-- **Upgrading** (the vanilla AE2 cell upgrade): lower-tier cell + **one next-tier storage
-  component** → higher-tier cell, with the **old component returned** (the net cost is exactly the
-  tier difference), and the cell's **stored items and limit setting carry over** — fill it up, then
-  upgrade. 1k→4k→16k→64k→256k use AE2 components; with MEGA installed, 256k→1m→4m→16m→64m→256m use MEGA components.
-- **Without MEGA the family tops out at 256k** — 1m and above are MEGA-class capacities (the
-  same way vanilla AE2 caps at 256k and defers bigger cells to MEGA).
+## Capacity
 
-## How to use
+A smart cell's capacity is described by two values: **bytes** (as with native cells, governing the total amount of
+items) and the **type limit**. Unlike the fixed 63 types of a native cell, the type limit is derived from the
+configured limit:
 
-1. Craft the 16k tier and upgrade step by step (or jump straight to a higher tier).
-2. Put it into a **dedicated drive** (not the same drive as your main cells — priority applies to the whole drive; the ME chest has no priority setting either), and set that drive's **priority above your main drives** (drive GUI +/- buttons, e.g. 1 while main is 0).
-3. **Right-click** the cell in hand to set the limit: ±1 / ±10 / ±100 / ±1000 step buttons, or type a number and press Enter.
-4. To rebalance, run the cell through an IO Port once in each direction as described above.
+> type limit = bytes × 8 ÷ limit (lower bound 1, upper bound 16,384)
 
-> **New items went to main storage instead?** Almost certainly the priority: at equal priority AE2 assigns brand-new item types by **mount order** — whichever drive joined the network first absorbs them, and this cell is never even asked. The cell cannot influence this itself (drives do not forward a cell's storage preference), so just raise the drive priority.
-> A higher limit keeps more of each misc item, but reduces how many types fit — this cell is built for "many types, few of each".
+Each type holds at most `limit` items, so the cell is filled to exactly `types × limit` at any limit — no item
+slots are ever left idle.
+
+| Tier | Bytes | Types at limit 1,000 | Types at limit 100 |
+|---|---:|---:|---:|
+| 1k | 1,024 | 8 | 81 |
+| 4k | 4,096 | 32 | 327 |
+| 16k | 16,384 | 131 | 1,310 |
+| 64k | 65,536 | 524 | 5,242 |
+| 256k | 262,144 | 2,097 | 16,384 |
+| 1m and above | 1,048,576+ | 8,388+ | 16,384 |
+
+Adjustment of the limit is subject to the following rules:
+
+- The limit never exceeds the cell's **byte budget**. The type limit therefore never drops below 8, so the cell
+  cannot degenerate into a single-type warehouse; the default of 1,000 is valid even on a 1k cell (1,024 bytes).
+- The limit never exceeds bytes × 8 ÷ stored types. An adjustment can therefore never push the type limit below
+  what is already stored; existing contents are unaffected.
+- Lowering the limit, and setting it to 0, are unrestricted. At 0 the cell takes nothing in and releases
+  everything, which empties it through an IO Port set to *empty into network*; if set to 0 by accident, simply
+  change it back — no need to empty the cell first.
+
+## Crafting
+
+The smart cell housing is made by replacing the bottom metal row of the vanilla cell housing recipe with
+<ItemLink id="minecraft:amethyst_shard" />; the cells themselves follow the *housing + storage component*
+convention of other AE2 add-on cells such as Applied Mekanistics' chemical cells.
+
+<Row>
+  <RecipeFor id="ae2intelligence:smart_cell_housing" />
+  <RecipeFor id="ae2intelligence:smart_storage_cell_16k" />
+</Row>
+
+Tiers of 1m and above require the corresponding MEGA Cells components:
+
+<Row>
+  <RecipeFor id="ae2intelligence:smart_storage_cell_1m_mega" />
+  <RecipeFor id="ae2intelligence:misc_storage_cell_mega" />
+</Row>
+
+## Upgrading
+
+As with native cells, combining a lower-tier cell with a next-tier storage component upgrades it to that tier,
+returning the lower-tier component and leaving the net cost at exactly the tier difference; contents already on
+the cell and its configured limit carry over unchanged.
+
+<Row>
+  <Recipe id="ae2intelligence:smart_storage_cell_64k" />
+  <Recipe id="ae2intelligence:smart_storage_cell_256k" />
+</Row>
+
+The upgrade chain covers all ten tiers: 1k through 256k use AE2 components, while everything above 256k requires
+MEGA Cells. Without MEGA Cells installed, the highest available tier is 256k — mirroring how vanilla AE2 caps at
+256k and defers larger capacities to MEGA.
+
+## Deployment
+
+The cell relies on drive priority to win the capture of new types: at equal priority the network assigns new types
+by mount order, and whichever drive joined first absorbs them, potentially leaving this cell with none. Set the
+<ItemLink id="ae2:drive" /> holding these cells to a priority above the main storage drives (the + / − buttons in
+the drive GUI), and avoid sharing a drive with main storage cells — priority applies to the whole drive.
