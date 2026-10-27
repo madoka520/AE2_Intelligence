@@ -235,7 +235,10 @@
         恒可随时改——误设清空模式直接改回原值即可(stored≤cap(原值)⇒原值≤maxLimit 恒成立);载荷 locked
         字段删(编辑器恒可用),hasStoredData 删,清空按钮删(步进/输入直达 0),flush 语言键删;客户端 apply 与
         服务端 handler 同口径钳幅(client 算手持 maxLimit,server 权威钳);教训: **门禁类设计先找'状态失效'
-        的精确谓词,别用'先清空'这种一步到位的钝门**——误操作回退路径必须无成本。
+        的精确谓词,别用'先清空'这种一步到位的钝门**——误操作回退路径必须无成本;㉓ **Limit 恒 ≤ 元件字节数**(2026-10-27 用户定稿"物品数量上限不应该超过元件的字节数吧")——
+        maxLimitOf 加字节上限(双重钳幅: min(字节数, 物品位÷已存类型数)),thresholdOf 读取即钳(历史超设值
+        自动收敛零迁移);不变量: Limit≤字节 ⇒ typeCap=8×字节÷Limit ≥ 8——元件永远至少 8 类(超字节 Limit 会把
+        typeCap 压成 1,杂物抽屉退化成单类仓),默认 1000 在最小元件 1k(=1024 字节)上恰好合法。
         **当前架构终态**: item/SmartStorageCellItem(props,totalBytes 单参)+cell/MiscCellHandler(weakKeys
         实例缓存,attach(null) 清宿主——IO 端口判定 ioDirect=动作源是 IOPortBlockEntity 且无宿主)+
         cell/MiscCellInventory(扁平 KV 表 amounts+totalItems 增量,物品位=字节×8,类型不占字节;typeCap=

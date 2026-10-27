@@ -62,18 +62,19 @@ public class SmartStorageCellItem extends Item {
         return (int) Math.max(1, Math.min(bytes * 8 / limit, 16384));
     }
 
-    /** 当前状态下允许的 Limit 上限（动态钳幅，2026-10-27 用户实锤"误设清空模式没法恢复"后
-     *  以精确约束取代空置门禁）：物品位 ÷ 已存类型数——保证按新 Limit 导出的类型上限
-     *  不低于已存类型数，存量状态永不被设置失效。下调与设 0（清空模式）恒在范围内
-     *  （0 的类型上限=物品位，天然容纳一切存量）——误设清空模式直接改回原值即可
-     *  （原值满足 stored ≤ cap(原值)，恒 ≤ 本上限），无需先清空。空元件=全局上限 */
+    /** 当前状态下允许的 Limit 上限（双重钳幅）：①恒 ≤ 元件<b>字节数</b>（2026-10-27 用户定稿
+     *  "物品数量上限不应该超过元件的字节数"——超过字节数的量物理不可达，且会把类型上限压成
+     *  1 个，丧失杂物抽屉意义；附带保证类型上限 ≥ 8）；②物品位 ÷ 已存类型数（保证按新
+     *  Limit 导出的类型上限不低于已存类型数，存量永不被设置失效）。下调与设 0（清空模式）
+     *  恒在范围内——误设清空模式直接改回原值即可，无需先清空 */
     public static long maxLimitOf(ItemStack stack) {
-        int stored = typeCountOf(stack);
-        if (stored <= 0) {
-            return 1_000_000_000L;
-        }
         long bytes = stack.getItem() instanceof SmartStorageCellItem cell ? cell.totalBytes() : 4_194_304L;
-        return Math.min(bytes * 8 / stored, 1_000_000_000L);
+        long cap = Math.min(bytes, 1_000_000_000L);
+        int stored = typeCountOf(stack);
+        if (stored > 0) {
+            cap = Math.min(cap, bytes * 8 / stored);
+        }
+        return cap;
     }
 
     /** 手持右键 → 打开 Limit 配置界面（服务端只发开屏包；手持物品在两手之一） */
@@ -88,10 +89,19 @@ public class SmartStorageCellItem extends Item {
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
 
-    /** 当前 Limit（组件优先，缺省取全局配置默认；单一实现，开屏载荷/tooltip/库存判定共用） */
+    /**
+     * 当前 Limit（组件优先，缺省取全局配置默认；单一实现，开屏载荷/tooltip/库存判定共用）。
+     * 读取即钳到元件字节数（2026-10-27 用户定稿"物品数量上限不应该超过元件的字节数"——
+     * 超过字节数的 Limit 物理上不可达且会把类型上限压成 1 个；历史超设值读取时自动收敛，
+     * 无需迁移）。附带不变量：Limit ≤ 字节数 ⇒ 类型上限 = 物品位÷Limit ≥ 8——元件永远
+     * 至少是个 8 类杂物抽屉；默认 1000 在最小元件（1k=1024 字节）上也合法。
+     */
     public static int thresholdOf(ItemStack stack) {
+        long bound = stack.getItem() instanceof SmartStorageCellItem cell
+                ? cell.totalBytes() : 1_000_000_000L;
         Integer value = stack.get(AE2Intelligence.MISC_CELL_THRESHOLD.get());
-        return value != null ? value : SmartTreeConfig.MISC_CELL_DEFAULT_THRESHOLD.get();
+        long raw = value != null ? value : SmartTreeConfig.MISC_CELL_DEFAULT_THRESHOLD.get();
+        return (int) Math.max(0, Math.min(raw, bound));
     }
 
     /** 已存类型数（客户端从同步组件直读，不建库存；扁平 STORAGE_CELL_INV 优先，

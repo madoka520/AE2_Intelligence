@@ -34,9 +34,11 @@ The network's "misc drawer" family — keeping low-quantity items from eating ty
 
 One rule: **item slots = bytes × 8 (types cost no bytes); type limit = item slots ÷ limit (min 1,
 capped at 16,384); each type holds at most the limit** — types × limit exactly fills the cell at any
-limit, so no item slots are ever wasted. **The limit can be changed any time, but raising it is auto-clamped** — the allowed maximum is
+limit, so no item slots are ever wasted. **The limit can be changed any time, but raising it is auto-clamped** — the allowed maximum never
+exceeds the cell's **byte budget** (1k cell ≤ 1,024, 16k ≤ 16,384, and so on), and never exceeds
 item slots ÷ stored types (so the type limit never drops below what's already stored; stored items
-are never affected by the setting); lowering it, and setting 0, are always allowed. **Limit 0 is
+are never affected — limit ≤ bytes also guarantees at least 8 types, so the default 1,000 is valid
+even on the smallest cell); lowering it, and setting 0, are always allowed. **Limit 0 is
 flush mode**: the cell takes nothing in, and the IO Port "empty to network" direction moves
 everything out — **if you set it by accident, just change the limit back** (the previous value is
 always within the allowed range); no need to empty the cell first. Fewer of each for more types,
