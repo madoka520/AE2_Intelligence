@@ -51,8 +51,10 @@ housing, for ten tiers in total. Like any cell, they go into an <ItemLink id="ae
 The cell is governed by a configurable **quantity limit**, 1,000 by default, adjusted by right-clicking the cell
 in hand. The limit is the decision line for three things at once:
 
-- **New type capture**: item types not yet stored anywhere on the network automatically enter this cell, at most
-  `limit` of each; types already stored elsewhere do not, and amounts beyond the limit flow to other storage.
+- **New type capture**: an item type not yet stored anywhere on the network enters this cell *whole* if the batch
+  being inserted keeps the total below the limit; a batch that would bring the total to the limit or above is
+  treated as mainstream and flows to the main storage instead. Types already stored elsewhere do not enter this
+  cell.
 - **Misc-versus-mainstream boundary**: an item whose network-wide total is below the limit belongs to this cell;
   once the total reaches the limit, the item is treated as mainstream and stays with the main storage.
 - **IO Port sorting criterion**: with the cell placed in an <ItemLink id="ae2:io_port" />, the *empty into network*

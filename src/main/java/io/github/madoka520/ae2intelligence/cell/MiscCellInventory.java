@@ -36,10 +36,11 @@ import org.jetbrains.annotations.Nullable;
  * 物品上；旧页合并数据（{@code misc_cell_pages}）读入时自动摊平迁移，persist 时
  * 写扁平并清掉旧组件。容量/类型上限从物品实例读。
  * <p>
- * <b>杂物规则</b>（Limit = 每种物品的持有上限，手持右键可调）：
+ * <b>杂物规则</b>（Limit = 零散/大宗判定线，手持右键可调）：
  * <ul>
- * <li><b>被动入库</b>（普通网络插入）：网络其它存储已有该物品 → 不收；没有 → 收至多
- * Limit 数量，超额流回网络其它存储（room 截断，2026-12-01 用户定稿）。要拦在主存储
+ * <li><b>被动入库</b>（普通网络插入，单批 = 一次 insert 调用的完整数量）：网络其它存储
+ * 已有该物品 → 不收；本批入库后网络总量（缓存读数含本元件持有 + 本批）&lt; Limit = 零散
+ * → 整批收下；一达线 = 大宗 → 整批拒收流去主存储（2026-12-01 用户定稿）。要拦在主存储
  * 之前请把所在驱动器优先级调高。只收物品键（AEItemKey）。</li>
  * <li><b>IO 端口搬入</b>（元件在端口里、方向=从网络取）：网络总量（含本元件持有）
  * &lt; Limit 的物品才收——把散在主存储里的少量杂物吸进元件。</li>
@@ -359,17 +360,22 @@ public class MiscCellInventory implements StorageCell {
         }
         // 被动入库：网络其它存储已有该物品 → 不收（判定读数的正确性由刻末缓存预热保障，
         // 见 warmNetworkCache——2026-11-30 用户实锤"网络已有 64 再放入 64 依旧收 50"即读数
-        // 被 mountsInUse 守卫挡成空表所致）；没有 → 收至多 Limit 数量（room 截断），超额如实
-        // 返回流回网络其它存储。2026-12-01 用户定稿维持 room 截断——此前一轮"整批判定
-        // 一达线全拒"矫枉过正：网络没有该物品时单批超线也照收 Limit 个，溢出流走。
+        // 被 mountsInUse 守卫挡成空表所致）。
         if (this.existsElsewhere(what, source, mine)) {
             return 0;
         }
-        long room = this.threshold() - mine;
-        if (room <= 0 || !this.canAcceptType(what) || this.isNonEmptyCell(what)) {
+        // 零散/大宗单批判定（2026-12-01 用户确认"shift 存一组=单次 insert(amount=整组)"后定稿：
+        // 本批入库后网络总量达到 Limit = 大宗物品 → 整批拒收流去主存储；未达线 = 零散 →
+        // 整批收下。公式用 cached+amount（缓存读数已含本元件持有，NEVER 再加 mine——重复
+        // 计算会把"元件持有+单批"未达线的加量误拒）；通过判定后 amount < Limit − cached
+        // ≤ Limit − mine = 余量，天然不超线。amount 自身 ≥ Limit 时不依赖缓存读数即拒——
+        // 大单批天然抗"读数被挡空"的残余竞态。分批入口（漏斗逐个）在跨线批上仍会分裂，
+        // 流式插入无全局视野，IO 搬出方向可腾退。
+        long cached = this.networkTotal(what, source);
+        if (cached + amount >= this.threshold() || !this.canAcceptType(what) || this.isNonEmptyCell(what)) {
             return 0;
         }
-        return this.store(what, Math.min(amount, room), mode);
+        return this.store(what, amount, mode);
     }
 
     /** 实际入库：物品位兜底收口 + 记账（Limit/类型闸门在调用侧已过） */
