@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.cell;
 
 import appeng.api.config.Actionable;
+import com.google.common.collect.MapMaker;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.IActionHost;
@@ -79,8 +80,6 @@ public class MiscCellInventory implements StorageCell {
     public static final long ITEMS_PER_BYTE = 8;
     /** 类型上限硬顶（整合包物品种类实际封顶） */
     public static final int TYPE_CAP = 16384;
-    /** IO 端口主动搬入的<b>新</b>类型每刻上限（限流依据见类注释；已持有类型加量不受限） */
-    private static final int IO_NEW_TYPES_PER_TICK = 32;
 
     private final ItemStack stack;
     @Nullable
@@ -100,17 +99,22 @@ public class MiscCellInventory implements StorageCell {
     private long memoAmount;
     private int memoTick = -1;
 
-    // IO 搬入新类型限流的刻内计数（同上按服务器刻滚动）
-    private int ioNewTypeTick = -1;
-    private int ioNewTypesThisTick;
-
-    // IO 搬出限流：同刻搬出<b>种数</b>上限（2026-12-01 用户实锤"满元件放 IO 端口清空到网络
-    // 卡顿一段才恢复"——每种搬出=网络侧一次全挂载插入试探，外部存储（无尽贪婪无尽箱类）
-    // 是 O(全槽) 暴力；500+ 类型元件一刻可搬数十种，TPS 崩到个位数）。同刻同种重复提取
-    // 不受限（大宗批量照常）。
+    // IO 限流配额（2026-12-01 多元件审计后改 per-network 共享）：搬入新类型 ≤32 种/刻、
+    // 搬出 ≤8 种/刻（搬出依据：满元件清空卡顿实锤，每种搬出=网络侧一次全挂载插入试探，
+    // 外部存储如无尽箱是 O(全槽) 暴力；同刻同种批量不受限）。**配额按网络计而非按元件计**
+    // ——IO 端口 6 槽全塞智能元件时，按元件计=6×32 种/刻，限流被槽位数打穿、扫描风暴回归；
+    // per-network 共享后无论几颗元件，每刻对源库存的试探总次数恒定。weakKeys 随网络回收。
+    private static final int IO_NEW_TYPES_PER_TICK = 32;
     private static final int IO_EXTRACT_KINDS_PER_TICK = 8;
-    private int ioExtractTick = -1;
-    private final java.util.Set<AEKey> ioExtractedKinds = new java.util.HashSet<>();
+    private static final java.util.concurrent.ConcurrentMap<IGrid, IoRateLimit> RATE_LIMITS =
+            new MapMaker().weakKeys().concurrencyLevel(1).makeMap();
+
+    /** 同一网络的 IO 限流刻内计数（服务器线程独占，按服务器刻滚动清零） */
+    private static final class IoRateLimit {
+        int tick = -1;
+        int newTypes;
+        final java.util.Set<AEKey> extractedKinds = new java.util.HashSet<>();
+    }
 
     // 毕业判定缓存：键 → 最近一次判定被拒的刻。端口场景（无宿主）getAvailableStacks 据此
     // 过滤"近期被拒"的类型——否则 AE2 端口每刻对全部持有类型做网络预演试探（每种 O(外部
@@ -381,24 +385,25 @@ public class MiscCellInventory implements StorageCell {
             }
             long remaining = amount - returnable;
             if (remaining > 0) {
+                var grid = this.gridOf(source);
                 // 合成链原料不收（与被动入库同口径，见 PatternInputs——端口搬运同样不碰样板输入）
-                if (PatternInputs.isPatternInput(this.gridOf(source), what)) {
+                if (PatternInputs.isPatternInput(grid, what)) {
                     return accepted;
                 }
                 // 主动搬入：网络总量（不含本元件，端口元件不挂载）+ 本元件持有 < Limit 才收；
                 // 整元件新类型另受类型上限（已持有的类型加量不受限）。新类型先过每刻限流闸
-                // （限流依据见类注释——闸门放最前，被限的候选连网络读数都不必做），
-                // 计数只在实际入库（MODULATE 且收到量）时增加——SIMULATE 通过则其后
-                // 同刻同类型的 MODULATE 必然通过（单线程顺序，闸门状态在两调用间不变），
-                // 不会出现"预演放行→真实拒收→物品被端口抽回网络"的弹跳。
+                // （per-network 配额——多颗元件共享，见 RATE_LIMITS；闸门放最前，被限的候选
+                // 连网络读数都不必做），计数只在实际入库（MODULATE 且收到量）时增加——
+                // SIMULATE 通过则其后同刻同类型的 MODULATE 必然通过（单线程顺序，闸门状态
+                // 在两调用间不变），不会出现"预演放行→真实拒收→物品被端口抽回网络"的弹跳。
                 boolean newType = mine <= 0;
-                if ((mine > 0 || this.ioNewTypeBudgetLeft())
+                if ((mine > 0 || ioNewTypeBudgetLeft(grid))
                         && this.networkTotal(what, source) + mine < this.threshold()
                         && this.canAcceptType(what) && !this.isNonEmptyCell(what)) {
                     long got = this.store(what, remaining, mode);
                     accepted += got;
                     if (newType && got > 0 && mode == Actionable.MODULATE) {
-                        this.countIoNewType();
+                        countIoNewType(grid);
                     }
                 }
             }
@@ -492,8 +497,9 @@ public class MiscCellInventory implements StorageCell {
                 return 0;
             }
             this.rejectedAtTick.removeLong(what);
-            // 每刻搬出种数限流（大宗同种批量不受限）——见 IO_EXTRACT_KINDS_PER_TICK 注释
-            if (mode == Actionable.MODULATE && !this.extractKindAllowed(what)) {
+            // 每刻搬出种数限流（大宗同种批量不受限；per-network 配额——多颗元件共享，
+            // 见 RATE_LIMITS 注释）
+            if (mode == Actionable.MODULATE && !extractKindAllowed(this.gridOf(source), what)) {
                 return 0;
             }
         }
@@ -601,46 +607,61 @@ public class MiscCellInventory implements StorageCell {
         return this.memoKey == what && this.memoTick == serverTick() ? this.memoAmount : 0;
     }
 
-    // ---------- IO 搬入新类型每刻限流 ----------
+    // ---------- IO 限流（per-network 配额，见 RATE_LIMITS 注释） ----------
 
-    /** 搬出种数闸门：本刻已搬过同种恒放行（批量），新种至多 K 种 */
-    private boolean extractKindAllowed(AEKey what) {
+    /** 取网络配额（解析不到网格返回 null=不限流，与其它兜底同向） */
+    @Nullable
+    private static IoRateLimit rateLimitOf(@Nullable IGrid grid) {
+        if (grid == null) {
+            return null;
+        }
+        return RATE_LIMITS.computeIfAbsent(grid, g -> new IoRateLimit());
+    }
+
+    private static void syncLimit(IoRateLimit limit) {
         int tick = serverTick();
-        if (tick < 0) {
+        if (tick != limit.tick) {
+            limit.tick = tick;
+            limit.newTypes = 0;
+            limit.extractedKinds.clear();
+        }
+    }
+
+    /** 搬出种数闸门：本刻已搬过同种恒放行（批量），新种至多 K 种（网络共享配额） */
+    private static boolean extractKindAllowed(@Nullable IGrid grid, AEKey what) {
+        var limit = rateLimitOf(grid);
+        if (limit == null) {
             return true;
         }
-        if (tick != this.ioExtractTick) {
-            this.ioExtractTick = tick;
-            this.ioExtractedKinds.clear();
-        }
-        if (this.ioExtractedKinds.contains(what)) {
+        syncLimit(limit);
+        if (limit.extractedKinds.contains(what)) {
             return true;
         }
-        if (this.ioExtractedKinds.size() >= IO_EXTRACT_KINDS_PER_TICK) {
+        if (limit.extractedKinds.size() >= IO_EXTRACT_KINDS_PER_TICK) {
             return false;
         }
-        this.ioExtractedKinds.add(what);
+        limit.extractedKinds.add(what);
         return true;
     }
 
-    /** 新类型闸门（只查不计数——计数见 {@link #countIoNewType}） */
-    private boolean ioNewTypeBudgetLeft() {
-        this.syncIoNewTypeTick();
-        return this.ioNewTypesThisTick < IO_NEW_TYPES_PER_TICK;
-    }
-
-    /** 实际收入一个新类型 → 计数 */
-    private void countIoNewType() {
-        this.syncIoNewTypeTick();
-        this.ioNewTypesThisTick++;
-    }
-
-    private void syncIoNewTypeTick() {
-        int tick = serverTick();
-        if (tick != this.ioNewTypeTick) {
-            this.ioNewTypeTick = tick;
-            this.ioNewTypesThisTick = 0;
+    /** 新类型闸门（只查不计数——计数见 {@link #countIoNewType}；网络共享配额） */
+    private static boolean ioNewTypeBudgetLeft(@Nullable IGrid grid) {
+        var limit = rateLimitOf(grid);
+        if (limit == null) {
+            return true;
         }
+        syncLimit(limit);
+        return limit.newTypes < IO_NEW_TYPES_PER_TICK;
+    }
+
+    /** 实际收入一个新类型 → 计数（网络共享配额） */
+    private static void countIoNewType(@Nullable IGrid grid) {
+        var limit = rateLimitOf(grid);
+        if (limit == null) {
+            return;
+        }
+        syncLimit(limit);
+        limit.newTypes++;
     }
 
     /** 数量缩写显示（AE2 终端同款；tooltip/界面共用） */
