@@ -36,11 +36,13 @@ import org.jetbrains.annotations.Nullable;
  * 物品上；旧页合并数据（{@code misc_cell_pages}）读入时自动摊平迁移，persist 时
  * 写扁平并清掉旧组件。容量/类型上限从物品实例读。
  * <p>
- * <b>杂物规则</b>（Limit = 物品网络总量判定线，手持右键可调）：
+ * <b>杂物规则</b>（Limit = 零散/大宗判定线，手持右键可调；三口径统一：总量 &lt; Limit
+ * 归元件，总量 ≥ Limit 归主存储）：
  * <ul>
- * <li><b>被动入库</b>（普通网络插入）：网络其它存储已有该物品 → 不收；新类型 → 收，
- * 每类型至多 Limit 数量（超出部分流回网络其它存储）。要拦在主存储之前请把所在驱动器
- * 优先级调高。只收物品键（AEItemKey）。</li>
+ * <li><b>被动入库</b>（普通网络插入）：网络其它存储已有该物品 → 不收；本批入库后
+ * 总量（网络缓存 + 本元件持有 + 本批）&lt; Limit = 零散 → <b>整批</b>收下；一达线
+ * = 大宗 → <b>整批</b>拒收流去主存储（不做部分截断——截断会把单一类型拆进两处存储）。
+ * 要拦在主存储之前请把所在驱动器优先级调高。只收物品键（AEItemKey）。</li>
  * <li><b>IO 端口搬入</b>（元件在端口里、方向=从网络取）：网络总量（含本元件持有）
  * &lt; Limit 的物品才收——把散在主存储里的少量杂物吸进元件。</li>
  * <li><b>IO 端口搬出</b>（方向=清空到网络）：网络总量 ≥ Limit 的物品才放行——杂物
@@ -336,13 +338,19 @@ public class MiscCellInventory implements StorageCell {
         if (this.existsElsewhere(what, source, mine)) {
             return 0;
         }
-        // 新类型 → 收，每类型至多 Limit 数量（超出部分如实返回，流回网络其它存储）；
-        // 整元件新类型另受类型上限（已持有的类型加量不受限）
-        long room = this.threshold() - mine;
-        if (room <= 0 || !this.canAcceptType(what) || this.isNonEmptyCell(what)) {
+        // 零散/大宗整批判定（2026-11-30 用户实锤"64 圆石 Limit 50 被拆 50/14 两处存储"推翻
+        // 旧样本语义"新类型一律收至多 Limit 个当样本"）：本批入库后总量（网络缓存 + 本元件
+        // 持有 + 本批）达到 Limit = 大宗物品 → 整批拒收，全部流去主存储；未达线 = 零散 →
+        // 整批收下（此时 amount < Limit − mine − cached ≤ 余量，天然不超线，不再做 room
+        // 截断——截断正是把单一类型拆进两处存储的元凶）。与 IO 端口两方向口径统一：
+        // 总量 < Limit 归元件，总量 ≥ Limit 归主存储。分批小额入库在跨线批上仍可能出现
+        // 存量分裂（流式插入无全局视野），可经 IO 端口搬出方向腾退收敛。
+        long cached = Math.max(0, this.networkTotal(what, source));
+        long total = cached + mine + amount;
+        if (total >= this.threshold() || !this.canAcceptType(what) || this.isNonEmptyCell(what)) {
             return 0;
         }
-        return this.store(what, Math.min(amount, room), mode);
+        return this.store(what, amount, mode);
     }
 
     /** 实际入库：物品位兜底收口 + 记账（Limit/类型闸门在调用侧已过） */
