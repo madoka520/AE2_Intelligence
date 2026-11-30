@@ -219,8 +219,9 @@ public class MiscCellInventory implements StorageCell {
     }
 
     /** 每刻末/停服前冲刷待落盘队列（主类构造器注册到 ServerTickEvent.Post 与
-     *  ServerAboutToStopEvent——后者兜底 /stop 流程外的一致性） */
+     *  ServerStoppingEvent——后者兜底 /stop 流程外的一致性） */
     public static void flushPendingPersists() {
+        MiscCellHandler.warmAllNetworkCaches();
         if (PENDING_PERSIST.isEmpty()) {
             return;
         }
@@ -228,6 +229,30 @@ public class MiscCellInventory implements StorageCell {
             inv.persist();
         }
         PENDING_PERSIST.clear();
+    }
+
+    /**
+     * 刻末安全窗口预热本元件所在网络的存储缓存（由 {@link MiscCellHandler#warmAllNetworkCaches}
+     * 逐元件调用）。AE2 的 {@code getCachedInventory()} 是<b>惰性重建</b>：onServerEndTick 只标脏
+     * （无 watcher 的网络常态如此——IStorageWatcherNode 仅满量发射器/存储监控器实现，终端不注册），
+     * 重建发生在下一次读取。而被动入库判定恰恰读在 {@code NetworkStorage.insert} 的
+     * <b>mountsInUse 守卫窗口内</b>——脏状态下的首次读会触发「clear 后被守卫挡空」的重建，
+     * 读到恒 0 的空表（2026-11-30 用户实锤"网络已有 64 圆石再放入 64 依旧收 50"：
+     * existsElsewhere 把 64 读成 0 而开闸）。刻末提前重建好，插入路径的读就直接命中
+     * 上一刻末的完整表。IO 端口路径不受此坑（其 insert 调用发生在网络 extract 返回之后，
+     * 不在守卫窗口内），预热对其无副作用。残余竞态：刻中 mount/unmount 触发的
+     * invalidateCache 与同刻插入相撞仍可能读到空表（超窄窗口，可接受）。
+     */
+    void warmNetworkCache() {
+        if (this.saveProvider instanceof appeng.api.networking.security.IActionHost host) {
+            var node = host.getActionableNode();
+            if (node != null) {
+                var grid = node.getGrid();
+                if (grid != null) {
+                    grid.getStorageService().getCachedInventory();
+                }
+            }
+        }
     }
 
     @Override

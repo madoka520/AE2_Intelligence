@@ -192,8 +192,15 @@
         自身 MachineSource 调元件的 insert/extract(IOPortBlockEntity.transferContents 源码实证)。
         **网格获取**(判定网络总量必需,元件库存本身拿不到网格):从动作源反查 machine().getActionableNode()
         .getGrid()——AEBaseMenu 实证终端玩家动作者是 PlayerSource(player, 终端宿主)带 via;解析不到→开闸
-        兜底(当作不存在,物品绝不因此丢失);缓存读数<本元件自身持有(挂载中物理不可能)=读数被插入循环
-        mountsInUse 递归守卫挡成空表→同样开闸。**IO 搬出返回备忘**:端口清空方向网络塞不下的部分经
+        兜底(当作不存在,物品绝不因此丢失)。**缓存挡空坑(2026-11-30 用户实锤"网络已有 64 圆石再放入
+        64 依旧收 50"后破案)**:AE2 缓存惰性重建(onServerEndTick 只标脏,IStorageWatcherNode 仅满量
+        发射器/监控器实现——终端不注册,无 watcher 网络缓存几乎恒脏),而被动判定读在 NetworkStorage
+        .insert 的 mountsInUse 守卫窗口内——脏时首次读触发「clear 后被守卫挡空」重建读到恒 0 空表
+        →existsElsewhere 把"网络已有 64"读成 0 而开闸收满 room。修=**刻末预热**:flushPendingPersists
+        开头 MiscCellHandler.warmAllNetworkCaches 逐挂载中 wrapper 经宿主(IActionHost)反查 grid 调
+        getCachedInventory 刻末安全重建,插入路径读直接命中完整表;IO 端口路径不受此坑(其 insert 在
+        网络 extract 返回后调用,不在守卫窗口)——这也是 IO 搬入判定一直准的原因;残余竞态=刻中
+        mount/unmount invalidateCache 与同刻插入相撞(超窄,可接受)。**IO 搬出返回备忘**:端口清空方向网络塞不下的部分经
         src.insert 无返回值检查塞回本元件(拒收=吞物品)——同刻提取备忘无条件放行(serverTick 同刻校验)。
         **处理器缓存**=MapMaker weakKeys(身份相等)按物品堆实例缓存合并库存:IO 端口每刻重取库存/嵌套元件
         检查(BasicCellInventory.innerInsert 的 canFitInsideCell)/tooltip 都会以 null 宿主调

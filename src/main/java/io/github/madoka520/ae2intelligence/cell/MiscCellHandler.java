@@ -52,4 +52,12 @@ public class MiscCellHandler implements ICellHandler {
         }
         return cached;
     }
+
+    /** 刻末预热所有挂载中元件所在网络的存储缓存（见 MiscCellInventory#warmNetworkCache；
+     *  同一网络多颗元件重复调用零成本——首次重建后缓存不再脏，后续为字段读） */
+    static void warmAllNetworkCaches() {
+        for (var wrapper : WRAPPERS.values()) {
+            wrapper.warmNetworkCache();
+        }
+    }
 }
