@@ -38,6 +38,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * <b>杂物规则</b>（Limit = 零散/大宗判定线，手持右键可调）：
  * <ul>
+ * <li><b>合成链原料一律不收</b>（2026-12-01 定稿）：网络里任何已编码样板的输入物品
+ * （含 fuzzy 替代输入）不进本元件——中间产物（如铁精华）直接落主存储，合成链直取，
+ * 不在元件与网络间拉锯（键集缓存见 {@link PatternInputs}，被动/IO 搬入两口径同判）。</li>
  * <li><b>被动入库</b>（普通网络插入，单批 = 一次 insert 调用的完整数量）：网络其它存储
  * 已有该物品 → 不收；本批入库后网络总量（缓存读数含本元件持有 + 本批）&lt; Limit = 零散
  * → 整批收下；一达线 = 大宗 → 整批拒收流去主存储（2026-12-01 用户定稿）。要拦在主存储
@@ -153,6 +156,12 @@ public class MiscCellInventory implements StorageCell {
      *  作用于"正在被插入"的堆，不可能命中挂载中的堆，洗掉也无碍 */
     void attach(@Nullable ISaveProvider saveProvider) {
         this.saveProvider = saveProvider;
+    }
+
+    /** 当前服务器刻（tick；-1=服务器未运行），{@link PatternInputs} 的缓存节流共用 */
+    static int serverTick() {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        return server != null ? server.getTickCount() : -1;
     }
 
     /** 当前 Limit（活读组件——右键改 Limit 立即生效，无需重建库存；单一实现在物品侧） */
@@ -339,6 +348,10 @@ public class MiscCellInventory implements StorageCell {
             }
             long remaining = amount - returnable;
             if (remaining > 0) {
+                // 合成链原料不收（与被动入库同口径，见 PatternInputs——端口搬运同样不碰样板输入）
+                if (PatternInputs.isPatternInput(this.gridOf(source), what)) {
+                    return accepted;
+                }
                 // 主动搬入：网络总量（不含本元件，端口元件不挂载）+ 本元件持有 < Limit 才收；
                 // 整元件新类型另受类型上限（已持有的类型加量不受限）。新类型先过每刻限流闸
                 // （限流依据见类注释——闸门放最前，被限的候选连网络读数都不必做），
@@ -358,7 +371,13 @@ public class MiscCellInventory implements StorageCell {
             }
             return accepted;
         }
-        // 被动入库：网络其它存储已有该物品 → 不收（判定读数的正确性由刻末缓存预热保障，
+        // 被动入库：合成链原料不收（网络任何已编码样板的输入物品——2026-12-01 用户场景定稿：
+        // 铁精华持续少量进网络被杂物元件反复吸走、自动合成又从元件取走，来回拉锯闪烁；
+        // 有样板在用的东西是原料不是杂物，直接落主存储让合成链直取。键集缓存见 PatternInputs）。
+        if (PatternInputs.isPatternInput(this.gridOf(source), what)) {
+            return 0;
+        }
+        // 网络其它存储已有该物品 → 不收（判定读数的正确性由刻末缓存预热保障，
         // 见 warmNetworkCache——2026-11-30 用户实锤"网络已有 64 再放入 64 依旧收 50"即读数
         // 被 mountsInUse 守卫挡成空表所致）。
         if (this.existsElsewhere(what, source, mine)) {
@@ -498,11 +517,6 @@ public class MiscCellInventory implements StorageCell {
     }
 
     // ---------- IO 搬出返回备忘 ----------
-
-    private static int serverTick() {
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        return server != null ? server.getTickCount() : -1;
-    }
 
     /** 端口提取发生 → 记录同刻备忘（多次提取累计） */
     private void recordMemo(AEKey what, long amount) {

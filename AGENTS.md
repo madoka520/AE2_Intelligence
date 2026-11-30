@@ -179,6 +179,10 @@
         16k 元件物品堆形态存进本物品 misc_cell_pages 组件(List<ItemStack>,逐页 AE2 原生 STORAGE_CELL_INV,
         驱动器/箱子/端口/工作台全兼容,拆下随身带零丢失);**规则**(阈值=物品网络总量判定线,组件
         misc_cell_threshold 缺省取配置 miscCellDefaultThreshold=1000,手持右键开 MiscCellConfigScreen 调):
+        ⓪合成链原料一律不收(2026-12-01 用户场景定稿:铁精华持续少量进网被元件吸走/合成又取走
+        来回拉锯闪烁)——网络任何已编码样板的输入物品(含 fuzzy 替代输入)被动/IO 搬入两口径同判,
+        键集缓存=cell/PatternInputs(按 grid weakKeys,惰性重建间隔 100 刻=新样板生效≤5s;重建只遍历
+        pattern 列表纯内存读不碰 NetworkStorage,不受 mountsInUse 守卫影响;解析不到网格开闸兜底);
         ①被动入库=网络其它存储已有该物品→不收;没有→**零散/大宗单批判定**(终稿 2026-12-01
         用户确认"shift 存一组=单次 insert(amount=整组)"后定稿): 本批入库后网络总量
         (缓存读数+本批)≥阈值=大宗→整批拒收流主存储,<阈值=零散→整批收。公式 cached+amount
