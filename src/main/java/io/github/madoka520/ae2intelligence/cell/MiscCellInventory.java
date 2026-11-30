@@ -58,6 +58,16 @@ import org.jetbrains.annotations.Nullable;
  * <b>IO 搬出返回备忘</b>：端口清空方向里网络塞不下的部分会经
  * {@code src.insert} 无返回值检查地塞回本元件——若此时再套搬入条件会吞物品。
  * 以"同刻提取备忘"放行：本刻刚被端口取走的量无条件接回。
+ * <p>
+ * <b>IO 搬入新类型每刻限流</b>（2026-11-30 服务器看门狗冻结实锤）：端口搬运循环
+ * 每搬动一种物品就重扫列表、并对源库存做一次<b>全槽位扫描</b>（存储总线的
+ * extractExternal 对每个候选槽 getStackInSlot+copy）。本元件的杂物语义恰好在
+ * "每种小数量物品各搬一次"——空元件放进 FILL 端口时，一 tick 内对源里全部
+ * ~1500 种小类型各触发一次 O(全槽) 扫描（Ex 端口 5 满速卡预算 65,536 物品/刻），
+ * 百万级物品拷贝 + GC 风暴，单刻 60s 被看门狗判死。原生元件最多 63 类型且按
+ * 大宗批量搬运，踩不到这个放大器。治理 = 端口主动搬入的<b>新</b>类型每刻至多
+ * {@link #IO_NEW_TYPES_PER_TICK} 种（已持有类型的加量不受限——大宗加量每刻
+ * 搬动次数天然受预算/数量约束）；1502 种全部吸入摊到 ~47 刻（约 2.4s）完成。
  */
 public class MiscCellInventory implements StorageCell {
 
@@ -65,6 +75,8 @@ public class MiscCellInventory implements StorageCell {
     public static final long ITEMS_PER_BYTE = 8;
     /** 类型上限硬顶（整合包物品种类实际封顶） */
     public static final int TYPE_CAP = 16384;
+    /** IO 端口主动搬入的<b>新</b>类型每刻上限（限流依据见类注释；已持有类型加量不受限） */
+    private static final int IO_NEW_TYPES_PER_TICK = 32;
 
     private final ItemStack stack;
     @Nullable
@@ -83,6 +95,14 @@ public class MiscCellInventory implements StorageCell {
     private AEKey memoKey;
     private long memoAmount;
     private int memoTick = -1;
+
+    // IO 搬入新类型限流的刻内计数（同上按服务器刻滚动）
+    private int ioNewTypeTick = -1;
+    private int ioNewTypesThisTick;
+
+    /** 无宿主（IO 端口内）变更的待落盘队列——每刻末统一 persist（服务器线程独占；
+     *  端口一刻内可达数十次 MODULATE，逐次全量重编码组件是 O(类型数)×次数的浪费） */
+    private static final java.util.Set<MiscCellInventory> PENDING_PERSIST = new java.util.HashSet<>();
 
     MiscCellInventory(ItemStack stack, @Nullable ISaveProvider saveProvider) {
         this.stack = stack;
@@ -185,14 +205,27 @@ public class MiscCellInventory implements StorageCell {
         this.persisted = true;
     }
 
-    /** 变更标记：沿宿主链落盘；无宿主（IO端口内/预览）→ 立即落盘 */
+    /** 变更标记：沿宿主链落盘；无宿主（IO端口内/预览）→ 入待落盘队列，本刻末统一落
+     *  （crash 至多丢当刻变更，不劣于原生驱动器的惰性落盘节奏） */
     private void markDirty() {
         this.persisted = false;
         if (this.saveProvider != null) {
             this.saveProvider.saveChanges();
         } else {
-            this.persist();
+            PENDING_PERSIST.add(this);
         }
+    }
+
+    /** 每刻末/停服前冲刷待落盘队列（主类构造器注册到 ServerTickEvent.Post 与
+     *  ServerAboutToStopEvent——后者兜底 /stop 流程外的一致性） */
+    public static void flushPendingPersists() {
+        if (PENDING_PERSIST.isEmpty()) {
+            return;
+        }
+        for (var inv : PENDING_PERSIST) {
+            inv.persist();
+        }
+        PENDING_PERSIST.clear();
     }
 
     @Override
@@ -281,11 +314,20 @@ public class MiscCellInventory implements StorageCell {
             long remaining = amount - returnable;
             if (remaining > 0) {
                 // 主动搬入：网络总量（不含本元件，端口元件不挂载）+ 本元件持有 < Limit 才收；
-                // 整元件新类型另受类型上限（已持有的类型加量不受限）
-                long total = this.networkTotal(what, source) + mine;
-                if (total < this.threshold() && this.canAcceptType(what)
-                        && !this.isNonEmptyCell(what)) {
-                    accepted += this.store(what, remaining, mode);
+                // 整元件新类型另受类型上限（已持有的类型加量不受限）。新类型先过每刻限流闸
+                // （限流依据见类注释——闸门放最前，被限的候选连网络读数都不必做），
+                // 计数只在实际入库（MODULATE 且收到量）时增加——SIMULATE 通过则其后
+                // 同刻同类型的 MODULATE 必然通过（单线程顺序，闸门状态在两调用间不变），
+                // 不会出现"预演放行→真实拒收→物品被端口抽回网络"的弹跳。
+                boolean newType = mine <= 0;
+                if ((mine > 0 || this.ioNewTypeBudgetLeft())
+                        && this.networkTotal(what, source) + mine < this.threshold()
+                        && this.canAcceptType(what) && !this.isNonEmptyCell(what)) {
+                    long got = this.store(what, remaining, mode);
+                    accepted += got;
+                    if (newType && got > 0 && mode == Actionable.MODULATE) {
+                        this.countIoNewType();
+                    }
                 }
             }
             return accepted;
@@ -320,13 +362,14 @@ public class MiscCellInventory implements StorageCell {
     }
 
     /**
-     * 非空存储元件不可嵌套入库（原生元件同语义——BasicCellInventory.innerInsert 同款守卫）。
-     * 2026-11-30 服务器实锤崩服：无尽贪婪无限无尽箱里放着装有大量物品的智能元件（STORAGE_CELL_INV
-     * 组件巨大），ExIOPort 填充方向把网络里的元件物品逐件搬入本元件——原版元件有此守卫直接拒收，
-     * 本元件此前照单全收，端口每件提取都触发箱侧 getStackInSlot 的 ItemStack.copy 深拷贝巨大组件，
-     * 单刻超 60s 被看门狗判死（crash-2026-11-30_19.11.37 堆栈：transferContents:356 → 网络提取 →
-     * ExternalStorageFacade → InfinityChestTile.getStackInSlot → ItemStack.copy）。空元件仍可入库
+     * 非空存储元件不可嵌套入库（原生元件同语义——BasicCellInventory.innerInsert 同款守卫）：
+     * 元件物品自带 STORAGE_CELL_INV 组件，嵌套入库 = 组件规模炸弹。空元件仍可入库
      * （canFitInsideCell=true）。备忘返回路径不受此守卫——历史数据里已嵌套的元件必须允许取出回流。
+     * <p>
+     * 2026-11-30 崩服复盘勘误：首轮诊断曾把「箱内非空元件被逐件搬入」当作看门狗冻结的根因，
+     * 补上本守卫后依旧冻结——实锤真正根因是<b>小类型风暴</b>（见类注释：每种小数量物品各触发
+     * 一次源库存全槽扫描，空元件一 tick 吸干全箱 ~1500 种），由 IO 搬入新类型每刻限流治理。
+     * 本守卫作为防御保留。
      */
     private boolean isNonEmptyCell(AEKey what) {
         if (!(what instanceof AEItemKey itemKey)) {
@@ -447,6 +490,28 @@ public class MiscCellInventory implements StorageCell {
     /** 只读备忘（SIMULATE 预演）：同刻同物品才有 */
     private long peekMemo(AEKey what) {
         return this.memoKey == what && this.memoTick == serverTick() ? this.memoAmount : 0;
+    }
+
+    // ---------- IO 搬入新类型每刻限流 ----------
+
+    /** 新类型闸门（只查不计数——计数见 {@link #countIoNewType}） */
+    private boolean ioNewTypeBudgetLeft() {
+        this.syncIoNewTypeTick();
+        return this.ioNewTypesThisTick < IO_NEW_TYPES_PER_TICK;
+    }
+
+    /** 实际收入一个新类型 → 计数 */
+    private void countIoNewType() {
+        this.syncIoNewTypeTick();
+        this.ioNewTypesThisTick++;
+    }
+
+    private void syncIoNewTypeTick() {
+        int tick = serverTick();
+        if (tick != this.ioNewTypeTick) {
+            this.ioNewTypeTick = tick;
+            this.ioNewTypesThisTick = 0;
+        }
     }
 
     /** 数量缩写显示（AE2 终端同款；tooltip/界面共用） */

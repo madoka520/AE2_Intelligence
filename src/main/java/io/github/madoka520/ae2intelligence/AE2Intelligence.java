@@ -236,6 +236,14 @@ public class AE2Intelligence {
         // IBasicCellItem，与 AE2 内置 BasicCellHandler 的认领集不相交，注册顺序无关）；
         // 须在 AE2 的 FMLCommonSetupEvent 之后注册（其 javadoc 契约）
         modEventBus.addListener(this::commonSetup);
+        // 杂物元件无宿主变更的落盘冲刷（IO 端口内每刻多次 MODULATE 合并为每刻一次
+        // 全量编码；停服前再兜底一次，防最终存档读到旧组件）——见 MiscCellInventory
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS
+                .addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) ->
+                        io.github.madoka520.ae2intelligence.cell.MiscCellInventory.flushPendingPersists());
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS
+                .addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent event) ->
+                        io.github.madoka520.ae2intelligence.cell.MiscCellInventory.flushPendingPersists());
         ITEMS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
         MENUS.register(modEventBus);
