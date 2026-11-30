@@ -10,6 +10,7 @@ import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageCells;
 import appeng.api.storage.cells.CellState;
 import appeng.api.storage.cells.ISaveProvider;
 import appeng.api.storage.cells.StorageCell;
@@ -282,7 +283,8 @@ public class MiscCellInventory implements StorageCell {
                 // 主动搬入：网络总量（不含本元件，端口元件不挂载）+ 本元件持有 < Limit 才收；
                 // 整元件新类型另受类型上限（已持有的类型加量不受限）
                 long total = this.networkTotal(what, source) + mine;
-                if (total < this.threshold() && this.canAcceptType(what)) {
+                if (total < this.threshold() && this.canAcceptType(what)
+                        && !this.isNonEmptyCell(what)) {
                     accepted += this.store(what, remaining, mode);
                 }
             }
@@ -295,7 +297,7 @@ public class MiscCellInventory implements StorageCell {
         // 新类型 → 收，每类型至多 Limit 数量（超出部分如实返回，流回网络其它存储）；
         // 整元件新类型另受类型上限（已持有的类型加量不受限）
         long room = this.threshold() - mine;
-        if (room <= 0 || !this.canAcceptType(what)) {
+        if (room <= 0 || !this.canAcceptType(what) || this.isNonEmptyCell(what)) {
             return 0;
         }
         return this.store(what, Math.min(amount, room), mode);
@@ -315,6 +317,24 @@ public class MiscCellInventory implements StorageCell {
     /** 整元件类型上限闸门：该类型已在元件中（加量），或类型数未满导出上限（新类型） */
     private boolean canAcceptType(AEKey what) {
         return this.amounts.getLong(what) > 0 || this.amounts.size() < this.typeCap();
+    }
+
+    /**
+     * 非空存储元件不可嵌套入库（原生元件同语义——BasicCellInventory.innerInsert 同款守卫）。
+     * 2026-11-30 服务器实锤崩服：无尽贪婪无限无尽箱里放着装有大量物品的智能元件（STORAGE_CELL_INV
+     * 组件巨大），ExIOPort 填充方向把网络里的元件物品逐件搬入本元件——原版元件有此守卫直接拒收，
+     * 本元件此前照单全收，端口每件提取都触发箱侧 getStackInSlot 的 ItemStack.copy 深拷贝巨大组件，
+     * 单刻超 60s 被看门狗判死（crash-2026-11-30_19.11.37 堆栈：transferContents:356 → 网络提取 →
+     * ExternalStorageFacade → InfinityChestTile.getStackInSlot → ItemStack.copy）。空元件仍可入库
+     * （canFitInsideCell=true）。备忘返回路径不受此守卫——历史数据里已嵌套的元件必须允许取出回流。
+     */
+    private boolean isNonEmptyCell(AEKey what) {
+        if (!(what instanceof AEItemKey itemKey)) {
+            return false;
+        }
+        var stack = itemKey.toStack();
+        var cellInv = StorageCells.getCellInventory(stack, null);
+        return cellInv != null && !cellInv.canFitInsideCell();
     }
 
     @Override

@@ -246,6 +246,16 @@
         persist 清旧组件;数据=AE2 原生 STORAGE_CELL_INV 扁平组件)。十档家族 1k→256m(bytes 单参);
         配方: 直接=智能外壳+对应组件(≤256k 用 AE2 组件,1m+ 用 megacells 组件 mod_loaded 条件),
         升级全走 AE2 原生 ae2:storage_cell_upgrade 十级旧组件退还;智能外壳=原版外壳底排金属换紫水晶
+        ;**㉔服务器崩服修复(2026-11-30 LAN 服务器 192.168.10.11 /mnt/data/server/minecraft/madoka-mc
+        crash-2026-11-30_19.11.37)**: 看门狗冻结(单刻 60s)——堆栈 ExIOPort(ExtendedAE 反射调原生
+        transferContents:356)填充方向→NetworkStorage.extract→存储总线→无尽贪婪无限无尽箱
+        InfinityChestTile.getStackInSlot→ItemStack.copy 卡死;根因=**本元件缺原生嵌套元件守卫**——原生
+        BasicCellInventory.innerInsert 拒收非空元件(canFitInsideCell=false),本元件照单全收网络里的
+        非空智能元件物品(巨大 STORAGE_CELL_INV 组件),端口逐件提取每件触发箱侧深拷贝巨大组件→60s;
+        修=insert 两处入库分支(IO 搬入/被动)加 isNonEmptyCell 守卫(StorageCells.getCellInventory+
+        canFitInsideCell,原生同款);**备忘返回路径绝不过守卫**(历史已嵌套的元件必须允许取出回流);
+        空元件仍可入库(原生同语义);教训: **仿原生引擎时守卫与主逻辑同权重——innerInsert 的嵌套防护
+        不是性能优化是安全边界,漏掉=组件规模炸弹**
 公开 API: api/AE2IntelligenceAPI——①registerFusableTerminal(融合菜单注册)；②openSmartTree(IGrid,ServerPlayer,Item)
         (2026-09-13 新增:以网络第一台智能编码终端为锚点开树,可换目标,状态与手动操作同源——任务/指南/查看器集成入口;
         机器类按父类注册进机器表,须遍历 getMachineClasses 过滤子类)。API 面保持最小:只收 MC/AE2-api 类型,
