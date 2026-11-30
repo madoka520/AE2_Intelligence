@@ -87,8 +87,8 @@ Limit 的调整规则如下：
 1m 及以上的档位需要 MEGA Cells 的对应存储组件：
 
 <Row>
-  <RecipeFor id="ae2intelligence:smart_storage_cell_1m_mega" />
-  <RecipeFor id="ae2intelligence:misc_storage_cell_mega" />
+  <RecipeFor id="ae2intelligence:smart_storage_cell_1m" />
+  <RecipeFor id="ae2intelligence:misc_storage_cell" />
 </Row>
 
 ## 升级

@@ -130,7 +130,8 @@
   "item.ae2intelligence.misc_storage_cell": "4m ME Smart Storage Cell",
   "gui.ae2intelligence.misc_cell": "ME Smart Storage Cell",
   "gui.ae2intelligence.misc_cell.threshold": "Limit",
-  "gui.ae2intelligence.misc_cell.input_hint": "Type a limit, then Enter",
+  "gui.ae2intelligence.misc_cell.input_hint": "Type a limit, then Enter",,
+  "gui.ae2intelligence.misc_cell.max_limit": "Cap: %s"
   "item.ae2intelligence.smart_storage_cell_16k": "16k ME Smart Storage Cell",
   "item.ae2intelligence.smart_storage_cell_64k": "64k ME Smart Storage Cell",
   "item.ae2intelligence.smart_storage_cell_256k": "256k ME Smart Storage Cell",

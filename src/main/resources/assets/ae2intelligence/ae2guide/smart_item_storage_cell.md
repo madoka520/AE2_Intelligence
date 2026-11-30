@@ -111,8 +111,8 @@ convention of other AE2 add-on cells such as Applied Mekanistics' chemical cells
 Tiers of 1m and above require the corresponding MEGA Cells components:
 
 <Row>
-  <RecipeFor id="ae2intelligence:smart_storage_cell_1m_mega" />
-  <RecipeFor id="ae2intelligence:misc_storage_cell_mega" />
+  <RecipeFor id="ae2intelligence:smart_storage_cell_1m" />
+  <RecipeFor id="ae2intelligence:misc_storage_cell" />
 </Row>
 
 ## Upgrading

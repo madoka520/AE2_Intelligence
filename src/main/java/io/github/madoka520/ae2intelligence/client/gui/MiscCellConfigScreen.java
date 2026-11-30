@@ -23,7 +23,7 @@ public class MiscCellConfigScreen extends Screen {
 
     /** 面板尺寸 */
     private static final int PANEL_W = 176;
-    private static final int PANEL_H = 126;
+    private static final int PANEL_H = 140;
     /** 配置区坐标（面板内） */
     private static final int LABEL_Y = 18;
     private static final int INPUT_Y = 30;
@@ -78,14 +78,28 @@ public class MiscCellConfigScreen extends Screen {
         }
     }
 
-    /** 步进按钮：本地夹幅即时显示（同步刷新输入框）+ C2S 应用到手中元件 */
-    private void adjust(int delta) {
-        this.apply((int) Math.max(0L, Math.min(this.threshold + (long) delta, 1_000_000_000L)));
+    /** 当前手持元件的钳幅上限（与服务端 maxLimitOf 同口径；不再手持智能元件时退十亿硬顶）。
+     *  2026-12-01 用户实锤：本地钳幅此前写死十亿硬顶，超过 maxLimit 的值界面照常往上加、
+     *  服务端静默钳回且无回显——既看不到上限又会被误导。现在本地直接钳到 maxLimit（数字
+     *  到顶即停），用量区同步显示上限数据行。 */
+    private long currentMaxLimit() {
+        var player = this.minecraft != null ? this.minecraft.player : null;
+        if (player != null
+                && player.getMainHandItem().getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem) {
+            return io.github.madoka520.ae2intelligence.item.SmartStorageCellItem
+                    .maxLimitOf(player.getMainHandItem());
+        }
+        return 1_000_000_000L;
     }
 
-    /** 应用阈值：更新本地值与输入框并发 C2S */
+    /** 步进按钮：本地夹幅即时显示（同步刷新输入框）+ C2S 应用到手中元件 */
+    private void adjust(int delta) {
+        this.apply((int) Math.max(0L, Math.min(this.threshold + (long) delta, this.currentMaxLimit())));
+    }
+
+    /** 应用阈值：更新本地值与输入框并发 C2S（服务端权威钳幅同口径，双保险） */
     private void apply(int value) {
-        this.threshold = (int) Math.max(0L, Math.min((long) value, 1_000_000_000L));
+        this.threshold = (int) Math.max(0L, Math.min((long) value, this.currentMaxLimit()));
         this.input.setValue(String.valueOf(this.threshold));
         PacketDistributor.sendToServer(new SetMiscCellThreshold(this.threshold));
     }
@@ -111,11 +125,11 @@ public class MiscCellConfigScreen extends Screen {
         return false;
     }
 
-    /** 解析输入框数字（空/非法回退当前值），十亿上限内取值 */
+    /** 解析输入框数字（空/非法回退当前值），钳幅 [0, 手持元件上限] */
     private int parseIntOrCurrent(String text) {
         try {
             long parsed = Long.parseLong(text);
-            return (int) Math.max(0, Math.min(parsed, 1_000_000_000L));
+            return (int) Math.max(0, Math.min(parsed, this.currentMaxLimit()));
         } catch (NumberFormatException ignored) {
             return this.threshold;
         }
@@ -148,6 +162,11 @@ public class MiscCellConfigScreen extends Screen {
                                 io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.typeCountOf(held),
                                 io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.typeCapOf(held)),
                         x + 8, y + STATS_Y + 11, UiStyle.DIM_TEXT, false);
+                // 钳幅上限数据行（与服务端 maxLimitOf 同口径——步进/输入的数字就钳在这）
+                guiGraphics.drawString(this.font,
+                        Component.translatable("gui.ae2intelligence.misc_cell.max_limit",
+                                MiscCellInventory.formatAmount(this.currentMaxLimit())),
+                        x + 8, y + STATS_Y + 22, UiStyle.DIM_TEXT, false);
             }
         }
     }
