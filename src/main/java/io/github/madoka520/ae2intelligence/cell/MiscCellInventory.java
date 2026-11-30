@@ -104,6 +104,21 @@ public class MiscCellInventory implements StorageCell {
     private int ioNewTypeTick = -1;
     private int ioNewTypesThisTick;
 
+    // IO 搬出限流：同刻搬出<b>种数</b>上限（2026-12-01 用户实锤"满元件放 IO 端口清空到网络
+    // 卡顿一段才恢复"——每种搬出=网络侧一次全挂载插入试探，外部存储（无尽贪婪无尽箱类）
+    // 是 O(全槽) 暴力；500+ 类型元件一刻可搬数十种，TPS 崩到个位数）。同刻同种重复提取
+    // 不受限（大宗批量照常）。
+    private static final int IO_EXTRACT_KINDS_PER_TICK = 8;
+    private int ioExtractTick = -1;
+    private final java.util.Set<AEKey> ioExtractedKinds = new java.util.HashSet<>();
+
+    // 毕业判定缓存：键 → 最近一次判定被拒的刻。端口场景（无宿主）getAvailableStacks 据此
+    // 过滤"近期被拒"的类型——否则 AE2 端口每刻对全部持有类型做网络预演试探（每种 O(外部
+    // 存储槽数)），大量未达 Limit 的类型搬不动却每刻被白试一遍，是卡顿主力。TTL 后全量
+    // 重判（网络变化可能翻转判定）。挂载中元件绝不过滤（终端显示/网络缓存依赖全量）。
+    private static final long VERDICT_TTL_TICKS = 100;
+    private final Object2LongOpenHashMap<AEKey> rejectedAtTick = new Object2LongOpenHashMap<>();
+
     /** 无宿主（IO 端口内）变更的待落盘队列——每刻末统一 persist（服务器线程独占；
      *  端口一刻内可达数十次 MODULATE，逐次全量重编码组件是 O(类型数)×次数的浪费） */
     private static final java.util.Set<MiscCellInventory> PENDING_PERSIST = new java.util.HashSet<>();
@@ -265,11 +280,29 @@ public class MiscCellInventory implements StorageCell {
 
     @Override
     public void getAvailableStacks(KeyCounter out) {
+        // 端口上下文（无宿主）：过滤近期被毕业判定拒绝的类型——AE2 端口清空方向的转移循环
+        // 每刻对快照里的每条做网络插入预演（外部存储=全槽暴力），未达 Limit 的类型搬不动
+        // 却每刻被白试（卡顿主力）。挂载中元件绝不过滤（终端显示/网络缓存依赖全量）。
+        boolean portContext = this.saveProvider == null;
         for (var entry : this.amounts.object2LongEntrySet()) {
-            if (entry.getLongValue() > 0) {
+            if (entry.getLongValue() > 0
+                    && (!portContext || !this.recentlyRejected(entry.getKey()))) {
                 out.add(entry.getKey(), entry.getLongValue());
             }
         }
+    }
+
+    /** 该键是否在 TTL 内被毕业判定拒绝过（过期即出缓存，下一刻重新暴露重判） */
+    private boolean recentlyRejected(AEKey what) {
+        long at = this.rejectedAtTick.getLong(what);
+        if (at == 0) {
+            return false;
+        }
+        if (serverTick() - at > VERDICT_TTL_TICKS) {
+            this.rejectedAtTick.removeLong(what);
+            return false;
+        }
+        return true;
     }
 
     @Override
@@ -450,9 +483,17 @@ public class MiscCellInventory implements StorageCell {
         MEStorage.checkPreconditions(what, amount, mode, source);
         boolean ioDirect = this.isIoPortDirect(source);
         if (ioDirect) {
-            // 主动搬出：网络总量（含本元件持有）≥ Limit 的物品才放行——未达 Limit 的杂物留在元件里
+            // 主动搬出：网络总量（含本元件持有）≥ Limit 的物品才放行——未达 Limit 的杂物留在元件里。
+            // 判定结果写入毕业缓存（拒绝记时刻/TTL，放行即出缓存），供端口场景 getAvailableStacks
+            // 过滤，防端口每刻对搬不动的类型做网络预演白试（见 rejectedAtTick 注释）
             long total = this.networkTotal(what, source) + this.amounts.getLong(what);
             if (total < this.threshold()) {
+                this.rejectedAtTick.put(what, Math.max(0, serverTick()));
+                return 0;
+            }
+            this.rejectedAtTick.removeLong(what);
+            // 每刻搬出种数限流（大宗同种批量不受限）——见 IO_EXTRACT_KINDS_PER_TICK 注释
+            if (mode == Actionable.MODULATE && !this.extractKindAllowed(what)) {
                 return 0;
             }
         }
@@ -553,6 +594,26 @@ public class MiscCellInventory implements StorageCell {
     }
 
     // ---------- IO 搬入新类型每刻限流 ----------
+
+    /** 搬出种数闸门：本刻已搬过同种恒放行（批量），新种至多 K 种 */
+    private boolean extractKindAllowed(AEKey what) {
+        int tick = serverTick();
+        if (tick < 0) {
+            return true;
+        }
+        if (tick != this.ioExtractTick) {
+            this.ioExtractTick = tick;
+            this.ioExtractedKinds.clear();
+        }
+        if (this.ioExtractedKinds.contains(what)) {
+            return true;
+        }
+        if (this.ioExtractedKinds.size() >= IO_EXTRACT_KINDS_PER_TICK) {
+            return false;
+        }
+        this.ioExtractedKinds.add(what);
+        return true;
+    }
 
     /** 新类型闸门（只查不计数——计数见 {@link #countIoNewType}） */
     private boolean ioNewTypeBudgetLeft() {
