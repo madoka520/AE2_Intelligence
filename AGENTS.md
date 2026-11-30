@@ -246,16 +246,27 @@
         persist 清旧组件;数据=AE2 原生 STORAGE_CELL_INV 扁平组件)。十档家族 1k→256m(bytes 单参);
         配方: 直接=智能外壳+对应组件(≤256k 用 AE2 组件,1m+ 用 megacells 组件 mod_loaded 条件),
         升级全走 AE2 原生 ae2:storage_cell_upgrade 十级旧组件退还;智能外壳=原版外壳底排金属换紫水晶
-        ;**㉔服务器崩服修复(2026-11-30 LAN 服务器 192.168.10.11 /mnt/data/server/minecraft/madoka-mc
-        crash-2026-11-30_19.11.37)**: 看门狗冻结(单刻 60s)——堆栈 ExIOPort(ExtendedAE 反射调原生
-        transferContents:356)填充方向→NetworkStorage.extract→存储总线→无尽贪婪无限无尽箱
-        InfinityChestTile.getStackInSlot→ItemStack.copy 卡死;根因=**本元件缺原生嵌套元件守卫**——原生
-        BasicCellInventory.innerInsert 拒收非空元件(canFitInsideCell=false),本元件照单全收网络里的
-        非空智能元件物品(巨大 STORAGE_CELL_INV 组件),端口逐件提取每件触发箱侧深拷贝巨大组件→60s;
-        修=insert 两处入库分支(IO 搬入/被动)加 isNonEmptyCell 守卫(StorageCells.getCellInventory+
-        canFitInsideCell,原生同款);**备忘返回路径绝不过守卫**(历史已嵌套的元件必须允许取出回流);
-        空元件仍可入库(原生同语义);教训: **仿原生引擎时守卫与主逻辑同权重——innerInsert 的嵌套防护
-        不是性能优化是安全边界,漏掉=组件规模炸弹**
+        ;**㉔服务器崩服修复(2026-11-30 LAN 服务器 192.168.10.11 /mnt/data/server/minecraft/madoka-mc,
+        两轮定位)**: 看门狗冻结(单刻 60s)——堆栈 ExIOPort(ExtendedAE 反射调原生 transferContents:356)
+        填充方向→NetworkStorage.extract→存储总线→无尽贪婪无限无尽箱 InfinityChestTile.getStackInSlot→
+        ItemStack.copy。**第一轮误诊**:以为缺原生嵌套元件守卫(BasicCellInventory.innerInsert 拒收非空
+        元件而本元件照单全收)——守卫(isNonEmptyCell,StorageCells.getCellInventory+canFitInsideCell,
+        原生同款;备忘返回路径绝不过守卫)部署后**崩溃循环依旧**(每 2 分钟一崩),作为防御保留但不是根因。
+        **第二轮实锤(读世界 NBT+反编译三方源码)**: 端口里是一颗**空** 64k 元件(Limit 默认 1000),
+        无尽箱 1502 种小数量物品(1556 虚拟槽,每槽 getStackInSlot 两次 copy),Ex 端口 5 满速卡预算
+        65,536 物品/刻;端口循环**每搬一种就 break 重扫列表**,每种小 type 一次提取=存储总线
+        extractExternal 对源库存**全槽位扫描**——空杂物元件一 tick 吸干全箱 ~1500 种=200 万+物品拷贝
+        +GC 风暴→单刻 60s;原生元件 63 类型且大宗批量(2048 物品/次提取)天然踩不到此放大器,杂物
+        语义(专收小 type)恰好是病理模式。修=**io-direct 主动搬入的新类型每刻限流 32 种**(已持有
+        类型加量不受限;SIMULATE 只查不计数/MODULATE 实收才计数,单线程顺序保证预演与实插一致
+        不弹跳;闸门放最前被限候选连网络读数都不做;1502 种摊 47 刻≈2.4s)+**无宿主 markDirty 改
+        待落盘队列每刻末统一 persist**(此前每次 MODULATE 全量重编码组件 O(类型数)×次数;
+        ServerTickEvent.Post+ServerStoppingEvent 双冲刷,crash 至多丢当刻不劣于原生惰性);部署后
+        服务器稳定(首载窗口限流导入落后追赶 ~15s 一次,之后零警告)。教训: ①**看门狗冻结的单次
+        堆栈采样≠根因**——采样点在成本发生处不在放大器处,要量化乘法规模(次数×每次成本)再定论;
+        ②**修复部署必须验证生效**(崩溃循环是否随部署改变);③**绝不在运行中的服务器上覆写 jar**
+        (类加载器按需读 zip,覆写触发 NoClassDefFoundError 二次崩溃,先停进程再换);④仿原生引擎时
+        守卫与主逻辑同权重,但守卫挡的是"收什么",限流挡的是"收多快"——两者都要想
 公开 API: api/AE2IntelligenceAPI——①registerFusableTerminal(融合菜单注册)；②openSmartTree(IGrid,ServerPlayer,Item)
         (2026-09-13 新增:以网络第一台智能编码终端为锚点开树,可换目标,状态与手动操作同源——任务/指南/查看器集成入口;
         机器类按父类注册进机器表,须遍历 getMachineClasses 过滤子类)。API 面保持最小:只收 MC/AE2-api 类型,
