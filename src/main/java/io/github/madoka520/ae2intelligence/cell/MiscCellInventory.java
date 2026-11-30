@@ -539,13 +539,21 @@ public class MiscCellInventory implements StorageCell {
         return cached > mine;
     }
 
-    /** 网络缓存读数（本元件挂载时含本元件持有；解析不到网格返回 -1） */
+    /** 网络缓存读数（本元件挂载时含本元件持有；解析不到网格返回 -1）。
+     *  MEGA 在场时走<b>链感知</b>：物品在压缩链上时按本物品单位换算整条链各形态的展示量之和
+     *  （大宗元件上报余数分配——低档形态展示量恒小于档位倍率而真实存量全在高档，单键读数
+     *  会把大宗物品的低档形态误判成零散收进元件；2026-12-01 用户实锤铁锭/铁粒被误导入） */
     private long networkTotal(AEKey what, IActionSource source) {
         var grid = this.gridOf(source);
         if (grid == null) {
             return -1;
         }
-        return grid.getStorageService().getCachedInventory().get(what);
+        var cached = grid.getStorageService().getCachedInventory();
+        if (what instanceof AEItemKey itemKey) {
+            return io.github.madoka520.ae2intelligence.compat.MegaCompatibility
+                    .chainAwareTotal(itemKey, cached);
+        }
+        return cached.get(what);
     }
 
     /** 从动作源反查网格：机器动作者（含终端菜单宿主——AEBaseMenu 的 PlayerSource 带 via） */

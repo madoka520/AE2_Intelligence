@@ -58,8 +58,34 @@ public final class MegaCompatibility {
         return Holder.bulkSourceId(output);
     }
 
+    /**
+     * <b>链感知网络总量</b>（2026-12-01 用户实锤大宗元件误判：网络里的铁以"大量铁块+少量
+     * 铁锭+少量铁粒"展示——大宗元件上报的是<b>余数分配</b>（铁锭展示量恒小于档位倍率），
+     * 真实存量全在高档位形态上，且各形态都可全额取出；单键读数会把大宗物品的低档形态
+     * 误判成零散）。what 在压缩链上时，按 what 的单位把整条链各形态的展示量换算求和
+     * （Σ 展示量×该形态倍率 ÷ what 倍率，向下取整）；不在链上 = 单键原值。
+     *
+     * @param cached 网络缓存表（只读）
+     * @return 按 what 单位计的网络总量；不在链上恒等于 {@code cached.get(what)}
+     */
+    public static long chainAwareTotal(appeng.api.stacks.AEItemKey what,
+            appeng.api.stacks.KeyCounter cached) {
+        if (!enabled()) {
+            return cached.get(what);
+        }
+        return Holder.chainAwareTotal(what, cached);
+    }
+
     /** 类加载隔离层：megacells 缺库时本嵌套类不被加载（对齐 AmCompatibility 的 holder 范式） */
     private static final class Holder {
+
+        /** 链结构缓存（键→成员+倍率）——链只在 MEGA 重建（数据包重载）时变，物品种类有限常驻无害；
+         *  免去每次判定 getChain+逐档 ItemStack 拷贝的重复成本 */
+        private static final java.util.concurrent.ConcurrentHashMap<appeng.api.stacks.AEItemKey, CachedChain> CHAINS =
+                new java.util.concurrent.ConcurrentHashMap<>();
+
+        private record CachedChain(appeng.api.stacks.AEItemKey[] members, java.math.BigInteger[] factors) {
+        }
 
         @Nullable
         static String bulkSourceId(Item output) {
@@ -76,6 +102,43 @@ public final class MegaCompatibility {
                 }
             }
             return null;
+        }
+
+        static long chainAwareTotal(appeng.api.stacks.AEItemKey what,
+                appeng.api.stacks.KeyCounter cached) {
+            var data = CHAINS.computeIfAbsent(what, Holder::loadChain);
+            if (data == null || data.members().length == 0) {
+                return cached.get(what);   // 不在任何链上
+            }
+            java.math.BigInteger total = java.math.BigInteger.ZERO;
+            for (int i = 0; i < data.members().length; i++) {
+                long shown = cached.get(data.members()[i]);
+                if (shown > 0) {
+                    total = total.add(java.math.BigInteger.valueOf(shown).multiply(data.factors()[i]));
+                }
+            }
+            if (total.signum() <= 0) {
+                return cached.get(what);
+            }
+            return total.divide(data.factors()[data.members().length - 1]).longValue();
+        }
+
+        /** 装载链数据；不在链上返回空成员表（负缓存，同样常驻避免反复查询） */
+        private static CachedChain loadChain(appeng.api.stacks.AEItemKey what) {
+            var chain = gripe._90.megacells.misc.CompressionService.getChain(what);
+            if (chain.isEmpty() || chain.size() <= 1) {
+                return new CachedChain(new appeng.api.stacks.AEItemKey[0], new java.math.BigInteger[0]);
+            }
+            var members = new appeng.api.stacks.AEItemKey[chain.size() + 1];
+            var factors = new java.math.BigInteger[chain.size() + 1];
+            for (int i = 0; i < chain.size(); i++) {
+                members[i] = appeng.api.stacks.AEItemKey.of(chain.getItem(i));
+                factors[i] = chain.unitFactor(members[i]);
+            }
+            // 末位 = what 自己的倍率（换算除数）
+            members[chain.size()] = what;
+            factors[chain.size()] = chain.unitFactor(what);
+            return new CachedChain(members, factors);
         }
     }
 }
