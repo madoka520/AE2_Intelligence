@@ -375,6 +375,19 @@ public class MiscCellInventory implements StorageCell {
         if (!(what instanceof AEItemKey itemKey)) {
             return false;
         }
+        // 自家元件快路径：键上组件只读判空——O(1) 且零拷贝（getReadOnlyStack 返回内部堆，约定不可变）。
+        // 走通用路径则是 toStack 整体拷贝组件 + StorageCells.getCellInventory 为临时堆全量装载
+        // amounts——满元件 = O(类型数)，网络里流动的元件物品每判定一次就全量装载一次（2026-11-30
+        // 复盘顺手加固：守卫语义不变，只消判定成本）。判空方向偏保守（误判非空=拒收嵌套，安全侧）。
+        if (itemKey.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem) {
+            var stack = itemKey.getReadOnlyStack();
+            var flat = stack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
+            if (flat != null && !flat.isEmpty()) {
+                return true;
+            }
+            var pages = stack.get(AE2Intelligence.MISC_CELL_PAGES.get());
+            return pages != null && !pages.isEmpty();
+        }
         var stack = itemKey.toStack();
         var cellInv = StorageCells.getCellInventory(stack, null);
         return cellInv != null && !cellInv.canFitInsideCell();
