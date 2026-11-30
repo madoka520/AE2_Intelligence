@@ -10,30 +10,27 @@ navigation:
 
 # Pattern Cache
 
-The pattern cache is a **block placed on your ME network** — all your spare encoded
-patterns live in its inventory.
+A block placed on your ME network whose own inventory stores your spare encoded patterns.
 
-## What it does
+<RecipeFor id="ae2intelligence:pattern_cache" />
 
-- **Fallback destination for batch encoding**: when the smart encoding terminal's
-  "generate patterns" has nowhere to place a pattern (no matching machine, provider
-  slots full), it goes into the pattern cache on your network; the next batch
-  reuses and deploys them automatically without wasting blank patterns.
-- **Right-click to open**: a scrolling view starting at 54 slots that grows
-  automatically; only accepts encoded patterns — blanks and ordinary items are
-  rejected.
-- **It's a physical block**: the cache content is the block's own inventory — break
-  it and carry the whole cabinet of patterns wherever you like.
+## Behavior
 
-## How to use
+- **Fallback destination of batch encoding**: when a generated pattern has nowhere to go
+  (no provider next to a matching machine, or its slots are full), it is stored in the
+  pattern cache; a later batch reuses and deploys it without spending another blank
+  pattern.
+- **Direct access**: right-clicking opens a scrolling view that starts at 54 slots and
+  grows by the page as needed. Only encoded patterns are accepted.
+- **Content stays with the block**: the stored patterns are part of the block's
+  inventory — breaking the block keeps them all inside the dropped item, and placing it
+  restores the inventory.
 
-1. Craft one (recipe: Smart Processor + Chest + Fluix Crystal) and place it next to
-   a cable to join the network.
-2. Right-click to open it directly, or open it remotely via the "pattern cache"
-   button on the Smart Pattern Access Terminal (the back button returns to the
-   overview).
-3. With several caches on one network, batch encoding fills them in coordinate
-   order; with none, fallback patterns go straight to your inventory.
+## Deployment
 
-> The terminal's cache button shows a red hint when no pattern cache is placed on
-> the network.
+Place the cache next to a cable to join the network. With several caches on one network,
+batch encoding fills them in coordinate order. The pattern cache button on the
+<ItemLink id="ae2intelligence:smart_pattern_access_terminal" /> opens it remotely.
+
+> Batch encoding is refused outright when no pattern cache exists on the network; the
+> terminal's cache button indicates this state.

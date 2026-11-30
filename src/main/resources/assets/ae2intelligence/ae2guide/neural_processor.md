@@ -6,25 +6,21 @@ navigation:
   position: 30
 item_ids:
 - ae2intelligence:neural_processor
+- ae2intelligence:printed_neural_processor
 ---
 
 # Smart Processor
 
-<RecipeFor id="ae2intelligence:neural_processor" />
+The core crafting material of both smart terminals and the <ItemLink id="ae2intelligence:pattern_cache" />,
+produced through the same **inscriber chain** as the AE2 processor family. The press is not consumed.
 
-The core crafting material of both smart terminals, made through the same **inscriber
-chain** as the AE2 processor family:
-
-1. **Smart Circuit** = Inscriber[Engineering Press (top) + Amethyst Shard (middle)];
-   the press is not consumed.
-2. **Smart Processor** = Inscriber[Smart Circuit (top) + Redstone (middle) + Printed
-   Silicon (bottom)].
+<Row>
+  <RecipeFor id="ae2intelligence:printed_neural_processor" />
+  <RecipeFor id="ae2intelligence:neural_processor" />
+</Row>
 
 ## Uses
 
-- **Smart Pattern Encoding Terminal** = Pattern Encoding Terminal + Smart Processor
-  (shapeless).
-- **Smart Pattern Access Terminal** = Pattern Access Terminal + Smart Processor
-  (shapeless).
-- Wireless versions: vertical crafting [Wireless Receiver + the smart terminal +
-  Dense Energy Cell].
+- <ItemLink id="ae2intelligence:smart_pattern_encoding_terminal" />
+- <ItemLink id="ae2intelligence:smart_pattern_access_terminal" />
+- <ItemLink id="ae2intelligence:pattern_cache" />
