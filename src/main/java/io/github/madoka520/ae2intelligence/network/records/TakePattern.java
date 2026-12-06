@@ -1,8 +1,7 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -13,12 +12,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * 放入玩家背包。def/index 的匹配语义与 {@link EditExistingPattern} 一致
  * （下标命中且内容一致优先，失配回退按内容匹配）。
  */
-public record TakePattern(BlockPos pos, Direction side, PatternDef def, int index)
+public record TakePattern(TerminalAnchor anchor, PatternDef def, int index)
         implements CustomPacketPayload {
     public static final Type<TakePattern> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_take"));
     public static final StreamCodec<RegistryFriendlyByteBuf, TakePattern> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, TakePattern::pos,
-            Direction.STREAM_CODEC, TakePattern::side,
+            TerminalAnchor.STREAM_CODEC, TakePattern::anchor,
             PatternDef.CODEC, TakePattern::def,
             ByteBufCodecs.VAR_INT, TakePattern::index,
             TakePattern::new);

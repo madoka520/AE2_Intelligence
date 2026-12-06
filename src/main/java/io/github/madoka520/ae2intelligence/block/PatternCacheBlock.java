@@ -67,9 +67,10 @@ public class PatternCacheBlock extends AEBaseEntityBlock<PatternCacheBlockEntity
                     public net.minecraft.world.inventory.AbstractContainerMenu createMenu(
                             int id, net.minecraft.world.entity.player.Inventory inv,
                             net.minecraft.world.entity.player.Player p) {
-                        // 直开无终端锚：锚位占位为本方块位/NORTH，fromTerminal=false（返回按钮不显示）
+                        // 直开无终端锚：占位锚=本方块位（fromTerminal=false 返回按钮不显示）
                         return new io.github.madoka520.ae2intelligence.menu.PatternCacheMenu(
-                                id, inv, pos, net.minecraft.core.Direction.NORTH, pos, false);
+                                id, inv, io.github.madoka520.ae2intelligence.network.TerminalAnchor.of(
+                                        pos, net.minecraft.core.Direction.NORTH), pos, false);
                     }
 
                     @Override
@@ -78,8 +79,9 @@ public class PatternCacheBlock extends AEBaseEntityBlock<PatternCacheBlockEntity
                                 "gui.ae2intelligence.pattern_cache");
                     }
                 }, buf -> {
-                    buf.writeBlockPos(pos);
-                    buf.writeEnum(net.minecraft.core.Direction.NORTH);
+                    io.github.madoka520.ae2intelligence.network.TerminalAnchor.STREAM_CODEC.encode(buf,
+                            io.github.madoka520.ae2intelligence.network.TerminalAnchor.of(
+                                    pos, net.minecraft.core.Direction.NORTH));
                     buf.writeBlockPos(pos);
                     buf.writeBoolean(false);
                     buf.writeResourceKey(level.dimension());

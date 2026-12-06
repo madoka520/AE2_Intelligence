@@ -77,12 +77,14 @@ public final class SmartTreeNetwork {
     }
 
     /**
-     * 注册全部载荷与处理器（协议版本 "8"：新增 ToggleMachineBlacklist + #mbl 头行；
-     * v7 曾改自描述键路由/材料配方 kind 列；C2S 侧统一经 serverPlayer 解包出服务端玩家）
+     * 注册全部载荷与处理器（协议版本 "9"：锚点对象化——全部载荷的 pos+side 并成
+     * {@link TerminalAnchor}（null 坐标 = 无线会话哨兵，无线终端物品自持会话不再
+     * 依赖网络里的有线部件）；v8 曾新增 ToggleMachineBlacklist + #mbl 头行；
+     * C2S 侧统一经 serverPlayer 解包出服务端玩家）
      */
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("8");
+        PayloadRegistrar registrar = event.registrar("9");
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeScreen.open(payload)));
         registrar.playToClient(StorageItems.TYPE, StorageItems.CODEC, (payload, ctx) ->

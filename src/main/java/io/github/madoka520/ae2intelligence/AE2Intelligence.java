@@ -72,11 +72,11 @@ public class AE2Intelligence {
             SMART_TERMINAL_FUSION = RECIPE_SERIALIZERS.register("smart_terminal_fusion",
             () -> io.github.madoka520.ae2intelligence.crafting.SmartTerminalFusionRecipe.SERIALIZER);
 
-    // 样板缓存空间的容器类型：客户端工厂从打开包读 双锚点（终端锚+缓存器锚）+维度
+    // 样板缓存空间的容器类型：客户端工厂从打开包读 双锚点（终端会话锚+缓存器锚）+维度
     public static final DeferredHolder<MenuType<?>, MenuType<PatternCacheMenu>> PATTERN_CACHE_MENU =
             MENUS.register("pattern_cache", () -> IMenuTypeExtension.create(
                     (id, inv, buf) -> new PatternCacheMenu(
-                            id, inv, buf.readBlockPos(), buf.readEnum(Direction.class),
+                            id, inv, io.github.madoka520.ae2intelligence.network.TerminalAnchor.STREAM_CODEC.decode(buf),
                             buf.readBlockPos(), buf.readBoolean(),
                             buf.readResourceKey(net.minecraft.core.registries.Registries.DIMENSION))));
 
@@ -183,6 +183,39 @@ public class AE2Intelligence {
                             .<Integer>builder()
                             .persistent(com.mojang.serialization.Codec.intRange(0, 1_000_000_000))
                             .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT)
+                            .build());
+
+    // ---------- 无线智能终端的随身状态（2026-12-07 物品自持会话：对齐有线部件 NBT 语义） ----------
+
+    /** 无线智能样板编码终端的当前树目标键（物品 id / 自描述材料键；持久随身） */
+    public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
+            net.minecraft.core.component.DataComponentType<String>> SMART_TARGET =
+            DATA_COMPONENTS.register("smart_target", () ->
+                    net.minecraft.core.component.DataComponentType
+                            .<String>builder()
+                            .persistent(com.mojang.serialization.Codec.STRING)
+                            .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8)
+                            .build());
+
+    /** 无线智能样板编码终端的物品黑名单（物品 id 列表；与有线部件 NBT 同语义） */
+    public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
+            net.minecraft.core.component.DataComponentType<java.util.List<String>>> SMART_BLACKLIST =
+            DATA_COMPONENTS.register("smart_blacklist", () ->
+                    net.minecraft.core.component.DataComponentType
+                            .<java.util.List<String>>builder()
+                            .persistent(com.mojang.serialization.Codec.STRING.listOf())
+                            .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8
+                                    .apply(net.minecraft.network.codec.ByteBufCodecs.list(1024)))
+                            .build());
+
+    /** 无线终端编辑器的编码槽状态（PatternEncodingLogic 的 NBT 往返；ae2wtlib 范式） */
+    public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
+            net.minecraft.core.component.DataComponentType<net.minecraft.world.item.component.CustomData>> PATTERN_EDITOR_STATE =
+            DATA_COMPONENTS.register("pattern_editor_state", () ->
+                    net.minecraft.core.component.DataComponentType
+                            .<net.minecraft.world.item.component.CustomData>builder()
+                            .persistent(net.minecraft.world.item.component.CustomData.CODEC)
+                            .networkSynchronized(net.minecraft.world.item.component.CustomData.STREAM_CODEC)
                             .build());
 
     // 本模组专属的创造物品栏：以后新增物品都在 displayItems 里登记一行

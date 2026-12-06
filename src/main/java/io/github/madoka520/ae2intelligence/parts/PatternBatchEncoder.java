@@ -47,7 +47,7 @@ import java.util.Set;
  * </ul>
  * 每条消耗 1 张空白样板（ME 网络存储优先，背包兜底）；统计回报聊天栏；结束后重发树（新样板物品变绿）。
  */
-final public class PatternBatchEncoder {
+public final class PatternBatchEncoder {
 
     /** 工具类只放静态成员，禁止实例化 */
     private PatternBatchEncoder() {
@@ -56,15 +56,23 @@ final public class PatternBatchEncoder {
     /** 空白样板物品 id（消耗源 = 玩家背包） */
     private static final String BLANK_PATTERN_ID = "ae2:blank_pattern";
 
-    static void run(PartSmartPatternEncodingTerminal part, ServerPlayer player,
+    public static void run(TreeTerminalSession session, ServerPlayer player,
                     List<BatchEncodePatterns.Entry> entries) {
-        Level level = part.getLevel();
+        Level level = session.level();
         if (level == null || level.getServer() == null) {
             return;
         }
         // 网络已有样板的物品（与树 patternCovered 同口径）
-        Set<Item> covered = part.buildPatternState(level).covered();
-        IGrid grid = part.getMainNode().getGrid();
+        Set<Item> covered = session.buildPatternState(level).covered();
+        IGrid grid = session.grid();
+        if (grid == null) {
+            // 会话网格不可达（无线断链/部件失电）：批量要耗空白样板，静默编一半更糟，
+            // 给明确反馈后整批不动
+            player.sendSystemMessage(Component.translatable(
+                            "message.ae2intelligence.wireless.not_linked")
+                    .withStyle(ChatFormatting.RED));
+            return;
+        }
         // 样板缓存索引（产物物品 → 机器+槽位）：批量时命中且网络里有对应机器 → 从缓存取出部署
         // （不重复生成、不耗空白）；网络里没有机器/没空位 → 留在缓存（跳过计数）。
         // 2026-10-13 缓存实体化：缓存=网络上的样板缓存器方块（按坐标稳定排序），
@@ -95,7 +103,7 @@ final public class PatternBatchEncoder {
         int blanksNeeded = 0;
         for (var entry : entries) {
             if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(entry.itemId())) {
-                var def = PartPatternEditor.findChemicalRecipe(part, entry.recipeId());
+                var def = PartPatternEditor.findChemicalRecipe(session, entry.recipeId());
                 if (def == null) {
                     continue;   // 配方失效：不耗空白
                 }
@@ -160,7 +168,7 @@ final public class PatternBatchEncoder {
             // Applied Mekanistics；缺联动跳过并计数）。判重按 AEKey（网络可合成查询），
             // 缓存判重不适用（缓存槽索引按物品产物建）
             if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(entry.itemId())) {
-                var def = PartPatternEditor.findChemicalRecipe(part, entry.recipeId());
+                var def = PartPatternEditor.findChemicalRecipe(session, entry.recipeId());
                 if (def == null) {
                     skippedInvalid++;
                     namesInvalid.add(entry.itemId());
@@ -254,7 +262,7 @@ final public class PatternBatchEncoder {
                 continue;
             }
             // 先编码后消耗：编不出（配方失效）不浪费空白样板
-            ItemStack pattern = encode(part, level, entry);
+            ItemStack pattern = encode(session, level, entry);
             if (pattern.isEmpty()) {
                 skippedInvalid++;
                 namesInvalid.add(displayName);
@@ -421,7 +429,7 @@ final public class PatternBatchEncoder {
 
     /** 编码一条：合成配方 → 合成样板；其余（原版机器配方/收割配方）→ 处理样板；失败返回 EMPTY */
     @Nullable
-    private static ItemStack encode(PartSmartPatternEncodingTerminal part, Level level,
+    private static ItemStack encode(TreeTerminalSession session, Level level,
                                     BatchEncodePatterns.Entry entry) {
         var id = ResourceLocation.tryParse(entry.recipeId());
         RecipeHolder<?> holder = id == null ? null
@@ -447,7 +455,7 @@ final public class PatternBatchEncoder {
                     List.of(GenericStack.fromItemStack(result.copy())));
         }
         // 收割的外部机器配方：按稳定 id 反查暂存定义
-        var ext = RecipeSource.findExternal(part.externalRecipes(), entry.recipeId());
+        var ext = RecipeSource.findExternal(session.externalRecipes(), entry.recipeId());
         if (ext == null) {
             return ItemStack.EMPTY;
         }

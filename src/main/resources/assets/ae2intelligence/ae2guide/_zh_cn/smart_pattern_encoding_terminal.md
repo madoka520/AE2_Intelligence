@@ -33,3 +33,4 @@ item_ids:
 <RecipeFor id="ae2intelligence:wireless_smart_pattern_encoding_terminal" />
 
 无线版需要 AE2 Wireless Terminal Library。它链接 ME 网络远程打开合成树，并可装入无线通用终端（WUT）。
+独立工作：网络里不需要放置有线终端。合成树目标与物品黑名单保存在终端物品上。

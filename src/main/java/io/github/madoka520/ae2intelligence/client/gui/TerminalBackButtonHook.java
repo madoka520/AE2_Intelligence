@@ -3,6 +3,7 @@ package io.github.madoka520.ae2intelligence.client.gui;
 import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.IconButton;
 import appeng.menu.AEBaseMenu;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.ReturnToManager;
 import io.github.madoka520.ae2intelligence.network.records.ReturnToTree;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
@@ -10,8 +11,6 @@ import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -27,16 +26,30 @@ import java.util.List;
  * {@link ScreenEvent.Init.Post} 在屏幕初始化后往里注入一枚 AE2 风格的图标按钮
  * （{@link Icon#BACK}，与对方界面头部按钮同观感）。
  * <p>
- * <b>识别"由本部件代开的界面"</b>：菜单是 {@link AEBaseMenu} 且其私有 {@code part}
- * 字段（AE2 无公共宿主访问器，反射读取；客户端菜单持有客户端侧部件实例）是本模组的
- * 智能样板管理终端（返回总览）或智能样板编码终端（返回合成树）——AE2 原版部件/别家
- * 终端正常打开时不会出现按钮。<b>自家样板编辑菜单除外</b>（SmartPatternEditMenu 的
- * 宿主同样可能是智能编码终端，但它有自己的会话/回切语义，注入会劫持编辑流程）。
+ * <b>识别"由本模组终端代开的界面"</b>（双模）：①菜单是 {@link AEBaseMenu} 且其私有
+ * {@code part} 字段（反射读取）是本模组部件——有线代开；②菜单宿主（反射 {@code host}
+ * 字段）是本模组无线物品宿主（2026-12-07 无线自持：切原版编码/融合切换以无线终端物品
+ * 堆为宿主）——无线代开，返回目标按<b>最近打开的自研屏</b>（树屏/管理总览，
+ * {@link #noteSelfScreen} 由两屏构造时记录）分派。AE2 原版部件/别家终端正常打开时
+ * 不会出现按钮。<b>自家样板编辑菜单除外</b>（SmartPatternEditMenu 有自己的会话/回切
+ * 语义，注入会劫持编辑流程）。
  * 按钮定位优先贴着对方界面自有的头部图标按钮排（同一行、排其左侧），找不到则面板右上角。
  * 点击发 C2S {@link ReturnToManager}（管理终端）/{@link ReturnToTree}（编码终端），
  * 关当前界面重开总览/树屏。样板缓存屏的返回按钮复用同一工厂（{@link #backButton}）。
  */
 public final class TerminalBackButtonHook {
+
+    /** 最近打开的自研屏类型（无线代开的返回目标分派；由树屏/管理屏构造时记录） */
+    public enum SelfScreen {
+        TREE, MANAGER
+    }
+
+    private static SelfScreen lastSelfScreen = SelfScreen.TREE;
+
+    /** 记录最近打开的自研屏（两屏构造器调用） */
+    public static void noteSelfScreen(SelfScreen screen) {
+        lastSelfScreen = screen;
+    }
 
     /** 工具类只放静态成员，禁止实例化 */
     private TerminalBackButtonHook() {
@@ -52,20 +65,27 @@ public final class TerminalBackButtonHook {
             return;   // 自家编辑菜单：宿主同为智能编码终端，但有专属会话/回切语义
         }
         var part = hostPart(menu);
-        if (part == null) {
-            return;
+        TerminalAnchor anchor;
+        boolean manager;
+        if (part != null) {
+            var tile = part.getHost().getBlockEntity();
+            if (tile == null) {
+                return;
+            }
+            anchor = TerminalAnchor.of(tile.getBlockPos(), part.getSide());
+            manager = part instanceof PartSmartPatternAccessTerminal;
+        } else {
+            // 无线代开（切原版编码/融合切换以无线物品堆为宿主）：返回目标=最近的自研屏
+            if (!hostedWireless(menu)) {
+                return;
+            }
+            anchor = TerminalAnchor.WIRELESS;
+            manager = lastSelfScreen == SelfScreen.MANAGER;
         }
-        var tile = part.getHost().getBlockEntity();
-        if (tile == null) {
-            return;
-        }
-        BlockPos pos = tile.getBlockPos();
-        Direction side = part.getSide();
-        boolean manager = part instanceof PartSmartPatternAccessTerminal;
         var button = backButton(
                 manager
-                        ? (Runnable) () -> PacketDistributor.sendToServer(new ReturnToManager(pos, side))
-                        : () -> PacketDistributor.sendToServer(new ReturnToTree(pos, side)),
+                        ? (Runnable) () -> PacketDistributor.sendToServer(new ReturnToManager(anchor))
+                        : () -> PacketDistributor.sendToServer(new ReturnToTree(anchor)),
                 Component.translatable(manager
                         ? "gui.ae2intelligence.back_manager"
                         : "gui.ae2intelligence.back_tree"));
@@ -100,6 +120,21 @@ public final class TerminalBackButtonHook {
             return null;
         } catch (ReflectiveOperationException e) {
             return null;
+        }
+    }
+
+    /**
+     * 菜单物品宿主（反射 {@code itemMenuHost} 字段）是否本模组无线物品宿主
+     * （WirelessEditorMenuHost）——无线代开的对方界面识别。compat 类引用在方法体内
+     * （惰性解析，缺 ae2wtlib 不触发加载）。
+     */
+    private static boolean hostedWireless(AEBaseMenu menu) {
+        try {
+            var field = AEBaseMenu.class.getDeclaredField("itemMenuHost");
+            field.setAccessible(true);
+            return field.get(menu) instanceof io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost;
+        } catch (ReflectiveOperationException e) {
+            return false;
         }
     }
 

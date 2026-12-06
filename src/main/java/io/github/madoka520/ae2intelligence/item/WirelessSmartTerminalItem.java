@@ -1,43 +1,44 @@
 package io.github.madoka520.ae2intelligence.item;
 
 import appeng.api.networking.IGrid;
-import appeng.helpers.WirelessTerminalMenuHost;
-import appeng.menu.locator.ItemMenuHostLocator;
 import de.mari_023.ae2wtlib.api.terminal.ItemWT;
-import io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
+import appeng.menu.locator.ItemMenuHostLocator;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 
 /**
- * 无线智能样板编码终端（AE2WirelessTerminalLibrary 联动物品）：手持右键（或经万能终端/
- * 热键分派）打开<b>链接网络上</b>智能样板编码终端的合成树界面——充当那台部件的无线遥控。
+ * 无线智能样板编码终端（AE2WirelessTerminalLibrary 联动物品）：<b>物品自持会话</b>
+ * （2026-12-07 定稿"禁止保留部件依赖"）——手持右键（或经万能终端/热键分派）直接打开
+ * <b>链接网络上</b>的合成树界面，<b>不要求网络里存在有线部件</b>：树会话状态随身
+ * （目标/黑名单存物品组件），树交互/收割/批量编码/样板缓存全部经链接网格直取；
+ * 双击编辑与"切原版编码界面"以本物品堆为菜单宿主（{@code getMenuHost} 提供公开契约
+ * 宿主，{@code MenuOpener.forInventorySlot} 代开）。
  * <p>
  * 继承 {@link ItemWT} 获得 AE2 无线终端全家桶：对接/断开无线访问点（潜行右键，链接存
- * WIRELESS_LINK_TARGET 组件）、能量条、升级卡（含量子桥卡跨维度）。<b>本终端不走 AE2 菜单
- * 路径</b>——{@link #open} 直接复刻部件右键的三连推送（开屏 + 存储清单 + 树数据），
- * {@link #getMenuType}/{@link #getMenuHost} 恒空（菜单工厂永不触达；万能终端分派经
- * {@code item::tryOpen}，同样落进本 {@link #open}）。
+ * WIRELESS_LINK_TARGET 组件）、能量条、升级卡（含量子桥卡跨维度——锚点不再按
+ * {@code player.level()} 查方块，跨维度会话天然成立）。
  * <p>
- * 使用前提：已对接无线访问点，且该网络里<b>存在至少一台</b>智能样板编码终端部件
- * （树解析的收割暂存/部件状态都以那台部件为锚点）。
+ * 使用前提：已对接无线访问点（链接网络可达）。界面仍是自研载荷屏（open() 覆写），
+ * 但 AE2 菜单路径已打开：{@link #getMenuType} 返回原版编码菜单类型（树屏"切换终端"
+ * /编辑链以本物品为宿主代开时，MenuOpener 经 {@link #getMenuHost} 解析宿主）。
  */
 public class WirelessSmartTerminalItem extends ItemWT {
 
     /**
      * 本终端的配置管理器：镜像 ae2wtlib 自家 WAT 注册 AE2 样板管理菜单每 tick 查询的
-     * 设置（TERMINAL_SHOW_PATTERN_PROVIDERS）——本终端没有该菜单，注册纯为防御：
-     * 任何残留的 AE2 菜单以本物品为宿主查询设置时不致抛 UnsupportedSettingException。
+     * 设置（TERMINAL_SHOW_PATTERN_PROVIDERS）——本终端菜单路径可能触达（编辑/切原版），
+     * 注册保证宿主查询设置不抛 UnsupportedSettingException。
      */
     @Override
     public appeng.api.util.IConfigManager getConfigManager(
-            java.util.function.Supplier<net.minecraft.world.item.ItemStack> stack) {
+            java.util.function.Supplier<ItemStack> stack) {
         return de.mari_023.ae2wtlib.api.terminal.AE2wtlibConfigManager.builder(stack)
                 .registerSetting(appeng.api.config.Settings.TERMINAL_SHOW_PATTERN_PROVIDERS,
                         appeng.api.config.ShowPatternProviders.VISIBLE)
@@ -49,14 +50,18 @@ public class WirelessSmartTerminalItem extends ItemWT {
         super();
     }
 
-    /** 本终端无 AE2 菜单（界面是自研载荷屏）；AE2 菜单打开路径永不可达 */
+    /**
+     * 菜单类型 = AE2 原版样板编码终端菜单：树屏"切换终端"与编辑链以本物品为宿主经
+     * {@code MenuOpener.open(PatternEncodingTermMenu.TYPE, forInventorySlot)} 代开。
+     * （自研树屏入口不受影响——open() 覆写拦截，WUT 分派走 tryOpen→open。）
+     */
     @Nullable
     @Override
     public MenuType<?> getMenuType(ItemMenuHostLocator locator, Player player) {
-        return null;
+        return appeng.menu.me.items.PatternEncodingTermMenu.TYPE;
     }
 
-    /** 打开：链接网络上的第一台智能样板编码终端 → 复刻其右键推送（开屏/存储/树） */
+    /** 打开：链接校验 → 建无线树会话 → 发开屏包（无线锚）。不扫网络、不找部件 */
     @Override
     public boolean open(Player player, ItemMenuHostLocator locator, boolean returningFromSubmenu) {
         if (!(player instanceof ServerPlayer serverPlayer)) {
@@ -72,43 +77,26 @@ public class WirelessSmartTerminalItem extends ItemWT {
         // 随后的开屏载荷直接顶替旧屏即可
         serverPlayer.doCloseContainer();
         ItemStack stack = locator.locateItem(player);
-        var errors = new java.util.ArrayList<Component>();
+        var errors = new ArrayList<Component>();
         IGrid grid = this.getLinkedGrid(stack, serverPlayer.level(), errors::add);
         if (grid == null) {
             errors.forEach(serverPlayer::sendSystemMessage);
             return false;
         }
-        // 链接网络上的第一台智能样板编码终端部件（树界面以它为锚点）。
-        // viaWut：定位器指向的是万能终端 = 本次由 WUT 分派打开（界面才显示 WUT 切换按钮）
-        for (Class<?> machineClass : grid.getMachineClasses()) {
-            if (!PartSmartPatternEncodingTerminal.class.isAssignableFrom(machineClass)) {
-                continue;
-            }
-            for (var machine : grid.getMachines(machineClass)) {
-                if (machine instanceof PartSmartPatternEncodingTerminal part) {
-                    boolean viaWut = stack.getItem() instanceof de.mari_023.ae2wtlib.api.terminal.ItemWUT;
-                    if (viaWut) {
-                        // ae2wtlib 的循环/热键只遍历"已装进 WUT"的终端——注册≠装配，
-                        // 缺组件会被循环跳过（"切得出去切不回来"根因），经 WUT 打开时自动补装
-                        io.github.madoka520.ae2intelligence.compat.WutCycling.ensureInstalled(
-                                serverPlayer, stack, "smart_pattern_encoding");
-                    }
-                    part.openTree(serverPlayer, viaWut);
-                    return true;
-                }
-            }
-        }
-        serverPlayer.sendSystemMessage(Component.translatable(
-                        "message.ae2intelligence.wireless.no_encoding_terminal")
-                .withStyle(ChatFormatting.RED));
-        return false;
+        io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.openTree(serverPlayer, stack);
+        return true;
     }
 
-    /** AE2 菜单宿主工厂——本终端无菜单，防御性恒空（打开路径已被 {@link #open} 接管） */
+    /**
+     * AE2 菜单宿主工厂：返回<b>物品宿主</b>（实现 IPatternTerminalMenuHost，内持 AE2 原生
+     * PatternEncodingLogic，编码槽状态存 {@code pattern_editor_state} 组件）——双击就地
+     * 编辑/切原版编码界面以本物品为宿主代开菜单时经此解析。此前恒 null 是"菜单路径
+     * 不可达"旧结论（2026-12-07 翻案：AE2 的宿主解析走公开接口，物品宿主同契约）。
+     */
     @Nullable
     @Override
-    public WirelessTerminalMenuHost<?> getMenuHost(Player player, ItemMenuHostLocator locator,
+    public appeng.helpers.WirelessTerminalMenuHost<?> getMenuHost(Player player, ItemMenuHostLocator locator,
             @Nullable BlockHitResult hitResult) {
-        return null;
+        return io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost.create(player, locator);
     }
 }

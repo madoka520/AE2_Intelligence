@@ -1,14 +1,10 @@
 package io.github.madoka520.ae2intelligence.parts;
 
-import appeng.api.networking.IGridNode;
-import appeng.api.stacks.AEItemKey;
+import appeng.api.networking.IGrid;
 import appeng.parts.encoding.PatternEncodingTerminalPart;
-import io.github.madoka520.ae2intelligence.SmartTreeConfig;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
-import io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory;
-import io.github.madoka520.ae2intelligence.crafting.TreeData;
-import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -27,7 +23,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,18 +30,21 @@ import java.util.Map;
 import java.util.Set;
 import io.github.madoka520.ae2intelligence.network.records.OpenScreen;
 import io.github.madoka520.ae2intelligence.network.records.StorageItems;
-import io.github.madoka520.ae2intelligence.crafting.RecipeNode;
-import io.github.madoka520.ae2intelligence.crafting.records.ResolverResult;/**
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
-import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
+import io.github.madoka520.ae2intelligence.SmartTreeConfig;
+/**
  * 智能样板编码终端的部件本体。
  * <p>
  * 继承 AE2 的样板编码终端部件（编码逻辑与样板库存保留，供阶段 C 批量编码）。
  * 右键打开客户端智能合成树界面（纯屏幕 + 网络载荷，无容器菜单）。
  * 目标物品与截断集合持久化在部件 NBT 中，重开界面不丢失。
+ * <p>
+ * 2026-12-07 无线自持改造：实现 {@link TreeTerminalSession}——树序列化/解析/样板状态/
+ * 存储收集等纯逻辑上移 {@link TreeSerialization}，与无线会话共享；部件本体只保留
+ * 生命周期/NBT/实例侧逻辑。行为零变化（镜像字段同步语义原样）。
  */
 public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPart
-        implements SmartTreeHost {
+        implements TreeTerminalSession {
 
     private static final String TAG_TARGET = "smart_target";
     private static final String TAG_TRUNCATIONS = "smart_truncations";
@@ -60,7 +58,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      * （{@link io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec#isMaterialKey}），
      * 与截断/选择的记忆键同一键空间。旧存档存的物品 id 直接兼容（形态即物品键）。
      */
-    public String targetKey = null;
+    private String targetKey = null;
     public final Set<Item> truncations = new HashSet<>();
     public final Set<Item> blacklist = new HashSet<>();
     private final Set<String> bannedMods = new HashSet<>();
@@ -70,18 +68,86 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      * 外部配方（客户端经 JEI 收割的任意模组机器配方），按产出物品分组。
      * 会话级暂存不落盘：客户端每次打开/换目标时重新收割，JEI 缺席则自动退回原版数据。
      */
-    public final Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes = new LinkedHashMap<>();
+    private final Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes = new LinkedHashMap<>();
     /**
      * 材料配方（客户端收割的"产出材料"的机器配方，如 溶解室：矿石→脏浆液、洗矿机），按
      * 键空间 → 材料键两级分组。会话级暂存不落盘：树上材料叶子据此上溯展开成完整材料链。
      */
-    public final Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes = new LinkedHashMap<>();
+    private final Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes = new LinkedHashMap<>();
     /** 当前处于"经万能终端打开"会话的玩家（WUT 切换按钮可见性；非 WUT 打开即移除） */
     private final java.util.Set<java.util.UUID> viaWutViewers = new java.util.HashSet<>();
     /** AE2 部件框架要求的构造（PartItem 经反射/工厂创建部件实例时调用） */
     public PartSmartPatternEncodingTerminal(appeng.api.parts.IPartItem<?> partItem) {
         super(partItem);
     }
+
+    // ---------- TreeTerminalSession：锚点与状态 ----------
+
+    /** 有线锚 = 部件的世界坐标 */
+    @Override
+    public TerminalAnchor anchor() {
+        var tile = this.getHost().getBlockEntity();
+        return TerminalAnchor.of(tile.getBlockPos(), this.getSide());
+    }
+
+    @Override
+    public Level level() {
+        return this.getLevel();
+    }
+
+    @Override
+    public IGrid grid() {
+        return this.getMainNode().getGrid();
+    }
+
+    @Override
+    public String targetKey() {
+        return this.targetKey;
+    }
+
+    @Override
+    public void setTargetKey(String targetKey) {
+        this.targetKey = targetKey;
+    }
+
+    @Override
+    public Set<Item> blacklist() {
+        return this.blacklist;
+    }
+
+    @Override
+    public Set<Item> truncations() {
+        return this.truncations;
+    }
+
+    @Override
+    public LinkedHashMap<Item, ResourceLocation> recipeSelections() {
+        return this.recipeSelections;
+    }
+
+    /** 部件状态持久化 = 标记宿主方块实体待存档 */
+    @Override
+    public void persist() {
+        this.getHost().markForSave();
+    }
+
+    /** 频道门禁 = 主节点 isActive（有电+有频道） */
+    @Override
+    public boolean channelActive() {
+        return this.getMainNode().isActive();
+    }
+
+    @Override
+    public Map<Item, List<RecipeTreeResolver.ExternalRecipe>> ownExternalRecipes() {
+        return this.externalRecipes;
+    }
+
+    @Override
+    public Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes() {
+        return this.materialRecipes;
+    }
+
+    // ---------- 打开/重开 ----------
 
     /** 玩家空手右键部件（服务端，有线路径）：打开合成树界面（非万能终端会话） */
     @Override
@@ -93,8 +159,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     }
 
     /**
-     * 打开合成树（服务端统一入口，连发三连载荷——打开界面/网络存储清单/当前树）：
-     * {@code viaWut} = 经万能终端分派打开（无线物品 open() 以"定位器指向 WUT"判定）
+     * 打开合成树（服务端统一入口）：{@code viaWut} = 经万能终端分派打开
      * ——界面只在该会话显示 WUT 切换按钮（2026-09-12 用户定稿"普通终端不应有"）。
      * 会话标记按玩家记忆，供返回按钮等重开链路保持一致；非 WUT 打开即清除
      * （与管理终端同款）。
@@ -105,13 +170,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         } else {
             this.viaWutViewers.remove(serverPlayer.getUUID());
         }
-        var tile = this.getHost().getBlockEntity();
         // 只发开屏包（2026-09-19 客户端驱动定稿）：面板渲染出带加载动画的第一帧后，
         // 屏幕 render 首帧主动发 C2S RequestTree，服务端再采集存储 + 解析发树——
         // 此前的"三连同刻推送"与"TickTask 下一刻推送"都败给了同帧到达/同线程内联执行
         //（用户实锤"加载动画根本不会被看到"）
-        PacketDistributor.sendToPlayer(serverPlayer, new OpenScreen(
-                tile.getBlockPos(), this.getSide(), viaWut));
+        PacketDistributor.sendToPlayer(serverPlayer, new OpenScreen(this.anchor(), viaWut));
     }
 
     /** 该玩家当前是否处于"经万能终端打开"的会话（重开链路沿用同一按钮可见性） */
@@ -126,6 +189,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      * 补齐"手动自由挑输入做自定义样板"的缺口。切回 = 关掉原版界面重新右键本部件
      * （或注入的返回按钮，见 TerminalBackButtonHook）。
      */
+    @Override
     public void switchToVanillaEncoding(ServerPlayer player) {
         appeng.menu.MenuOpener.open(
                 appeng.menu.me.items.PatternEncodingTermMenu.TYPE, player,
@@ -134,12 +198,14 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     /** 重开合成树（原版编码界面的返回按钮用；锚点部件仍在才回，WUT 会话标记沿用
      *  部件记忆保持切换按钮可见性一致） */
-    public static void reopenTree(ServerPlayer player, BlockPos pos, Direction side) {
-        if (player.level().getBlockEntity(pos) instanceof appeng.blockentity.networking.CableBusBlockEntity bus
-                && bus.getPart(side) instanceof PartSmartPatternEncodingTerminal part) {
+    public static void reopenTree(ServerPlayer player, TerminalAnchor anchor) {
+        if (!anchor.wireless() && player.level().getBlockEntity(anchor.pos()) instanceof appeng.blockentity.networking.CableBusBlockEntity bus
+                && bus.getPart(anchor.side()) instanceof PartSmartPatternEncodingTerminal part) {
             part.openTree(player, part.isViaWutSession(player.getUUID()));
         }
     }
+
+    // ---------- NBT 持久化 ----------
 
     /** 从部件 NBT 恢复全部状态（目标/截断/黑名单/配方选择/可见深度），并把旧格式数据迁移进全局记忆与配置 */
     @Override
@@ -213,239 +279,27 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         data.put(key, list);
     }
 
-    /** 序列化当前树（行格式见 {@link TreeData}，服务端编码/客户端解码共用） */
-    public String serializeTree() {
-        var level = this.getLevel();
-        if (this.targetKey == null || level == null || level.isClientSide() || level.getServer() == null) {
-            return "";
-        }
-        var resolved = this.resolveTree(level);
-        // 机器选择（同配方下"用哪台机器"）直接读全局记忆，编码进 #sel 第 4 列
-        var memory = SmartTreeMemory.get(level.getServer());
-        var machines = memory.machinesView();
-        return TreeData.encode(resolved.root(), resolved.definitions(), this.blacklist,
-                memory.machineBlacklistView(),
-                resolved.selections(), resolved.materialSelections(), machines);
-    }
-
-    // ---------- SmartTreeHost：收割合并处理器经此重发本部件的树视图 ----------
-
-    @Override
-    public Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes() {
-        // 封包合成联动（2026-10-22 用户定稿"检测到封包合成提供的配方"）：机器内配方
-        // 持有器的配方并入外部配方视图——树解析（检测）/配方组计数（闸门口径）/
-        // 编码反查（双击/批量）三处共用同一视图，检测到即可编码
-        var packaged = io.github.madoka520.ae2intelligence.compat.PackagedAutoCompat
-                .recipes(this.getMainNode().getGrid());
-        if (packaged.isEmpty()) {
-            return this.externalRecipes;
-        }
-        var merged = new HashMap<>(this.externalRecipes);
-        for (var e : packaged.entrySet()) {
-            merged.merge(e.getKey(), e.getValue(), (a, b) -> {
-                var union = new ArrayList<>(a);
-                union.addAll(b);
-                return union;
-            });
-        }
-        return merged;
-    }
-
-    /** 客户端收割的材料配方暂存（键空间 → 材料键两级分组，化学品链上溯用） */
-    @Override
-    public Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes() {
-        return this.materialRecipes;
-    }
-
-    /** 重解析目标并整树重发（超长由 SmartTreeNetwork 分块） */
-    @Override
-    public void resendTree(ServerPlayer player) {
-        SmartTreeNetwork.sendTreeData(player, this.serializeTree());
-    }
-
-    /** 一次解析的结果：树 + 独立函数定义组 + 参与解析的生效配方选择（物品与材料两套，#sel 头行用） */
-    private record ResolvedTree(RecipeNode root, List<RecipeNode> definitions,
-                                Map<Item, ResourceLocation> selections,
-                                Map<String, ResourceLocation> materialSelections) {
-    }
-
-    /**
-     * 按"部件自身状态 ∪ 全局记忆/配置"的生效状态解析当前目标树
-     * （序列化与测深共用：全局缓存记忆的播种/读取 + 黑名单/模组屏蔽合并 + 解析）。
-     */
-    private ResolvedTree resolveTree(Level level) {
-        var effectiveSelections = new LinkedHashMap<Item, ResourceLocation>();
-        var effectiveMaterialSelections = new LinkedHashMap<String, ResourceLocation>();
-        var effectiveTruncations = new HashSet<Item>();
-        var effectiveMaterialTruncations = new HashSet<String>();
-        this.applyMemory(level, effectiveSelections, effectiveMaterialSelections,
-                effectiveTruncations, effectiveMaterialTruncations);
-
-        // 生效集合 = 部件自身状态 ∪ 全局配置（模组屏蔽 / 物品黑名单）
-        var effectiveMods = new HashSet<>(SmartTreeConfig.bannedModSet());
-        effectiveMods.addAll(this.bannedMods);
-        var effectiveItems = new HashSet<>(this.blacklist);
-        for (String id : SmartTreeConfig.bannedItemSet()) {
-            var rl = ResourceLocation.tryParse(id);
-            if (rl != null) {
-                effectiveItems.add(BuiltInRegistries.ITEM.get(rl));
-            }
-        }
-
-        var memory = SmartTreeMemory.get(level.getServer());
-        var effectiveMachineBlacklist = memory.machineBlacklistView();
-        ResolverResult resolved = RecipeTreeResolver.resolve(
-                level.getServer().getRecipeManager(), level.registryAccess(), this.targetKey,
-                effectiveTruncations, effectiveMaterialTruncations, effectiveItems,
-                effectiveMachineBlacklist, effectiveMods,
-                effectiveSelections, effectiveMaterialSelections,
-                this.externalRecipes, this.materialRecipes, this.buildPatternState(level, true));
-        return new ResolvedTree(resolved.root(), resolved.definitions(),
-                effectiveSelections, effectiveMaterialSelections);
-    }
-
-    /**
-     * 读取全局缓存记忆（配方选择/截断）到传出集合——记忆是唯一权威，
-     * 部件字段只是处理器同步写入的镜像，不再参与解析（此前的"播种"会把部件
-     * 旧数据反复写回记忆，清掉的状态会被复活）。
-     * 键按形态路由：自描述材料键（"键空间:id"）走材料通道，其余按注册物品走物品通道——
-     * 不靠注册表嗅探（材料 id 撞物品 id 会误路由）；既非材料键也非注册物品的
-     * 历史残留（旧版未加前缀的化学品键）直接丢弃，一次性作废。
-     */
-    private void applyMemory(Level level, LinkedHashMap<Item, ResourceLocation> outSelections,
-                             LinkedHashMap<String, ResourceLocation> outMaterialSelections,
-                             HashSet<Item> outTruncations, HashSet<String> outMaterialTruncations) {
-        var memory = SmartTreeMemory.get(level.getServer());
-        for (var entry : memory.selectionsView().entrySet()) {
-            var recipeId = ResourceLocation.tryParse(entry.getValue());
-            if (recipeId == null) {
-                continue;
-            }
-            if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(entry.getKey())) {
-                outMaterialSelections.put(entry.getKey(), recipeId);   // 材料选择（自描述键）
-                continue;
-            }
-            var itemId = ResourceLocation.tryParse(entry.getKey());
-            Item item = itemId == null ? null : BuiltInRegistries.ITEM.get(itemId);
-            if (item != null && item != net.minecraft.world.item.Items.AIR) {
-                outSelections.put(item, recipeId);
-            }
-        }
-        for (String id : memory.truncationsView()) {
-            if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(id)) {
-                outMaterialTruncations.add(id);   // 材料截断（自描述键）
-                continue;
-            }
-            var rl = ResourceLocation.tryParse(id);
-            Item item = rl == null ? null : BuiltInRegistries.ITEM.get(rl);
-            if (item != null && item != net.minecraft.world.item.Items.AIR) {
-                outTruncations.add(item);
-            }
-        }
-    }
-
-
-    /**
-     * 网络样板状态。covered = ME 网络合成服务里已有样板产出的物品（含合成/处理样板）；
-     * expanded = 用户手动展开过覆盖（全局缓存记忆，右键切换）。
-     * 供应器口径（批量编码判重用——缓存器里的样板走"缓存取用"部署链，
-     * 提前算已有会把那条链饿死）。
-     */
-    RecipeTreeResolver.PatternState buildPatternState(Level level) {
-        return this.buildPatternState(level, false);
-    }
-
-    /**
-     * 显示口径（2026-10-18 用户定稿"放入缓存器里的样板也应在节点处显示绿色边框"）：
-     * includeCache = true 时把网络上全部样板缓存器里样板的产物物品并入 covered——
-     * 绿点与批量判重/缓存部署的整体语义一致：已有样板（无论在供应器还是缓存）。
-     * 树解析（serializeTree）用这个口径，批量编码用上面的供应器口径。
-     */
-    RecipeTreeResolver.PatternState buildPatternState(Level level, boolean includeCache) {
-        var memory = SmartTreeMemory.get(level.getServer());
-        var covered = new HashSet<Item>();
-        var grid = this.getMainNode().getGrid();
-        if (grid != null) {
-            for (var key : grid.getCraftingService().getCraftables(key -> true)) {
-                if (key instanceof AEItemKey itemKey) {
-                    covered.add(itemKey.getItem());
-                }
-            }
-            if (includeCache) {
-                for (var cache : PatternBatchEncoder.cacheMachines(grid)) {
-                    var handler = cache.handler();
-                    for (int s = 0; s < handler.getSlots(); s++) {
-                        var stack = handler.getStackInSlot(s);
-                        if (stack.isEmpty()) {
-                            continue;
-                        }
-                        var details = appeng.api.crafting.PatternDetailsHelper.decodePattern(stack, level);
-                        var output = details == null ? null : details.getPrimaryOutput();
-                        if (output != null && output.what() instanceof AEItemKey key && output.amount() > 0) {
-                            covered.add(key.getItem());
-                        }
-                    }
-                }
-            }
-        }
-        var expanded = new HashSet<Item>();
-        for (String id : memory.patternExpandsView()) {
-            var rl = ResourceLocation.tryParse(id);
-            if (rl != null) {
-                expanded.add(BuiltInRegistries.ITEM.get(rl));
-            }
-        }
-        return new RecipeTreeResolver.PatternState(covered, expanded);
-    }
-
-    // ---------- 实例侧：存储收集与样板编辑 ----------
-
-    /** 网络存储同步的物品种类上限（与网络载荷的列表上限对齐） */
-    private static final int STORAGE_ITEM_CAP = 2048;
-
-    /** 收集网络存储的全部物品（含实际数量，按名称排序，上限 STORAGE_ITEM_CAP 种） */
-    public List<ItemStack> collectStorage() {
-        List<ItemStack> results = new ArrayList<>();
-        IGridNode node = this.getMainNode().getNode();
-        if (node != null && node.getGrid() != null) {
-            var inventory = node.getGrid().getStorageService().getCachedInventory();
-            for (var entry : inventory) {
-                if (!(entry.getKey() instanceof AEItemKey itemKey)) {
-                    continue;
-                }
-                long amount = entry.getLongValue();
-                // 数量格式化：>9999 显示 K/M 缩写，上限 int
-                int displayCount = (int) Math.min(amount, 9999);
-                ItemStack stack = itemKey.toStack(displayCount);
-                if (!stack.isEmpty()) {
-                    results.add(stack);
-                    if (results.size() >= STORAGE_ITEM_CAP) {
-                        break;
-                    }
-                }
-            }
-        }
-        results.sort((a, b) -> a.getHoverName().getString().compareToIgnoreCase(b.getHoverName().getString()));
-        return results;
-    }
+    // ---------- 实例侧：样板编辑与批量编码 ----------
 
     /**
      * 双击节点 → 打开处理样板编辑（SmartTreeHandlers 的入口）：
      * 预填/兜底逻辑见 {@link PartPatternEditor}；materialSpec 非空 = 材料节点路径（化学品配方）。
      */
+    @Override
     public void openPatternEditor(ServerPlayer player, String itemId, String recipeId, String materialSpec) {
         PartPatternEditor.open(this, player, itemId, recipeId, materialSpec);
     }
 
     /** 批量编码样板（阶段 C）：编码投放后重发树（新生效的样板物品变绿） */
+    @Override
     public void batchEncodePatterns(ServerPlayer player,
-                                    java.util.List<io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns.Entry> entries) {
+                                    java.util.List<BatchEncodePatterns.Entry> entries) {
         PatternBatchEncoder.run(this, player, entries);
-        this.getHost().markForSave();
+        this.persist();
         io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.sendTreeData(player, this.serializeTree());
         // 批量会消耗空白样板并向网络投放——顺带推存储清单，空白样板格/底部物品栏即时刷新
         //（不等树屏的 2s 轮询；其余交互不改变存储，不走这条）
         PacketDistributor.sendToPlayer(player,
-                new io.github.madoka520.ae2intelligence.network.records.StorageItems(this.collectStorage()));
+                new StorageItems(this.collectStorage()));
     }
 }

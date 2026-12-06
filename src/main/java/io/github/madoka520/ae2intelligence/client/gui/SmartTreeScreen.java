@@ -27,8 +27,7 @@ import io.wispforest.owo.ui.core.VerticalAlignment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -83,8 +82,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 面板内容宽（屏幕宽的 55%，下限 240），build 时计算 */
     int contentW = 280;
 
-    public final BlockPos pos;
-    public final Direction side;
+    public final TerminalAnchor anchor;
     /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示，2026-09-12 用户定稿） */
     public final boolean viaWut;
 
@@ -213,8 +211,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     public SmartTreeScreen(OpenScreen payload) {
         super(new SmartTreeDummyMenu(), Minecraft.getInstance().player.getInventory(),
                 Component.translatable("gui.ae2intelligence.smart_tree"));
-        this.pos = payload.pos();
-        this.side = payload.side();
+        this.anchor = payload.anchor();
+        TerminalBackButtonHook.noteSelfScreen(TerminalBackButtonHook.SelfScreen.TREE);
         this.viaWut = payload.viaWut();
     }
 
@@ -379,7 +377,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 查看器外部配方收割：树上出现"无配方/无材料"节点时，从当前查看器
         // （EMI/JEI，任意模组的机器配方）收割补充发给服务端重解析，最多 3 轮直到收敛
         // （树展开可能暴露新的未解析物品）。派发了收割 = 级联进行中（下一次更新继续居中）
-        this.harvestCascade = TreeHarvest.harvestAndSend(this.pos, this.side, this.rows, this.recipeSelections);
+        this.harvestCascade = TreeHarvest.harvestAndSend(this.anchor, this.rows, this.recipeSelections);
     }
 
     // ---------- owo UI ----------
@@ -469,7 +467,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                     ResourceLocation.parse("ae2:pattern_encoding_terminal")));
             var switchButton = new ItemSlot(switchIcon, UiStyle.HUB)
                     .onLeftClick(() -> PacketDistributor.sendToServer(
-                            new SwitchEncodingTerminal(this.pos, this.side)));
+                            new SwitchEncodingTerminal(this.anchor)));
             switchButton.tooltip(List.of(
                     Component.translatable("gui.ae2intelligence.switch_terminal")
                             .withStyle(ChatFormatting.YELLOW),
@@ -554,7 +552,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         comp.treePanning(() -> this.canvas != null && this.canvas.isDragging());
         if (itemId != null) {
             comp.onLeftClick(() ->
-                    PacketDistributor.sendToServer(new SetTarget(this.pos, this.side, itemId)));
+                    PacketDistributor.sendToServer(new SetTarget(this.anchor, itemId)));
         }
         return comp;
     }
@@ -720,7 +718,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 "[批量编码] 客户端计划 {} 条: {}", entries.size(),
                 entries.stream().map(e -> e.itemId() + "@" + e.recipeId()).toList());
         for (int from = 0; from < entries.size(); from += 128) {
-            PacketDistributor.sendToServer(new BatchEncodePatterns(this.pos, this.side,
+            PacketDistributor.sendToServer(new BatchEncodePatterns(this.anchor,
                     new ArrayList<>(entries.subList(from, Math.min(entries.size(), from + 128)))));
         }
         if (player != null) {
@@ -929,7 +927,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             return;
         }
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        PacketDistributor.sendToServer(new SetTarget(this.pos, this.side, itemId));
+        PacketDistributor.sendToServer(new SetTarget(this.anchor, itemId));
     }
 
     /**
@@ -940,7 +938,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         if (key == null || key.isBlank()) {
             return;
         }
-        PacketDistributor.sendToServer(new SetTarget(this.pos, this.side, key));
+        PacketDistributor.sendToServer(new SetTarget(this.anchor, key));
     }
 
     // ---------- 渲染帧 ----------
@@ -955,9 +953,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         if (!this.initialDataRequested) {
             this.initialDataRequested = true;
             PacketDistributor.sendToServer(new io.github.madoka520.ae2intelligence.network.records.RequestTree(
-                    this.pos, this.side));
+                    this.anchor));
             if (this.storageItems.isEmpty()) {
-                PacketDistributor.sendToServer(new RequestStorage(this.pos, this.side));
+                PacketDistributor.sendToServer(new RequestStorage(this.anchor));
             }
         }
     }
@@ -970,7 +968,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         long now = System.currentTimeMillis();
         if (now - this.lastStoragePollMs >= STORAGE_POLL_MS) {
             this.lastStoragePollMs = now;
-            PacketDistributor.sendToServer(new RequestStorage(this.pos, this.side));
+            PacketDistributor.sendToServer(new RequestStorage(this.anchor));
         }
         // 世界背景压暗（仿通量网络的沉浸感）；挂起单击的结算在树组件 draw 里
         guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.SCREEN_BG_TOP, UiStyle.SCREEN_BG_BOTTOM);

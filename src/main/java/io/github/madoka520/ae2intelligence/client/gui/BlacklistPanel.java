@@ -147,7 +147,7 @@ public final class BlacklistPanel {
                 if (button == 0) {
                     this.screen.markUserAction();
                     PacketDistributor.sendToServer(
-                            new ToggleBlacklist(this.screen.pos, this.screen.side, itemId));
+                            new ToggleBlacklist(this.screen.anchor, itemId));
                     return true;
                 }
                 return false;
@@ -217,7 +217,7 @@ public final class BlacklistPanel {
             row.mouseDown().subscribe((mx, my, button) -> {
                 if (button == 0) {
                     PacketDistributor.sendToServer(
-                            new ToggleMachineBlacklist(this.screen.pos, this.screen.side, key));
+                            new ToggleMachineBlacklist(this.screen.anchor, key));
                     return true;
                 }
                 return false;

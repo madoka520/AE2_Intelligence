@@ -1,12 +1,11 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import java.util.List;
 /**
  * S2C 样板清单分块：offset = 本块首条在全序列中的下标（客户端按下标拼装全序列）；
@@ -14,12 +13,11 @@ import java.util.List;
  * 节点 = <b>每条样板</b>（不是产物物品），分组 = 样板类型（配方类型 id），
  * 连线 = 同类型样板间的 产物→输入 关系
  */
-public record PatternGraph(BlockPos pos, Direction side, boolean last, int offset,
+public record PatternGraph(TerminalAnchor anchor, boolean last, int offset,
                            List<PatternDef> defs, List<PatternLink> links) implements CustomPacketPayload {
     public static final Type<PatternGraph> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_list"));
     public static final StreamCodec<RegistryFriendlyByteBuf, PatternGraph> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, PatternGraph::pos,
-            Direction.STREAM_CODEC, PatternGraph::side,
+            TerminalAnchor.STREAM_CODEC, PatternGraph::anchor,
             ByteBufCodecs.BOOL, PatternGraph::last,
             ByteBufCodecs.VAR_INT, PatternGraph::offset,
             PatternDef.CODEC.apply(ByteBufCodecs.list(128)), PatternGraph::defs,

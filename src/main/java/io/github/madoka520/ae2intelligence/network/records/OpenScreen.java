@@ -1,17 +1,15 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-public record OpenScreen(BlockPos pos, Direction side, boolean viaWut) implements CustomPacketPayload {
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
+public record OpenScreen(TerminalAnchor anchor, boolean viaWut) implements CustomPacketPayload {
     public static final Type<OpenScreen> TYPE = new Type<>(AE2Intelligence.id("smart_tree_open"));
     public static final StreamCodec<RegistryFriendlyByteBuf, OpenScreen> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, OpenScreen::pos,
-            Direction.STREAM_CODEC, OpenScreen::side,
+            TerminalAnchor.STREAM_CODEC, OpenScreen::anchor,
                 ByteBufCodecs.BOOL, OpenScreen::viaWut,
             OpenScreen::new);
 

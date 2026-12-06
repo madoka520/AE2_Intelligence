@@ -1,8 +1,7 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -13,15 +12,14 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * （打开界面/存储清单/树数据，见部件 reopenTree）。WUT 会话标记沿用部件
  * 记忆，返回后切换按钮可见性与原会话一致。
  */
-public record ReturnToTree(BlockPos pos, Direction side) implements CustomPacketPayload {
+public record ReturnToTree(TerminalAnchor anchor) implements CustomPacketPayload {
 
     public static final Type<ReturnToTree> TYPE =
             new Type<>(AE2Intelligence.id("smart_tree_return"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ReturnToTree> CODEC =
             StreamCodec.composite(
-                    BlockPos.STREAM_CODEC, ReturnToTree::pos,
-                    Direction.STREAM_CODEC, ReturnToTree::side,
+                    TerminalAnchor.STREAM_CODEC, ReturnToTree::anchor,
                     ReturnToTree::new);
 
     /** 载荷类型标识（注册键，见 TYPE） */

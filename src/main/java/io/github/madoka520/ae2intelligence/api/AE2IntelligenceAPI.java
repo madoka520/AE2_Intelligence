@@ -82,8 +82,8 @@ public final class AE2IntelligenceAPI {
             for (var machine : grid.getMachines(machineClass)) {
                 if (machine instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal part) {
                     if (target != null) {
-                        part.targetKey = net.minecraft.core.registries.BuiltInRegistries.ITEM
-                                .getKey(target).toString();
+                        part.setTargetKey(net.minecraft.core.registries.BuiltInRegistries.ITEM
+                                .getKey(target).toString());
                         part.getHost().markForSave();   // 与 SetTarget 载荷同语义（状态落存档）
                     }
                     part.openTree(player, false);

@@ -1,8 +1,7 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -14,12 +13,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * index = 该定义在清单全序列中的下标（扫描输出稳定排序，双端一致；
  * 下标失配时回退按 def 内容匹配——清单在两次轮询间变化也不至于点错）。
  */
-public record EditExistingPattern(BlockPos pos, Direction side, PatternDef def, int index)
+public record EditExistingPattern(TerminalAnchor anchor, PatternDef def, int index)
         implements CustomPacketPayload {
     public static final Type<EditExistingPattern> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_edit"));
     public static final StreamCodec<RegistryFriendlyByteBuf, EditExistingPattern> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, EditExistingPattern::pos,
-            Direction.STREAM_CODEC, EditExistingPattern::side,
+            TerminalAnchor.STREAM_CODEC, EditExistingPattern::anchor,
             PatternDef.CODEC, EditExistingPattern::def,
             ByteBufCodecs.VAR_INT, EditExistingPattern::index,
             EditExistingPattern::new);

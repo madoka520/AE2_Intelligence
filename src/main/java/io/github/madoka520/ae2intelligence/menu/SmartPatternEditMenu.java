@@ -7,14 +7,12 @@ import appeng.helpers.patternprovider.PatternContainer;
 import appeng.menu.MenuOpener;
 import appeng.menu.SlotSemantics;
 import appeng.menu.implementations.MenuTypeBuilder;
-import appeng.menu.locator.MenuLocators;
+import appeng.menu.locator.MenuHostLocator;
 import appeng.menu.me.items.PatternEncodingTermMenu;
-import appeng.parts.AEBasePart;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -62,12 +60,12 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
             .buildUnregistered(AE2Intelligence.id("smart_pattern_edit"));
 
     /**
-     * 就地编辑会话：原样板 + 发起方（样板管理终端部件位——编码完成后切回其总览）。
-     * 服务端暂存：双击发起时登记，菜单构造（服务端侧）时取走；put 与构造同线程
-     * （玩家打开菜单同步执行），无并发问题。原样板只在服务端用于定位写回目标，
-     * 客户端菜单实例不消费
+     * 就地编辑会话：原样板 + 发起方锚点（编码完成后切回其总览——有线部件坐标或
+     * 无线会话哨兵）。服务端暂存：双击发起时登记，菜单构造（服务端侧）时取走；
+     * put 与构造同线程（玩家打开菜单同步执行），无并发问题。原样板只在服务端用于
+     * 定位写回目标，客户端菜单实例不消费
      */
-    private record EditSession(ItemStack original, BlockPos returnPos, Direction returnSide,
+    private record EditSession(ItemStack original, TerminalAnchor returnAnchor,
                                List<String> fusedTerminals, boolean viaWut) {
     }
 
@@ -195,15 +193,18 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
     }
 
     /**
-     * 发起就地编辑：登记会话（原样板 + 返回的管理终端部件位 + 融合终端清单）后打开本菜单。
-     * 调用前须已把原样板放进编码终端输出槽（AE2 原生链路自动装载编辑器）。
+     * 发起就地编辑：登记会话（原样板 + 返回锚 + 融合终端清单）后打开本菜单。
+     * 调用前须已把原样板放进编辑宿主输出槽（AE2 原生链路自动装载编辑器）。
+     * 编辑宿主双模（2026-12-07 无线自持）：有线 = 同网络编码终端部件
+     * （{@code forPart}）；无线 = 无线智能终端物品堆（{@code forInventorySlot} →
+     * 物品 getMenuHost 提供公开契约宿主，编码槽状态在物品组件）。
      */
-    public static void openFor(ServerPlayer player, AEBasePart editorPart, ItemStack original,
-                               BlockPos returnPos, Direction returnSide, List<String> fusedTerminals,
+    public static void openFor(ServerPlayer player, MenuHostLocator editorLocator, ItemStack original,
+                               TerminalAnchor returnAnchor, List<String> fusedTerminals,
                                boolean viaWut) {
         PENDING_SESSIONS.put(player.getUUID(),
-                new EditSession(original.copy(), returnPos, returnSide, fusedTerminals, viaWut));
-        if (!MenuOpener.open(TYPE, player, MenuLocators.forPart(editorPart))) {
+                new EditSession(original.copy(), returnAnchor, fusedTerminals, viaWut));
+        if (!MenuOpener.open(TYPE, player, editorLocator)) {
             PENDING_SESSIONS.remove(player.getUUID());
         }
     }
@@ -237,7 +238,7 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
         boolean changed = !ItemStack.matches(encoded, original);
         if (changed && this.replaceInNetwork(encoded.copy())) {
             // 继续编辑（理论上切回总览后不会再编码，保留会话以防万一）以最新版本为就地目标
-            this.session = new EditSession(encoded.copy(), session.returnPos(), session.returnSide(),
+            this.session = new EditSession(encoded.copy(), session.returnAnchor(),
                     session.fusedTerminals(), session.viaWut());
             this.getPlayerInventory().player.sendSystemMessage(Component.translatable(
                     "message.ae2intelligence.pattern_edit.updated").withStyle(ChatFormatting.GREEN));
@@ -258,7 +259,8 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
     /**
      * 编码完成后切回样板管理总览：先结束会话并关掉本菜单（closeContainer 会同步触发
      * {@link #removed}——输出槽已清空，无副作用），再重开发起方的管理终端界面
-     * （OpenPatternManager → 客户端 PatternManageScreen，打开即全量拉取，新样板立刻可见）
+     * （OpenPatternManager → 客户端 PatternManageScreen，打开即全量拉取，新样板立刻可见；
+     * 返回锚直接透传——有线=部件坐标、无线=会话哨兵，后续轮询按同锚路由）
      */
     private void returnToManager(ServerPlayer player, EditSession session) {
         this.session = null;
@@ -266,7 +268,7 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
         // →grabMouse 把光标拉回窗口中心（编辑完成回总览时鼠标瞬移的根因，2026-09-12）
         player.doCloseContainer();
         PacketDistributor.sendToPlayer(player, new OpenPatternManager(
-                session.returnPos(), session.returnSide(), session.fusedTerminals(), session.viaWut()));
+                session.returnAnchor(), session.fusedTerminals(), session.viaWut()));
     }
 
     /** 关界面收尾：输出槽里属于本次会话的内容一律撤回——原样板/最新版拷贝（没编码过
@@ -284,12 +286,17 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
         super.removed(player);
     }
 
-    /** 在宿主网格的样板供应器里按内容找到原样板，原位替换为新样板 */
+    /**
+     * 在宿主网格的样板供应器里按内容找到原样板，原位替换为新样板。
+     * 网格来源双模（2026-12-07 无线自持）：部件宿主 = 主节点；物品宿主（无线终端，
+     * WTMenuHost 体系）= {@code IActionHost.getActionableNode()}（量子桥卡跨维度优先）。
+     * 两类宿主都实现 {@link appeng.api.networking.security.IActionHost}，统一经它取网格。
+     */
     private boolean replaceInNetwork(ItemStack replacement) {
-        if (!(this.host instanceof AEBasePart part)) {
+        if (!(this.host instanceof appeng.api.networking.security.IActionHost actionHost)) {
             return false;
         }
-        var node = part.getMainNode().getNode();
+        var node = actionHost.getActionableNode();
         if (node == null || node.getGrid() == null) {
             return false;
         }

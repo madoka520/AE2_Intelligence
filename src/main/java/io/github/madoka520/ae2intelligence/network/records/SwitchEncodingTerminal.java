@@ -1,8 +1,7 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -15,15 +14,14 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * 见 TerminalBackButtonHook）。固定单一目标，无需轮换清单（与管理终端的融合
  * 切换 {@link SwitchPatternTerminal} 区分）。
  */
-public record SwitchEncodingTerminal(BlockPos pos, Direction side) implements CustomPacketPayload {
+public record SwitchEncodingTerminal(TerminalAnchor anchor) implements CustomPacketPayload {
 
     public static final Type<SwitchEncodingTerminal> TYPE =
             new Type<>(AE2Intelligence.id("encoding_terminal_switch"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, SwitchEncodingTerminal> CODEC =
             StreamCodec.composite(
-                    BlockPos.STREAM_CODEC, SwitchEncodingTerminal::pos,
-                    Direction.STREAM_CODEC, SwitchEncodingTerminal::side,
+                    TerminalAnchor.STREAM_CODEC, SwitchEncodingTerminal::anchor,
                     SwitchEncodingTerminal::new);
 
     /** 载荷类型标识（注册键，见 TYPE） */

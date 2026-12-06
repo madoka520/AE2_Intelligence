@@ -1,16 +1,15 @@
 package io.github.madoka520.ae2intelligence.network;
 
 import appeng.blockentity.networking.CableBusBlockEntity;
-import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory;
+import io.github.madoka520.ae2intelligence.parts.ManagerTerminalSession;
+import io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import io.github.madoka520.ae2intelligence.parts.TreeTerminalSession;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
@@ -38,15 +37,16 @@ import io.github.madoka520.ae2intelligence.network.records.EditExistingPattern;
 import io.github.madoka520.ae2intelligence.network.records.CycleWutTerminal;
 import io.github.madoka520.ae2intelligence.network.records.ChemicalRecipes;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
-import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 
 /**
- * C2S 载荷的服务端处理（从 {@link PartSmartPatternEncodingTerminal} 抽出，
- * 部件类只保留生命周期/序列化/实例侧逻辑）。所有方法由
- * {@code SmartTreeNetwork#onRegisterPayloads} 直接引用。
+ * C2S 载荷的服务端处理。所有方法由 {@code SmartTreeNetwork#onRegisterPayloads} 直接引用。
  * <p>
- * 处理器都是同一骨架：定位部件 → 应用变更 → 重发整棵树，统一经 {@link #withPart}。
+ * 处理器都是同一骨架：按载荷锚点解析<b>会话宿主</b> → 应用变更 → 重发视图。
+ * 锚点两形态（2026-12-07 无线自持改造）：有线 = 世界坐标定位部件；
+ * 无线 = 按玩家 UUID 取 {@code WirelessTerminalSessions} 的物品自持会话——
+ * 两者实现 {@link TreeTerminalSession}/{@link ManagerTerminalSession}，处理器体不区分形态
+ * （兼容类引用经方法体惰性解析，缺 ae2wtlib 时不触发加载）。
  */
 public final class SmartTreeHandlers {
 
@@ -54,38 +54,46 @@ public final class SmartTreeHandlers {
     private SmartTreeHandlers() {
     }
 
-    /** 按载荷携带的位置定位部件并执行动作（部件不存在/已卸载时静默忽略） */
-    private static void withPart(ServerPlayer player, BlockPos pos, Direction side,
-                                 Consumer<PartSmartPatternEncodingTerminal> action) {
+    /** 按载荷锚点解析树会话宿主（有线=部件世界定位；无线=玩家会话）并执行动作（失效静默忽略） */
+    private static void withTree(TerminalAnchor anchor, ServerPlayer player,
+                                 Consumer<TreeTerminalSession> action) {
         if (player == null) {
             return;
         }
-        if (player.level().getBlockEntity(pos) instanceof CableBusBlockEntity bus
-                && bus.getPart(side) instanceof PartSmartPatternEncodingTerminal part) {
+        if (anchor.wireless()) {
+            var session = io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.tree(player);
+            if (session != null) {
+                action.accept(session);
+            }
+            return;
+        }
+        if (player.level().getBlockEntity(anchor.pos()) instanceof CableBusBlockEntity bus
+                && bus.getPart(anchor.side()) instanceof PartSmartPatternEncodingTerminal part) {
             action.accept(part);
         }
     }
 
-    /** 按载荷携带的位置定位智能树宿主部件（编码/管理终端皆可）并执行动作 */
-    private static void withHost(ServerPlayer player, BlockPos pos, Direction side,
-                                 Consumer<io.github.madoka520.ae2intelligence.parts.SmartTreeHost> action) {
-        if (player == null) {
-            return;
-        }
-        if (player.level().getBlockEntity(pos) instanceof CableBusBlockEntity bus
-                && bus.getPart(side) instanceof io.github.madoka520.ae2intelligence.parts.SmartTreeHost host) {
-            action.accept(host);
-        }
+    /** 按载荷锚点解析树宿主（编码/管理两类收割载体皆可，等价旧 withHost）并执行动作 */
+    private static void withHost(TerminalAnchor anchor, ServerPlayer player,
+                                 Consumer<TreeTerminalSession> action) {
+        withTree(anchor, player, action);
     }
 
-    /** 按载荷携带的位置定位智能管理终端部件并执行动作（部件不存在/已卸载时静默忽略） */
-    private static void withAccess(ServerPlayer player, BlockPos pos, Direction side,
-                                   Consumer<io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal> action) {
+    /** 按载荷锚点解析管理会话宿主并执行动作（失效静默忽略） */
+    private static void withManager(TerminalAnchor anchor, ServerPlayer player,
+                                    Consumer<ManagerTerminalSession> action) {
         if (player == null) {
             return;
         }
-        if (player.level().getBlockEntity(pos) instanceof CableBusBlockEntity bus
-                && bus.getPart(side) instanceof io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal part) {
+        if (anchor.wireless()) {
+            var session = io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.manager(player);
+            if (session != null) {
+                action.accept(session);
+            }
+            return;
+        }
+        if (player.level().getBlockEntity(anchor.pos()) instanceof CableBusBlockEntity bus
+                && bus.getPart(anchor.side()) instanceof PartSmartPatternAccessTerminal part) {
             action.accept(part);
         }
     }
@@ -93,60 +101,64 @@ public final class SmartTreeHandlers {
     /** C2S 请求样板关系图：打开时（refresh=false 全量）/ 界面开着时的轮询（refresh=true，
      *  服务端按边列表签名比对，图未变化不重发） */
     public static void handleRequestPatternList(ServerPlayer player, RequestPatternList payload) {
-        withAccess(player, payload.pos(), payload.side(), part -> part.sendPatternGraph(player, payload.refresh()));
+        withManager(payload.anchor(), player, session -> session.sendPatternGraph(player, payload.refresh()));
     }
 
-    /** C2S 双击样板节点 → 编辑该条已有样板（匹配/载入/开菜单逻辑在部件实例侧） */
+    /** C2S 双击样板节点 → 编辑该条已有样板（匹配/载入/开菜单逻辑在会话实例侧） */
     public static void handleEditExistingPattern(ServerPlayer player, EditExistingPattern payload) {
-        withAccess(player, payload.pos(), payload.side(),
-                part -> part.editExistingPattern(player, payload.def(), payload.index()));
+        withManager(payload.anchor(), player,
+                session -> session.editExistingPattern(player, payload.def(), payload.index()));
     }
 
-    /** C2S 单击样板节点 → 取出该条样板到背包（匹配/移除逻辑在部件实例侧） */
+    /** C2S 单击样板节点 → 取出该条样板到背包（匹配/移除逻辑在会话实例侧） */
     public static void handleTakePattern(ServerPlayer player, TakePattern payload) {
-        withAccess(player, payload.pos(), payload.side(),
-                part -> part.takePattern(player, payload.def(), payload.index()));
+        withManager(payload.anchor(), player,
+                session -> session.takePattern(player, payload.def(), payload.index()));
     }
 
-    /** C2S 切换到融合的样板管理终端（校验 + 代开菜单在部件实例侧） */
+    /** C2S 切换到融合的样板管理终端（校验 + 代开菜单在会话实例侧） */
     public static void handleSwitchPatternTerminal(ServerPlayer player, SwitchPatternTerminal payload) {
-        withAccess(player, payload.pos(), payload.side(), part -> part.switchTerminal(player, payload.terminalId()));
+        withManager(payload.anchor(), player, session -> session.switchTerminal(player, payload.terminalId()));
     }
 
-    /** C2S 切换到原版样板编码终端界面（部件继承原版编码终端，以本部件为宿主代开菜单） */
+    /** C2S 切换到原版样板编码终端界面（部件以自身为宿主；无线以本终端物品堆为宿主） */
     public static void handleSwitchEncodingTerminal(ServerPlayer player, SwitchEncodingTerminal payload) {
-        withPart(player, payload.pos(), payload.side(), part -> part.switchToVanillaEncoding(player));
+        withTree(payload.anchor(), player, session -> session.switchToVanillaEncoding(player));
     }
 
-    /** C2S 返回智能合成树：原版编码界面的"返回"按钮——关当前容器后重走开树三连（部件仍在才回） */
+    /** C2S 返回智能合成树：原版编码界面的"返回"按钮——关当前容器后重发开屏包（会话仍在才回） */
     public static void handleReturnToTree(ServerPlayer player, ReturnToTree payload) {
         if (player == null) {
             return;
         }
         // 无声关容器（不发关闭包），理由同 handleReturnToManager——防鼠标被拉回窗口中心
         player.doCloseContainer();
-        io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal.reopenTree(
-                player, payload.pos(), payload.side());
+        if (payload.anchor().wireless()) {
+            io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.reopenTree(player);
+        } else {
+            PartSmartPatternEncodingTerminal.reopenTree(player, payload.anchor());
+        }
     }
 
     /**
-     * C2S 打开样板缓存空间（2026-10-13 缓存实体化）：定位管理终端部件后，在其网络
+     * C2S 打开样板缓存空间（2026-10-13 缓存实体化）：解析会话宿主后，在其网络
      * 上找样板缓存器方块代开（真实容器链路——光标拿放/Shift 快移/拖拽分组走原版
      * 逻辑，缓存内容在缓存器方块自身库存）。打开包写 双锚点（终端锚=返回总览用 +
      * 缓存器锚=库存/stillValid 用）+ 缓存器维度。网络上没有缓存器时红字提示。
      */
     public static void handleOpenPatternCache(ServerPlayer player, OpenPatternCache payload) {
-        withAccess(player, payload.pos(), payload.side(), part -> {
-            // 频道门禁（2026-09-19 用户定稿"没频道不可能从终端访问缓存"）：只看本终端
-            // 有无频道（isActive = 有电+有频道）；无频道 = 红字提示不开屏
-            if (!part.getMainNode().isActive()) {
+        withManager(payload.anchor(), player, session -> {
+            // 频道门禁（2026-09-19 用户定稿"没频道不可能从终端访问缓存"）：有线 = 本终端
+            // 主节点 isActive（有电+有频道）；无线 = 恒 true（2026-12-07 定稿对齐
+            // "缓存器箱子语义/离线也能开"——链接成功即可开，缓存器 stillValid 自把关）
+            if (!session.channelActive()) {
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                         "message.ae2intelligence.pattern_cache.no_channel")
                         .withStyle(net.minecraft.ChatFormatting.RED));
                 return;
             }
             var machine = io.github.madoka520.ae2intelligence.parts.PatternBatchEncoder
-                    .firstCacheMachine(part.getMainNode().getGrid());
+                    .firstCacheMachine(session.grid());
             if (machine == null) {
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                         "message.ae2intelligence.pattern_cache.no_machine")
@@ -160,7 +172,7 @@ public final class SmartTreeHandlers {
                 public net.minecraft.world.inventory.AbstractContainerMenu createMenu(
                         int id, net.minecraft.world.entity.player.Inventory inv, net.minecraft.world.entity.player.Player p) {
                     return new io.github.madoka520.ae2intelligence.menu.PatternCacheMenu(
-                            id, inv, payload.pos(), payload.side(), machinePos, true, machineDim);
+                            id, inv, payload.anchor(), machinePos, true, machineDim);
                 }
 
                 @Override
@@ -168,8 +180,7 @@ public final class SmartTreeHandlers {
                     return net.minecraft.network.chat.Component.translatable("gui.ae2intelligence.pattern_cache");
                 }
             }, buf -> {
-                buf.writeBlockPos(payload.pos());
-                buf.writeEnum(payload.side());
+                TerminalAnchor.STREAM_CODEC.encode(buf, payload.anchor());
                 buf.writeBlockPos(machinePos);
                 buf.writeBoolean(true);
                 buf.writeResourceKey(machineDim);
@@ -177,16 +188,16 @@ public final class SmartTreeHandlers {
         });
     }
 
-    /** 部件状态变更后的统一回推：标记存档 + 重发整棵树 */
-    private static void resendTree(ServerPlayer player, PartSmartPatternEncodingTerminal part) {
-        part.getHost().markForSave();
-        SmartTreeNetwork.sendTreeData(player, part.serializeTree());
+    /** 会话状态变更后的统一回推：持久化 + 重发整棵树 */
+    private static void resendTree(ServerPlayer player, TreeTerminalSession session) {
+        session.persist();
+        session.resendTree(player);
     }
 
     /** C2S 请求重发网络存储清单（界面打开时/需要刷新时） */
     public static void handleRequestStorage(ServerPlayer player, RequestStorage payload) {
-        withPart(player, payload.pos(), payload.side(), part ->
-                PacketDistributor.sendToPlayer(player, new StorageItems(part.collectStorage())));
+        withTree(payload.anchor(), player, session ->
+                PacketDistributor.sendToPlayer(player, new StorageItems(session.collectStorage())));
     }
 
     /** C2S 请求合成树（2026-09-19 客户端驱动开屏）：存储清单 + 整树一次回应——
@@ -194,15 +205,15 @@ public final class SmartTreeHandlers {
      *  由动画覆盖 */
     public static void handleRequestTree(ServerPlayer player,
             io.github.madoka520.ae2intelligence.network.records.RequestTree payload) {
-        withPart(player, payload.pos(), payload.side(), part -> {
-            PacketDistributor.sendToPlayer(player, new StorageItems(part.collectStorage()));
-            SmartTreeNetwork.sendTreeData(player, part.serializeTree());
+        withTree(payload.anchor(), player, session -> {
+            PacketDistributor.sendToPlayer(player, new StorageItems(session.collectStorage()));
+            SmartTreeNetwork.sendTreeData(player, session.serializeTree());
         });
     }
 
     /** C2S 设定合成树的目标物品（点击格子/搜索结果/JEI 拖拽三种入口都走这里） */
     public static void handleSetTarget(ServerPlayer player, SetTarget payload) {
-        withPart(player, payload.pos(), payload.side(), part -> {
+        withTree(payload.anchor(), player, session -> {
             String key = payload.itemId();
             // 键形态校验（客户端载荷不可信）：物品 id 须为合法资源地址；材料键
             // （流体/化学品顶级目标）按自描述形态放行。畸形输入忽略不动目标
@@ -212,71 +223,71 @@ public final class SmartTreeHandlers {
                 return;
             }
             io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[目标] 设置: {}", key);
-            part.targetKey = key;
+            session.setTargetKey(key);
             // 换目标不清空截断：截断/选择是全局缓存记忆，跨目标、跨终端保留
-            resendTree(player, part);
+            resendTree(player, session);
         });
     }
 
     /** C2S 切换某物品/材料的手动截断（右键材料节点；与"依次截断"的深度机制相互独立） */
     public static void handleToggleTruncation(ServerPlayer player, ToggleTruncation payload) {
-        withPart(player, payload.pos(), payload.side(), part -> {
+        withTree(payload.anchor(), player, session -> {
             // 材料截断：itemId 为自描述材料键（"键空间:id"），权威状态同样在记忆
             // （截断集合是字符串，材料键直接共存），无物品镜像（材料没有 Item 对象）
             if (io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(payload.itemId())) {
                 if (player.getServer() != null) {
                     SmartTreeMemory.get(player.getServer()).toggleTruncation(payload.itemId());
                 }
-                resendTree(player, part);
+                resendTree(player, session);
                 return;
             }
             Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
-            // 截断的权威状态在全局缓存记忆（跨终端共享），部件字段只是旧数据兜底镜像，
+            // 截断的权威状态在全局缓存记忆（跨终端共享），会话字段只是旧数据兜底镜像，
             // 必须按记忆的切换结果整体设置两侧。此前两侧各自独立 toggle：在"记忆有、
-            // 部件没有"的分叉态（如其它终端设置过的截断）取消时，部件会先被置为已截断、
+            // 镜像没有"的分叉态（如其它终端设置过的截断）取消时，镜像会先被置为已截断、
             // 下次解析又被播种回记忆——表现为"取消要按两次"
             if (player.getServer() != null) {
                 boolean truncated = SmartTreeMemory.get(player.getServer()).toggleTruncation(payload.itemId());
                 if (truncated) {
-                    part.truncations.add(item);
+                    session.truncations().add(item);
                 } else {
-                    part.truncations.remove(item);
+                    session.truncations().remove(item);
                 }
-            } else if (!part.truncations.remove(item)) {
-                part.truncations.add(item);
+            } else if (!session.truncations().remove(item)) {
+                session.truncations().add(item);
             }
-            resendTree(player, part);
+            resendTree(player, session);
         });
     }
 
-    /** C2S 切换某物品的部件黑名单（Shift+左键/中键节点；入单时同步清掉截断——黑名单优先） */
+    /** C2S 切换某物品的黑名单（Shift+左键/中键节点；入单时同步清掉截断——黑名单优先） */
     public static void handleToggleBlacklist(ServerPlayer player, ToggleBlacklist payload) {
-        withPart(player, payload.pos(), payload.side(), part -> {
+        withTree(payload.anchor(), player, session -> {
             Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
-            if (!part.blacklist.remove(item)) {
-                part.blacklist.add(item);
-                part.truncations.remove(item); // 黑名单优先于截断
+            if (!session.blacklist().remove(item)) {
+                session.blacklist().add(item);
+                session.truncations().remove(item); // 黑名单优先于截断
                 if (player.getServer() != null) {
                     SmartTreeMemory.get(player.getServer()).removeTruncation(payload.itemId());
                 }
             }
-            resendTree(player, part);
+            resendTree(player, session);
         });
     }
 
-    /** C2S 切换机器黑名单（TREE_SPEC S-20）：记忆 toggle 后重发树；无部件镜像（记忆是唯一权威） */
+    /** C2S 切换机器黑名单（TREE_SPEC S-20）：记忆 toggle 后重发树；无会话镜像（记忆是唯一权威） */
     public static void handleToggleMachineBlacklist(ServerPlayer player, ToggleMachineBlacklist payload) {
-        withPart(player, payload.pos(), payload.side(), part -> {
+        withTree(payload.anchor(), player, session -> {
             if (player.getServer() != null) {
                 SmartTreeMemory.get(player.getServer()).toggleMachineBlacklist(payload.machineKey());
             }
-            resendTree(player, part);
+            resendTree(player, session);
         });
     }
 
     /** C2S 为多配方物品/材料指定/清除配方（recipeId 空串 = 清除，恢复全部分支展开） */
     public static void handleSelectRecipe(ServerPlayer player, SelectRecipe payload) {
-        withPart(player, payload.pos(), payload.side(), part -> {
+        withTree(payload.anchor(), player, session -> {
             // 材料（化学品等）的配方选择：itemId 载荷承载自描述材料键
             // （"键空间:id"，按形态路由——不靠注册表嗅探，材料 id 撞物品 id 也不会误路由）。
             // 选择写入全局记忆（与物品同一 selections 存储，跨终端共享），无物品镜像
@@ -290,7 +301,7 @@ public final class SmartTreeHandlers {
                     memory.setSelection(payload.itemId(), payload.recipeId());
                     memory.setMachine(payload.itemId(), payload.recipeId().isEmpty() ? "" : payload.machineId());
                     if (!machineOnly) {
-                        resendTree(player, part);
+                        resendTree(player, session);
                     }
                 }
                 return;
@@ -305,8 +316,8 @@ public final class SmartTreeHandlers {
             //（单配方组点机器 = 机器级选择，S-43 例外分支）
             boolean singleGroup = io.github.madoka520.ae2intelligence.crafting.RecipeSource.groupCount(
                     player.level().getRecipeManager(), player.level().registryAccess(),
-                    part.externalRecipes(), item) <= 1;
-            // 配方 + 机器选择写入全局缓存记忆（跨终端共享），部件字段同步保留作旧数据兜底；
+                    session.externalRecipes(), item) <= 1;
+            // 配方 + 机器选择写入全局缓存记忆（跨终端共享），会话字段同步保留作旧数据兜底；
             // 换配方/清除配方时同步清除机器选择（机器选择依附于当前配方）
             if (player.getServer() != null) {
                 var memory = SmartTreeMemory.get(player.getServer());
@@ -322,21 +333,21 @@ public final class SmartTreeHandlers {
                 }
             }
             if (payload.recipeId().isEmpty() || singleGroup) {
-                part.recipeSelections.remove(item);
+                session.recipeSelections().remove(item);
             } else {
-                part.recipeSelections.put(item, ResourceLocation.parse(payload.recipeId()));
+                session.recipeSelections().put(item, ResourceLocation.parse(payload.recipeId()));
             }
-            resendTree(player, part);
+            resendTree(player, session);
         });
     }
 
     /** 绿色样板节点的手动展开/收起：切换全局记忆中的覆盖标记后重解析推回 */
     public static void handleTogglePatternExpand(ServerPlayer player, TogglePatternExpand payload) {
-        withPart(player, payload.pos(), payload.side(), part -> {
+        withTree(payload.anchor(), player, session -> {
             if (player.getServer() != null) {
                 SmartTreeMemory.get(player.getServer()).togglePatternExpand(payload.itemId());
             }
-            SmartTreeNetwork.sendTreeData(player, part.serializeTree());
+            SmartTreeNetwork.sendTreeData(player, session.serializeTree());
         });
     }
 
@@ -346,7 +357,7 @@ public final class SmartTreeHandlers {
      * "收割→重发→收割"的级联重建，严重影响点选机器等连续操作。
      */
     public static void handleExternalRecipes(ServerPlayer player, ExternalRecipes payload) {
-        withHost(player, payload.pos(), payload.side(), host -> {
+        withHost(payload.anchor(), player, host -> {
             int added = mergeExternalRecipes(host, payload);
             io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
                     "[收割] 服务端合并外部配方: 新增 {}/{} 条{}",
@@ -362,7 +373,7 @@ public final class SmartTreeHandlers {
      * 只有合并到新条目才重发树（与 {@link #handleExternalRecipes} 同一防级联策略）。
      */
     public static void handleChemicalRecipes(ServerPlayer player, ChemicalRecipes payload) {
-        withHost(player, payload.pos(), payload.side(), host -> {
+        withHost(payload.anchor(), player, host -> {
             int added = 0;
             for (var def : payload.defs()) {
                 var byKind = host.materialRecipes().computeIfAbsent(def.kind(), k -> new java.util.LinkedHashMap<>());
@@ -372,7 +383,7 @@ public final class SmartTreeHandlers {
                 // 收割→重发→收割 的无限乒乓，客户端渲染线程被吃死）。
                 // 合并时顺带按稳定键压缩既有列表：清掉 equals 时代已积累的重复条目
                 String key = materialKey(def);
-                var unique = new java.util.LinkedHashMap<String, io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef>();
+                var unique = new java.util.LinkedHashMap<String, MaterialRecipeDef>();
                 for (var existing : list) {
                     unique.putIfAbsent(materialKey(existing), existing);
                 }
@@ -403,7 +414,7 @@ public final class SmartTreeHandlers {
      * ExternalRecipe 是含 ItemStack 列表的 record，ItemStack 的 equals 不可靠
      * （同样的收割每轮都会被当成新条目反复合并，树陷入"收割→重发→收割"空转）
      */
-    private static int mergeExternalRecipes(io.github.madoka520.ae2intelligence.parts.SmartTreeHost part,
+    private static int mergeExternalRecipes(TreeTerminalSession part,
                                             ExternalRecipes payload) {
         int added = 0;
         for (var def : payload.defs()) {
@@ -412,9 +423,10 @@ public final class SmartTreeHandlers {
                 continue;
             }
             Item output = BuiltInRegistries.ITEM.get(id);
-            var ext = new RecipeTreeResolver.ExternalRecipe(def.outputItemId(), def.outputCount(), def.inputs(),
+            var ext = new io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver.ExternalRecipe(
+                    def.outputItemId(), def.outputCount(), def.inputs(),
                     def.category(), def.fluidInputs(), def.chemicalInputs());
-            var list = part.externalRecipes().computeIfAbsent(output, k -> new ArrayList<>());
+            var list = part.ownExternalRecipes().computeIfAbsent(output, k -> new ArrayList<>());
             var key = externalKey(ext);
             boolean known = false;
             for (var existing : list) {
@@ -432,9 +444,9 @@ public final class SmartTreeHandlers {
     }
 
     /** 收割条目的稳定键：内容一致即同键（与 ItemStack.equals 的不可靠性无关） */
-    private static String externalKey(RecipeTreeResolver.ExternalRecipe e) {
+    private static String externalKey(io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver.ExternalRecipe e) {
         var inputs = new ArrayList<String>();
-        for (ItemStack stack : e.inputs()) {
+        for (var stack : e.inputs()) {
             if (!stack.isEmpty()) {
                 inputs.add(BuiltInRegistries.ITEM.getKey(stack.getItem()) + "x" + stack.getCount());
             }
@@ -445,16 +457,16 @@ public final class SmartTreeHandlers {
     }
 
     /** 材料配方的稳定键（与 externalKey 同理：含 ItemStack 的 record NEVER 用 equals 去重）；
-     *  逻辑已下沉为 {@link io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef#stableKey}
+     *  逻辑已下沉为 {@link MaterialRecipeDef#stableKey}
      *  （化学品合成 id 同源，保持一致） */
-    private static String materialKey(io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef def) {
+    private static String materialKey(MaterialRecipeDef def) {
         return def.stableKey();
     }
 
-    /** C2S 双击节点 → 打开处理样板编辑（定位/预填逻辑在部件实例侧 openPatternEditor） */
+    /** C2S 双击节点 → 打开处理样板编辑（定位/预填逻辑在会话实例侧 openPatternEditor） */
     public static void handleOpenPatternEditor(ServerPlayer player, OpenPatternEditor payload) {
-        withPart(player, payload.pos(), payload.side(), part ->
-                part.openPatternEditor(player, payload.itemId(), payload.recipeId(), payload.materialSpec()));
+        withTree(payload.anchor(), player, session ->
+                session.openPatternEditor(player, payload.itemId(), payload.recipeId(), payload.materialSpec()));
     }
 
     /** C2S 样板缓存滚动同步：改服务端菜单视图偏移并立即推送可见内容（双端一致，点击索引才对得上） */
@@ -485,7 +497,7 @@ public final class SmartTreeHandlers {
         }
     }
 
-    /** C2S 返回样板管理总览：子界面"返回"按钮——关当前容器后重发总览（部件仍在才回） */
+    /** C2S 返回样板管理总览：子界面"返回"按钮——关当前容器后重发总览（会话仍在才回） */
     public static void handleReturnToManager(ServerPlayer player, ReturnToManager payload) {
         if (player == null) {
             return;
@@ -493,8 +505,11 @@ public final class SmartTreeHandlers {
         // 无声关容器（不发关闭包）：关闭包会走 setScreen(null)→grabMouse 把光标拉回
         // 窗口中心（返回总览时鼠标瞬移的根因，2026-09-12）
         player.doCloseContainer();
-        io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal.reopenManager(
-                player, payload.pos(), payload.side());
+        if (payload.anchor().wireless()) {
+            io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.reopenManager(player);
+        } else {
+            PartSmartPatternAccessTerminal.reopenManager(player, payload.anchor());
+        }
     }
 
     /** C2S 无线通用终端切换：自研界面里切到下一个/上一个已注册终端（见 compat/WutCycling） */
@@ -502,9 +517,9 @@ public final class SmartTreeHandlers {
         io.github.madoka520.ae2intelligence.compat.WutCycling.handle(player, payload.backward());
     }
 
-    /** C2S 批量编码样板：定位部件后由 PatternBatchEncoder 编码投放（统计回报聊天栏），重发树 */
+    /** C2S 批量编码样板：解析会话后由 PatternBatchEncoder 编码投放（统计回报聊天栏），重发树 */
     public static void handleBatchEncode(ServerPlayer player, BatchEncodePatterns payload) {
-        withPart(player, payload.pos(), payload.side(), part ->
-                part.batchEncodePatterns(player, payload.entries()));
+        withTree(payload.anchor(), player, session ->
+                session.batchEncodePatterns(player, payload.entries()));
     }
 }

@@ -40,7 +40,7 @@
         ——同组连续根并排为块,块垂直堆叠,框+顶题;无分组的图走原布局零影响)——呈现经
         gui/tree/SmartTreePresenter(Presenter)、事件经 gui/tree/NodeClicks(Listener)注入
 交互:   树组件回调 → gui/tree/NodeClicks(点击语义, 全部用 SmartNodeData.key)
-        --C2S(部件pos定位)--> network/SmartTreeHandlers(自描述键路由) → 重解析重发
+        --C2S(TerminalAnchor 锚定位:有线=部件pos/无线=按玩家会话)--> network/SmartTreeHandlers(自描述键路由) → 重解析重发
 收割:   树到达 → TreeHarvest(客户端闭包:未解析种子→收割→新材料继续,一次发送) → RecipeBrowsers(EMI byOutput索引
         / JEI 全类目扫描+全量缓存) → ExternalRecipes(含 fluidInputs/chemicalInputs) → 服务端合并
 查看器: client/gui/browser/ = RecipeBrowser接口 + RecipeBrowsers分派(EMI>JEI>Noop,
@@ -68,10 +68,34 @@
         物品类引用 ItemWT,WT_ITEMS/两个无线DeferredItem/AddTerminalEvent/GridLinkables 全住
         compat/WirelessTerminalHooks 引导holder(2026-10-12崩案修复,见已知坑"链接期校验"),主类构造器
         isLoaded("ae2wtlib") 守卫后触碰——创造页展示走注册表反查不经类引用)。
-        open() 覆写为自研载荷屏:链接网络→找第一台对应部件(编码=PartSmartPatternEncodingTerminal/
-        管理=PartSmartPatternAccessTerminal)→复刻其右键(getMenuType/getMenuHost 恒空,菜单路径不可达;
-        WUT 分派走 tryOpen 同样进 open)。**common 代码判别无线管理终端一律走 item/WirelessSmartAccessTerminals
-        (零 ItemWT 类型引用——只经注册表/DeferredItem+isLoaded 守卫,未绑 Holder NEVER 触碰)**。
+        open() 覆写为自研载荷屏(2026-12-07 **物品自持会话**改造,用户实锤定性"凭啥一定要有个有线的?
+        简直是在侮辱我的智商"+定稿"禁止保留部件依赖"——旧"链接网络→找第一台对应部件复刻其右键"
+        是实现偷懒不是技术约束,ae2wtlib/AE2 原版无线终端全是物品自持先例):
+        链接校验(getLinkedGrid)→compat/WirelessTerminalSessions 建/覆盖按玩家的会话→发无线锚开屏包,
+        **不扫网络不找部件,网络里零智能部件也能用全部功能**(树交互/收割/批量/缓存/总览/取出/编辑/切原版/
+        融合切换)。会话双实现与部件同构:TreeTerminalSession/ManagerTerminalSession 接口(handler 只认接口,
+        定位器 withTree/withManager 锚感知)——树序列化/解析/样板状态/存储收集纯逻辑在 parts/TreeSerialization,
+        管理侧扫描/匹配/签名/分块在 parts/PatternGraphs,两实现共享零复制。**锚点对象化**:全部 C2S/S2C 载荷的
+        (pos,side)并成 network/TerminalAnchor(null 坐标=无线哨兵,协议 v9)——附带消除旧"pos 锚无维度字段,
+        量子桥跨维度静默失败"隐患(无线网格每次交互经 WIRELESS_LINK_TARGET 组件重解析,跨维度天然支持)。
+        **持久状态随身进物品组件**(对齐 ae2wtlib 惯例/部件 NBT 语义):smart_target(树目标)/
+        smart_blacklist(物品黑名单)/pattern_editor_state(编辑器编码槽 NBT 往返);WUT 场景组件落 WUT 堆
+        (与会话 locateStack 同口径:优先 CURRENT_TERMINAL 指向本终端的 WUT,回退第一台本物品)。
+        会话清理:PlayerLoggedOutEvent+轮询顺带清离线(viewerSignatures 范式)。
+        **菜单宿主物品化(原"菜单路径不可达"结论翻案——AE2 宿主解析走公开接口,部件只是实现者之一)**:
+        compat/WirelessEditorMenuHost extends SmartTerminalMenuHost implements IPatternTerminalMenuHost+
+        IPatternTerminalLogicHost+IPatternAccessTermMenuHost(编码/管理两契约一次实现,接口面正交)——内持 AE2 原生
+        PatternEncodingLogic(编码引擎,槽状态经 pattern_editor_state 组件往返:构造载入/markForSave 落盘,
+        ae2wtlib 同款范式);两物品 getMenuHost 由恒 null 改为双端返回宿主(**客户端菜单构造同样经
+        locator.locate→getMenuHost 解析宿主,限 ServerPlayer 返回 null 会让客户端菜单 NPE——实锤坑**),
+        getMenuType 返回原版编码/访问菜单类型。双击就地编辑 openFor 改吃 MenuHostLocator(部件 forPart/
+        无线 forInventorySlot);replaceInNetwork 的网格来源从 instanceof AEBasePart 改 IActionHost.
+        getActionableNode()(部件与 WTMenuHost 统一,量子桥跨维度白送);树屏切原版编码/融合切换部件类条目
+        以无线物品堆为宿主 MenuOpener 代开;返回按钮 TerminalBackButtonHook 加无线识别(反射 itemMenuHost
+        字段 instanceof WirelessEditorMenuHost,返回目标按最近自研屏 noteSelfScreen 分派)。
+        WUT 分派走 tryOpen 同样进 open。**common 代码判别无线管理终端一律走 item/WirelessSmartAccessTerminals
+        (零 ItemWT 类型引用——只经注册表/DeferredItem+isLoaded 守卫,未绑 Holder NEVER 触碰)**;
+        WirelessTerminalSessions 住 compat 只被方法体级引用(同 WutCycling 先例,缺库不触发类加载)。
         依赖:modmaven.dev de.mari_023:ae2wtlib(_api) **19.2.6**(1.21.1 线,compileOnly+localRuntime——勿擅自升级:
         曾误升 19.5.1,ExtendedAE 崩溃照旧(那是 ExtendedAE 宿主侧的锅,两版皆崩),反而引入行为变化
         [终端切换按钮从"直接切下一台"变成"弹选择列表",用户实锤——机制:19.5.1 新增 TerminalSelectionButton,

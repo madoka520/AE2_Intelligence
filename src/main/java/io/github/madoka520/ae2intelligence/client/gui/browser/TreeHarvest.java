@@ -3,8 +3,7 @@ package io.github.madoka520.ae2intelligence.client.gui.browser;
 import io.github.madoka520.ae2intelligence.crafting.records.ExternalRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -76,7 +75,7 @@ public final class TreeHarvest {
      * @return 是否派发了收割（true = 含新内容时服务端会合并并重发一次树；
      *         内容全部已知时服务端不重发，调用方的级联标记自然熄灭）
      */
-    public static boolean harvestAndSend(BlockPos pos, Direction side, List<TreeData.Row> rows,
+    public static boolean harvestAndSend(TerminalAnchor anchor, List<TreeData.Row> rows,
                                          java.util.Map<String, String> recipeSelections) {
         if (!RecipeBrowsers.available()) {
             return false;
@@ -160,13 +159,13 @@ public final class TreeHarvest {
         boolean sent = false;
         if (!defs.isEmpty()) {
             for (var chunk : chunkByBytes(defs, ExternalRecipeDef.CODEC, DEF_PACKET_COUNT)) {
-                PacketDistributor.sendToServer(new ExternalRecipes(pos, side, chunk));
+                PacketDistributor.sendToServer(new ExternalRecipes(anchor, chunk));
             }
             sent = true;
         }
         if (!chemicalDefs.isEmpty()) {
             for (var chunk : chunkByBytes(chemicalDefs, MaterialRecipeDef.CODEC, CHEM_PACKET_COUNT)) {
-                PacketDistributor.sendToServer(new ChemicalRecipes(pos, side, chunk));
+                PacketDistributor.sendToServer(new ChemicalRecipes(anchor, chunk));
             }
             sent = true;
         }

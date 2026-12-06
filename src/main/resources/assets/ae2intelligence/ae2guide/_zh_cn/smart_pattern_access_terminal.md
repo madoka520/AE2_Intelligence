@@ -31,3 +31,4 @@ item_ids:
 <RecipeFor id="ae2intelligence:wireless_smart_pattern_access_terminal" />
 
 无线版需要 AE2 Wireless Terminal Library。它远程打开样板总览，并可装入无线通用终端（WUT）。
+独立工作：网络里不需要放置有线终端。

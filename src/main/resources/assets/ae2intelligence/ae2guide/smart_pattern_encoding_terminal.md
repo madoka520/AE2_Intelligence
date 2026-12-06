@@ -51,3 +51,5 @@ machine.
 
 The wireless version requires AE2 Wireless Terminal Library. It links to your ME network
 and opens the tree remotely, and can be installed into a Wireless Universal Terminal.
+It works standalone: no wired terminal needs to be placed on the network. The tree
+target and item blacklist are stored on the item itself.

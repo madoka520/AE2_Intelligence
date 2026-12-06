@@ -1,8 +1,7 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -19,13 +18,12 @@ import java.util.List;
  * 服务端校验网络已有样板（跳过）、消耗背包空白样板后编码投放
  * （合成样板 → 贴装配室的供应器；处理样板 → 贴机器的供应器），聊天栏回报统计。
  */
-public record BatchEncodePatterns(BlockPos pos, Direction side, List<Entry> entries)
+public record BatchEncodePatterns(TerminalAnchor anchor, List<Entry> entries)
         implements CustomPacketPayload {
 
     public static final Type<BatchEncodePatterns> TYPE = new Type<>(AE2Intelligence.id("smart_tree_batch_encode"));
     public static final StreamCodec<RegistryFriendlyByteBuf, BatchEncodePatterns> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, BatchEncodePatterns::pos,
-            Direction.STREAM_CODEC, BatchEncodePatterns::side,
+            TerminalAnchor.STREAM_CODEC, BatchEncodePatterns::anchor,
             Entry.CODEC.apply(ByteBufCodecs.list(128)), BatchEncodePatterns::entries,
             BatchEncodePatterns::new);
 

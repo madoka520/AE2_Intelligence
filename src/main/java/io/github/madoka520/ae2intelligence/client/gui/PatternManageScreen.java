@@ -23,8 +23,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -72,8 +71,7 @@ import io.github.madoka520.ae2intelligence.network.records.TakePattern;
  */
 public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu> {
 
-    private final BlockPos pos;
-    private final Direction side;
+    private final TerminalAnchor anchor;
 
     /** 可切换终端清单（内置原版样板访问终端 + 融合所得；恒非空 → 切换按钮常驻）与轮换光标 */
     private final java.util.List<String> switchable;
@@ -123,8 +121,9 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     public PatternManageScreen(OpenPatternManager payload) {
         super(new SmartTreeDummyMenu(), Minecraft.getInstance().player.getInventory(),
                 Component.translatable("gui.ae2intelligence.pattern_manager"));
-        this.pos = payload.pos();
-        this.side = payload.side();
+        this.anchor = payload.anchor();
+        io.github.madoka520.ae2intelligence.client.gui.TerminalBackButtonHook.noteSelfScreen(
+                io.github.madoka520.ae2intelligence.client.gui.TerminalBackButtonHook.SelfScreen.MANAGER);
         this.switchable = payload.switchable();
         this.viaWut = payload.viaWut();
     }
@@ -167,7 +166,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         root.child(panel);
 
         PacketDistributor.sendToServer(
-                new RequestPatternList(this.pos, this.side, false));
+                new RequestPatternList(this.anchor, false));
     }
 
     /** 面板内容（UI.Panel 的 slot）：标题行（三段式）→ 样板总览画布（WUT 悬浮件）
@@ -217,7 +216,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                     .onLeftClick(() -> {
                         this.fusedCursor++;
                         PacketDistributor.sendToServer(new SwitchPatternTerminal(
-                                this.pos, this.side, next));
+                                this.anchor, next));
                     });
             switchButton.tooltip(switchTips);
             titleRow.child(switchButton);
@@ -225,7 +224,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         var cacheButton = new ItemSlot(new ItemStack(BuiltInRegistries.ITEM.get(
                 ResourceLocation.parse("ae2:blank_pattern"))), UiStyle.PATTERN)
                 .onLeftClick(() -> PacketDistributor.sendToServer(
-                        new OpenPatternCache(this.pos, this.side)));
+                        new OpenPatternCache(this.anchor)));
         cacheButton.tooltip(List.of(
                 Component.translatable("gui.ae2intelligence.pattern_cache")
                         .withStyle(ChatFormatting.YELLOW),
@@ -264,7 +263,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 // 右键 = 取出该条样板（供应器移除 → 入背包）：右键不参与双击判定，
                 // 按下立即送达——延迟只剩网络往返，与双击编辑天然不冲突
                 PacketDistributor.sendToServer(new TakePattern(
-                        PatternManageScreen.this.pos, PatternManageScreen.this.side,
+                        PatternManageScreen.this.anchor,
                         data.def(), data.index()));
             }
 
@@ -277,7 +276,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 // 双击 = 编辑该条已有样板：带上节点清单定义 + 全序列下标，
                 // 服务端重扫按下标/内容匹配真实样板堆后载入编码终端（详见部件 javadoc）
                 PacketDistributor.sendToServer(new EditExistingPattern(
-                        PatternManageScreen.this.pos, PatternManageScreen.this.side,
+                        PatternManageScreen.this.anchor,
                         data.def(), data.index()));
                 return true;
             }
@@ -310,7 +309,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         }
         this.lastPollMs = now;
         PacketDistributor.sendToServer(
-                new RequestPatternList(this.pos, this.side, true));
+                new RequestPatternList(this.anchor, true));
     }
 
     /** 界面面板边界（EMI 面板避让/侧栏定位用；树屏同款实现） */

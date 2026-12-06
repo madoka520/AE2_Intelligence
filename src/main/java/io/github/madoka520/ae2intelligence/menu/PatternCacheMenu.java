@@ -3,9 +3,9 @@ package io.github.madoka520.ae2intelligence.menu;
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.AEItemKey;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.SetCacheScroll;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -47,10 +47,8 @@ public class PatternCacheMenu extends AbstractContainerMenu {
     /** 玩家快捷栏 Y */
     private static final int PLAYER_HOTBAR_Y = 197;
 
-    /** 发起的管理终端部件位置（返回总览按钮用；直开时为占位值） */
-    private final BlockPos pos;
-    /** 发起的管理终端部件朝向（同上） */
-    private final Direction side;
+    /** 发起的管理终端会话锚（返回总览按钮的 C2S 载荷用；直开时为占位值） */
+    private final TerminalAnchor anchor;
     /** 缓存器方块位置（库存与 stillValid 的锚定对象） */
     private final BlockPos cachePos;
     /** 经管理终端打开 = 显示返回总览按钮；直开缓存器 = false */
@@ -69,18 +67,17 @@ public class PatternCacheMenu extends AbstractContainerMenu {
     private final DataSlot totalData;
 
     /** 服务端直接构造（缓存器右键直开——玩家与方块同维度；终端远程代开用全参构造传方块维度） */
-    public PatternCacheMenu(int containerId, Inventory playerInv, BlockPos anchorPos, Direction anchorSide,
+    public PatternCacheMenu(int containerId, Inventory playerInv, TerminalAnchor anchor,
                             BlockPos cachePos, boolean fromTerminal) {
-        this(containerId, playerInv, anchorPos, anchorSide, cachePos, fromTerminal,
+        this(containerId, playerInv, anchor, cachePos, fromTerminal,
                 playerInv.player.level().dimension());
     }
 
     /** 全参构造（客户端工厂从打开包读 dimension；服务端终端代开时传缓存器所在维度） */
-    public PatternCacheMenu(int containerId, Inventory playerInv, BlockPos anchorPos, Direction anchorSide,
+    public PatternCacheMenu(int containerId, Inventory playerInv, TerminalAnchor anchor,
                             BlockPos cachePos, boolean fromTerminal, ResourceKey<Level> dimension) {
         super(AE2Intelligence.PATTERN_CACHE_MENU.get(), containerId);
-        this.pos = anchorPos;
-        this.side = anchorSide;
+        this.anchor = anchor;
         this.cachePos = cachePos;
         this.fromTerminal = fromTerminal;
         this.clientSide = playerInv.player.level().isClientSide();
@@ -122,14 +119,9 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         }
     }
 
-    /** 锚点部件位置/朝向（返回按钮等 C2S 载荷用） */
-    public BlockPos pos() {
-        return this.pos;
-    }
-
-    /** 锚点部件朝向（C2S 返回/操作定位用） */
-    public Direction side() {
-        return this.side;
+    /** 发起的管理终端会话锚（返回按钮等 C2S 载荷用；有线=部件坐标、无线=会话哨兵） */
+    public TerminalAnchor anchor() {
+        return this.anchor;
     }
 
     /** 经管理终端打开（=显示返回总览按钮）；直开缓存器为 false */
@@ -162,7 +154,7 @@ public class PatternCacheMenu extends AbstractContainerMenu {
             return;
         }
         this.scrollRows = next;
-        PacketDistributor.sendToServer(new SetCacheScroll(this.pos, this.side, next));
+        PacketDistributor.sendToServer(new SetCacheScroll(this.anchor, next));
     }
 
     /** 服务端收到滚动同步：改偏移并立刻推送可见内容 */

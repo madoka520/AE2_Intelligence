@@ -44,4 +44,5 @@ list is stored on the item.
 <RecipeFor id="ae2intelligence:wireless_smart_pattern_access_terminal" />
 
 The wireless version requires AE2 Wireless Terminal Library. It opens the overview
-remotely and can be installed into a Wireless Universal Terminal.
+remotely and can be installed into a Wireless Universal Terminal. It works standalone:
+no wired terminal needs to be placed on the network.

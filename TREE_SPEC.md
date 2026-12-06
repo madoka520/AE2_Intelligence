@@ -111,10 +111,12 @@ amount;processing;patternCovered;patternCollapsed;label;machines;material;fn;bra
 | v6 | OpenPatternEditor 加 materialSpec |
 | v7 | ToggleTruncation 去 boolean（自描述键）；材料配方定义加 kind 列 |
 | v8 | 新增 C2S ToggleMachineBlacklist + #mbl 头行 |
+| v9 | 锚点对象化：全部载荷的 `(pos, side)` 并成 `TerminalAnchor`（坐标 null = 无线会话哨兵——无线终端物品自持会话，2026-12-07 用户定稿"禁止保留部件依赖"：不要求网络里存在有线部件；网格经 WIRELESS_LINK_TARGET 组件重解析，跨维度天然支持） |
 
 ## 4. C2S 载荷语义
 
-所有载荷携带部件 `(pos, side)` 定位；服务端处理后重发整棵树。
+所有载荷携带 `TerminalAnchor` 定位（有线 = 部件 `(pos, side)` 世界坐标；无线 = 哨兵，
+服务端按玩家 UUID 取物品自持会话）；服务端处理后重发整棵树。
 
 | 载荷 | 键语义 | 服务端行为 |
 |---|---|---|

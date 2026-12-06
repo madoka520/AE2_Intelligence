@@ -129,7 +129,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
                     this.screen.markUserAction(true);
                 }
                 PacketDistributor.sendToServer(new SelectRecipe(
-                        this.screen.pos, this.screen.side, hit.pickParentItemId(),
+                        this.screen.anchor, hit.pickParentItemId(),
                         slot.recipeId().toString(), machineLevel ? slot.key() : ""));
             }
             return true;
@@ -137,7 +137,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         if (shift && NodeGestures.blacklistable(hit)) {
             // Shift+左键：拉黑（与中键同语义）
             this.screen.markUserAction();
-            PacketDistributor.sendToServer(new ToggleBlacklist(this.screen.pos, this.screen.side, hit.key()));
+            PacketDistributor.sendToServer(new ToggleBlacklist(this.screen.anchor, hit.key()));
             return true;
         }
         if (!hit.label().isEmpty() && !hit.machines().isEmpty() && hit.pickParentItemId() != null) {
@@ -148,7 +148,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
                 // 点在机器框空白处 = 选用该配方（配方级选择，机器选择随之清空）
                 this.screen.markUserAction();
                 PacketDistributor.sendToServer(new SelectRecipe(
-                        this.screen.pos, this.screen.side, hit.pickParentItemId(),
+                        this.screen.anchor, hit.pickParentItemId(),
                         hit.branchRecipe().toString(), ""));
             }
             return true;
@@ -157,7 +157,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             // 分支选用会切换配方 → 机器选择随之清除（服务端按空 machineId 处理）
             this.screen.markUserAction();
             PacketDistributor.sendToServer(new SelectRecipe(
-                    this.screen.pos, this.screen.side, hit.pickParentItemId(),
+                    this.screen.anchor, hit.pickParentItemId(),
                     hit.branchRecipe().toString(), ""));
             return true;
         }
@@ -165,7 +165,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             // 恢复全展开（清选择）：物品/材料统一用身份键（#sel 同格式）
             this.screen.markUserAction();
             PacketDistributor.sendToServer(new SelectRecipe(
-                    this.screen.pos, this.screen.side, hit.key(), "", ""));
+                    this.screen.anchor, hit.key(), "", ""));
             return true;
         }
         return false;
@@ -190,7 +190,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         if (!hit.material().isEmpty()) {
             this.screen.markUserAction(false);
             PacketDistributor.sendToServer(new ToggleTruncation(
-                    this.screen.pos, this.screen.side, hit.key()));
+                    this.screen.anchor, hit.key()));
             return;
         }
         if (!hit.label().isEmpty()) {
@@ -198,9 +198,9 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
         this.screen.markUserAction(false);
         if (hit.patternCovered()) {
-            PacketDistributor.sendToServer(new TogglePatternExpand(this.screen.pos, this.screen.side, hit.key()));
+            PacketDistributor.sendToServer(new TogglePatternExpand(this.screen.anchor, hit.key()));
         } else {
-            PacketDistributor.sendToServer(new ToggleTruncation(this.screen.pos, this.screen.side, hit.key()));
+            PacketDistributor.sendToServer(new ToggleTruncation(this.screen.anchor, hit.key()));
         }
     }
 
@@ -212,7 +212,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             var slot = (MachineSlot) option.tag();
             this.screen.markUserAction();
             PacketDistributor.sendToServer(new ToggleMachineBlacklist(
-                    this.screen.pos, this.screen.side, slot.key()));
+                    this.screen.anchor, slot.key()));
             return;
         }
         // 机器行整体中键 = 拉黑该行当前机器（选中者优先，否则首台）：单机器行永远不进
@@ -232,7 +232,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             }
             this.screen.markUserAction();
             PacketDistributor.sendToServer(new ToggleMachineBlacklist(
-                    this.screen.pos, this.screen.side, pick.key()));
+                    this.screen.anchor, pick.key()));
             return;
         }
         if (!NodeGestures.blacklistable(hit)) {
@@ -240,7 +240,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
         this.screen.markUserAction();
         PacketDistributor.sendToServer(new ToggleBlacklist(
-                this.screen.pos, this.screen.side, hit.key()));
+                this.screen.anchor, hit.key()));
     }
 
     /** 本机器行是否已是父（物品/材料）当前选定的配方组（#sel 指向本行任一候选；
@@ -271,7 +271,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             itemId = "";
         }
         PacketDistributor.sendToServer(new OpenPatternEditor(
-                this.screen.pos, this.screen.side, itemId,
+                this.screen.anchor, itemId,
                 hit.recipeId() != null ? hit.recipeId().toString() : "", hit.material()));
         return true;
     }
