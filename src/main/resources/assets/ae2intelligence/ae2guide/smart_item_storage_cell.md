@@ -41,7 +41,7 @@ ME Smart Storage Cells are [storage cells](ae2:items-blocks-machines/storage_cel
 items**. On a conventional cell, each of the 63 type slots can end up occupied by a handful of items, eroding the
 space available for bulk storage; smart cells absorb exactly those items, keeping the main storage cells clean.
 
-They follow the standard AE2 capacity ladder of 1k through 256k storage components — extended to 1m through 256m
+They follow the standard AE2 capacity ladder of 1k through 256k storage components — extended to 1M through 256M
 [MEGA Cells](https://modrinth.com/mod/megacells) components when that mod is installed — assembled with a dedicated
 housing, for ten tiers in total. Like any cell, they go into an <ItemLink id="ae2:drive" /> or
 <ItemLink id="ae2:chest" />.
@@ -86,7 +86,7 @@ slots are ever left idle.
 | 16k | 16,384 | 131 | 1,310 |
 | 64k | 65,536 | 524 | 5,242 |
 | 256k | 262,144 | 2,097 | 16,384 |
-| 1m and above | 1,048,576+ | 8,388+ | 16,384 |
+| 1M and above | 1,048,576+ | 8,388+ | 16,384 |
 
 Adjustment of the limit is subject to the following rules:
 
@@ -109,7 +109,7 @@ convention of other AE2 add-on cells such as Applied Mekanistics' chemical cells
   <RecipeFor id="ae2intelligence:smart_storage_cell_16k" />
 </Row>
 
-Tiers of 1m and above require the corresponding MEGA Cells components:
+Tiers of 1M and above require the corresponding MEGA Cells components:
 
 <Row>
   <RecipeFor id="ae2intelligence:smart_storage_cell_1m" />

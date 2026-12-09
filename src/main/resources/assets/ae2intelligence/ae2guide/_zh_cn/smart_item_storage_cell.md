@@ -39,7 +39,7 @@ navigation:
 
 ME 智能存储元件是一类面向**零散物品**的存储元件。普通存储元件的每个类型槽都会被少量物品占用，大宗存储空间因此被侵蚀；智能存储元件专门吸收这类物品，使主存储元件保持整洁。
 
-它以 AE2 的 1k 至 256k 存储组件（以及装配 MEGA Cells 后的 1m 至 256m 组件）为容量基准，配合专属的 <ItemLink id="ae2intelligence:smart_cell_housing" /> 制成，共十个容量档位。放入 <ItemLink id="ae2:drive" /> 或 <ItemLink id="ae2:chest" /> 后即成为网络存储。
+它以 AE2 的 1k 至 256k 存储组件（以及装配 MEGA Cells 后的 1M 至 256M 组件）为容量基准，配合专属的 <ItemLink id="ae2intelligence:smart_cell_housing" /> 制成，共十个容量档位。放入 <ItemLink id="ae2:drive" /> 或 <ItemLink id="ae2:chest" /> 后即成为网络存储。
 
 ## 工作方式
 
@@ -67,7 +67,7 @@ ME 智能存储元件是一类面向**零散物品**的存储元件。普通存�
 | 16k | 16,384 | 131 | 1,310 |
 | 64k | 65,536 | 524 | 5,242 |
 | 256k | 262,144 | 2,097 | 16,384 |
-| 1m 及以上 | 1,048,576+ | 8,388+ | 16,384 |
+| 1M 及以上 | 1,048,576+ | 8,388+ | 16,384 |
 
 Limit 的调整规则如下：
 
@@ -84,7 +84,7 @@ Limit 的调整规则如下：
   <RecipeFor id="ae2intelligence:smart_storage_cell_16k" />
 </Row>
 
-1m 及以上的档位需要 MEGA Cells 的对应存储组件：
+1M 及以上的档位需要 MEGA Cells 的对应存储组件：
 
 <Row>
   <RecipeFor id="ae2intelligence:smart_storage_cell_1m" />
