@@ -204,7 +204,13 @@
         驱动器/箱子/端口/工作台全兼容,拆下随身带零丢失);**规则**(阈值=物品网络总量判定线,组件
         misc_cell_threshold 缺省取配置 miscCellDefaultThreshold=1000,手持右键开 MiscCellConfigScreen 调):
         ⓪合成链原料一律不收(2026-12-01 用户场景定稿:铁精华持续少量进网被元件吸走/合成又取走
-        来回拉锯闪烁)——网络任何已编码样板的输入物品(含 fuzzy 替代输入)被动/IO 搬入两口径同判,
+        来回拉锯闪烁;**例外 2026-12-10 用户定稿"压印模板这些非消耗性合成材料允许进入元件"**:
+        AE2 压印器源码实证 INSCRIBE 型配方完成只清中间槽、上/下槽模具留存不消耗(PRESS 型才
+        连上下槽消耗)——非消耗输入无拉锯(取出进机器后留在机器里不回流),放行安全;实现=
+        PatternInputs.collectNonConsumedMolds 收集 ae2:inscriber INSCRIBE 型上/下槽候选(标签
+        ingredient 全展开,含数据包自定义模具,ExtendedAE 扩展压印器同配方类型自动覆盖;
+        InscriberRecipe.TYPE/TYPE_ID 均已过时,按字面 id 经注册表反查 RecipeType);未来其它
+        机器的非消耗槽语义按需追加来源)——网络任何已编码样板的输入物品(含 fuzzy 替代输入)被动/IO 搬入两口径同判,
         键集缓存=cell/PatternInputs(按 grid weakKeys,惰性重建间隔 100 刻=新样板生效≤5s;重建遍历 pattern
         列表+分子装配室样板槽[装配室不是 ICraftingProvider,网络样板索引看不见它的槽,但槽内样板在被
         真实使用——同日用户实锤"铁精华→铁样板插装配室里,铁精华照旧被收";getCurrentPattern 服务端

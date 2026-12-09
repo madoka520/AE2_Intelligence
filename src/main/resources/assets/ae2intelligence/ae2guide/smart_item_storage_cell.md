@@ -53,7 +53,8 @@ in hand. The limit is the decision line for three things at once:
 
 - **Crafting inputs are refused**: any item that appears as an input of an encoded pattern on the network
   (including fuzzy alternatives) never enters this cell — intermediates stay in the main storage where crafting
-  jobs can draw on them steadily.
+  jobs can draw on them steadily. Exception: non-consuming molds (items the machine keeps after each craft,
+  such as inscriber presses) may enter this cell.
 - **New type capture**: an item type not yet stored anywhere on the network enters this cell *whole* if the batch
   being inserted keeps the total below the limit; a batch that would bring the total to the limit or above is
   treated as mainstream and flows to the main storage instead. Types already stored elsewhere do not enter this
