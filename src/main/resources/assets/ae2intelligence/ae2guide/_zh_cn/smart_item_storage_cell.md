@@ -13,12 +13,12 @@ item_ids:
 - ae2intelligence:smart_storage_cell_256m
 navigation:
   parent: ae2intelligence:index.md
-  title: ME智能存储元件
+  title: ME智能深度存储元件
   icon: ae2intelligence:misc_storage_cell
   position: 50
 ---
 
-# ME 智能存储元件
+# ME 智能深度存储元件
 
 <Column>
   <Row>
@@ -37,7 +37,7 @@ navigation:
   </Row>
 </Column>
 
-ME 智能存储元件是一类面向**零散物品**的存储元件。普通存储元件的每个类型槽都会被少量物品占用，大宗存储空间因此被侵蚀；智能存储元件专门吸收这类物品，使主存储元件保持整洁。
+ME 智能深度存储元件是一类面向**零散物品**的存储元件。普通存储元件的每个类型槽都会被少量物品占用，大宗存储空间因此被侵蚀；智能深度存储元件专门吸收这类物品，使主存储元件保持整洁。
 
 它以 AE2 的 1k 至 256k 存储组件（以及装配 MEGA Cells 后的 1M 至 256M 组件）为容量基准，配合专属的 <ItemLink id="ae2intelligence:smart_cell_housing" /> 制成，共十个容量档位。放入 <ItemLink id="ae2:drive" /> 或 <ItemLink id="ae2:chest" /> 后即成为网络存储。
 
@@ -54,7 +54,7 @@ ME 智能存储元件是一类面向**零散物品**的存储元件。普通存�
 
 ## 容量
 
-智能存储元件的容量由两个量描述：**字节**（与原生元件相同，决定物品总量）与**类型上限**。与原生元件固定的 63 类型不同，类型上限由 Limit 推导：
+智能深度存储元件的容量由两个量描述：**字节**（与原生元件相同，决定物品总量）与**类型上限**。与原生元件固定的 63 类型不同，类型上限由 Limit 推导：
 
 > 类型上限 = 字节 × 8 ÷ Limit（下限 1，上限 16,384）
 

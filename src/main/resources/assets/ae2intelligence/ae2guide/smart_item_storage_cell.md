@@ -13,12 +13,12 @@ item_ids:
 - ae2intelligence:smart_storage_cell_256m
 navigation:
   parent: ae2intelligence:index.md
-  title: ME Smart Storage Cell
+  title: ME Smart Deep Storage Cell
   icon: ae2intelligence:misc_storage_cell
   position: 50
 ---
 
-# ME Smart Storage Cells
+# ME Smart Deep Storage Cells
 
 <Column>
   <Row>
@@ -37,7 +37,7 @@ navigation:
   </Row>
 </Column>
 
-ME Smart Storage Cells are [storage cells](ae2:items-blocks-machines/storage_cells.md) aimed at **low-quantity
+ME Smart Deep Storage Cells are [storage cells](ae2:items-blocks-machines/storage_cells.md) aimed at **low-quantity
 items**. On a conventional cell, each of the 63 type slots can end up occupied by a handful of items, eroding the
 space available for bulk storage; smart cells absorb exactly those items, keeping the main storage cells clean.
 
