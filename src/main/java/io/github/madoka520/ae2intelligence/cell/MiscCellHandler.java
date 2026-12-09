@@ -53,11 +53,19 @@ public class MiscCellHandler implements ICellHandler {
         return cached;
     }
 
-    /** 刻末预热所有挂载中元件所在网络的存储缓存（见 MiscCellInventory#warmNetworkCache；
-     *  同一网络多颗元件重复调用零成本——首次重建后缓存不再脏，后续为字段读） */
+    /**
+     * 刻末预热所有挂载中元件所在网络的存储缓存（见 MiscCellInventory#warmNetworkCache；
+     * 同一网络多颗元件重复调用零成本——首次重建后缓存不再脏，后续为字段读）。
+     * 兜底层：交互登记的 KNOWN_GRIDS 全量预热——挂载节点反射失败的宿主形态
+     * （2026-12-10 破案：驱动器宿主是 lambda 非 IActionHost，旧版预热从未执行过）
+     * 靠任何一次交互时 {@code gridOf} 登记的网络覆盖。
+     */
     static void warmAllNetworkCaches() {
         for (var wrapper : WRAPPERS.values()) {
             wrapper.warmNetworkCache();
+        }
+        for (var grid : MiscCellInventory.KNOWN_GRIDS) {
+            grid.getStorageService().getCachedInventory();
         }
     }
 }

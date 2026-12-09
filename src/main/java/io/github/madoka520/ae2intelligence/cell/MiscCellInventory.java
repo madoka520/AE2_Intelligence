@@ -109,6 +109,11 @@ public class MiscCellInventory implements StorageCell {
     private static final java.util.concurrent.ConcurrentMap<IGrid, IoRateLimit> RATE_LIMITS =
             new MapMaker().weakKeys().concurrencyLevel(1).makeMap();
 
+    /** 交互登记的网络表（weakKeys 随网络回收）：挂载节点反射失败的宿主形态靠它兜底预热——
+     *  任何一次插入/提取判定成功解析到的网络都会登记，刻末统一预热（幂等便宜） */
+    static final java.util.Set<IGrid> KNOWN_GRIDS =
+            java.util.Collections.newSetFromMap(new MapMaker().weakKeys().concurrencyLevel(1).makeMap());
+
     /** 同一网络的 IO 限流刻内计数（服务器线程独占，按服务器刻滚动清零） */
     private static final class IoRateLimit {
         int tick = -1;
@@ -130,11 +135,56 @@ public class MiscCellInventory implements StorageCell {
     MiscCellInventory(ItemStack stack, @Nullable ISaveProvider saveProvider) {
         this.stack = stack;
         this.saveProvider = saveProvider;
+        this.mountedNodeRef = resolveMountedNode(saveProvider);
         var cellItem = stack.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem smart
                 ? smart
                 : null;
         this.totalBytes = cellItem != null ? cellItem.totalBytes() : 4_194_304L;
         this.loadAmounts();
+    }
+
+    /**
+     * 挂载宿主的网格节点（弱引用——元件随堆移动后旧节点随 BE/grid 回收）。
+     * <p>
+     * <b>为什么需要它（2026-12-10 用户实锤"放进扩展驱动器后物品无视 Limit 远超"破案）</b>：
+     * AE2 驱动器（原版与 ExtendedAE——后者直接继承前者）挂载元件时传入的 {@code ISaveProvider}
+     * 是<b>lambda</b>（字节码 {@code invokedynamic saveChanges:(LDriveBlockEntity;)}）——lambda
+     * 合成类只实现 ISaveProvider 单方法接口，<b>不是 IActionHost</b>。旧版预热按
+     * {@code saveProvider instanceof IActionHost} 反查网格，对驱动器宿主<b>恒 false</b>——
+     * 2026-11-30 部署的刻末预热从未执行过（当时实测走了 IO 端口路径，不受守卫坑，未暴露）。
+     * 预热失效 → 无 watcher 网络（驱动器网络常态——AE2 刻末只对有存储监控器/满量发射器的
+     * 网络重建缓存）缓存恒脏 → 被动插入判定读在 {@code NetworkStorage.insert} 的
+     * mountsInUse 守卫窗口内，脏缓存首读触发「clear 后被挡空」的重建 → 网络总量<b>恒读 0</b>
+     * → existsElsewhere 恒"网络没有"开闸、单批判定恒"零散"整批收下——每批都收，
+     * 持续灌入即远超 Limit。
+     * <p>
+     * 解法：反射拆 lambda 的捕获字段找回宿主 BE（{@code IGridConnectedBlockEntity}——
+     * 驱动器 BE 本身就是 IActionHost）取其节点，挂载当刻即知网络（首窗消除）；
+     * 意外宿主形态反射失败 → 返回 null，预热退回交互登记兜底（KNOWN_GRIDS）。
+     */
+    @Nullable
+    private java.lang.ref.WeakReference<IGridNode> mountedNodeRef;
+
+    /** 反射拆挂载宿主：宿主直连 IActionHost 取节点；lambda 宿主遍历捕获字段找网格化 BE */
+    @Nullable
+    private static java.lang.ref.WeakReference<IGridNode> resolveMountedNode(@Nullable ISaveProvider provider) {
+        IGridNode node = null;
+        if (provider instanceof IActionHost host) {
+            node = host.getActionableNode();
+        } else if (provider != null) {
+            try {
+                for (var field : provider.getClass().getDeclaredFields()) {
+                    field.setAccessible(true);
+                    if (field.get(provider) instanceof appeng.blockentity.grid.AENetworkedBlockEntity be) {
+                        node = be.getActionableNode();
+                        break;
+                    }
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // 意外宿主形态：交给交互登记兜底，不影响挂载
+            }
+        }
+        return node == null ? null : new java.lang.ref.WeakReference<>(node);
     }
 
     /** 读入扁平 STORAGE_CELL_INV；旧页合并数据（misc_cell_pages）摊平迁移（跨页同键数量求和） */
@@ -172,9 +222,11 @@ public class MiscCellInventory implements StorageCell {
 
     /** 处理器缓存命中时更新宿主：null 也生效——IO 端口（真持有者，取元件不传宿主）需要
      *  清掉从驱动器带来的旧宿主，否则 ioDirect 判定失效；嵌套元件检查的 null 调用只
-     *  作用于"正在被插入"的堆，不可能命中挂载中的堆，洗掉也无碍 */
+     *  作用于"正在被插入"的堆，不可能命中挂载中的堆，洗掉也无碍。挂载节点随之重解
+     *  （驱动器→端口来回移动时旧节点废弃） */
     void attach(@Nullable ISaveProvider saveProvider) {
         this.saveProvider = saveProvider;
+        this.mountedNodeRef = resolveMountedNode(saveProvider);
     }
 
     /** 当前服务器刻（tick；-1=服务器未运行），{@link PatternInputs} 的缓存节流共用 */
@@ -264,21 +316,31 @@ public class MiscCellInventory implements StorageCell {
      * （无 watcher 的网络常态如此——IStorageWatcherNode 仅满量发射器/存储监控器实现，终端不注册），
      * 重建发生在下一次读取。而被动入库判定恰恰读在 {@code NetworkStorage.insert} 的
      * <b>mountsInUse 守卫窗口内</b>——脏状态下的首次读会触发「clear 后被守卫挡空」的重建，
-     * 读到恒 0 的空表（2026-11-30 用户实锤"网络已有 64 圆石再放入 64 依旧收 50"：
-     * existsElsewhere 把 64 读成 0 而开闸）。刻末提前重建好，插入路径的读就直接命中
+     * 读到恒 0 的空表（2026-11-30 用户实锤"网络已有 64 圆石再放入 64 依旧收 50"；
+     * 2026-12-10 再实锤"放进扩展驱动器后物品无视 Limit 远超"——见 {@link #mountedNodeRef}
+     * 的完整破案：旧版按 {@code saveProvider instanceof IActionHost} 反查，驱动器宿主是
+     * lambda 恒 false，预热从未执行过）。刻末提前重建好，插入路径的读就直接命中
      * 上一刻末的完整表。IO 端口路径不受此坑（其 insert 调用发生在网络 extract 返回之后，
      * 不在守卫窗口内），预热对其无副作用。残余竞态：刻中 mount/unmount 触发的
      * invalidateCache 与同刻插入相撞仍可能读到空表（超窄窗口，可接受）。
      */
     void warmNetworkCache() {
-        if (this.saveProvider instanceof appeng.api.networking.security.IActionHost host) {
-            var node = host.getActionableNode();
-            if (node != null) {
-                var grid = node.getGrid();
-                if (grid != null) {
-                    grid.getStorageService().getCachedInventory();
-                }
-            }
+        // 主径一：宿主直连 IActionHost（未来 AE2 若直接传 BE）
+        IGridNode node = null;
+        if (this.saveProvider instanceof IActionHost host) {
+            node = host.getActionableNode();
+        }
+        // 主径二：反射拆出的挂载节点（驱动器 lambda 宿主，见 mountedNodeRef 注释）
+        if (node == null && this.mountedNodeRef != null) {
+            node = this.mountedNodeRef.get();
+        }
+        if (node == null) {
+            return;
+        }
+        var grid = node.getGrid();
+        if (grid != null) {
+            grid.getStorageService().getCachedInventory();
+            KNOWN_GRIDS.add(grid);   // 交互登记：反射失败的网络靠它兜底预热
         }
     }
 
@@ -562,13 +624,18 @@ public class MiscCellInventory implements StorageCell {
         return cached.get(what);
     }
 
-    /** 从动作源反查网格：机器动作者（含终端菜单宿主——AEBaseMenu 的 PlayerSource 带 via） */
+    /** 从动作源反查网格：机器动作者（含终端菜单宿主——AEBaseMenu 的 PlayerSource 带 via）。
+     *  解析成功顺带登记进 KNOWN_GRIDS（刻末兜底预热用，O(1)） */
     @Nullable
     private IGrid gridOf(IActionSource source) {
-        return source.machine()
+        var grid = source.machine()
                 .map(IActionHost::getActionableNode)
                 .map(IGridNode::getGrid)
                 .orElse(null);
+        if (grid != null) {
+            KNOWN_GRIDS.add(grid);
+        }
+        return grid;
     }
 
     // ---------- IO 搬出返回备忘 ----------

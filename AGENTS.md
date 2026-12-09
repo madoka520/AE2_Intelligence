@@ -226,13 +226,21 @@
         自身 MachineSource 调元件的 insert/extract(IOPortBlockEntity.transferContents 源码实证)。
         **网格获取**(判定网络总量必需,元件库存本身拿不到网格):从动作源反查 machine().getActionableNode()
         .getGrid()——AEBaseMenu 实证终端玩家动作者是 PlayerSource(player, 终端宿主)带 via;解析不到→开闸
-        兜底(当作不存在,物品绝不因此丢失)。**缓存挡空坑(2026-11-30 用户实锤"网络已有 64 圆石再放入
-        64 依旧收 50"后破案)**:AE2 缓存惰性重建(onServerEndTick 只标脏,IStorageWatcherNode 仅满量
-        发射器/监控器实现——终端不注册,无 watcher 网络缓存几乎恒脏),而被动判定读在 NetworkStorage
+        兜底(当作不存在,物品绝不因此丢失)。**缓存挡空坑(2026-11-30 首报"网络已有 64 圆石再放入
+        64 依旧收 50";2026-12-10 用户再实锤"放进扩展驱动器后物品无视 Limit 远超"后二轮破案)**:
+        AE2 缓存惰性重建(onServerEndTick 无 watcher 只标脏有 watcher 才刻末重建,IStorageWatcherNode
+        仅满量发射器/监控器实现——终端不注册,纯驱动器网络缓存恒脏),而被动判定读在 NetworkStorage
         .insert 的 mountsInUse 守卫窗口内——脏时首次读触发「clear 后被守卫挡空」重建读到恒 0 空表
-        →existsElsewhere 把"网络已有 64"读成 0 而开闸收满 room。修=**刻末预热**:flushPendingPersists
-        开头 MiscCellHandler.warmAllNetworkCaches 逐挂载中 wrapper 经宿主(IActionHost)反查 grid 调
-        getCachedInventory 刻末安全重建,插入路径读直接命中完整表;IO 端口路径不受此坑(其 insert 在
+        →existsElsewhere 恒"网络没有"开闸+单批判定恒"零散"整批收下→每批都收,持续灌入远超 Limit。
+        **2026-11-30 的预热修复从未生效过(教训:修复部署必须验证生效,该坑二连踩)**:驱动器(原版与
+        ExtendedAE 同罪,后者直接继承前者)挂载元件传的 ISaveProvider 是 **lambda**(字节码 invokedynamic
+        saveChanges 捕获 DriveBlockEntity)——lambda 合成类只实现单方法接口**不是 IActionHost**,旧预热
+        按 `saveProvider instanceof IActionHost` 反查 grid 恒 false 空转(当时实测走了 IO 端口路径不受
+        守卫坑,未暴露)。真修(2026-12-10)=挂载节点反射拆宿主:MiscCellInventory.resolveMountedNode
+        遍历宿主捕获字段找 AENetworkedBlockEntity(驱动器 BE 本身就是 IActionHost——IGridConnectedBlockEntity
+        继承它)取 getActionableNode 存弱引用,挂载当刻即知网络(首窗消除);warmNetworkCache 双径
+        (宿主直连/反射节点)+**KNOWN_GRIDS 交互登记兜底**(gridOf(source) 解析成功顺带登记,刻末
+        warmAllNetworkCaches 遍历预热,覆盖反射失败的宿主形态);IO 端口路径不受此坑(其 insert 在
         网络 extract 返回后调用,不在守卫窗口)——这也是 IO 搬入判定一直准的原因;残余竞态=刻中
         mount/unmount invalidateCache 与同刻插入相撞(超窄,可接受)。**IO 搬出返回备忘**:端口清空方向网络塞不下的部分经
         src.insert 无返回值检查塞回本元件(拒收=吞物品)——同刻提取备忘无条件放行(serverTick 同刻校验)。
