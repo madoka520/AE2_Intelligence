@@ -1,0 +1,37 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "extendedae"
+    },
+    {
+      "type": "extendedae:config",
+      "config_id": "assembler_circuit"
+    }
+  ],
+  "type": "extendedae:crystal_assembler",
+  "input_items": [
+    {
+      "amount": 4,
+      "ingredient": {
+        "item": "ae2intelligence:printed_neural_processor"
+      }
+    },
+    {
+      "amount": 4,
+      "ingredient": {
+        "tag": "c:dusts/redstone"
+      }
+    },
+    {
+      "amount": 4,
+      "ingredient": {
+        "item": "ae2:printed_silicon"
+      }
+    }
+  ],
+  "output": {
+    "count": 4,
+    "id": "ae2intelligence:neural_processor"
+  }
+}
