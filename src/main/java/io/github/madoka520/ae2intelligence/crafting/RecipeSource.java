@@ -73,7 +73,8 @@ public final class RecipeSource {
             // 非物品材料（流体 "id 毫桶数" / 化学品 "数量|键"）统一转成 MaterialSpec，
             // 树叶/渲染/截断/样板编码全部按键空间分派（见 MaterialSpec）
             candidates.add(new Candidate(externalIdOf(ext), outputStack, ext.inputs(),
-                    false, modAffinityScore(outputStack, ext.inputs()), "机器",
+                    false, candidateScore(externalIdOf(ext), outputStack, ext.inputs(),
+                            ext.category() == null ? "" : ext.category()), "机器",
                     // 封包合成分类兜底图标 = 封包合成机(其 JEI 分类 EMI 侧查不到;
                     // JEI 侧分类可解析时查看器图标优先)——其余外部候选保持发射器
                     "packagedauto:package_recipe".equals(ext.category())
@@ -209,7 +210,9 @@ public final class RecipeSource {
         Candidate.Method method = Candidate.methodInfo(value);
         var typeId = BuiltInRegistries.RECIPE_TYPE.getKey(value.getType());
         return new Candidate(recipe.holder().id(), recipe.result(), inputs, value instanceof CraftingRecipe,
-                modAffinityScore(recipe.result(), inputs), method.label(), method.icon(),
+                candidateScore(recipe.holder().id(), recipe.result(), inputs,
+                        typeId == null ? "" : typeId.toString()),
+                method.label(), method.icon(),
                 Candidate.fluidEnvironment(value), List.of(),
                 typeId == null ? "" : typeId.toString());
     }
@@ -299,6 +302,41 @@ public final class RecipeSource {
             }
         }
         return score;
+    }
+
+    /**
+     * 候选排序综合分（TREE_SPEC S-54，2026-12-11 用户定稿"原版与模组自身的合成表排序优先"）：
+     * <b>层级（千位）+ 模组亲和（个位）</b>，{@code eligibleCandidates} 按其降序稳定排序。
+     * <ul>
+     * <li><b>2000 原版</b>：配方 id 命名空间 = {@code minecraft}（工作台/熔炉等本家配方）；
+     * 收割候选的合成 id 命名空间恒为本模组，不会误入此层。</li>
+     * <li><b>1000 本家</b>（满足其一）：判据 a——机器是本模组的：配方类型 id（vanilla 候选）
+     * / 查看器分类 id（收割候选）的命名空间 == 产物命名空间（模组自家机器的分类普遍是
+     * 自家命名空间）；判据 b——参与物品全为本模组或原版：全部输入的命名空间
+     * ∈ {minecraft, 产物命名空间}。</li>
+     * <li><b>0 桥接</b>：其余（第三方机器 + 第三方材料参与的跨模组桥接）。</li>
+     * </ul>
+     * 次级键沿用模组亲和（同分稳定保序）；产物为原版物品时判据 b 退化为"材料全原版"。
+     */
+    private static int candidateScore(ResourceLocation recipeId, ItemStack output,
+                                       List<ItemStack> inputs, String typeUid) {
+        if ("minecraft".equals(recipeId.getNamespace())) {
+            return 2000;
+        }
+        String outputNs = output.getItem().builtInRegistryHolder().key().location().getNamespace();
+        boolean ownMachine = false;
+        if (!typeUid.isEmpty() && typeUid.indexOf(':') >= 0) {
+            ownMachine = outputNs.equals(typeUid.substring(0, typeUid.indexOf(':')));
+        }
+        boolean ownMaterials = true;
+        for (ItemStack input : inputs) {
+            String ns = input.getItem().builtInRegistryHolder().key().location().getNamespace();
+            if (!"minecraft".equals(ns) && !ns.equals(outputNs)) {
+                ownMaterials = false;
+                break;
+            }
+        }
+        return (ownMachine || ownMaterials ? 1000 : 0) + modAffinityScore(output, inputs);
     }
 
     /** 外部（收割）配方合成 id 的命名空间前缀，服务端据此区分原版候选与收割候选 */
