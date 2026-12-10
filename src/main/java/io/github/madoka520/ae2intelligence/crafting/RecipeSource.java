@@ -38,6 +38,28 @@ public final class RecipeSource {
     private final RegistryAccess registryAccess;
 
     /**
+     * 锻造台转化配方三槽（template/base/addition）的反射字段缓存——字段包私有且无
+     * getter（见 {@code toCandidate} 的锻造特判）。取不到（意外环境）为空表，
+     * 该配方走通用路径提不出材料、被空候选过滤兜底。
+     */
+    private static final List<java.lang.reflect.Field> SMITHING_SLOTS = smithingSlotFields();
+
+    private static List<java.lang.reflect.Field> smithingSlotFields() {
+        try {
+            var cls = net.minecraft.world.item.crafting.SmithingTransformRecipe.class;
+            return List.of(accessible(cls, "template"), accessible(cls, "base"), accessible(cls, "addition"));
+        } catch (ReflectiveOperationException e) {
+            return List.of();
+        }
+    }
+
+    private static java.lang.reflect.Field accessible(Class<?> cls, String name) throws ReflectiveOperationException {
+        var field = cls.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    /**
      * 原版配方索引的全局缓存（按 RecipeManager/RegistryAccess 引用为键）。
      * 每次节点交互（截断/选配方/换目标/样板展开）都会重解析整棵树并重建
      * {@code RecipeSource}——不缓存的话等于每次点击都全量重扫配方管理器、
@@ -192,16 +214,37 @@ public final class RecipeSource {
      */
     private Candidate toCandidate(IndexedRecipe recipe) {
         List<ItemStack> inputs = new ArrayList<>();
-        for (Ingredient ingredient : recipe.holder().value().getIngredients()) {
-            if (ingredient.isEmpty()) {
-                continue;
+        // 锻造台转化配方特判（2026-12-11 用户实锤"锻造台配方没有被识别到"）：
+        // Recipe.getIngredients() 是 default 空表，原版大类里只有锻造不覆写它
+        // （切石的 SingleItemRecipe/熔炼系都覆写）——template/base/addition 三字段包私有
+        // 无 getter，反射取槽；不补这段，锻造配方会因"提不出材料"被空候选过滤整类丢弃。
+        // SmithingTrimRecipe（模板复制）无固定产物，在索引层已被空产物过滤自然缺席。
+        if (recipe.holder().value() instanceof net.minecraft.world.item.crafting.SmithingTransformRecipe smithing) {
+            for (var field : SMITHING_SLOTS) {
+                try {
+                    if (!(field.get(smithing) instanceof Ingredient ingredient) || ingredient.isEmpty()) {
+                        continue;
+                    }
+                    ItemStack[] stacks = ingredient.getItems();
+                    if (stacks.length > 0) {
+                        inputs.add(new ItemStack(this.bestTagRepresentative(stacks)));
+                    }
+                } catch (IllegalAccessException ignored) {
+                    // 反射失效（意外环境）：跳过该槽，候选材料缺失由空候选过滤兜底
+                }
             }
-            ItemStack[] stacks = ingredient.getItems();
-            if (stacks.length > 0) {
-                // 标签成分（可替代材料）：选"源头"变体作代表，而不是机械取第一个成员。
-                // 例：照明面板标签 [亮色,半暗,暗色]——半暗直接由基础材料合成，
-                // 亮/暗只是组内互相转换；取亮色会让树多垫一层无谓的转换
-                inputs.add(new ItemStack(this.bestTagRepresentative(stacks)));
+        } else {
+            for (Ingredient ingredient : recipe.holder().value().getIngredients()) {
+                if (ingredient.isEmpty()) {
+                    continue;
+                }
+                ItemStack[] stacks = ingredient.getItems();
+                if (stacks.length > 0) {
+                    // 标签成分（可替代材料）：选"源头"变体作代表，而不是机械取第一个成员。
+                    // 例：照明面板标签 [亮色,半暗,暗色]——半暗直接由基础材料合成，
+                    // 亮/暗只是组内互相转换；取亮色会让树多垫一层无谓的转换
+                    inputs.add(new ItemStack(this.bestTagRepresentative(stacks)));
+                }
             }
         }
         // 提不出材料的配方（模组未实现 vanilla getIngredients）保留为空输入候选，

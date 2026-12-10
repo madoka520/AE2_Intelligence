@@ -673,6 +673,15 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 - **owo 运行时尺寸动画此路不通（2026-09-14 实锤）**：AnimatableProperty<Sizing>.animate 在已挂载
   组件上不触发父容器重排——聚焦变长搜索框做了整版无视觉效果，已整体回滚勿再试；要动效只能像
   TreeGraph 那样自绘每帧重算。
+- **锻造台配方 getIngredients 是空表（2026-12-11 用户实锤"锻造台配方没有被识别到"）**：
+  原版 Recipe.getIngredients() 是 default NonNullList.create()（空），切石 SingleItemRecipe/
+  熔炼系都覆写它，唯独 SmithingTransformRecipe 不覆写——template/base/addition 三字段包私有
+  无 getter，toCandidate 通用循环提不出任何材料 → 空输入候选被 candidates() 空候选过滤整类丢弃
+  （索引层它是在场的：getResultItem 真产物通过、 SmithingTrimRecipe 模板复制无固定产物被空产物
+  过滤自然缺席）。修=toCandidate 对 instanceof SmithingTransformRecipe 走反射分支（SMITHING_SLOTS
+  静态字段缓存三槽，标签成分照走 bestTagRepresentative 选源头代表）；recipeId ns=minecraft，
+  S-54 排序天然 2000 原版级最前。**教训：提材料的通用循环遇到"整类配方集体缺席"先查该配方类
+  有没有覆写 getIngredients——default 空表不报错只吞配方**。
 - **材料键空间按"解析到的栈类型"定，NEVER 按"哪条查找路径命中"定（2026-10-25 盐水实锤）**：
   EmiBrowser.harvestChemicals 的 chemicalStack 索引回退会扫 EMI 全量索引表按 id 找栈——
   盐水是<b>流体</b>但在 EMI 索引里在场，经该路径命中时旧代码保持默认 kind=化学品，产出配方
