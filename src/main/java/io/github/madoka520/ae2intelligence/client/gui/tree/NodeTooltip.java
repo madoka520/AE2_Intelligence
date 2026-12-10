@@ -35,12 +35,13 @@ final class NodeTooltip {
             lines.add(Component.translatable("tooltip.ae2intelligence.tree.materials", hovered.inputsSummary())
                     .withStyle(ChatFormatting.GRAY));
         }
-        // 多配方计数行（取景刻线的悬停注解）；豁免四类——hub 有自己的 [多配方] 状态行、
-        // 样板覆盖（绿）/已锁定配方（紫）配方已定、手动截断（金）用户主动剪掉分支
-        //（2026-10-19/20 定稿）
+        // 多配方计数行（取景刻线的悬停注解）；豁免——hub 有自己的 [多配方] 状态行、
+        // 样板覆盖（绿）/手动截断（金）配方已定、选择已落地（紫 LOCKED 与品红函数
+        // 引用，2026-10-19/20 定稿；2026-12-11 补漏：引用节点 kind 恒 FUNCTION 按 kind
+        // 豁免漏掉，改看 selectionLocked 与刻线同口径）
         if (hovered.branchGroups() > 1 && hovered.kind() != NodeKind.HUB
                 && hovered.kind() != NodeKind.PATTERN && hovered.kind() != NodeKind.TRUNCATED
-                && hovered.kind() != NodeKind.LOCKED) {
+                && !hovered.selectionLocked()) {
             lines.add(Component.translatable("tooltip.ae2intelligence.tree.multi_recipe",
                             hovered.branchGroups())
                     .withStyle(ChatFormatting.GOLD));

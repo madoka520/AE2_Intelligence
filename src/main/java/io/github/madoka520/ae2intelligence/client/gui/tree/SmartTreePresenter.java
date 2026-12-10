@@ -71,13 +71,15 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
     }
 
     /** 多配方取景刻线：物品/材料节点的配方组数 > 1（hub/函数引用/材料多分支）。
-     *  配方已定的形态全部豁免——样板覆盖（绿）、手动截断（金）、<b>已锁定配方（紫，
-     *  2026-10-20 用户定稿"已经指定了配方的节点不需要标识"）</b>：选择已落地，
-     *  多配方标记是噪音 */
+     *  配方已定的形态全部豁免——样板覆盖（绿）、手动截断（金）、<b>选择已落地</b>（紫
+     *  LOCKED 与品红函数引用，2026-10-20 用户定稿"已经指定了配方的节点不需要标识"，
+     *  2026-12-11 补漏：函数引用节点 kind 先判 fn="r" 永远是 FUNCTION，按 kind 豁免
+     *  漏掉它——选择落地后引用节点刻线残留，改为直接看 selectionLocked，天然涵盖
+     *  LOCKED（其 kind 本就由 selectionLocked 推出））：多配方标记是噪音 */
     @Override
     public boolean bookmark(SmartNodeData data) {
-        return data.branchGroups() > 1 && data.kind() != NodeKind.PATTERN
-                && data.kind() != NodeKind.TRUNCATED && data.kind() != NodeKind.LOCKED;
+        return data.branchGroups() > 1 && !data.selectionLocked()
+                && data.kind() != NodeKind.PATTERN && data.kind() != NodeKind.TRUNCATED;
     }
 
     /** 行内选项 = 机器行槽位（图标+选中态；tag=MachineSlot 供点击事件回取） */
