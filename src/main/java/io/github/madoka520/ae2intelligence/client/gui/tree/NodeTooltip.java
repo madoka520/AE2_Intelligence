@@ -66,8 +66,15 @@ final class NodeTooltip {
                     : Component.translatable("tooltip.ae2intelligence.tree.truncate")
                             .withStyle(ChatFormatting.GRAY));
         }
-        // 中键拉黑物品（已在黑名单的节点提示反向动作——中键是 toggle，写死"拉黑"是错误提示）
-        if (NodeGestures.blacklistable(hovered)) {
+        // 单配方组物品节点：中键 = 拉黑该配方（机器黑名单，与机器行同提示同观感；
+        // 资格与 NodeClicks 中键路径共用 NodeGestures，NEVER 漂移）。与下方物品提示
+        // 互斥——单配方节点的中键已改道机器黑名单，再给"拉黑此物品"是错误提示
+        //（物品黑名单通道 = hub/叶子中键或 Shift+左键）
+        if (NodeGestures.singleRecipeMachineBlacklist(hovered)) {
+            lines.add(Component.translatable("tooltip.ae2intelligence.tree.blacklist_machine")
+                    .withStyle(ChatFormatting.DARK_GRAY));
+        } else if (NodeGestures.blacklistable(hovered)) {
+            // 中键拉黑物品（已在黑名单的节点提示反向动作——中键是 toggle，写死"拉黑"是错误提示）
             lines.add(hovered.kind() == NodeKind.BLACKLISTED
                     ? Component.translatable("tooltip.ae2intelligence.tree.unblacklist_item")
                             .withStyle(ChatFormatting.DARK_GRAY)

@@ -20,6 +20,18 @@ final class NodeGestures {
         return !data.machines().isEmpty();
     }
 
+    /**
+     * 中键拉黑机器资格（物品节点形态，TREE_SPEC S-20 2026-12-11）：单配方组物品节点
+     * 自带 recipeId（singleNode 快捷形态）——中键拉黑<b>该配方</b>（与机器行同键的机器
+     * 黑名单），不再落物品黑名单。单候选场景"拉黑这台机器"的手势天然对准物品节点
+     * （用户实锤"对单机器的节点拉黑机器只会拉黑节点"）；拉黑后物品失去唯一候选
+     * 塌缩为终端叶子属预期级联。物品黑名单通道保留：hub/叶子中键或 Shift+左键。
+     */
+    static boolean singleRecipeMachineBlacklist(SmartNodeData data) {
+        return data.label().isEmpty() && data.kind() != NodeKind.FUNCTION
+                && data.recipeId() != null;
+    }
+
     /** 中键/Shift+左键拉黑资格：仅物品节点（配方/材料叶子是展示层，不参与拉黑）；
      *  函数引用节点除外——它指向共享定义，在引用处拉黑语义混乱 */
     static boolean blacklistable(SmartNodeData data) {

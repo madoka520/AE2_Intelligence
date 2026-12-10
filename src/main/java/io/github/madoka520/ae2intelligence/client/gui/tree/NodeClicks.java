@@ -235,6 +235,17 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
                     this.screen.anchor, pick.key()));
             return;
         }
+        // 单配方组物品节点（自带 recipeId）：中键 = 拉黑该配方（机器黑名单，与机器行
+        // 同键）——必须在物品黑名单分支之前。recipeId 已反映配方级选择（选择命中组内
+        // 候选时服务端 primaryOf 取被选者），拉黑的正是玩家看着的那台（2026-12-11 用户
+        // 实锤"对单机器的节点拉黑机器只会拉黑节点"；物品黑名单通道 = hub/叶子中键或
+        // Shift+左键）
+        if (NodeGestures.singleRecipeMachineBlacklist(hit)) {
+            this.screen.markUserAction();
+            PacketDistributor.sendToServer(new ToggleMachineBlacklist(
+                    this.screen.anchor, hit.recipeId().toString()));
+            return;
+        }
         if (!NodeGestures.blacklistable(hit)) {
             return;
         }
