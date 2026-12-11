@@ -101,8 +101,10 @@ final class NodeTooltip {
     /** 机器行标题：悬停具体图标 → 该机器名 + 选用提示；未悬停图标 → 全部机器列表（✔ = 已选用） */
     private static void appendMachineTitle(List<Component> lines, SmartNodeData hovered,
                                            @Nullable MachineSlot hoveredMachine) {
-        // 多机器且可点选才给操作提示（唯一机器自动选用，无需提示）
-        boolean hintSwitch = hovered.machines().size() > 1 && hovered.pickParentItemId() != null;
+        // 多机器且分支已选定才给选机器提示（唯一机器自动选用无需提示；未选分支时图标
+        // 点击无动作——S-43 两层入口，提示随真实资格出现，NEVER 承诺无效动作）
+        boolean hintSwitch = hovered.machines().size() > 1
+                && NodeGestures.machineSelectable(hovered);
         if (hoveredMachine != null) {
             lines.add(Component.literal(hoveredMachine.name())
                     .withStyle(hoveredMachine.selected()
@@ -126,6 +128,11 @@ final class NodeTooltip {
         }
         if (hintSwitch) {
             lines.add(Component.translatable("tooltip.ae2intelligence.tree.select_machine_hint")
+                    .withStyle(ChatFormatting.YELLOW));
+        } else if (NodeGestures.recipeSelectable(hovered) && hovered.branchRecipe() != null) {
+            // 未选分支（或单机行）：框空白是分支选择入口（多机器行图标点击无动作，
+            // S-43 两层入口）——给配方选用引导
+            lines.add(Component.translatable("tooltip.ae2intelligence.tree.select_recipe")
                     .withStyle(ChatFormatting.YELLOW));
         }
     }

@@ -112,25 +112,28 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             return true;
         }
         if (option != null) {
-            // 机器图标点选（两段式，S-43：必须先选配方才能选机器——首次点击只触发配方选择）：
-            // 单配方组例外——没有配方可选，机器图标直接是机器级选择；
-            // 多配方时：配方未选定 → 第一击 = 选定该机器对应的配方（收拢到该组，机器高亮为配方级）；
-            //           配方已选定 → 再点机器 = 机器级选择（同配方下用哪台）
+            // 机器图标点选（S-43 两层入口分开，2026-12-11 用户定稿"未选择分支的时候不能点击
+            // 只有选择了当前分支才能点击选择机器"）：选分支 = 框空白首击；机器图标是纯机器级
+            // 入口——多机器行未选分支时点击无动作（首击图标代发配方选择会让"选用此机器"
+            // 的提示语义混淆）；单机行首击图标 = 配方级选择（组内唯一机器无第二层可选）
             var slot = (MachineSlot) option.tag();
             if (hit.pickParentItemId() != null) {
-                boolean machineLevel = hit.singleRecipeGroup() || rowRecipeSelected(hit);
-                if (machineLevel) {
+                if (NodeGestures.machineSelectable(hit)) {
                     // 机器级选择 = 纯选择（2026-10-18 用户定稿"选择机器仅仅只是选择机器"）：
                     // 本地翻高亮 + 服务端只写记忆不重发树——重发会整树重建，悬浮展开框
                     // 闪烁、视口被拖动，高亮变化也被闪烁吞掉（用户实锤"没反应/跳动/闪烁"三连）
                     this.screen.applyMachineChoiceLocal(hit.pickParentItemId(), slot.key());
-                } else {
-                    // 首击 = 配方级选择：结构性变化（收拢分支，布局漂移），保留视口锚定
+                    PacketDistributor.sendToServer(new SelectRecipe(
+                            this.screen.anchor, hit.pickParentItemId(),
+                            slot.recipeId().toString(), slot.key()));
+                } else if (hit.machines().size() == 1) {
+                    // 单机行首击 = 配方级选择：结构性变化（收拢分支，布局漂移），保留视口锚定
                     this.screen.markUserAction(true);
+                    PacketDistributor.sendToServer(new SelectRecipe(
+                            this.screen.anchor, hit.pickParentItemId(),
+                            slot.recipeId().toString(), ""));
                 }
-                PacketDistributor.sendToServer(new SelectRecipe(
-                        this.screen.anchor, hit.pickParentItemId(),
-                        slot.recipeId().toString(), machineLevel ? slot.key() : ""));
+                // 多机器行未选分支：无动作——先点框空白选用配方
             }
             return true;
         }
@@ -252,21 +255,6 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         this.screen.markUserAction();
         PacketDistributor.sendToServer(new ToggleBlacklist(
                 this.screen.anchor, hit.key()));
-    }
-
-    /** 本机器行是否已是父（物品/材料）当前选定的配方组（#sel 指向本行任一候选；
-     *  组内主配方与工作台位槽都参与比对——玩家选的可能是组内非首选候选） */
-    private boolean rowRecipeSelected(SmartNodeData hit) {
-        String selected = this.screen.selectedRecipeOf(hit.pickParentItemId());
-        if (selected == null) {
-            return false;
-        }
-        for (MachineSlot slot : hit.machines()) {
-            if (selected.equals(slot.recipeId().toString())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**

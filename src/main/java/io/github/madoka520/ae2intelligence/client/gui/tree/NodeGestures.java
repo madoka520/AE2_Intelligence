@@ -73,4 +73,36 @@ final class NodeGestures {
         return data.pickParentItemId() != null && data.branchRecipe() != null
                 && data.machines().isEmpty();
     }
+
+    /**
+     * 机器图标左键 = 机器级选择的资格（TREE_SPEC S-43，2026-12-11 用户定稿两层入口分开）：
+     * 单配方组（无分支可选，图标直接是机器级入口）或分支已选定（#sel 指向本行——
+     * TreeEntries 构建时已把配方级/机器级命中的槽标 selected，任一槽选中即本行已选）。
+     * 多机器行未选分支时图标点击<b>无动作</b>——选分支的入口 = 框空白首击。
+     * 点击行为（{@link NodeClicks}）与 tooltip 选用提示共同消费，NEVER 漂移。
+     */
+    static boolean machineSelectable(SmartNodeData data) {
+        if (data.pickParentItemId() == null) {
+            return false;
+        }
+        if (data.singleRecipeGroup()) {
+            return true;
+        }
+        for (var slot : data.machines()) {
+            if (slot.selected()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 机器行框空白左键 = 选用该配方的资格（S-43 两层入口的另一侧）：多配方父下的
+     * 机器行（单配方组框空白无事件）。未选分支时这是<b>唯一的</b>分支选择入口
+     * （机器图标点击无动作），tooltip 引导提示随本资格出现。
+     */
+    static boolean recipeSelectable(SmartNodeData data) {
+        return !data.label().isEmpty() && !data.machines().isEmpty()
+                && data.pickParentItemId() != null && !data.singleRecipeGroup();
+    }
 }
