@@ -145,10 +145,19 @@
         API project pNabrMMw 的 version 列表,jar 从版本条目的 files[0].url 拉——modmaven.dev 的目录/metadata 经常超时;
         javap 用 ~/.gradle/jdks/ 下的 JDK 21,PATH 上的 18 读不了新 class)。
         **新版路径的实现(与新版同逻辑;只用 19.2.6 与新版都有的 API,不依赖升级)**:按钮(WutCycleUi,图标/位置不变)点击(左右键同)→
-        client/gui/WutSelectPanel(UI.Modal 现成弹窗,黑名单弹窗同款结构:标题"选择终端"+已装终端的 ItemSlot 网格,每行 6 个,当前终端
-        主题色描边,tooltip=终端名;点一格→close+C2S SelectWutTerminal(终端注册名+manager 发起侧);点内容外/ESC 关闭——ESC 在两个
-        屏幕的 keyPressed 消费,开着时 NodeClicks/管理屏的画布点击与滚轮让位;在格子回调里摘掉整个弹层是安全的:owo 派发先子后父、
-        子组件消费后父级立刻 return);服务端 WutCycling.select=SelectTerminalPacket.processPacketData 逐行对应(多一道
+        client/gui/WutSelectPanel(**2026-12-14 用户实锤旧 UI.Modal 版两宗罪"悬停提示词被终端图标遮挡 + 弹窗该在按钮边上而不是正中间"后重写**:
+        不再走 UI.Modal 居中暗遮罩/无标题栏;透明全屏捕获层 backdrop[Surface.BLANK,Absolute(0,0),**zIndex=240**] 挂在 uiRoot 上,
+        内部全息卡片 card[POPUP_BG+PANEL_BORDER+HoloPanelDecor] **紧贴切换按钮右侧、顶边对齐**[按钮在面板树区左缘内侧,右侧正对画布、
+        不跨面板左边框也不撞 EMI/JEI 左侧书签栏;右侧放不下翻左并按屏幕边界钳制];网格对齐 TerminalSelectionButton:每列最多 3 行、超出向右折列、
+        末列 VerticalAlignment.CENTER 自动居中,当前终端主题青描边,tooltip=终端名;点一格→close+C2S SelectWutTerminal(终端注册名+manager 发起侧);
+        再点按钮/点卡片外(任意键)/ESC 关闭——ESC 在两个屏幕的 keyPressed 消费,resize 自动关窗防坐标残留,开着时 NodeClicks/管理屏的画布点击与滚轮让位
+        + TreeGraph.setHoverBlock 整屏阻断 + InspectorCard 强制收起;在格子回调里摘掉整个弹层是安全的:owo 派发先子后父、子组件消费后父级立刻 return;
+        **zIndex=240 根因实证(owo-lib 反编译)**:owo `ItemComponent.draw` 把物品模型抬 `+100`(模型深度 `zIndex+104±16`),而 owo
+        `ParentComponent.drawTooltip` 从 `hoveredDescendants` 移除 `root` 后沿父链累加 `zIndex` 时遇到前方有悬停兄弟(主面板)会提前终止,
+        弹层 `zIndex` 漏加→原版 tooltip 固定画在 `z=400`;旧 UI.Modal `zIndex=300` 把图标抬到 `404..420 > 400`,GPU 深度测试直接把 tooltip 剔除!
+        改 `zIndex=240`:底框 `242 > 204`(盖住树画布所有元素含数量角标),图标最高 `360 < 400`(严格低于 tooltip);纯几何与深度不变量锁在
+        `WutSelectPanel.Layout` + `WutSelectPanelLayoutTest`[零 owo 引用,避免 compileOnly 依赖在单测类加载 NoClassDefFoundError]);
+        服务端 WutCycling.select=SelectTerminalPacket.processPacketData 逐行对应(多一道
         WTDefinition.exists 守卫)。数据源:WutCycleUi.installedTerminals(wutSlot)=WTDefinition.wirelessTerminalList 里 hasTerminal 的
         终端(含当前,注册序),图标取 ItemStack(definition.item())。定位器=**打开当前界面的那台 WUT**(ae2wtlib 取
         AEBaseMenu.getLocator();本模组自研界面无服务端菜单→无线会话 open 时把 open(player,locator,..) 收到的 locator 留在

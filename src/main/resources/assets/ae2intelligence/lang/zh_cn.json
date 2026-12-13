@@ -118,7 +118,6 @@
   "message.ae2intelligence.manager.mod_missing": "[样板管理] 该终端的模组不在场，无法切换",
   "message.ae2intelligence.manager.pattern_gone": "[样板管理] 这条样板已不在网络上（清单稍后自动刷新）",
   "message.ae2intelligence.manager.no_editor": "[样板管理] 网络上没有样板编码终端，无法编辑",
-  "gui.ae2intelligence.wut.select_title": "选择终端",
   "message.ae2intelligence.wut.installed": "[终端] 已把 %s 集成进无线通用终端（可在无线通用终端里切换到它）",
   "message.ae2intelligence.tree_cmd.truncated": " [截断]",
   "message.ae2intelligence.tree_cmd.cycle": " [环，已停]",

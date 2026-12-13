@@ -406,6 +406,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // owo 的 init() 对已有适配器只 moveAndResize、不重跑 build——不置空适配器界面就停在旧尺寸（缩一小圈）。
         // 搜索文字跨重建保留；树的行数据/视口状态在字段里，build→rebuildTree 会带过去
         String search = this.searchBox != null ? this.searchBox.getValue() : "";
+        // 窗口重建会换掉 uiAdapter，先关小窗防 open 标记滞留锁死画布点击
+        this.wutSelectPanel.close();
         this.uiAdapter = null;
         super.resize(minecraft, width, height);
         if (this.searchBox != null && !search.isEmpty()) {
@@ -517,7 +519,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 输入让位守卫见 NodeClicks.insideCollapseButton
         var wutButton = this.viaWut
                 ? WutCycleUi.button(this.wutSlot, false,
-                        terminals -> this.wutSelectPanel.open(this.uiRoot(), terminals, false))
+                        terminals -> this.wutSelectPanel.open(this.uiRoot(), this.wutBtnRef, terminals, false))
                 : null;
         if (wutButton != null) {
             var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
@@ -977,10 +979,13 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 b.getX() - pad, b.getY() - pad, b.getWidth() + pad * 2, b.getHeight() + pad * 2);
     }
 
-    /** 检查卡展开时的悬停阻断区（树组件消费：卡底下不触发节点悬停/机器框展开/
-     *  分支导航/tooltip）；收起时 = null（18px 小框不值得阻断） */
+    /** 树组件悬停阻断区：终端选择小窗打开时整屏阻断（画布节点不响应悬停/展开）；
+     *  检查卡展开时阻断卡区域（收起时 18px 小框不阻断） */
     @Nullable
     net.minecraft.client.renderer.Rect2i inspectorHoverBlock() {
+        if (this.wutSelectPanel.isOpen()) {
+            return new net.minecraft.client.renderer.Rect2i(0, 0, this.width, this.height);
+        }
         return this.inspectorRef != null && this.inspectorRef.isCardShown()
                 ? this.inspectorRef.interactBounds() : null;
     }

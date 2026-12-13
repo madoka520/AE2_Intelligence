@@ -155,7 +155,7 @@ public class InspectorCard extends BaseComponent {
                 && mouseY >= this.y && mouseY < this.y + COLLAPSED;
         boolean inCard = mouseX >= cardX && mouseX < cardX + WIDTH
                 && mouseY >= this.y && mouseY < this.y + HEIGHT;
-        if (viewerDrag || !hasTarget) {
+        if (viewerDrag || !hasTarget || this.screen.wutSelectPanel.isOpen()) {
             this.cardShown = false;
         } else if (inBox || (this.cardShown && inCard)) {
             this.cardShown = true;

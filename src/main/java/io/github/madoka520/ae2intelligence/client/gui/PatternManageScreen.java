@@ -248,6 +248,9 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         // 函数定义组不做"点击引用才出现"的惰性揭示（那是树屏聚焦语义），
         // 引用节点左键跳转定义框仍然可用
         this.tree.setBoxedAlwaysVisible(true);
+        // 终端选择小窗打开时阻断画布悬停（防止弹层底下的样板节点响应悬停高亮）
+        this.tree.setHoverBlock(() -> this.wutSelectPanel.isOpen()
+                ? new net.minecraft.client.renderer.Rect2i(0, 0, this.width, this.height) : null);
         this.tree.setListener(new TreeGraph.Listener<>() {
             @Override
             public boolean onNodeLeftClick(PatternNode data, @Nullable TreeGraph.NodeOption option, boolean shift) {
@@ -299,7 +302,8 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
             var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
             // 点击行为按 ae2wtlib 版本分流（2026-12-14）：新版打开终端选择小窗、旧版循环切换
             wutHolder.child(WutCycleUi.button(this.wutSlot, true,
-                    terminals -> this.wutSelectPanel.open(this.uiAdapter.rootComponent, terminals, true)));
+                    terminals -> this.wutSelectPanel.open(
+                            this.uiAdapter.rootComponent, this.wutBtnRef, terminals, true)));
             wutHolder.positioning(Positioning.absolute(2, 2));
             wutHolder.tooltip(WutCycleUi.floatingTooltip(this.wutSlot));
             treeArea.child(wutHolder);
@@ -335,6 +339,13 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         // 面板棋盘格鼠标点亮特效：坐标每帧喂入装饰层（树屏同款）
         HoloPanelDecor.mouse(mouseX, mouseY);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
+    }
+
+    /** 窗口缩放时关掉终端选择小窗（锚点绝对坐标随按钮位置变化，防残留在旧坐标） */
+    @Override
+    public void resize(Minecraft minecraft, int width, int height) {
+        this.wutSelectPanel.close();
+        super.resize(minecraft, width, height);
     }
 
     /** 关掉原版容器标签：面板内已有自己的标题行 */
