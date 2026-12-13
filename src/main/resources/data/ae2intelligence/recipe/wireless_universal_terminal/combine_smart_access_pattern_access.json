@@ -1,4 +1,10 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2wtlib"
+    }
+  ],
   "type": "ae2wtlib:combine",
   "terminalA": {
     "item": "ae2intelligence:wireless_smart_pattern_access_terminal"

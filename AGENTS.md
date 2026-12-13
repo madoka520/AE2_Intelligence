@@ -191,7 +191,7 @@
         (sse/ssa × ae2:wireless_crafting_terminal[crafting]/ae2wtlib:wireless_pattern_encoding_terminal
         [pattern_encoding]/ae2wtlib:wireless_pattern_access_terminal[pattern_access] + sse×ssa)；格式=
         type/terminalA/terminalB(物品)+terminalAName/terminalBName(注册终端名),matches 只查两件在场且网格恰 2 件；
-        缺 ae2wtlib 时配方类型未知=加载跳过打日志,不崩；管理终端模型 parent ae2wtlib:item/wireless_pattern_access_terminal
+        **全部 13 条依赖 ae2wtlib 的配方 JSON 首键带 `neoforge:conditions: mod_loaded ae2wtlib`(2026-12-14 用户"补一下吧"——两条无线终端的直接合成+两条升级+9 条 WUT 数据配方;照 MEGA 条件配方同款写法)——缺库时整条不加载、零日志错误(此前数据配方因类型未知报加载错误、合成配方因产物未注册报解析错误;新增依赖 ae2wtlib 的配方照此加条件)**；管理终端模型 parent ae2wtlib:item/wireless_pattern_access_terminal
         (零新贴图,与有线版 parent AE2 模型同惯例)。样板缓存按钮的容器有效性不设距离/维度限制
         (stillValid=锚点部件在即可,2026-09-12 用户定稿"放开"——无线远程可用;跨维度服务端按锚点维度反查)
 样板缓存(最终形态**2026-10-13 用户定稿"加个样板缓存器的机器"=缓存实体化**:样板缓存器方块 block/PatternCacheBlock
