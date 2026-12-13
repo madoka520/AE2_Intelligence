@@ -894,8 +894,31 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   `item_ids:`（物品→页面映射，G 键的索引来源）、`navigation.parent/icon/position`（导航树挂载，
   跨命名空间 parent 写全 id `ae2:xxx.md`，icon 同理带冒号）、`IdUtils.resolveId`：带冒号=全 id、
   不带=默认当前命名空间。
-- 我们的页面：index（**顶级分区——frontmatter 不写 parent 即根节点**，ae2wtlib 同款；曾挂在 AE2 物品分组下被折叠看不见，实锤后改顶级 position 70）+ 编码终端（含无线 item_ids）+ 管理终端（含无线）+ 智能处理器。
+- 我们的页面：index（**顶级分区——frontmatter 不写 parent 即根节点**，ae2wtlib 同款；曾挂在 AE2 物品分组下被折叠看不见，实锤后改顶级 position 70）+ 编码终端（含无线 item_ids）+ 管理终端（含无线）+ 智能处理器 + 样板缓存器 + ME 智能深度存储元件。
 - 本模组 GUI 内的物品格 tooltip 过滤器照旧隐藏提示（G 在自研界面仍无效——KeyMapping 屏开时不轮询）。
+- **GuideME 页面红字 = 编译期错误，会写日志（2026-12-14 实证）**：每条页面错误都记
+  `[guideme.compiler.PageCompiler/WARN]: <消息> mdxJsx… (行:列)` + 出错源码行；RecipeCompiler 首次编译带配方的页面另有一条 INFO
+  "Discovered shared recipe type mappings"（日志里没有 = 这次会话没打开过带配方的页面，不能据此断言"没报错"）。只有三类：`Missing item: <id>`
+  （引用了没注册的物品——`<RecipeFor>/<Recipe>/<ItemLink>/<ItemImage>` 里凡带物品 id 的都无条件查注册表）、`Couldn't find recipe for <id>`
+  （产物为该物品的配方一条都没加载）、`No page found for item <id>`（本命名空间的 `<ItemLink>` 没有任何页面在 item_ids 里声明）；
+  frontmatter 坏了是 ERROR "Failed to parse frontmatter for page …" + 整页丢弃。**GuideME 没有任何条件内容机制**（frontmatter 只有
+  navigation/item_ids/categories；TagCompiler 扩展点只有 AE2 自己建 guide 时能挂）——可选依赖的内容别硬引用：无线终端配方用
+  `<Recipe id="…" fallbackText="" />`（按配方 id 查，配方没加载就什么都不画；按物品查的 `<RecipeFor>` 遇到没注册的物品必红），
+  条件加载的配方（MEGA/ExtendedAE 的 `<RecipeFor>`）一律带 `fallbackText`；`item_ids` 里出现未注册物品只 WARN 不红字。
+  2026-12-14 用户报"无线智能编码样板的 guideme 好像存在红字报错"：逐版本（21.1.15～21.1.22）比过 RecipeCompiler/
+  ItemLinkCompiler 字节码 + 翻遍她四个实例的全部日志，装了 ae2wtlib 的环境这页从未报错；本模组出现过的红字只有旧包的
+  `…_mega` 物品不存在（存储元件页）。页面编译逻辑跨 GuideME 版本稳定（同版本线只重排常量池）。
+- **她的真实实例与日志位置（排游戏内问题先翻日志，别靠猜）**：`E:/games/MC/madoka-mc/.minecraft/versions/圆环之理`
+  （ae2wtlib 19.5.1 / AE2 19.2.18 / GuideME 21.1.19 / EMI+JEI）、同级 `FTB StoneBlock 4`（ae2wtlib 19.5.1 / GuideME 21.1.22 /
+  JEI）、`E:/games/MC/ATM10 To the Sky/.minecraft/versions/ATM10 To the Sky`（ae2wtlib 19.4.1 / GuideME 21.1.15 / JEI）——
+  **dev 钉的版本 ≠ 她真实环境**（ae2wtlib 版本之后又轮到 GuideME 版本：dev 21.1.17 vs 她的 21.1.19/22）；日志在各实例的
+  `logs/latest.log` 与 `logs/YYYY-MM-DD-N.log.gz`（压缩日志用 `zcat`）。页面改动的自动校验脚本口径（12 页全过）：带 id 的标签
+  逐个对注册物品表/配方文件表、本命名空间 ItemLink 必须有页面在 item_ids 里声明、可选配方必须带 fallbackText、中英两份
+  标签序列与 item_ids 同构、无 `20xx-xx` 日期残留、Row/Column 开闭配平。
+- **指南页口吻 = 技术文档陈述句（2026-12-14 用户定稿"要求专业一点 不要口语化"）**：不写开发备注（日期/"定稿"/"用户实锤"
+  只进 AGENTS）、不写"兜底去处/放不进去/完全轮不到"这类口语、不写"Limit 是三件事的判定线"这种与下文条数对不上的概述；
+  英文页同理不要 "nowhere to go / works standalone / win the capture" 这类随口说法。**英文页别和中文页各写各的**（实锤：
+  英文存储元件页把 IO 端口两个方向写反、中文页是对的——改一处必须两份对照着改）。
 
 ## 状态与下一步
 

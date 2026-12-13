@@ -43,13 +43,13 @@ space available for bulk storage; smart cells absorb exactly those items, keepin
 
 They follow the standard AE2 capacity ladder of 1k through 256k storage components — extended to 1M through 256M
 [MEGA Cells](https://modrinth.com/mod/megacells) components when that mod is installed — assembled with a dedicated
-housing, for ten tiers in total. Like any cell, they go into an <ItemLink id="ae2:drive" /> or
+<ItemLink id="ae2intelligence:smart_cell_housing" />, for ten tiers in total. Like any cell, they go into an <ItemLink id="ae2:drive" /> or
 <ItemLink id="ae2:chest" />.
 
 ## Behavior
 
 The cell is governed by a configurable **quantity limit**, 1,000 by default, adjusted by right-clicking the cell
-in hand. The limit is the decision line for three things at once:
+in hand. All four rules below use the limit as their decision criterion:
 
 - **Crafting inputs are refused**: any item that appears as an input of an encoded pattern on the network
   (including fuzzy alternatives) never enters this cell — intermediates stay in the main storage where crafting
@@ -61,11 +61,11 @@ in hand. The limit is the decision line for three things at once:
   cell.
 - **Misc-versus-mainstream boundary**: an item whose network-wide total is below the limit belongs to this cell;
   once the total reaches the limit, the item is treated as mainstream and stays with the main storage.
-- **IO Port sorting criterion**: with the cell placed in an <ItemLink id="ae2:io_port" />, the *empty into network*
-  direction moves items whose total is below the limit into the cell, while the *extract from network* direction
-  moves items whose total has reached the limit back out.
+- **IO Port sorting criterion**: with the cell placed in an <ItemLink id="ae2:io_port" />, the *extract from
+  network* direction moves items whose network-wide total is below the limit into the cell, while the *empty into
+  network* direction moves items whose total has reached the limit back into the network.
 
-Access from a terminal is unrestricted. The cell keeps its data in the native AE2 format on the item itself, so it
+Access through a terminal is not subject to these rules. The cell keeps its data in the native AE2 format on the item itself, so it
 can be carried around without losing its contents.
 
 ## Capacity
@@ -95,8 +95,8 @@ Adjustment of the limit is subject to the following rules:
 - The limit never exceeds bytes × 8 ÷ stored types. An adjustment can therefore never push the type limit below
   what is already stored; existing contents are unaffected.
 - Lowering the limit, and setting it to 0, are unrestricted. At 0 the cell takes nothing in and releases
-  everything, which empties it through an IO Port set to *empty into network*; if set to 0 by accident, simply
-  change it back — no need to empty the cell first.
+  everything, which empties it through an IO Port set to *empty into network*; if it is set to 0 by mistake, it can
+  be changed back without emptying the cell first.
 
 ## Crafting
 
@@ -112,8 +112,8 @@ convention of other AE2 add-on cells such as Applied Mekanistics' chemical cells
 Tiers of 1M and above require the corresponding MEGA Cells components:
 
 <Row>
-  <RecipeFor id="ae2intelligence:smart_storage_cell_1m" />
-  <RecipeFor id="ae2intelligence:misc_storage_cell" />
+  <RecipeFor id="ae2intelligence:smart_storage_cell_1m" fallbackText="" />
+  <RecipeFor id="ae2intelligence:misc_storage_cell" fallbackText="" />
 </Row>
 
 ## Upgrading
@@ -128,12 +128,13 @@ the cell and its configured limit carry over unchanged.
 </Row>
 
 The upgrade chain covers all ten tiers: 1k through 256k use AE2 components, while everything above 256k requires
-MEGA Cells. Without MEGA Cells installed, the highest available tier is 256k — mirroring how vanilla AE2 caps at
-256k and defers larger capacities to MEGA.
+MEGA Cells. Without MEGA Cells installed, the highest available tier is 256k, mirroring the vanilla AE2 hierarchy,
+which ends at 256k and leaves larger capacities to MEGA Cells.
 
 ## Deployment
 
-The cell relies on drive priority to win the capture of new types: at equal priority the network assigns new types
-by mount order, and whichever drive joined first absorbs them, potentially leaving this cell with none. Set the
-<ItemLink id="ae2:drive" /> holding these cells to a priority above the main storage drives (the + / − buttons in
-the drive GUI), and avoid sharing a drive with main storage cells — priority applies to the whole drive.
+New types are assigned to the drive with the highest priority; at equal priority the network assigns them by
+mount order, so a drive that mounted first absorbs them directly and this cell may never receive any. Set the
+<ItemLink id="ae2:drive" /> holding these cells to a priority above that of the main storage drives (the + / −
+buttons in the drive GUI), and avoid sharing a drive with main storage cells — priority applies to the whole
+drive.
