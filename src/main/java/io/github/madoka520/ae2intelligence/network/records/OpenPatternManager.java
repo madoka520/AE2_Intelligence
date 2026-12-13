@@ -13,7 +13,7 @@ import java.util.List;
  * S2C 打开样板管理总览：携带部件位与<b>可切换终端清单</b>（内置 AE2 原版样板
  * 访问终端 + 合成融合的其它终端——恒非空，界面"切换终端"按钮常驻，点击轮换目标）。
  * {@code wutSlot} = 经无线通用终端打开时那台 WUT 在玩家背包里的槽位（切换按钮 tooltip 与
- * 终端选择小窗取<b>同一台</b>列出已装终端；非经 WUT / 不是背包定位 = -1，见 OpenScreen）。
+ * 终端选择小窗取<b>同一台</b>；非经 WUT / 不是背包定位 = -1，见 OpenScreen）。
  */
 public record OpenPatternManager(TerminalAnchor anchor, List<String> switchable,
         boolean viaWut, int wutSlot) implements CustomPacketPayload {

@@ -86,7 +86,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示，2026-09-12 用户定稿） */
     public final boolean viaWut;
     /** 打开本界面的那台无线通用终端在背包里的槽位（经 WUT 打开才有；-1 = 无）——切换按钮的
-     *  tooltip 与终端选择小窗都取<b>同一台</b> WUT 列出已装终端（对齐 ae2wtlib 用菜单宿主堆） */
+     *  tooltip 与终端选择小窗都取<b>同一台</b> WUT（对齐 ae2wtlib 用菜单宿主堆；
+     *  新版列出已装终端、旧版算下一/上一个终端名） */
     public final int wutSlot;
 
     /** 服务端推来的树行数据（onTreeData 整体替换） */
@@ -510,19 +511,19 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         treeArea.child(ScreenWidgets.collapseButton(this));
         // 万能终端切换（仅经 WUT 会话）：悬浮在"收"按钮正下方——左侧一列，2026-09-12
         // 用户定稿"和别的无线终端的按钮一样放左边"（早前误读截图挪过右侧，已否决）；
-        // 点击 = 打开终端选择小窗（对齐 ae2wtlib 新版按钮，2026-12-14）；
+        // 点击行为按 ae2wtlib 版本分流（2026-12-14）：新版（≥19.5.0）打开终端选择小窗、
+        // 旧版左键下一个 / 右键上一个（见 WutCycleUi）；
         // 外包 tooltip 容器（画布悬浮位 ItemSlot 自带 tooltip 不显示，实锤），
         // 输入让位守卫见 NodeClicks.insideCollapseButton
-        var wutTerminals = WutCycleUi.installedTerminals(this.wutSlot);
         var wutButton = this.viaWut
-                ? WutCycleUi.button(wutTerminals,
-                        () -> this.wutSelectPanel.open(this.uiRoot(), wutTerminals, false))
+                ? WutCycleUi.button(this.wutSlot, false,
+                        terminals -> this.wutSelectPanel.open(this.uiRoot(), terminals, false))
                 : null;
         if (wutButton != null) {
             var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
             wutHolder.child(wutButton);
             wutHolder.positioning(Positioning.absolute(2, 22));   // "收"(2,2) 的下一行
-            wutHolder.tooltip(WutCycleUi.floatingTooltip(wutTerminals));
+            wutHolder.tooltip(WutCycleUi.floatingTooltip(this.wutSlot));
             this.wutBtnRef = wutHolder;
             treeArea.child(wutHolder);
         }

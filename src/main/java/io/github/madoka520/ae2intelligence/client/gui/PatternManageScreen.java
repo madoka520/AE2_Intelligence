@@ -79,7 +79,8 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示，2026-09-12 用户定稿） */
     private final boolean viaWut;
     /** 打开本界面的那台无线通用终端在背包里的槽位（经 WUT 打开才有；-1 = 无）——切换按钮的
-     *  tooltip 与终端选择小窗都取<b>同一台</b> WUT 列出已装终端（对齐 ae2wtlib 用菜单宿主堆） */
+     *  tooltip 与终端选择小窗都取<b>同一台</b> WUT（对齐 ae2wtlib 用菜单宿主堆；
+     *  新版列出已装终端、旧版算下一/上一个终端名） */
     private final int wutSlot;
     /** 无线通用终端的终端选择小窗（切换按钮打开；屏幕层输入让位与 ESC 关闭的依据） */
     private final WutSelectPanel wutSelectPanel = new WutSelectPanel();
@@ -295,12 +296,12 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 Sizing.fixed(contentW + 2), Sizing.fixed(Math.max(36, panelH - 40)));
         treeArea.child(this.canvas);
         if (this.viaWut) {
-            var wutTerminals = WutCycleUi.installedTerminals(this.wutSlot);
             var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
-            wutHolder.child(WutCycleUi.button(wutTerminals,
-                    () -> this.wutSelectPanel.open(this.uiAdapter.rootComponent, wutTerminals, true)));
+            // 点击行为按 ae2wtlib 版本分流（2026-12-14）：新版打开终端选择小窗、旧版循环切换
+            wutHolder.child(WutCycleUi.button(this.wutSlot, true,
+                    terminals -> this.wutSelectPanel.open(this.uiAdapter.rootComponent, terminals, true)));
             wutHolder.positioning(Positioning.absolute(2, 2));
-            wutHolder.tooltip(WutCycleUi.floatingTooltip(wutTerminals));
+            wutHolder.tooltip(WutCycleUi.floatingTooltip(this.wutSlot));
             treeArea.child(wutHolder);
             this.wutBtnRef = wutHolder;
         }

@@ -119,7 +119,7 @@
   "message.ae2intelligence.manager.pattern_gone": "[Pattern Manager] this pattern is no longer on the network (the list refreshes automatically shortly)",
   "message.ae2intelligence.manager.no_editor": "[Pattern Manager] no pattern encoding terminal on the network, cannot edit",
   "gui.ae2intelligence.wut.select_title": "Select Terminal",
-  "message.ae2intelligence.wut.installed": "[Terminal] installed %s into the Wireless Universal Terminal (you can switch to it from its terminal list)",
+  "message.ae2intelligence.wut.installed": "[Terminal] installed %s into the Wireless Universal Terminal (you can switch to it from the Wireless Universal Terminal)",
   "message.ae2intelligence.tree_cmd.truncated": " [Truncated]",
   "message.ae2intelligence.tree_cmd.cycle": " [Cycle, stopped]",
   "message.ae2intelligence.tree_cmd.raw": " (raw material)",

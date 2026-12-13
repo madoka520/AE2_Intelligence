@@ -11,7 +11,8 @@
  * ExternalRecipes/ChemicalRecipes/BatchEncodePatterns/OpenPatternEditor/SwitchEncodingTerminal/ReturnToTree…）、
  * 总览与缓存载荷〔管理〕（OpenPatternManager/PatternGraph/PatternDef/PatternLink/RequestPatternList/
  * TakePattern/EditExistingPattern/OpenPatternCache/SetCacheScroll/SwitchPatternTerminal/ReturnToManager…）、
- * WUT 终端选择〔跨侧〕（SelectWutTerminal）。
+ * WUT 终端切换〔跨侧〕（SelectWutTerminal=新版 ae2wtlib 的终端选择小窗 / CycleWutTerminal=旧版的循环切换，
+ * 客户端按 ae2wtlib 版本号二选一地发）。
  * 树数据为序列化字符串，超 32767 字符会踢连接，服务端统一经
  * {@link io.github.madoka520.ae2intelligence.network.SmartTreeNetwork#sendTreeData}
  * 分块发送，客户端由

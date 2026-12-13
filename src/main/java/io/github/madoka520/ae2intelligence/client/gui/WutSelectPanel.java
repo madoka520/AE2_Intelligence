@@ -23,7 +23,9 @@ import java.util.List;
  * 装了的全部终端（✔ 当前），点一台 = 切过去；点内容外 / ESC 关闭。逻辑对齐 ae2wtlib 新版
  * 终端选择按钮的弹出面板（{@code TerminalSelectionButton}，2026-12-14 用户定稿"新版本的无线
  * 终端是可以点开一个小窗口自行选择的"）；外观沿用本模组现成弹窗（{@code UI.Modal}，
- * 黑名单弹窗同款结构）。
+ * 黑名单弹窗同款结构）。只在 ae2wtlib <b>≥19.5.0（带终端选择）</b>时使用——更早版本的
+ * 切换按钮按之前的代码直接循环切换，不开本窗（{@code WutCycling.hasTerminalSelection} 分流，
+ * 2026-12-14 用户定稿"对于以前版本的无线终端 就按之前的代码来吧 做个判断兜底"）。
  * open/close 显式维护 {@link #open} 标记——屏幕层的输入让位守卫依赖它与实际状态严格同步。
  */
 public final class WutSelectPanel {
