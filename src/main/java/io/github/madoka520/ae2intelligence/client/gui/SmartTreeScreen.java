@@ -817,6 +817,41 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     }
 
     /**
+     * 单配方组物品节点中键拉黑的键：其<b>子机器行首选机器</b>的图标物品 id
+     * （TREE_SPEC S-20 2026-12-13——拉黑机器而非配方）。行按 DFS 序：物品行下一条
+     * depth+1 即机器行；machines 列槽格式 recipeId@typeUid@methodIcon，取首个非空
+     * methodIcon。机器行缺失/全部无图标（原版熔炼类无类型同名物品）退回 fallback
+     * （配方 id）——此时拉黑退化为拉黑配方，分支消失。
+     */
+    public String firstMachineKeyOf(String itemKey, String fallback) {
+        for (int i = 0; i < this.rows.size(); i++) {
+            var row = this.rows.get(i);
+            if (!row.label().isEmpty() || !row.material().isEmpty()) {
+                continue;   // 只匹配物品行（label/material 非空是机器行/材料行）
+            }
+            String id = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                    .getKey(row.stack().getItem()).toString();
+            if (!id.equals(itemKey)) {
+                continue;
+            }
+            if (i + 1 < this.rows.size()) {
+                var next = this.rows.get(i + 1);
+                if (next.depth() == row.depth() + 1 && !next.label().isEmpty()
+                        && !next.machines().isEmpty()) {
+                    for (String machine : next.machines()) {
+                        String[] parts = machine.split("@", 3);
+                        if (parts.length == 3 && !parts[2].isEmpty()) {
+                            return parts[2];
+                        }
+                    }
+                }
+            }
+            break;   // 找到物品行但子机器行没有可用图标：走 fallback
+        }
+        return fallback;
+    }
+
+    /**
      * 重建树视图：行 → 展示条目（EMI 增强）→ 画布 + 通用树组件。
      * 关键点：携带旧画布的视口（缩放/平移）到新画布——截断/选配方等操作都会让
      * 服务端重发整棵树并走这里，不带视口的话每次操作画面都会跳回居中 100%。

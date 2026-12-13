@@ -116,7 +116,9 @@ final class NodeTooltip {
                         : Component.translatable("tooltip.ae2intelligence.tree.select_machine")
                                 .withStyle(ChatFormatting.YELLOW));
             }
-            if (NodeGestures.machineBlacklistable(hovered)) {
+            // 中键拉黑机器提示：分支已选定才给（未选分支时机器窗口禁止交互——
+            // S-43 两层入口，提示 NEVER 承诺无效动作）
+            if (NodeGestures.machineBlacklistable(hovered) && NodeGestures.machineSelectable(hovered)) {
                 lines.add(Component.translatable("tooltip.ae2intelligence.tree.blacklist_machine")
                         .withStyle(ChatFormatting.DARK_GRAY));
             }

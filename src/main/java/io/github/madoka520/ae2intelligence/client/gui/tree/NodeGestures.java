@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
 
 /**
@@ -104,5 +105,22 @@ final class NodeGestures {
     static boolean recipeSelectable(SmartNodeData data) {
         return !data.label().isEmpty() && !data.machines().isEmpty()
                 && data.pickParentItemId() != null && !data.singleRecipeGroup();
+    }
+
+    /**
+     * 机器槽中键拉黑的键（TREE_SPEC S-20 2026-12-13 改版）：<b>槽图标的机器物品 id</b>
+     * ——拉黑的是那台机器（拉黑熔炉后熔炼分支保留高炉等其它机器），而不是配方 id
+     * （旧键会连分支一起拉黑，用户实锤"拉黑的实际上是当前分支而机器没被拉黑"；
+     * 黑名单弹窗按物品渲染，配方 id 解析不出物品也显示不对）。无图标槽退回原键
+     * （配方路径槽的配方 id）兜底。
+     */
+    static String machineBlacklistKey(MachineSlot slot) {
+        if (!slot.icon().isEmpty()) {
+            var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(slot.icon().getItem());
+            if (id != null) {
+                return id.toString();
+            }
+        }
+        return slot.key();
     }
 }

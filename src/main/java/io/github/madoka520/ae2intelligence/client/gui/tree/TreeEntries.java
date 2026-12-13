@@ -174,12 +174,21 @@ public final class TreeEntries {
                     }
                 }
             }
+            var slots = machineSlots(row, pickParent, recipeSelections, machineChoices, machineBlacklist);
+            // 机器行槽全被拉黑（S-20 2026-12-13：键=机器物品 id，配方槽+工作台位槽都
+            // 按图标过滤）→ 该配方没有可用机器，整枝跳过（配方行+材料子树），复用
+            // S-52 的跳行机制。父 hub 的分支计数是服务端算的（含被跳行），极端时计数
+            // 虚高——可接受的近似
+            if (isMethodRow(row) && slots.isEmpty()) {
+                skipDeeperThan = row.depth();
+                continue;
+            }
             entries.add(new TreeGraph.Seed<>(row.depth(), new SmartNodeData(row.depth(), entryStack,
                     row.branchRecipe(), row.recipeId(), row.truncated(), row.cycle(), row.blacklisted(),
                     row.inputsSummary(), row.amount(), pickParent,
                     locked, row.processing(),
                     row.patternCovered(), row.patternCollapsed(), entryLabel,
-                    machineSlots(row, pickParent, recipeSelections, machineChoices, machineBlacklist),
+                    slots,
                     row.material(), row.fn(),
                     parent != null && parent.recipeId() != null,
                     "x".equals(row.fn()) ? siblingOrdinal - 1 : 0,
@@ -321,6 +330,13 @@ public final class TreeEntries {
             }
             if (name == null) {
                 name = machineId.getPath();
+            }
+            // 机器黑名单（S-20 2026-12-13 改版：键=机器物品 id）：拉黑机器后它的配方槽
+            // 一起消失（查看器分类图标/类型同名物品即机器本体）；行内还有别的机器则
+            // 分支保留——拉黑的是机器不是配方
+            if (!icon.isEmpty() && machineBlacklist.contains(
+                    BuiltInRegistries.ITEM.getKey(icon.getItem()).toString())) {
+                continue;
             }
             // 选中规则（优先级从高到低）：玩家显式选择的机器 > 唯一机器默认选中 /
             // 配方选择命中配方槽（分支选择的反馈）。显式选择必须最优先——否则单配方

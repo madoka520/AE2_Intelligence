@@ -207,21 +207,30 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
     }
 
-    /** 中键：机器图标 = 拉黑该机器（TREE_SPEC S-20，移除走黑名单弹窗）；
-     *  物品节点 = 拉黑物品（配方/材料叶子是展示层不参与） */
+    /** 中键：机器图标/机器行 = 拉黑<b>那台机器</b>（TREE_SPEC S-20 2026-12-13 改版：
+     *  键 = 槽图标的机器物品 id——拉黑熔炉后熔炼分支保留高炉等其它机器，旧配方 id 键
+     *  会连分支一起拉黑，用户实锤"拉黑的实际上是当前分支而机器没被拉黑"）；单配方组
+     *  物品节点 = 拉黑其机器行首选机器；物品节点 = 拉黑物品（配方/材料叶子不参与）。
+     *  未选定分支的机器窗口<b>禁止一切交互</b>（左/中键同，S-43 两层入口）——只有
+     *  "点击框空白选分支"一个入口，先选分支才能拉黑/选用机器 */
     @Override
     public void onNodeMiddleClick(SmartNodeData hit, @Nullable TreeGraph.NodeOption option) {
         if (option != null) {
-            var slot = (MachineSlot) option.tag();
+            if (hit.pickParentItemId() == null || !NodeGestures.machineSelectable(hit)) {
+                return;   // 分支未选定：机器图标中键无动作（先点框空白选分支）
+            }
             this.screen.markUserAction();
             PacketDistributor.sendToServer(new ToggleMachineBlacklist(
-                    this.screen.anchor, slot.key()));
+                    this.screen.anchor, NodeGestures.machineBlacklistKey((MachineSlot) option.tag())));
             return;
         }
         // 机器行整体中键 = 拉黑该行当前机器（选中者优先，否则首台）：单机器行永远不进
         // 展开态（无选择余地不展开），图标级命中只在展开态生效——不补这条单机器就
-        // 无法拉黑（2026-09-14 实锤）；顺带覆盖多机器收起态不想精确悬图标的场景
+        // 无法拉黑（2026-09-14 实锤）
         if (!hit.label().isEmpty() && !hit.machines().isEmpty()) {
+            if (!NodeGestures.machineSelectable(hit)) {
+                return;   // 分支未选定：窗口只允许"点击选分支"（框空白左键）
+            }
             var slots = hit.machines();
             MachineSlot pick = null;
             for (MachineSlot slot : slots) {
@@ -235,18 +244,17 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             }
             this.screen.markUserAction();
             PacketDistributor.sendToServer(new ToggleMachineBlacklist(
-                    this.screen.anchor, pick.key()));
+                    this.screen.anchor, NodeGestures.machineBlacklistKey(pick)));
             return;
         }
-        // 单配方组物品节点（自带 recipeId）：中键 = 拉黑该配方（机器黑名单，与机器行
-        // 同键）——必须在物品黑名单分支之前。recipeId 已反映配方级选择（选择命中组内
-        // 候选时服务端 primaryOf 取被选者），拉黑的正是玩家看着的那台（2026-12-11 用户
-        // 实锤"对单机器的节点拉黑机器只会拉黑节点"；物品黑名单通道 = hub/叶子中键或
-        // Shift+左键）
+        // 单配方组物品节点（自带 recipeId）：中键 = 拉黑其子机器行首选机器（槽图标
+        // 物品 id；机器行缺失/全部无图标退回配方 id 兜底）——必须在物品黑名单分支
+        // 之前（2026-12-11 用户实锤"对单机器的节点拉黑机器只会拉黑节点"；物品黑名单
+        // 通道 = hub/叶子中键或 Shift+左键）
         if (NodeGestures.singleRecipeMachineBlacklist(hit)) {
+            String key = this.screen.firstMachineKeyOf(hit.key(), hit.recipeId().toString());
             this.screen.markUserAction();
-            PacketDistributor.sendToServer(new ToggleMachineBlacklist(
-                    this.screen.anchor, hit.recipeId().toString()));
+            PacketDistributor.sendToServer(new ToggleMachineBlacklist(this.screen.anchor, key));
             return;
         }
         if (!NodeGestures.blacklistable(hit)) {
