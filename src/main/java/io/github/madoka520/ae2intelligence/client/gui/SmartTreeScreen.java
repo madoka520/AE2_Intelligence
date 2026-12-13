@@ -206,6 +206,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      *  选择行集合不变，锚了反而把画面拽去点击位——2026-09-18 用户实锤后与
      *  pendingUserUpdate 拆开单独管理）。rebuildTree 窥读，onTreeData 消费 */
     private boolean pendingUserAnchor = false;
+    /** 待居中节点 id（2026-12-13 用户定稿"选中分支后视图中心=当前分支；拉黑机器致
+     *  分支消失则中心锁定上级节点"——居中语义与点击锚定[拉回点击位]并存且优先）。
+     *  rebuildTree 消费，onTreeData 兜底清 */
+    private String pendingCenterNode = null;
 
     /** @param payload 服务端的打开指令（携带部件位置，后续 C2S 都定位回这个部件） */
     public SmartTreeScreen(OpenScreen payload) {
@@ -371,6 +375,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         boolean userUpdate = this.pendingUserUpdate;
         this.pendingUserUpdate = false;
         this.pendingUserAnchor = false;
+        this.pendingCenterNode = null;
         if (this.harvestCascade && !userUpdate && this.tree != null) {
             this.tree.requestCenterRoot();
         }
@@ -764,6 +769,17 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.pendingUserAnchor = anchorViewport;
     }
 
+    /**
+     * 标记用户动作并指定<b>居中目标</b>（2026-12-13 用户定稿）：重发到达后把该节点
+     * 对齐到视口中心——选中分支=当前分支（收拢后它就是视线的主体，锚回点击位会让
+     * 它偏在角落）；拉黑机器致当前分支消失=上级物品节点（分支没了视线不该跟着树洞
+     * 跑）。优先于点击锚定（两者语义互斥：一个对准中心一个对准点击位）。
+     */
+    public void centerOnNode(String nodeId) {
+        this.markUserAction(false);
+        this.pendingCenterNode = nodeId;
+    }
+
     /** S-52 本地展开（+5 条）：纯视图态——行数据本来就在本地，改分页映射后本地重建
      *  树视图，瞬时生效不发包（2026-09-19 服务端分页拆除） */
     public void expandBranchesLocal(String hubKey) {
@@ -911,7 +927,13 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             // 首载/换目标：顶级节点居中——定位推迟到首帧渲染后执行（SPEC S-30）
             this.tree.requestCenterRoot();
         }
-        if (clickAnchor != null) {
+        if (this.pendingCenterNode != null) {
+            // 居中语义（2026-12-13 定稿）：把目标节点对齐到视口中心——选分支=当前
+            // 分支、拉黑致分支消失=上级节点。节点不在新树（罕见：目标自身被拉黑）
+            // = 不挂起，保底携带 pan。用完即清
+            this.tree.requestCenterNode(this.pendingCenterNode);
+            this.pendingCenterNode = null;
+        } else if (clickAnchor != null) {
             // 视口锚定到被操作节点（下一帧 draw 施放；锚点不在新树 = 节点已消失，
             // 保底保持携带 pan）
             this.tree.requestAnchorViewport(clickAnchor.nodeId(), clickAnchor.x(), clickAnchor.y());

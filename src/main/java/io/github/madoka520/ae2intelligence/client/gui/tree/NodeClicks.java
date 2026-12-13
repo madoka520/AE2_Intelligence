@@ -127,8 +127,9 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
                             this.screen.anchor, hit.pickParentItemId(),
                             slot.recipeId().toString(), slot.key()));
                 } else if (hit.machines().size() == 1) {
-                    // 单机行首击 = 配方级选择：结构性变化（收拢分支，布局漂移），保留视口锚定
-                    this.screen.markUserAction(true);
+                    // 单机行首击 = 配方级选择；居中当前分支（2026-12-13 用户定稿
+                    // "选中分支之后应该把视图中心设置为当前分支"）
+                    this.screen.centerOnNode(SmartTreePresenter.INSTANCE.nodeId(hit));
                     PacketDistributor.sendToServer(new SelectRecipe(
                             this.screen.anchor, hit.pickParentItemId(),
                             slot.recipeId().toString(), ""));
@@ -148,8 +149,9 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
                 return true;   // 单配方组：没有配方可选，空白点击无事件（S-43 例外）
             }
             if (hit.branchRecipe() != null) {
-                // 点在机器框空白处 = 选用该配方（配方级选择，机器选择随之清空）
-                this.screen.markUserAction();
+                // 点在机器框空白处 = 选用该配方（配方级选择，机器选择随之清空）；
+                // 居中当前分支（2026-12-13 定稿，同上）
+                this.screen.centerOnNode(SmartTreePresenter.INSTANCE.nodeId(hit));
                 PacketDistributor.sendToServer(new SelectRecipe(
                         this.screen.anchor, hit.pickParentItemId(),
                         hit.branchRecipe().toString(), ""));
@@ -157,8 +159,9 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             return true;
         }
         if (NodeGestures.branchSelectable(hit)) {
-            // 分支选用会切换配方 → 机器选择随之清除（服务端按空 machineId 处理）
-            this.screen.markUserAction();
+            // 分支选用会切换配方 → 机器选择随之清除（服务端按空 machineId 处理）；
+            // 居中当前分支（2026-12-13 定稿，同上）
+            this.screen.centerOnNode(SmartTreePresenter.INSTANCE.nodeId(hit));
             PacketDistributor.sendToServer(new SelectRecipe(
                     this.screen.anchor, hit.pickParentItemId(),
                     hit.branchRecipe().toString(), ""));
@@ -219,9 +222,8 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             if (hit.pickParentItemId() == null || !NodeGestures.machineSelectable(hit)) {
                 return;   // 分支未选定：机器图标中键无动作（先点框空白选分支）
             }
-            this.screen.markUserAction();
-            PacketDistributor.sendToServer(new ToggleMachineBlacklist(
-                    this.screen.anchor, NodeGestures.machineBlacklistKey((MachineSlot) option.tag())));
+            var slot = (MachineSlot) option.tag();
+            this.blacklistMachine(hit, slot);
             return;
         }
         // 机器行整体中键 = 拉黑该行当前机器（选中者优先，否则首台）：单机器行永远不进
@@ -242,9 +244,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             if (pick == null) {
                 pick = slots.get(0);
             }
-            this.screen.markUserAction();
-            PacketDistributor.sendToServer(new ToggleMachineBlacklist(
-                    this.screen.anchor, NodeGestures.machineBlacklistKey(pick)));
+            this.blacklistMachine(hit, pick);
             return;
         }
         // 单配方组物品节点（自带 recipeId）：中键 = 拉黑其子机器行首选机器（槽图标
@@ -263,6 +263,41 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         this.screen.markUserAction();
         PacketDistributor.sendToServer(new ToggleBlacklist(
                 this.screen.anchor, hit.key()));
+    }
+
+    /**
+     * 拉黑一台机器（中键统一路径）：预判<b>当前分支是否随之消失</b>（2026-12-13 用户
+     * 定稿"拉黑机器之后如果当前分支消失，则应该把视图中心锁定为上级节点"）——消失
+     * 则居中上级物品节点，分支保留则维持点击锚定（行还在原地展开）。
+     */
+    private void blacklistMachine(SmartNodeData hit, MachineSlot target) {
+        if (this.machineBlacklistKillsBranch(hit, target)) {
+            this.screen.centerOnNode(hit.pickParentItemId());
+        } else {
+            this.screen.markUserAction();
+        }
+        PacketDistributor.sendToServer(new ToggleMachineBlacklist(
+                this.screen.anchor, NodeGestures.machineBlacklistKey(target)));
+    }
+
+    /**
+     * 拉黑这台机器后当前分支是否会消失（行内没有别的机器了）：与 {@code TreeEntries}
+     * 的槽过滤同口径——同图标物品的槽全算这台机器；无图标槽的拉黑键退配方 id（服务
+     * 端按配方过滤候选，组内其它候选客户端不可见，保守判消失——分支实际保留时上级
+     * 节点也在视线内，偏差可接受）
+     */
+    private boolean machineBlacklistKillsBranch(SmartNodeData hit, MachineSlot target) {
+        if (target.icon().isEmpty()) {
+            return true;
+        }
+        var item = target.icon().getItem();
+        for (MachineSlot slot : hit.machines()) {
+            if (slot != target && !slot.icon().isEmpty()
+                    && slot.icon().getItem() != item) {
+                return false;   // 行内还有别的机器
+            }
+        }
+        return true;
     }
 
     /**

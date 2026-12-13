@@ -601,6 +601,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      *  真实 origin），与 pendingCenterRoot 同理 */
     @Nullable
     private ClickAnchor pendingAnchor;
+    /** 待居中节点 id（选分支=当前分支 / 拉黑致分支消失=上级，2026-12-13）——见
+     *  {@link #requestCenterNode} 与 applyViewportUpdates 的居中结算 */
+    private String pendingCenterNode;
 
     /**
      * 请求视口锚定（用户动作触发的树重发）：下一帧 draw 把节点中心对齐到目标屏幕
@@ -611,6 +614,22 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         for (TreeNode<T> node : this.flat) {
             if (nodeId.equals(this.presenter.nodeId(node.data))) {
                 this.pendingAnchor = new ClickAnchor(nodeId, x, y);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 请求节点<b>居中</b>于视口（2026-12-13：选中分支=当前分支、拉黑机器致分支
+     * 消失=上级节点——与 {@link #requestAnchorViewport} 的"拉回点击位"并存，
+     * 目标恒为画布视口中心，坐标在 draw 施放时按实际布局计算）。返回节点是否
+     * 在树中（不在 = 不挂起，调用方保底用携带 pan）
+     */
+    public boolean requestCenterNode(String nodeId) {
+        for (TreeNode<T> node : this.flat) {
+            if (nodeId.equals(this.presenter.nodeId(node.data))) {
+                this.pendingCenterNode = nodeId;
                 return true;
             }
         }
@@ -1146,6 +1165,24 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                     this.canvas.setViewport(this.canvas.zoom(),
                             this.canvas.panX() + (anchor.x() - cx),
                             this.canvas.panY() + (anchor.y() - cy));
+                    break;
+                }
+            }
+        }
+        // 节点居中（选分支=当前分支 / 拉黑致分支消失=上级节点，2026-12-13）：
+        // 目标屏幕位置是画布视口中心（此时组件已布局，x/y/width/height 就绪）
+        if (this.pendingCenterNode != null) {
+            String wanted = this.pendingCenterNode;
+            this.pendingCenterNode = null;
+            for (TreeNode<T> node : this.flat) {
+                if (wanted.equals(this.presenter.nodeId(node.data))) {
+                    int cx = this.screenX(node) + this.boxWidth(node) / 2;
+                    int cy = this.screenY(node) + this.boxHeight(node) / 2;
+                    int vx = this.canvas.originX() + this.canvas.width() / 2;
+                    int vy = this.canvas.originY() + this.canvas.height() / 2;
+                    this.canvas.setViewport(this.canvas.zoom(),
+                            this.canvas.panX() + (vx - cx),
+                            this.canvas.panY() + (vy - cy));
                     break;
                 }
             }
