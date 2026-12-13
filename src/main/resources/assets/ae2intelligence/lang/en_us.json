@@ -45,6 +45,7 @@
   "gui.ae2intelligence.inspector.auto": "Auto",
   "tooltip.ae2intelligence.tree.materials": "Materials: %s",
   "tooltip.ae2intelligence.tree.select_recipe": "[Left Click] use this recipe",
+  "tooltip.ae2intelligence.tree.select_recipe_frame": "[Left Click] click the box's empty space to use this recipe",
   "tooltip.ae2intelligence.tree.restore_recipes": "[Left Click] restore all recipes",
   "tooltip.ae2intelligence.tree.edit_pattern": "[Double Click] edit pattern",
   "tooltip.ae2intelligence.tree.truncate": "[Right Click] truncate this subtree",

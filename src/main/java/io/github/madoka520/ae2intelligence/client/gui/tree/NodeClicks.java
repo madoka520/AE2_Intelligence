@@ -112,29 +112,21 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             return true;
         }
         if (option != null) {
-            // 机器图标点选（S-43 两层入口分开，2026-12-11 用户定稿"未选择分支的时候不能点击
-            // 只有选择了当前分支才能点击选择机器"）：选分支 = 框空白首击；机器图标是纯机器级
-            // 入口——多机器行未选分支时点击无动作（首击图标代发配方选择会让"选用此机器"
-            // 的提示语义混淆）；单机行首击图标 = 配方级选择（组内唯一机器无第二层可选）
+            // 机器图标点选（S-43，2026-12-13 用户实锤"未选择分支的时候还是可以交互"后收紧）：
+            // 图标是<b>纯机器级入口，且只在分支已选定后响应</b>（资格单一权威
+            // NodeGestures.machineSelectable——父节点带 recipeId）。未选分支的多机器行：
+            // 图标点击无动作，选分支走"点击窗口"（下方框空白路径；收起态整框都是窗口）。
+            // 能展开的行必有多台机器（单机器行不展开，见 TreeGraph 悬停展开条件），
+            // 这里不存在"单机行首击图标 = 选配方"的情形
             var slot = (MachineSlot) option.tag();
-            if (hit.pickParentItemId() != null) {
-                if (NodeGestures.machineSelectable(hit)) {
-                    // 机器级选择 = 纯选择（2026-10-18 用户定稿"选择机器仅仅只是选择机器"）：
-                    // 本地翻高亮 + 服务端只写记忆不重发树——重发会整树重建，悬浮展开框
-                    // 闪烁、视口被拖动，高亮变化也被闪烁吞掉（用户实锤"没反应/跳动/闪烁"三连）
-                    this.screen.applyMachineChoiceLocal(hit.pickParentItemId(), slot.key());
-                    PacketDistributor.sendToServer(new SelectRecipe(
-                            this.screen.anchor, hit.pickParentItemId(),
-                            slot.recipeId().toString(), slot.key()));
-                } else if (hit.machines().size() == 1) {
-                    // 单机行首击 = 配方级选择；居中当前分支（2026-12-13 用户定稿
-                    // "选中分支之后应该把视图中心设置为当前分支"）
-                    this.screen.centerOnNode(SmartTreePresenter.INSTANCE.nodeId(hit));
-                    PacketDistributor.sendToServer(new SelectRecipe(
-                            this.screen.anchor, hit.pickParentItemId(),
-                            slot.recipeId().toString(), ""));
-                }
-                // 多机器行未选分支：无动作——先点框空白选用配方
+            if (NodeGestures.machineSelectable(hit)) {
+                // 机器级选择 = 纯选择（2026-10-18 用户定稿"选择机器仅仅只是选择机器"）：
+                // 本地翻高亮 + 服务端只写记忆不重发树——重发会整树重建，悬浮展开框
+                // 闪烁、视口被拖动，高亮变化也被闪烁吞掉（用户实锤"没反应/跳动/闪烁"三连）
+                this.screen.applyMachineChoiceLocal(hit.pickParentItemId(), slot.key());
+                PacketDistributor.sendToServer(new SelectRecipe(
+                        this.screen.anchor, hit.pickParentItemId(),
+                        slot.recipeId().toString(), slot.key()));
             }
             return true;
         }

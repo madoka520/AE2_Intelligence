@@ -76,31 +76,29 @@ final class NodeGestures {
     }
 
     /**
-     * 机器图标左键 = 机器级选择的资格（TREE_SPEC S-43，2026-12-11 用户定稿两层入口分开）：
-     * 单配方组（无分支可选，图标直接是机器级入口）或分支已选定（#sel 指向本行——
-     * TreeEntries 构建时已把配方级/机器级命中的槽标 selected，任一槽选中即本行已选）。
-     * 多机器行未选分支时图标点击<b>无动作</b>——选分支的入口 = 框空白首击。
-     * 点击行为（{@link NodeClicks}）与 tooltip 选用提示共同消费，NEVER 漂移。
+     * 机器级交互资格（机器图标左键选用 / 中键拉黑，TREE_SPEC S-43）：<b>父节点已带
+     * recipeId</b>（{@code singleRecipeGroup}）——树已收拢到该分支，或物品本来就只有
+     * 一个配方组；两种情况都没有分支可选，机器图标才是机器级入口。
+     * <p>
+     * 未选分支的多机器行：图标左键/中键<b>一律无动作</b>——选分支走"点击窗口"
+     * （收起态整框 / 展开态框内空白，见 {@link #recipeSelectable}）。
+     * <p>
+     * <b>NEVER 用"任一槽 selected"判分支已选</b>（2026-12-13 用户实锤"没选择分支的
+     * 时候还是可以交互"）：{@code TreeEntries.machineSlots} 对<b>单配方引用行</b>的全部槽
+     * 恒标 selected（onlyMachine 默认选用——只有一条熔炼配方、框里却并列多台熔炉的行），
+     * 多分支 hub 下这种未选分支的行照样全亮；拿槽位选中态判，会把它放进机器级——
+     * 点图标 = 本地翻机器高亮 + 服务端把分支和机器一起写进记忆并重发整棵树，而
+     * 客户端按"纯本地不重发"处理，没有任何视口准备 → 视图错乱。
+     * 点击行为（{@link NodeClicks}）与 tooltip 提示共同消费，NEVER 漂移。
      */
     static boolean machineSelectable(SmartNodeData data) {
-        if (data.pickParentItemId() == null) {
-            return false;
-        }
-        if (data.singleRecipeGroup()) {
-            return true;
-        }
-        for (var slot : data.machines()) {
-            if (slot.selected()) {
-                return true;
-            }
-        }
-        return false;
+        return data.pickParentItemId() != null && data.singleRecipeGroup();
     }
 
     /**
-     * 机器行框空白左键 = 选用该配方的资格（S-43 两层入口的另一侧）：多配方父下的
-     * 机器行（单配方组框空白无事件）。未选分支时这是<b>唯一的</b>分支选择入口
-     * （机器图标点击无动作），tooltip 引导提示随本资格出现。
+     * 机器行"点击窗口 = 选用该配方"的资格（S-43 的分支选择入口）：多分支父下的
+     * 机器行（单配方组框空白无事件）。未选分支时这是<b>唯一</b>的分支选择入口
+     * （机器图标不响应），tooltip 引导提示随本资格出现。
      */
     static boolean recipeSelectable(SmartNodeData data) {
         return !data.label().isEmpty() && !data.machines().isEmpty()

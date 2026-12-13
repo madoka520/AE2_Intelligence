@@ -14,6 +14,11 @@
 - NeoForge **1.21.1** / Java 21 / AE2 19.2.17 / owo-lib UI / **配方查看器二选一：EMI（优先）或 JEI**（mods.toml 双 optional + 模组构造期强制检查报错——NeoForge 依赖声明无"或"语法，见 `AE2Intelligence` 构造器；都装走 EMI）。
 - dev 运行时（localRuntime，不进产物）：Mekanism、**Applied Mekanistics**、ExtendedAE+Glodium、AdvancedAE+GeckoLib（2026-09-13 加入兼容性联调：验证融合自动检测/树收割/批量编码对它生效） + 查看器（默认 EMI；`-PdevBrowser=jei` 换 JEI-only、`-PdevBrowser=none` 验证前置报错屏）。JEI 走 CurseMaven 文件 id（Modrinth maven 会解析到 Fabric 版）。Mekanism/AM 另有 compileOnly（联动 API 用）。
 - 命令：`./gradlew compileJava`（验证编译）；`runClient` 测游戏；`build` 出生产包。
+  **游戏内交互实测由小圆做**（2026-12-13 原话"不需要你帮我操作 我自己会测试"——我为了验证界面修复自己启动
+  客户端进了她的测试世界、抢前台准备点界面）：改完把改动和验证步骤交给她，我这边验到编译+单元测试为止，
+  NEVER 自己 runClient 进 `run/saves` 的世界去点界面（她的客户端和 300英雄都可能开着）。`./gradlew test` 会
+  让 MC 日志在仓库根生成 `logs/`（已 gitignore；其中 `logs/latest.log`、`logs/debug.log` 是早先误提交的 0 字节
+  跟踪文件——清理 `logs/` 时勿连带删除，2026-12-13 删过一次已还原）。
   **mods.toml 版本范围与工具链解耦（2026-09-14 生产实锤）**：NeoForge 声明用独立的
   `neo_version_range=[21.1.0,)`，NEVER 把 `${neo_version}`（dev 工具链 21.1.249）直接当范围——
   会把用户环境的旧补丁版（如 21.1.221）拒之门外。**gradle 不转发 stdin**——无头验证用临时 ServerStartedEvent dump，用完删。
@@ -597,7 +602,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
 
 ## 关键设计决定（血泪换来的不变量，勿轻易推翻）
 
-1. **机器行 = 同材料配方分组**（dedupeKey：材料+产物+数量）+ **EMI 分类工作台位并列**（并查本行**全部**类别，如熔炼+高炉，Mek 熔炉只登记在熔炼类别）。机器框**默认收起只显示选中/首台**，悬浮整行展开全部（每 3 个一行折行；500ms 宽限、禁浮层；**展开 = 位移覆盖而非重排，2026-09-18 用户实锤"节点乱飞/线乱跳闪烁"后定稿**：布局恒为收起态规范几何——`TreeLayout` 已删展开参数，展开/收起 NEVER 触发 relayout；位移场 `TreeGraph.expandAnims`（ExpandAnim：ΔW/ΔRows + 右翼/后代两个集合）由单一进度 p（160ms ease-out）驱动——右翼邻居 x+=ΔW·p、展开行后代 rowOffset+=ΔRows·p、其余节点零位移，框体宽高（boxWidth/boxHeight 插值）与格位可见性（slotVisible）同一 p——空间腾多少框长多少，任意瞬间几何自洽：不压邻居、框底与子行永不倒挂（连线倒挂守卫不触发）；悬停换行=旧场回收+新场铺开同帧纯函数叠加；carry 命中重建 p=1 稳态场不播过渡。**勿复活重排方案**（对称重定心级联=大量无关节点移动、框体瞬跳 vs 邻居缓动=过渡期压叠、子行在框内起步=连线被倒挂守卫藏掉闪烁——三重乱源两轮实测实锤；锚定坐标架的第一版修补也不够，已随重排一起删）；参考 Moen 轮廓法/incremental layout（yFiles/GoJS 的 partial layout 同思想，无可引入的 Java 库——ELK 是全量 Sugiyama 反而更乱））：选择是**两段式（S-43，2026-12-11 用户定稿两层入口分开）**：选分支=**框空白首击**（配方级选择，收拢到该组）；**机器图标=纯机器级入口**——多机器行在分支未选定时点击图标**无动作**（旧版首击图标代发配方级选择，与"选用此机器"的提示语义混淆；资格=`NodeGestures.machineSelectable`：单配方组或本行任一槽 selected[#sel 配方级/机器级命中都标 selected，TreeEntries 构建口径]），分支选定后再点图标才是机器级选择；**单机行例外**——组内唯一机器无第二层可选，首击图标=配方级选择（框空白同）。tooltip 两层分派：未选分支时行提示"[左键] 选用此配方"（`NodeGestures.recipeSelectable`）、图标不给选机器提示；已选分支才给 select_machine/hint。**单配方组例外**（`SmartNodeData.singleRecipeGroup` = 父节点带 recipeId）：没有配方可选——机器图标直接机器级选择、空白无事件。
+1. **机器行 = 同材料配方分组**（dedupeKey：材料+产物+数量）+ **EMI 分类工作台位并列**（并查本行**全部**类别，如熔炼+高炉，Mek 熔炉只登记在熔炼类别）。机器框**默认收起只显示选中/首台**，悬浮整行展开全部（每 3 个一行折行；500ms 宽限、禁浮层；**展开 = 位移覆盖而非重排，2026-09-18 用户实锤"节点乱飞/线乱跳闪烁"后定稿**：布局恒为收起态规范几何——`TreeLayout` 已删展开参数，展开/收起 NEVER 触发 relayout；位移场 `TreeGraph.expandAnims`（ExpandAnim：ΔW/ΔRows + 右翼/后代两个集合）由单一进度 p（160ms ease-out）驱动——右翼邻居 x+=ΔW·p、展开行后代 rowOffset+=ΔRows·p、其余节点零位移，框体宽高（boxWidth/boxHeight 插值）与格位可见性（slotVisible）同一 p——空间腾多少框长多少，任意瞬间几何自洽：不压邻居、框底与子行永不倒挂（连线倒挂守卫不触发）；悬停换行=旧场回收+新场铺开同帧纯函数叠加；carry 命中重建 p=1 稳态场不播过渡。**勿复活重排方案**（对称重定心级联=大量无关节点移动、框体瞬跳 vs 邻居缓动=过渡期压叠、子行在框内起步=连线被倒挂守卫藏掉闪烁——三重乱源两轮实测实锤；锚定坐标架的第一版修补也不够，已随重排一起删）；参考 Moen 轮廓法/incremental layout（yFiles/GoJS 的 partial layout 同思想，无可引入的 Java 库——ELK 是全量 Sugiyama 反而更乱））：选择是**两段式（S-43，2026-12-13 用户两轮实锤后收紧）**：选分支=**点击窗口**（收起态整框都是窗口；展开态点框内空白——配方级选择）；**展开态机器图标=纯机器级入口，未选分支时左键/中键一律无动作**；**"分支已选定"= 父节点带 recipeId**（资格单一权威 `NodeGestures.machineSelectable`=pickParent 非空 && singleRecipeGroup：树已收拢到该分支或本就单配方组，两种情况都没有分支可选）。**NEVER 用"任一槽 selected"判分支已选**（2026-12-13 实锤"没选择分支的时候还是可以交互"——我上版就是这么写的：`TreeEntries.machineSlots` 对单配方引用行的槽恒标 selected[onlyMachine 默认选用：只有一条熔炼配方、框里却并列熔炉/Mek 熔炉的行]，多分支 hub 下未选分支的行照样全亮→被放进机器级→点图标=本地翻机器+服务端把分支和机器一起写进记忆并整树重发，客户端却按"纯本地不重发"处理没有视口准备→"未选分支还能交互+视图错乱"两个现象同一根因）。单机器行永不展开（TreeGraph 展开条件 options.size()>1），点它=点击窗口；tooltip：未选分支悬停图标给"点击框内空白选用此配方"引导（否则是无提示的死点击）。回归测试 `client/gui/tree/NodeGesturesTest`。**单配方组例外**（`SmartNodeData.singleRecipeGroup` = 父节点带 recipeId）：没有配方可选——机器图标直接机器级选择、空白无事件。
 2. **选择双层**：配方级（分支收拢）+ 机器级（`#sel` 第4列，`SelectRecipe.machineId`，协议 v4）。优先级：显式机器选择 > 唯一机器默认/配方级高亮。换配方自动清机器选择。**单配方组 NEVER 写配方选择**（空语义；点机器只记机器选择，写了节点会误挂"左键恢复全部配方"提示——2026-09-10 实锤，`RecipeSource.groupCount` 判组）。
 3. **"收"按钮 = 纯客户端视图折叠**：按配方层收起（物品偶数层/机器行奇数层 → 上限恒落奇数层），不发包不持久化、新树数据到达即复位。**历史上曾做成服务端 viewDepth 截断（持久化+金色截断态+会卡死在0），已整删——勿恢复**。
 4. **全局记忆(SmartTreeMemory) = 唯一权威**（配方选择/机器选择/截断/样板展开/机器黑名单）；部件 NBT 字段只是处理器同步写入的镜像。**禁止恢复"播种"机制**（会把部件旧数据复活进记忆）。截断取消必须按记忆 toggle 结果整体设置两侧（防"取消要按两次"）。
@@ -691,6 +696,8 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   静态字段缓存三槽，标签成分照走 bestTagRepresentative 选源头代表）；recipeId ns=minecraft，
   S-54 排序天然 2000 原版级最前。**教训：提材料的通用循环遇到"整类配方集体缺席"先查该配方类
   有没有覆写 getIngredients——default 空表不报错只吞配方**。
+- **机器级选择"不重发"两端必须配对（2026-12-13 实锤服务端漏了半边）**：客户端点机器图标走 `applyMachineChoiceLocal`（纯本地翻高亮，不设任何视口准备），前提是服务端 `handleSelectRecipe` 判定"配方未变只换机器"后只写记忆不重发。旧判定 `effective.equals(memory.getSelection())` 在**单配方组**上恒 false（effective 恒 ""，记忆无条目时 getSelection 返回 null）→ 每点一次机器都整树重发，到达时客户端 `pendingUserUpdate=false`→ 纯携带视口，若 `harvestCascade` 滞留 true 还会 `requestCenterRoot()` 拉回根居中。修=按规范化后的选择比（无条目≡空串）。材料分支（handler 第一段）仍是旧比较：单配方材料首次点机器会重发一次（未报过，未动）。**教训：凡客户端按"服务端不会重发"写的本地路径，服务端判定必须逐条对照——任何一端失配都表现为"视图跳动"，且只在特定节点形态（这里是单配方组）复现**
+- **纯 JVM 单元测试跑不了 MC 引导（2026-12-13 实锤）**：`Bootstrap.bootStrap()` 在 `Blocks.<clinit>` → `FeatureFlags` 处 NPE（NeoForge 的 FeatureFlagLoader 要 `LoadingModList.get()`，没有模组加载器）；`ItemStack` 类初始化本身就要 `isBootstrapped`。所以测试里**不能构造带注册表物品的行模型**（`TreeData.Row`+`ItemStack`），也跑不了 `TreeEntries.build`。可行做法=直接构造 `SmartNodeData`（stack/icon 传 null）测纯判定函数（`NodeGesturesTest` 范式：槽位选中态按 TreeEntries 真实产出手工复刻）。`SmartTreeMemoryTest` 那种纯 SavedData 不受影响。
 - **材料键空间按"解析到的栈类型"定，NEVER 按"哪条查找路径命中"定（2026-10-25 盐水实锤）**：
   EmiBrowser.harvestChemicals 的 chemicalStack 索引回退会扫 EMI 全量索引表按 id 找栈——
   盐水是<b>流体</b>但在 EMI 索引里在场，经该路径命中时旧代码保持默认 kind=化学品，产出配方

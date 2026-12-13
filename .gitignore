@@ -34,6 +34,8 @@ bin/
 
 ### Minecraft Modding ###
 run/
+# 单元测试的 JVM 会初始化 MC 日志，相对工作目录在仓库根生成 logs/（纯产物）
+/logs/
 !**/src/**/run/
 **/src/generated/**/.cache/
 repo/

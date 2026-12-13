@@ -115,6 +115,11 @@ final class NodeTooltip {
                                 .withStyle(ChatFormatting.LIGHT_PURPLE)
                         : Component.translatable("tooltip.ae2intelligence.tree.select_machine")
                                 .withStyle(ChatFormatting.YELLOW));
+            } else if (NodeGestures.recipeSelectable(hovered)) {
+                // 未选分支的多机器行：图标不响应（S-43）——悬停图标时给"点击窗口"的
+                // 引导，否则是没有任何提示的死点击（能悬停到具体图标 = 已展开 = 框内有空白）
+                lines.add(Component.translatable("tooltip.ae2intelligence.tree.select_recipe_frame")
+                        .withStyle(ChatFormatting.YELLOW));
             }
             // 中键拉黑机器提示：分支已选定才给（未选分支时机器窗口禁止交互——
             // S-43 两层入口，提示 NEVER 承诺无效动作）

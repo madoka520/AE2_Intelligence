@@ -1,0 +1,84 @@
+package io.github.madoka520.ae2intelligence.client.gui.tree;
+
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * 机器级交互资格的回归测试（TREE_SPEC S-43）：未选分支的多机器行，图标左键选用 /
+ * 中键拉黑一律不响应。
+ * <p>
+ * 锁住的回归（2026-12-13 用户实锤"没选择分支的时候还是可以交互"）：旧判定是
+ * "任一槽 selected 即分支已选"，而 {@code TreeEntries.machineSlots} 对<b>单配方引用行</b>
+ * 的槽恒标 selected（onlyMachine 默认选用）——多分支 hub 下未选分支的行照样全亮，
+ * 被放进机器级：点图标 = 本地翻机器 + 服务端重发整树 → 视图错乱。
+ * 槽位选中态按 TreeEntries 的真实产出手工复刻（行模型带注册表物品，纯 JVM 里引导不了）。
+ */
+class NodeGesturesTest {
+
+    private static final String ITEM = "minecraft:iron_ingot";
+    private static final String SMELT = "minecraft:iron_ingot_from_smelting_raw_iron";
+    private static final String BLAST = "minecraft:iron_ingot_from_blasting_raw_iron";
+
+    @Test
+    void 未选分支_单配方引用行_槽位默认全亮_图标仍不可机器级交互() {
+        // hub（两组分支）下的分支只有一条配方引用：熔炼配方并列 熔炉/Mek 熔炉/通电熔炉
+        // ——TreeEntries 把这条行的全部槽标成 selected（onlyMachine）
+        var data = machineRow(false,
+                slot(SMELT, "minecraft:furnace", true),
+                slot(SMELT, "mekanism:metallurgic_infuser", true),
+                slot(SMELT, "ae2:inscriber", true));
+
+        assertTrue(data.machines().stream().allMatch(MachineSlot::selected), "前提：整行槽位默认选中");
+        assertTrue(NodeGestures.recipeSelectable(data), "未选分支：点击窗口可选分支");
+        assertFalse(NodeGestures.machineSelectable(data), "未选分支：图标不得进入机器级（左键选用/中键拉黑）");
+    }
+
+    @Test
+    void 未选分支_多配方引用行_图标不可机器级交互() {
+        var data = machineRow(false, slot(SMELT, "minecraft:furnace", false), slot(BLAST, "minecraft:blast_furnace", false));
+
+        assertTrue(NodeGestures.recipeSelectable(data));
+        assertFalse(NodeGestures.machineSelectable(data));
+    }
+
+    @Test
+    void 已选分支_父节点带recipeId_图标进入机器级() {
+        // 分支选定后服务端收拢：父节点带 recipeId（singleRecipeGroup），其下机器行并列该组全部机器
+        var data = machineRow(true, slot(SMELT, "minecraft:furnace", true), slot(BLAST, "minecraft:blast_furnace", false));
+
+        assertTrue(NodeGestures.machineSelectable(data), "分支已选定：图标是机器级入口");
+        assertFalse(NodeGestures.recipeSelectable(data), "单配方组：窗口空白无事件");
+    }
+
+    @Test
+    void 无父可指派_图标不可交互() {
+        var data = new SmartNodeData(0, null, null, null, false, false, false, "", 1,
+                null, false, false, false, false, "smelting",
+                List.of(slot(SMELT, "minecraft:furnace", true)), "", "",
+                true, 0, ITEM + "#" + SMELT, NodeKind.MACHINE, 0);
+
+        assertFalse(NodeGestures.machineSelectable(data));
+    }
+
+    /** 一台机器槽（图标不参与资格判定，留空） */
+    private static MachineSlot slot(String recipeId, String key, boolean selected) {
+        return new MachineSlot(ResourceLocation.parse(recipeId), key, null, key, selected);
+    }
+
+    /** hub（singleRecipeGroup=false）或已收拢父节点（true）下的机器行 */
+    private static SmartNodeData machineRow(boolean singleRecipeGroup, MachineSlot... slots) {
+        var id = ResourceLocation.parse(SMELT);
+        return new SmartNodeData(1, null, id, id, false, false, false, "", 1,
+                ITEM, false, true, false, false, "smelting",
+                Arrays.asList(slots), "", "",
+                singleRecipeGroup, 0, ITEM + "#" + SMELT, NodeKind.MACHINE, 0);
+    }
+}

@@ -324,10 +324,16 @@ public final class SmartTreeHandlers {
                 String effective = singleGroup ? "" : payload.recipeId();
                 // 机器级选择（配方未变只换机器；单配方组选择恒空语义同理）：只写记忆不重发
                 // 树——重发会整树重建，客户端悬浮展开框闪烁/视口被拖动（2026-10-18 定稿）
-                boolean machineOnly = !payload.recipeId().isEmpty()
-                        && effective.equals(memory.getSelection(payload.itemId()));
+                // "配方是否变化"按规范化后的值比（无条目 = 空串）：单配方组的选择恒为空，
+                // 记忆无条目时 getSelection 返回 null，旧写法 "".equals(null) 恒 false——
+                // 单配方组每点一次机器都整树重发，而客户端按"纯本地不重发"处理，重发到达
+                // 时没有任何视口准备（2026-12-13 实锤，与客户端 NodeClicks 口径配对）
+                String before = memory.getSelection(payload.itemId());
+                boolean beforeEmpty = before == null || before.isEmpty();
                 memory.setSelection(payload.itemId(), effective);
                 memory.setMachine(payload.itemId(), payload.recipeId().isEmpty() ? "" : payload.machineId());
+                boolean machineOnly = !payload.recipeId().isEmpty() && beforeEmpty == effective.isEmpty()
+                        && (effective.isEmpty() || effective.equals(before));
                 if (machineOnly) {
                     return;   // 记忆已落地，树不动
                 }
