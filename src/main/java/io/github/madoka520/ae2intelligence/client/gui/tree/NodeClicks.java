@@ -41,7 +41,8 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
      * 弹窗/收按钮让位守卫在这里，视口判定与节点/拖拽仲裁在画布。
      */
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return !this.screen.blacklistPanel.isOpen() && !this.insideCollapseButton(mouseX, mouseY)
+        return !this.screen.blacklistPanel.isOpen() && !this.screen.wutSelectPanel.isOpen()
+                && !this.insideCollapseButton(mouseX, mouseY)
                 && this.screen.canvas != null
                 && this.screen.canvas.mouseClicked(mouseX, mouseY, button);
     }
@@ -65,7 +66,8 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         if (this.screen.tree != null && this.screen.tree.onMouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
-        return !this.screen.blacklistPanel.isOpen() && !this.insideCollapseButton(mouseX, mouseY)
+        return !this.screen.blacklistPanel.isOpen() && !this.screen.wutSelectPanel.isOpen()
+                && !this.insideCollapseButton(mouseX, mouseY)
                 && this.screen.canvas != null
                 && this.screen.canvas.mouseScrolled(mouseX, mouseY, scrollY);
     }

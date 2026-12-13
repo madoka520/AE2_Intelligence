@@ -12,7 +12,7 @@
  * 通用格子 {@link io.github.madoka520.ae2intelligence.client.ui.ItemSlot}〔共用〕、
  * 视觉常量 {@link io.github.madoka520.ae2intelligence.client.ui.UiStyle}〔共用〕、
  * 返回按钮注入 TerminalBackButtonHook〔跨侧——管理回总览/编码回树屏〕、
- * WUT 循环切换 WutCycleUi〔跨侧〕、单字槽位按钮 GlyphSlotButton〔共用〕、
+ * WUT 终端选择（切换按钮 + 选择小窗）WutCycleUi / {@link io.github.madoka520.ae2intelligence.client.gui.WutSelectPanel}〔跨侧〕、单字槽位按钮 GlyphSlotButton〔共用〕、
  * S2C 载荷投递 {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreenHooks}〔编码〕。
  * 构件类<b>同包直写屏幕字段</b>是刻意惯例（屏幕字段保持包私有，勿改成 public）。
  * <p>

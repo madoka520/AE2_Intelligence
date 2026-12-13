@@ -33,7 +33,7 @@ import io.github.madoka520.ae2intelligence.network.records.OpenPatternEditor;
 import io.github.madoka520.ae2intelligence.network.records.OpenPatternCache;
 import io.github.madoka520.ae2intelligence.network.records.ExternalRecipes;
 import io.github.madoka520.ae2intelligence.network.records.EditExistingPattern;
-import io.github.madoka520.ae2intelligence.network.records.CycleWutTerminal;
+import io.github.madoka520.ae2intelligence.network.records.SelectWutTerminal;
 import io.github.madoka520.ae2intelligence.network.records.ChemicalRecipes;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 
@@ -77,16 +77,17 @@ public final class SmartTreeNetwork {
     }
 
     /**
-     * 注册全部载荷与处理器（协议版本 "10"：WUT 切换对齐 ae2wtlib——OpenScreen /
-     * OpenPatternManager 增 wutSlot（经 WUT 打开时那台无线通用终端的背包槽位），
-     * CycleWutTerminal 增 manager（发起侧）；v9 = 锚点对象化——全部载荷的 pos+side 并成
-     * {@link TerminalAnchor}（null 坐标 = 无线会话哨兵，无线终端物品自持会话不再
-     * 依赖网络里的有线部件）；v8 曾新增 ToggleMachineBlacklist + #mbl 头行；
-     * C2S 侧统一经 serverPlayer 解包出服务端玩家）
+     * 注册全部载荷与处理器（协议版本 "11"：WUT 切换按钮对齐 ae2wtlib 新版的终端选择——
+     * 载荷改为 {@code SelectWutTerminal}（终端注册名 + 发起侧），v10 的循环切换载荷
+     * CycleWutTerminal 删除；v10 = OpenScreen / OpenPatternManager 增 wutSlot（经 WUT 打开时
+     * 那台无线通用终端的背包槽位，选择小窗与按钮 tooltip 据此取同一台 WUT）；v9 = 锚点
+     * 对象化——全部载荷的 pos+side 并成 {@link TerminalAnchor}（null 坐标 = 无线会话哨兵，
+     * 无线终端物品自持会话不再依赖网络里的有线部件）；v8 曾新增 ToggleMachineBlacklist +
+     * #mbl 头行；C2S 侧统一经 serverPlayer 解包出服务端玩家）
      */
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("10");
+        PayloadRegistrar registrar = event.registrar("11");
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeScreen.open(payload)));
         registrar.playToClient(StorageItems.TYPE, StorageItems.CODEC, (payload, ctx) ->
@@ -144,8 +145,8 @@ public final class SmartTreeNetwork {
                         ctx.enqueueWork(() -> SmartTreeHandlers.handleSetMiscCellThreshold(serverPlayer(ctx), payload)));
         registrar.playToServer(ReturnToManager.TYPE, ReturnToManager.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleReturnToManager(serverPlayer(ctx), payload)));
-        registrar.playToServer(CycleWutTerminal.TYPE, CycleWutTerminal.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleCycleWutTerminal(serverPlayer(ctx), payload)));
+        registrar.playToServer(SelectWutTerminal.TYPE, SelectWutTerminal.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleSelectWutTerminal(serverPlayer(ctx), payload)));
         registrar.playToServer(SwitchEncodingTerminal.TYPE, SwitchEncodingTerminal.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleSwitchEncodingTerminal(serverPlayer(ctx), payload)));
         registrar.playToServer(ReturnToTree.TYPE, ReturnToTree.CODEC, (payload, ctx) ->

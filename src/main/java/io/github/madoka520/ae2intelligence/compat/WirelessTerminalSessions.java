@@ -111,9 +111,9 @@ public final class WirelessTerminalSessions {
                 wutSlot(session.wutLocator)));
     }
 
-    /** WUT 定位器在玩家背包里的槽位（开屏载荷带给客户端：切换按钮 tooltip 据此取<b>同一台</b>
-     *  WUT 算下一/上一个终端名，对齐 ae2wtlib 用菜单宿主堆算）。不是背包定位（如 curios
-     *  槽位）或非经 WUT 打开 = -1 */
+    /** WUT 定位器在玩家背包里的槽位（开屏载荷带给客户端：切换按钮 tooltip 与终端选择小窗
+     *  据此取<b>同一台</b> WUT 列出已装终端，对齐 ae2wtlib 用菜单宿主堆）。不是背包定位
+     *  （如 curios 槽位）或非经 WUT 打开 = -1 */
     private static int wutSlot(@Nullable ItemMenuHostLocator locator) {
         Integer slot = locator == null ? null : locator.getPlayerInventorySlot();
         return slot == null ? -1 : slot;

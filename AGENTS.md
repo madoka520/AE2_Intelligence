@@ -115,7 +115,7 @@
         [终端切换按钮从"直接切下一台"变成"弹选择列表",用户实锤——机制:19.5.1 新增 TerminalSelectionButton,
         onPress 逻辑=无其它已装配终端→旧式直接切换,有→弹列表;我们的 ensureInstalled 自动装配恰好把
         "有"这个条件触发了,与用户观察"装了两个智能无线后才出现"吻合——版本改的交互+我们装配的触发,
-        两半成因],已回退 19.2.6,回退后自动装配照常且按钮恒直接切换)。
+        两半成因],已回退 19.2.6,回退后自动装配照常且按钮恒直接切换(2026-12-14 补:她明确以新版"弹选择列表"为准,我们的切换按钮已按新版实现,dev 版本仍钉 19.2.6 未动))。
         **已修死案(2026-09-12 用户对照实验实锤"不装本模组智能终端就不崩"后定位,此前误判纯上游)**:
         WUT 循环切进 ExtendedAE 无线样板管理终端后崩溃的真正根因在**本模组**——自研载荷屏 open()
         不走 openMenu,**不关玩家当前容器**:循环路过本模组终端时前一个 AE2 菜单成僵尸继续服务端 tick,
@@ -127,15 +127,31 @@
         **宿主工厂 NEVER 返回 null**(同日崩溃实锤):AddTerminalEvent 注册的 WTMenuHostFactory 返回过 null,
         WUT 切终端时客户端 UpdateWUTPackage 按宿主定位堆打组件补丁——null 宿主=补丁落空=CURRENT_TERMINAL
         不同步=打开下一终端菜单时客户端解析宿主失败→"Couldn't find menu host...踢连接";
-        修复=compat/SmartTerminalMenuHost(WTMenuHost 最小子类,只为堆定位/组件同步,无菜单生命周期)ae2wtlib 自带的 CycleTerminalPacket 服务端要求
+        修复=compat/SmartTerminalMenuHost(WTMenuHost 最小子类,只为堆定位/组件同步,无菜单生命周期)ae2wtlib 自带的切换包（CycleTerminalPacket / 新版 SelectTerminalPacket）服务端要求
         当前菜单=AE2菜单且宿主=WUT物品——本模组两个自研界面是空壳菜单,在其 GUI 里切换会静默失效
-        (用户实锤"没法切换成别的终端");自有链路=C2S CycleWutTerminal→compat/WutCycling(holder隔离,
-        **2026-12-14 用户定稿"改成和别的无线终端的那个按钮一样"后,服务端与 ae2wtlib 自家按钮(CycleTerminalPacket.processPacketData)逐行一致**:定位器→locateItem→是 ItemWUT 才 WUTHandler.cycle[切换+客户端物品同步],否则静默不动(不扫背包、不发"没有 WUT"提示)。定位器=**打开当前界面的那台 WUT**(ae2wtlib 取 AEBaseMenu.getLocator();本模组自研界面无服务端菜单→无线会话 open 时把 open(player,locator,..) 收到的 locator 留在 TreeSession/ManagerSession.wutLocator,C2S CycleWutTerminal 带 manager 标明发起侧——同义)。**旧版是扫背包猜**(优先"当前终端=本模组两台之一"的那台:2026-09-12 为修"切到没合成过的终端"加的启发式,多台 WUT 都指向本模组时仍会切到排在前面的另一台,已废)
-        +WUTHandler.open(player,locator,**true**)[经 containerOpener.tryOpen 分派,对我们即各自 open()];**true=从子界面返回**:新终端恢复上次搜索词、不清 EMI/JEI 搜索栏(AE2 MEStorageScreen 的 isReturnedFromSubScreen 分支;ae2wtlib 传的就是 true——旧版传 false=全新打开,搜索框空/按配置清空外部搜索栏,是与 ae2wtlib 唯一肉眼可见的差异);客户端按钮=
-        client/gui/WutCycleUi(构造路径零 ae2wtlib 类引用,图标按注册表字符串取 ae2wtlib:wireless_universal_terminal;
-        tooltip 镜像 ae2wtlib 文案=物品名+gui.ae2wtlib.cycle_terminal.desc"打开 %s"+desc1"单击右键打开 %s"
-        [%s=WUTHandler.nextTerminal(stack,反向).formattedName(),客户端本地算,Names holder 隔离;stack=**打开本界面的那台 WUT**——槽位随 OpenScreen/OpenPatternManager 的 wutSlot 下发(协议 v10;编辑回切经 EditSession.wutSlot 带回),与 ae2wtlib 取菜单宿主堆同义,旧版扫背包猜已废];
-        左键下一个/右键上一个,载荷带 backward),
+        (用户实锤"没法切换成别的终端");自有链路=C2S SelectWutTerminal→compat/WutCycling(holder隔离)。**2026-12-14 定稿=点开终端选择小窗(对齐 ae2wtlib 新版按钮)**:
+        用户要求"切换无线终端的那个按钮的逻辑改成和别的无线终端的那个按钮一样, UI不需要改",我先对着 dev 钉的旧版 19.2.6 对齐成
+        "直接切下一台"(CycleTerminalPacket),被纠正"不对吧 新版本的无线终端是可以点开一个小窗口自行选择的"——**她要对齐的是新版
+        ae2wtlib(≥19.5.1,她真实环境在用;dev 的 19.2.6 是旧版,它自家按钮还是直接切换)。教训:对齐第三方行为前先确认她实际运行的版本,
+        dev 钉的旧版≠她眼前的那个;要看新版就按坐标从 modmaven 拉 jar(走代理)放进项目 build/ 下用 IDEA 反编译(19.5.1/19.6.1 的 pom
+        都依赖 AE2 19.2.17,同一条 1.21.1 线;IDEA 只肯反编译项目/库根里的类)**。新版机制(反编译实证):按钮=包私有
+        TerminalSelectionButton(图标=当前终端;点一下 toggle 面板——面板=这台 WUT 已装终端的图标网格,≤3 行超出折列,悬浮报终端名,
+        点一格→AE2wtlibAPI.selectTerminal→SelectTerminalPacket[定位器→那台 WUT→装了才 setCurrentTerminal+open(…,true)];点别处收起;
+        config alwaysShowTerminalSelector=面板常显);面板类包私有且长在 AE2 界面体系里,点选发的包同样要求"当前菜单是 AE2 菜单"→不能直接复用。
+        **我们的实现(与新版同逻辑;只用 19.2.6 与新版都有的 API,不依赖升级)**:按钮(WutCycleUi,图标/位置不变)点击(左右键同)→
+        client/gui/WutSelectPanel(UI.Modal 现成弹窗,黑名单弹窗同款结构:标题"选择终端"+已装终端的 ItemSlot 网格,每行 6 个,当前终端
+        主题色描边,tooltip=终端名;点一格→close+C2S SelectWutTerminal(终端注册名+manager 发起侧);点内容外/ESC 关闭——ESC 在两个
+        屏幕的 keyPressed 消费,开着时 NodeClicks/管理屏的画布点击与滚轮让位;在格子回调里摘掉整个弹层是安全的:owo 派发先子后父、
+        子组件消费后父级立刻 return);服务端 WutCycling.select=SelectTerminalPacket.processPacketData 逐行对应(多一道
+        WTDefinition.exists 守卫)。数据源:WutCycleUi.installedTerminals(wutSlot)=WTDefinition.wirelessTerminalList 里 hasTerminal 的
+        终端(含当前,注册序),图标取 ItemStack(definition.item())。定位器=**打开当前界面的那台 WUT**(ae2wtlib 取
+        AEBaseMenu.getLocator();本模组自研界面无服务端菜单→无线会话 open 时把 open(player,locator,..) 收到的 locator 留在
+        TreeSession/ManagerSession.wutLocator,C2S 带 manager 标明发起侧;槽位随 OpenScreen/OpenPatternManager 的 wutSlot 下发
+        (协议 v11;编辑回切经 EditSession.wutSlot 带回)——客户端按钮 tooltip 与小窗据此取同一台 WUT)。open 的 true=从子界面返回:
+        新终端恢复上次搜索词、不清 EMI/JEI 搜索栏。按钮 tooltip=物品名+已装终端(✔ 当前)。**旧版做法全废勿复活**:扫背包猜 WUT
+        (2026-09-12 启发式)、直接切下一台、"打开 %s/单击右键打开 %s"文案(承诺的循环动作已不存在)、"背包里没有无线通用终端"提示
+        (定位不到时同 ae2wtlib 静默)。旧版 ae2wtlib 环境下我们的按钮同样弹小窗(它自家按钮在旧版才直接切换——dev 里两边不一致是
+        版本差不是 bug;要不要把 dev 升到 19.6.1 待她定,"勿擅自升级"仍在),
         接入位置终稿(2026-09-12 三轮用户定稿)=**左侧**——树屏=悬浮"收"按钮正下方(2,22 同列)、
         管理总览=悬浮画布左上角(2,2),对齐 ae2wtlib 自家终端的左侧按钮位。**用户指图曾被误读成右侧
         挪过右上角/标题行最右,均实锤否决"谁让你放右边"——用户说"左边"就是左边,勿再自行换侧**;
@@ -697,7 +713,7 @@ GUI 科幻化(2026-09-13,验收期后用户主动发起的视觉改版;参考 co
   S-54 排序天然 2000 原版级最前。**教训：提材料的通用循环遇到"整类配方集体缺席"先查该配方类
   有没有覆写 getIngredients——default 空表不报错只吞配方**。
 - **机器级选择"不重发"两端必须配对（2026-12-13 实锤服务端漏了半边）**：客户端点机器图标走 `applyMachineChoiceLocal`（纯本地翻高亮，不设任何视口准备），前提是服务端 `handleSelectRecipe` 判定"配方未变只换机器"后只写记忆不重发。旧判定 `effective.equals(memory.getSelection())` 在**单配方组**上恒 false（effective 恒 ""，记忆无条目时 getSelection 返回 null）→ 每点一次机器都整树重发，到达时客户端 `pendingUserUpdate=false`→ 纯携带视口，若 `harvestCascade` 滞留 true 还会 `requestCenterRoot()` 拉回根居中。修=按规范化后的选择比（无条目≡空串）。材料分支（handler 第一段）仍是旧比较：单配方材料首次点机器会重发一次（未报过，未动）。**教训：凡客户端按"服务端不会重发"写的本地路径，服务端判定必须逐条对照——任何一端失配都表现为"视图跳动"，且只在特定节点形态（这里是单配方组）复现**
-- **纯 JVM 单元测试跑不了 MC 引导（2026-12-13 实锤）**：`Bootstrap.bootStrap()` 在 `Blocks.<clinit>` → `FeatureFlags` 处 NPE（NeoForge 的 FeatureFlagLoader 要 `LoadingModList.get()`，没有模组加载器）；`ItemStack` 类初始化本身就要 `isBootstrapped`。所以测试里**不能构造带注册表物品的行模型**（`TreeData.Row`+`ItemStack`），也跑不了 `TreeEntries.build`。可行做法=直接构造 `SmartNodeData`（stack/icon 传 null）测纯判定函数（`NodeGesturesTest` 范式：槽位选中态按 TreeEntries 真实产出手工复刻）。`SmartTreeMemoryTest` 那种纯 SavedData 不受影响。**载荷类同样碰不得（2026-12-14 实锤）**：`OpenScreen`/`CycleWutTerminal` 等的 `TYPE` 在 `<clinit>` 里经 `AE2Intelligence.id(...)` 触发主类初始化 → `NoClassDefFoundError: appeng/api/storage/cells/ICellHandler`（AE2 是 compileOnly，不在 test 运行期类路径上）——载荷的编解码往返测试（哪怕只用 ByteBufCodecs、不查注册表）因此跑不了，只能靠编译期保证：`StreamCodec.composite` 的取值/构造顺序靠类型对齐，**同类型字段（如两个 boolean）要人工核对顺序**。
+- **纯 JVM 单元测试跑不了 MC 引导（2026-12-13 实锤）**：`Bootstrap.bootStrap()` 在 `Blocks.<clinit>` → `FeatureFlags` 处 NPE（NeoForge 的 FeatureFlagLoader 要 `LoadingModList.get()`，没有模组加载器）；`ItemStack` 类初始化本身就要 `isBootstrapped`。所以测试里**不能构造带注册表物品的行模型**（`TreeData.Row`+`ItemStack`），也跑不了 `TreeEntries.build`。可行做法=直接构造 `SmartNodeData`（stack/icon 传 null）测纯判定函数（`NodeGesturesTest` 范式：槽位选中态按 TreeEntries 真实产出手工复刻）。`SmartTreeMemoryTest` 那种纯 SavedData 不受影响。**载荷类同样碰不得（2026-12-14 实锤）**：`OpenScreen`/`SelectWutTerminal` 等的 `TYPE` 在 `<clinit>` 里经 `AE2Intelligence.id(...)` 触发主类初始化 → `NoClassDefFoundError: appeng/api/storage/cells/ICellHandler`（AE2 是 compileOnly，不在 test 运行期类路径上）——载荷的编解码往返测试（哪怕只用 ByteBufCodecs、不查注册表）因此跑不了，只能靠编译期保证：`StreamCodec.composite` 的取值/构造顺序靠类型对齐，**同类型字段（如两个 boolean）要人工核对顺序**。
 - **材料键空间按"解析到的栈类型"定，NEVER 按"哪条查找路径命中"定（2026-10-25 盐水实锤）**：
   EmiBrowser.harvestChemicals 的 chemicalStack 索引回退会扫 EMI 全量索引表按 id 找栈——
   盐水是<b>流体</b>但在 EMI 索引里在场，经该路径命中时旧代码保持默认 kind=化学品，产出配方

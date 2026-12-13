@@ -34,7 +34,7 @@ import io.github.madoka520.ae2intelligence.network.records.OpenPatternEditor;
 import io.github.madoka520.ae2intelligence.network.records.OpenPatternCache;
 import io.github.madoka520.ae2intelligence.network.records.ExternalRecipes;
 import io.github.madoka520.ae2intelligence.network.records.EditExistingPattern;
-import io.github.madoka520.ae2intelligence.network.records.CycleWutTerminal;
+import io.github.madoka520.ae2intelligence.network.records.SelectWutTerminal;
 import io.github.madoka520.ae2intelligence.network.records.ChemicalRecipes;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
@@ -519,15 +519,16 @@ public final class SmartTreeHandlers {
     }
 
     /**
-     * C2S 无线通用终端切换：逻辑与 ae2wtlib 自家按钮一致（见 compat/WutCycling）。定位器 =
-     * 打开当前界面的那台 WUT——ae2wtlib 从当前菜单取，本模组自研界面没有服务端菜单，按载荷
-     * 点明的发起侧（树屏/管理总览）取对应无线会话记下的那个（等价语义）
+     * C2S 无线通用终端"终端选择小窗"里选一台终端：逻辑与 ae2wtlib 新版按钮一致
+     * （SelectTerminalPacket，见 compat/WutCycling）。定位器 = 打开当前界面的那台 WUT——
+     * ae2wtlib 从当前菜单取，本模组自研界面没有服务端菜单，按载荷点明的发起侧（树屏/管理
+     * 总览）取对应无线会话记下的那个（等价语义）
      */
-    public static void handleCycleWutTerminal(ServerPlayer player, CycleWutTerminal payload) {
+    public static void handleSelectWutTerminal(ServerPlayer player, SelectWutTerminal payload) {
         var wutLocator = payload.manager()
                 ? io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.managerWutLocator(player)
                 : io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.treeWutLocator(player);
-        io.github.madoka520.ae2intelligence.compat.WutCycling.handle(player, wutLocator, payload.backward());
+        io.github.madoka520.ae2intelligence.compat.WutCycling.select(player, wutLocator, payload.terminal());
     }
 
     /** C2S 批量编码样板：解析会话后由 PatternBatchEncoder 编码投放（统计回报聊天栏），重发树 */

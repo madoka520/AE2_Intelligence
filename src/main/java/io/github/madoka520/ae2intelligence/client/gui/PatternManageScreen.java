@@ -78,9 +78,11 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     private int fusedCursor;
     /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示，2026-09-12 用户定稿） */
     private final boolean viaWut;
-    /** 打开本界面的那台无线通用终端在背包里的槽位（经 WUT 打开才有；-1 = 无）——切换按钮
-     *  tooltip 取<b>同一台</b> WUT 算下一/上一个终端名（对齐 ae2wtlib 用菜单宿主堆算） */
+    /** 打开本界面的那台无线通用终端在背包里的槽位（经 WUT 打开才有；-1 = 无）——切换按钮的
+     *  tooltip 与终端选择小窗都取<b>同一台</b> WUT 列出已装终端（对齐 ae2wtlib 用菜单宿主堆） */
     private final int wutSlot;
+    /** 无线通用终端的终端选择小窗（切换按钮打开；屏幕层输入让位与 ESC 关闭的依据） */
+    private final WutSelectPanel wutSelectPanel = new WutSelectPanel();
 
     /** 分块累积中的样板（全序列下标 → 定义；收到末块重建） */
     private final Map<Integer, PatternDef> pendingDefs = new TreeMap<>();
@@ -293,10 +295,12 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 Sizing.fixed(contentW + 2), Sizing.fixed(Math.max(36, panelH - 40)));
         treeArea.child(this.canvas);
         if (this.viaWut) {
+            var wutTerminals = WutCycleUi.installedTerminals(this.wutSlot);
             var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
-            wutHolder.child(WutCycleUi.button(this.wutSlot, true));
+            wutHolder.child(WutCycleUi.button(wutTerminals,
+                    () -> this.wutSelectPanel.open(this.uiAdapter.rootComponent, wutTerminals, true)));
             wutHolder.positioning(Positioning.absolute(2, 2));
-            wutHolder.tooltip(WutCycleUi.floatingTooltip(this.wutSlot));
+            wutHolder.tooltip(WutCycleUi.floatingTooltip(wutTerminals));
             treeArea.child(wutHolder);
             this.wutBtnRef = wutHolder;
         }
@@ -338,9 +342,14 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         // 关掉原版容器标签（标题/物品栏）：面板内已有自己的标题行
     }
 
-    /** E 键守卫：搜索框输入中 E 不关界面（树屏同款） */
+    /** 按键：终端选择小窗打开时 ESC 只关小窗；E 在非输入焦点时关界面（树屏同款） */
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // 小窗打开时 ESC 只关小窗（在屏幕层消费，避免 overlay 自移除导致状态失真）
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && this.wutSelectPanel.isOpen()) {
+            this.wutSelectPanel.close();
+            return true;
+        }
         // 搜索框输入中 E 不关界面（树屏同款守卫）：E 走原版物品栏键会直接关屏
         if (ScreenWidgets.eKeyClose(this, keyCode)) {
             this.onClose();
@@ -351,10 +360,12 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
 
     /** 画布点击让位守卫：WUT 按钮区域不透传画布，其余先问画布再交超类；
      *  画布消费的点击手动清 owo 焦点（事件走屏幕层直路由绕过了 super 的
-     *  updateClickFocus，不主动清的话搜索框会一直保持焦点吸走键盘输入） */
+     *  updateClickFocus，不主动清的话搜索框会一直保持焦点吸走键盘输入）；
+     *  终端选择小窗打开时画布不收点击（交给 owo 弹层） */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (this.wutBtnRef == null || !this.wutBtnRef.isInBoundingBox(mouseX, mouseY)) {
+        if (!this.wutSelectPanel.isOpen()
+                && (this.wutBtnRef == null || !this.wutBtnRef.isInBoundingBox(mouseX, mouseY))) {
             if (this.canvas != null && this.canvas.mouseClicked(mouseX, mouseY, button)) {
                 // BaseOwoHandledScreen 没有 focusHandler() 访问器，经根组件取共享
                 // FocusHandler（Component 接口的公开方法）
@@ -384,10 +395,11 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
-    /** 滚轮优先缩放画布 */
+    /** 滚轮优先缩放画布（终端选择小窗打开时不缩） */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (this.canvas != null && this.canvas.mouseScrolled(mouseX, mouseY, scrollY)) {
+        if (!this.wutSelectPanel.isOpen()
+                && this.canvas != null && this.canvas.mouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);

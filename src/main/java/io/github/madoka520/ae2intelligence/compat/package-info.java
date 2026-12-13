@@ -4,7 +4,7 @@
  * <p>
  * 归属：AmCompatibility〔编码——化学品 GenericStack 进样板输入，Applied Mekanistics〕、
  * FusableTerminals 与 SmartTerminalMenuHost〔管理——终端融合的注册表与宿主工厂〕、
- * WutCycling〔跨侧——WUT 万能终端循环切换，四个屏幕共用〕、
+ * WutCycling〔跨侧——WUT 终端选择切换，四个屏幕共用〕、
  * WirelessTerminalHooks〔跨侧——ae2wtlib 引导 holder：无线终端物品注册/WUT 对接，
  * 字段与注册方法直接引用 ItemWT，调用方（主类构造器）必须先 isLoaded 守卫〕。
  * <p>

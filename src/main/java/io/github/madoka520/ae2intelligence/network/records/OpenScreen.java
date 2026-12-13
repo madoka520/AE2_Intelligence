@@ -9,8 +9,8 @@ import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 
 /**
  * S2C 打开合成树屏。{@code viaWut} = 本次经无线通用终端分派打开（才显示切换按钮）；
- * {@code wutSlot} = 那台无线通用终端在玩家背包里的槽位（切换按钮 tooltip 据此取<b>同一台</b>
- * 算下一/上一个终端名，对齐 ae2wtlib 用菜单宿主堆算；非经 WUT / 不是背包定位 = -1）。
+ * {@code wutSlot} = 那台无线通用终端在玩家背包里的槽位（切换按钮 tooltip 与终端选择小窗
+ * 据此取<b>同一台</b> WUT 列出已装终端，对齐 ae2wtlib 用菜单宿主堆；非经 WUT / 不是背包定位 = -1）。
  */
 public record OpenScreen(TerminalAnchor anchor, boolean viaWut, int wutSlot) implements CustomPacketPayload {
     public static final Type<OpenScreen> TYPE = new Type<>(AE2Intelligence.id("smart_tree_open"));

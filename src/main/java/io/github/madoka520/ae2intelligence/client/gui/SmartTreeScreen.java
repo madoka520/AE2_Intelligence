@@ -85,8 +85,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     public final TerminalAnchor anchor;
     /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示，2026-09-12 用户定稿） */
     public final boolean viaWut;
-    /** 打开本界面的那台无线通用终端在背包里的槽位（经 WUT 打开才有；-1 = 无）——切换按钮
-     *  tooltip 据此取<b>同一台</b> WUT 算下一/上一个终端名（对齐 ae2wtlib 用菜单宿主堆算） */
+    /** 打开本界面的那台无线通用终端在背包里的槽位（经 WUT 打开才有；-1 = 无）——切换按钮的
+     *  tooltip 与终端选择小窗都取<b>同一台</b> WUT 列出已装终端（对齐 ae2wtlib 用菜单宿主堆） */
     public final int wutSlot;
 
     /** 服务端推来的树行数据（onTreeData 整体替换） */
@@ -157,6 +157,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     public final List<String> machineBlacklistItems = new ArrayList<>();
     /** 黑名单弹窗控制器（UI 构建/开关/条目重建，见 BlacklistPanel） */
     public final BlacklistPanel blacklistPanel = new BlacklistPanel(this);
+    /** 无线通用终端的终端选择小窗（切换按钮打开；屏幕层输入让位与 ESC 关闭的依据） */
+    public final WutSelectPanel wutSelectPanel = new WutSelectPanel();
     /** 当前生效的配方选择（服务端 #sel 行：物品 id → 配方 id），锁定节点可左键恢复全展开 */
     final Map<String, String> recipeSelections = new LinkedHashMap<>();
     /** 当前生效的机器选择（#sel 第 4 列：物品 id → 机器键），同配方下"用哪台机器" */
@@ -508,14 +510,19 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         treeArea.child(ScreenWidgets.collapseButton(this));
         // 万能终端切换（仅经 WUT 会话）：悬浮在"收"按钮正下方——左侧一列，2026-09-12
         // 用户定稿"和别的无线终端的按钮一样放左边"（早前误读截图挪过右侧，已否决）；
+        // 点击 = 打开终端选择小窗（对齐 ae2wtlib 新版按钮，2026-12-14）；
         // 外包 tooltip 容器（画布悬浮位 ItemSlot 自带 tooltip 不显示，实锤），
         // 输入让位守卫见 NodeClicks.insideCollapseButton
-        var wutButton = this.viaWut ? WutCycleUi.button(this.wutSlot, false) : null;
+        var wutTerminals = WutCycleUi.installedTerminals(this.wutSlot);
+        var wutButton = this.viaWut
+                ? WutCycleUi.button(wutTerminals,
+                        () -> this.wutSelectPanel.open(this.uiRoot(), wutTerminals, false))
+                : null;
         if (wutButton != null) {
             var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
             wutHolder.child(wutButton);
             wutHolder.positioning(Positioning.absolute(2, 22));   // "收"(2,2) 的下一行
-            wutHolder.tooltip(WutCycleUi.floatingTooltip(this.wutSlot));
+            wutHolder.tooltip(WutCycleUi.floatingTooltip(wutTerminals));
             this.wutBtnRef = wutHolder;
             treeArea.child(wutHolder);
         }
@@ -1129,6 +1136,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 弹窗打开时 ESC 只关弹窗（在屏幕层消费，避免 overlay 自移除导致状态失真）
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.blacklistPanel.isOpen()) {
             this.blacklistPanel.close();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.wutSelectPanel.isOpen()) {
+            this.wutSelectPanel.close();
             return true;
         }
         if (ScreenWidgets.eKeyClose(this, keyCode)) {
