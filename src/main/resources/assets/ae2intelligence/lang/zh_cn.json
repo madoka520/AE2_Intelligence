@@ -45,7 +45,6 @@
   "gui.ae2intelligence.inspector.auto": "自动",
   "tooltip.ae2intelligence.tree.materials": "材料: %s",
   "tooltip.ae2intelligence.tree.select_recipe": "[左键] 选用此配方",
-  "tooltip.ae2intelligence.tree.select_recipe_frame": "[左键] 点击框内空白选用此配方",
   "tooltip.ae2intelligence.tree.restore_recipes": "[左键] 恢复全部配方",
   "tooltip.ae2intelligence.tree.edit_pattern": "[双击] 编辑样板",
   "tooltip.ae2intelligence.tree.truncate": "[右键] 截断此子树",

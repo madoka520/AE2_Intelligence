@@ -98,13 +98,15 @@ final class NodeTooltip {
         }
     }
 
-    /** 机器行标题：悬停具体图标 → 该机器名 + 选用提示；未悬停图标 → 全部机器列表（✔ = 已选用） */
+    /** 机器行标题：展开态悬停具体图标 → 该机器名 + 选用提示；否则 → 全部机器名
+     *  （✔ = 已选用）+ 选用配方/机器提示。未选定的分支整行盖着遮罩（图标不可交互），
+     *  提示照常列出全部分支机器——玩家据此判断这个分支合不合适（2026-12-13 用户定稿） */
     private static void appendMachineTitle(List<Component> lines, SmartNodeData hovered,
                                            @Nullable MachineSlot hoveredMachine) {
-        // 多机器且分支已选定才给选机器提示（唯一机器自动选用无需提示；未选分支时图标
-        // 点击无动作——S-43 两层入口，提示随真实资格出现，NEVER 承诺无效动作）
-        boolean hintSwitch = hovered.machines().size() > 1
-                && NodeGestures.machineSelectable(hovered);
+        // 机器级交互资格（S-43 单一权威）：未选定的分支盖着遮罩，图标不可交互
+        boolean interactive = NodeGestures.machineSelectable(hovered);
+        // 多机器且可交互才给选机器提示（唯一机器自动选用，无需提示；提示 NEVER 承诺无效动作）
+        boolean hintSwitch = hovered.machines().size() > 1 && interactive;
         if (hoveredMachine != null) {
             lines.add(Component.literal(hoveredMachine.name())
                     .withStyle(hoveredMachine.selected()
@@ -115,15 +117,8 @@ final class NodeTooltip {
                                 .withStyle(ChatFormatting.LIGHT_PURPLE)
                         : Component.translatable("tooltip.ae2intelligence.tree.select_machine")
                                 .withStyle(ChatFormatting.YELLOW));
-            } else if (NodeGestures.recipeSelectable(hovered)) {
-                // 未选分支的多机器行：图标不响应（S-43）——悬停图标时给"点击窗口"的
-                // 引导，否则是没有任何提示的死点击（能悬停到具体图标 = 已展开 = 框内有空白）
-                lines.add(Component.translatable("tooltip.ae2intelligence.tree.select_recipe_frame")
-                        .withStyle(ChatFormatting.YELLOW));
             }
-            // 中键拉黑机器提示：分支已选定才给（未选分支时机器窗口禁止交互——
-            // S-43 两层入口，提示 NEVER 承诺无效动作）
-            if (NodeGestures.machineBlacklistable(hovered) && NodeGestures.machineSelectable(hovered)) {
+            if (NodeGestures.machineBlacklistable(hovered) && interactive) {
                 lines.add(Component.translatable("tooltip.ae2intelligence.tree.blacklist_machine")
                         .withStyle(ChatFormatting.DARK_GRAY));
             }
@@ -137,8 +132,7 @@ final class NodeTooltip {
             lines.add(Component.translatable("tooltip.ae2intelligence.tree.select_machine_hint")
                     .withStyle(ChatFormatting.YELLOW));
         } else if (NodeGestures.recipeSelectable(hovered) && hovered.branchRecipe() != null) {
-            // 未选分支（或单机行）：框空白是分支选择入口（多机器行图标点击无动作，
-            // S-43 两层入口）——给配方选用引导
+            // 未选定的分支：点击遮罩（整行）= 选用此配方
             lines.add(Component.translatable("tooltip.ae2intelligence.tree.select_recipe")
                     .withStyle(ChatFormatting.YELLOW));
         }

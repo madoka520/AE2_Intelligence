@@ -80,8 +80,10 @@ final class NodeGestures {
      * recipeId</b>（{@code singleRecipeGroup}）——树已收拢到该分支，或物品本来就只有
      * 一个配方组；两种情况都没有分支可选，机器图标才是机器级入口。
      * <p>
-     * 未选分支的多机器行：图标左键/中键<b>一律无动作</b>——选分支走"点击窗口"
-     * （收起态整框 / 展开态框内空白，见 {@link #recipeSelectable}）。
+     * 未选分支的机器行<b>整行盖遮罩</b>（{@code TreeGraph.Style.optionMask}，经
+     * {@code SmartTreePresenter.optionsInteractive} 注入）：机器照常悬浮展开让人看清这个
+     * 分支有哪些机器，但图标左键/中键一律不响应、无图标级悬停高亮；点击遮罩任意
+     * 位置 = 选用此分支（见 {@link #recipeSelectable}）。
      * <p>
      * <b>NEVER 用"任一槽 selected"判分支已选</b>（2026-12-13 用户实锤"没选择分支的
      * 时候还是可以交互"）：{@code TreeEntries.machineSlots} 对<b>单配方引用行</b>的全部槽
@@ -96,9 +98,9 @@ final class NodeGestures {
     }
 
     /**
-     * 机器行"点击窗口 = 选用该配方"的资格（S-43 的分支选择入口）：多分支父下的
-     * 机器行（单配方组框空白无事件）。未选分支时这是<b>唯一</b>的分支选择入口
-     * （机器图标不响应），tooltip 引导提示随本资格出现。
+     * 机器行"点击 = 选用该配方"的资格（S-43 的分支选择入口）：多分支父下的机器行
+     * （单配方组框空白无事件）。未选分支时整行盖着遮罩，这是<b>唯一</b>的分支选择
+     * 入口（遮罩任意位置可点；机器图标不响应），tooltip 引导提示随本资格出现。
      */
     static boolean recipeSelectable(SmartNodeData data) {
         return !data.label().isEmpty() && !data.machines().isEmpty()

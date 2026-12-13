@@ -92,6 +92,18 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return options;
     }
 
+    /**
+     * 机器行的行内图标是否可交互 = 机器级交互资格（{@link NodeGestures#machineSelectable}，S-43）：
+     * <b>未选定的分支整行盖遮罩</b>——机器照常悬浮展开让人看清这个分支有哪些机器，
+     * 但图标不可点、不可中键、无图标级悬停高亮；点击遮罩任意位置 = 选用此分支。
+     * 分支选定后遮罩撤走，图标才是机器级入口（2026-12-13 用户定稿"未选择之前应该给
+     * 节点区域加一层遮罩 点击遮罩就不会有任何问题了"）。
+     */
+    @Override
+    public boolean optionsInteractive(SmartNodeData data) {
+        return NodeGestures.machineSelectable(data);
+    }
+
     /** 分支分组键 = 分支配方 id（同分支的机器行折叠为一组） */
     @Override
     public Object branchGroup(SmartNodeData data) {

@@ -59,6 +59,18 @@ class NodeGesturesTest {
     }
 
     @Test
+    void 遮罩_未选分支整行盖住_分支选定后撤走() {
+        // 树组件按 Presenter.optionsInteractive 决定盖不盖遮罩：未选分支盖住（机器照常展开
+        // 可见但图标不可交互，点遮罩任意位置=选分支），选定后撤走（图标才是机器级入口）
+        var unselected = machineRow(false, slot(SMELT, "minecraft:furnace", false), slot(BLAST, "minecraft:blast_furnace", false));
+        assertFalse(SmartTreePresenter.INSTANCE.optionsInteractive(unselected), "未选分支：整行盖遮罩");
+        assertTrue(NodeGestures.recipeSelectable(unselected), "未选分支：点击遮罩可选分支");
+
+        var selected = machineRow(true, slot(SMELT, "minecraft:furnace", true), slot(BLAST, "minecraft:blast_furnace", false));
+        assertTrue(SmartTreePresenter.INSTANCE.optionsInteractive(selected), "分支已选定：遮罩撤走");
+    }
+
+    @Test
     void 无父可指派_图标不可交互() {
         var data = new SmartNodeData(0, null, null, null, false, false, false, "", 1,
                 null, false, false, false, false, "smelting",

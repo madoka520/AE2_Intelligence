@@ -112,12 +112,10 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             return true;
         }
         if (option != null) {
-            // 机器图标点选（S-43，2026-12-13 用户实锤"未选择分支的时候还是可以交互"后收紧）：
-            // 图标是<b>纯机器级入口，且只在分支已选定后响应</b>（资格单一权威
-            // NodeGestures.machineSelectable——父节点带 recipeId）。未选分支的多机器行：
-            // 图标点击无动作，选分支走"点击窗口"（下方框空白路径；收起态整框都是窗口）。
-            // 能展开的行必有多台机器（单机器行不展开，见 TreeGraph 悬停展开条件），
-            // 这里不存在"单机行首击图标 = 选配方"的情形
+            // 机器图标点选（S-43）：图标是<b>纯机器级入口，且只在分支已选定后可达</b>——
+            // 未选分支的机器行整行盖着遮罩（TreeGraph：图标不参与命中、无图标级悬停
+            // 高亮），点击遮罩任意位置走下方节点手势=选用此分支，根本到不了这里。
+            // 资格仍过 NodeGestures.machineSelectable 单一权威兜底（两端口径永不漂移）
             var slot = (MachineSlot) option.tag();
             if (NodeGestures.machineSelectable(hit)) {
                 // 机器级选择 = 纯选择（2026-10-18 用户定稿"选择机器仅仅只是选择机器"）：

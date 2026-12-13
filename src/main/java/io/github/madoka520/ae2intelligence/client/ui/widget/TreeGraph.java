@@ -89,6 +89,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         /** 行内可点选选项（机器行等）；空列表 = 普通节点 */
         List<NodeOption> options(T data);
 
+        /**
+         * 行内选项当前是否可交互（默认可）。false = 该行选项被<b>遮罩</b>盖住
+         * （{@link Style#optionMask} 色，铺满节点框——照常悬浮展开让人看清里面有哪些
+         * 选项，但图标级悬停高亮、图标命中、图标 tooltip 一律不出现）：点击框内任意
+         * 位置都走普通节点手势。业务侧用于"分支未选定先选分支"——整行即"选用此分支"
+         * 的可点目标，选定后遮罩撤走、图标可选（2026-12-13 用户定稿）。
+         */
+        default boolean optionsInteractive(T data) {
+            return true;
+        }
+
         /** 分组标记：相邻兄弟不同组时布局额外加间隙（如配方分支）；无分组返回 null */
         Object branchGroup(T data);
 
@@ -150,9 +161,19 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /** 视觉常量注入（连线/悬停/状态底/选项选中描边/分组定义框/组块框/选项每行图标数），业务从自家色板取值 */
+    /** optionMask = 行内选项遮罩色（业务侧判定某行选项不可交互时铺满节点框，见
+     *  {@link Presenter#optionsInteractive}；不使用遮罩的图传 0） */
     public record Style(int line, int hoverTint, int statusAlpha, int selectedTint, int functionBox,
-                        int groupBox, int optionWrap, int bookmark) {
+                        int groupBox, int optionWrap, int bookmark, int optionMask) {
     }
+
+    /**
+     * 选项遮罩的 z 层：夹在物品模型与数量角标之间。原版 {@code GuiGraphics.renderItem}
+     * 把物品平移到 z=150 起画（16 倍模型厚度到 166），数量角标在 200（StackSizeRenderer）；
+     * GUI 填充 = LEQUAL 深度测试<b>且写深度</b>（RenderType.GUI 未覆写写入掩码）——
+     * 低于已画内容的后续绘制会被剔除，遮住图标必须抬到它之上
+     */
+    private static final int OPTION_MASK_Z = 170;
 
     /** 双击判定窗口（毫秒）：同身份连点间隔小于此值视为双击 */
     public static final long DOUBLE_CLICK_MS = 400;
@@ -792,7 +813,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             return null;
         }
         TreeNode<T> node = this.expandedOptionNode;
-        if (node.options.isEmpty()) {
+        // 被遮罩盖住的行：图标不参与命中，点击落到节点框（普通节点手势）
+        if (node.options.isEmpty() || !this.presenter.optionsInteractive(node.data)) {
             return null;
         }
         for (int i = 0; i < node.options.size(); i++) {
@@ -1487,6 +1509,21 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             case ITEM -> this.drawItem(context, node, sx, sy);
         }
 
+        // 选项遮罩（业务侧判定该行选项不可交互，如分支未选定）：铺满节点框盖住行内
+        // 图标——照常悬浮展开让人看清里面有哪些选项，但高亮/命中/tooltip 都不落到图标
+        // 上，点击框内任意位置走普通节点手势（2026-12-13 用户定稿"未选择之前应该给
+        // 节点区域加一层遮罩 点击遮罩就不会有任何问题"）。
+        // z 见 OPTION_MASK_Z：留在 z≈0 会被行内图标的前向面穿透，遮罩只盖得到空白处
+        // （首版填 100 同样在图标后面，查原版源码拦下）；GUI 填充写深度——之后画的
+        // 悬停底色（z≈0）在框内被遮罩挡住、只剩外圈 1px，被盖住的行不再亮悬停高亮
+        if (!node.options.isEmpty() && !this.presenter.optionsInteractive(node.data)) {
+            var pose = context.pose();
+            pose.pushPose();
+            pose.translate(0, 0, OPTION_MASK_Z);
+            context.fill(sx - 1, sy - 1, sx + bw, sy + size, this.style.optionMask());
+            pose.popPose();
+        }
+
         // 右下角数量角标（<=1 由渲染器自跳过）
         var font = Minecraft.getInstance().font;
         StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.badge);
@@ -2103,8 +2140,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             context.fill(x0 - 1, y0, x0, y0 + iw - 1, this.style.selectedTint);
             context.fill(x0 + iw - 1, y0, x0 + iw, y0 + iw - 1, this.style.selectedTint);
         }
-        // 悬停的选项高亮（仅展开态——收起态悬停由节点级悬停底色承担，tooltip 走机器列表）
-        if (expanded && icon.contains(mouseX, mouseY)) {
+        // 悬停的选项高亮（仅展开态——收起态悬停由节点级悬停底色承担，tooltip 走机器列表；
+        // 被遮罩盖住的行不给图标级高亮：图标不可交互，高亮会让它看起来能点）
+        if (expanded && this.presenter.optionsInteractive(node.data) && icon.contains(mouseX, mouseY)) {
             context.fill(x0 - 1, y0 - 1, x0 + iw, y0 + iw, this.style.hoverTint);
             this.hoveredOption = slot;
         }
