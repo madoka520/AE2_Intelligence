@@ -110,12 +110,12 @@
         WUT 分派走 tryOpen 同样进 open。**common 代码判别无线管理终端一律走 item/WirelessSmartAccessTerminals
         (零 ItemWT 类型引用——只经注册表/DeferredItem+isLoaded 守卫,未绑 Holder NEVER 触碰)**;
         WirelessTerminalSessions 住 compat 只被方法体级引用(同 WutCycling 先例,缺库不触发类加载)。
-        依赖:modmaven.dev de.mari_023:ae2wtlib(_api) **19.2.6**(1.21.1 线,compileOnly+localRuntime——勿擅自升级:
+        依赖:modmaven.dev de.mari_023:ae2wtlib(_api) **19.6.1**(1.21.1 线,compileOnly+localRuntime;**2026-12-14 小圆定稿"帮我把测试的无线终端改成新的版本进行测试"后由 19.2.6 升上来**——升级须她点头,下面那次误升是教训——勿擅自升级:
         曾误升 19.5.1,ExtendedAE 崩溃照旧(那是 ExtendedAE 宿主侧的锅,两版皆崩),反而引入行为变化
         [终端切换按钮从"直接切下一台"变成"弹选择列表",用户实锤——机制:19.5.0 新增 TerminalSelectionButton(2026-12-14 jar 实测更正,此前记成 19.5.1),
         onPress 逻辑=无其它已装配终端→旧式直接切换,有→弹列表;我们的 ensureInstalled 自动装配恰好把
         "有"这个条件触发了,与用户观察"装了两个智能无线后才出现"吻合——版本改的交互+我们装配的触发,
-        两半成因],已回退 19.2.6,回退后自动装配照常且按钮恒直接切换(2026-12-14 补:她明确以新版"弹选择列表"为准,我们的切换按钮按 ae2wtlib 版本号分流——新版弹选择小窗、旧版循环切换,见下文"旧版兼容";dev 版本仍钉 19.2.6 未动))。
+        两半成因],已回退 19.2.6,回退后自动装配照常且按钮恒直接切换(2026-12-14 补:她明确以新版"弹选择列表"为准,我们的切换按钮按 ae2wtlib 版本号分流——新版弹选择小窗、旧版循环切换,见下文"旧版兼容";dev 已于同日按她的要求升到 19.6.1))。
         **已修死案(2026-09-12 用户对照实验实锤"不装本模组智能终端就不崩"后定位,此前误判纯上游)**:
         WUT 循环切进 ExtendedAE 无线样板管理终端后崩溃的真正根因在**本模组**——自研载荷屏 open()
         不走 openMenu,**不关玩家当前容器**:循环路过本模组终端时前一个 AE2 菜单成僵尸继续服务端 tick,
@@ -130,10 +130,10 @@
         修复=compat/SmartTerminalMenuHost(WTMenuHost 最小子类,只为堆定位/组件同步,无菜单生命周期)ae2wtlib 自带的切换包（CycleTerminalPacket / 新版 SelectTerminalPacket）服务端要求
         当前菜单=AE2菜单且宿主=WUT物品——本模组两个自研界面是空壳菜单,在其 GUI 里切换会静默失效
         (用户实锤"没法切换成别的终端");自有链路=C2S SelectWutTerminal→compat/WutCycling(holder隔离)。**2026-12-14 定稿=切换按钮跟场上那版 ae2wtlib 自家按钮一致,按版本号分流(新版≥19.5.0 点开终端选择小窗 / 旧版按之前的代码循环切换)**:
-        用户要求"切换无线终端的那个按钮的逻辑改成和别的无线终端的那个按钮一样, UI不需要改",我先对着 dev 钉的旧版 19.2.6 对齐成
+        用户要求"切换无线终端的那个按钮的逻辑改成和别的无线终端的那个按钮一样, UI不需要改",我先对着 dev 当时钉的旧版 19.2.6 对齐成
         "直接切下一台"(CycleTerminalPacket),被纠正"不对吧 新版本的无线终端是可以点开一个小窗口自行选择的"——**她要对齐的是新版
-        ae2wtlib(≥19.5.0,她真实环境在用;dev 的 19.2.6 是旧版,它自家按钮还是直接切换)。教训:对齐第三方行为前先确认她实际运行的版本,
-        dev 钉的旧版≠她眼前的那个;要看新版就按坐标从 modmaven 拉 jar(走代理)放进项目 build/ 下用 IDEA 反编译(19.5.1/19.6.1 的 pom
+        ae2wtlib(≥19.5.0,她真实环境在用;dev 当时钉的 19.2.6 是旧版,它自家按钮还是直接切换)。教训:对齐第三方行为前先确认她实际运行的版本,
+        dev 钉的版本≠她眼前的那个;**modmaven.dev 对 HEAD 请求回 404(主 jar/pom 都这样),GET 正常——探测可用性用 GET(带 Range),别被 HEAD 的 404 骗了;Python urllib 走 127.0.0.1:10808 代理访问它稳定,curl(schannel)经代理握手偶尔失败**;要看别的版本就按坐标从 modmaven 拉 jar(走代理)放进项目 build/ 下用 IDEA 反编译(19.5.1/19.6.1 的 pom
         都依赖 AE2 19.2.17,同一条 1.21.1 线;IDEA 只肯反编译项目/库根里的类)**。新版机制(反编译实证):按钮=包私有
         TerminalSelectionButton(图标=当前终端;点一下 toggle 面板——面板=这台 WUT 已装终端的图标网格,≤3 行超出折列,悬浮报终端名,
         点一格→AE2wtlibAPI.selectTerminal→SelectTerminalPacket[定位器→那台 WUT→装了才 setCurrentTerminal+open(…,true)];点别处收起;
@@ -164,8 +164,8 @@
         二选一地发,服务端两个入口各自守卫。**兜底方向=读不到版本号/主版本号解析不出数字按新版**(开发期版本号可能是没展开的
         占位符,而开发期跑的一定是新代码)。判断错了也不会崩:两条路径调用的 API(WUTHandler.cycle/nextTerminal/open/
         hasTerminal/setCurrentTerminal、WTDefinition.*)与两条语言键在 19.2.6~19.6.1 全部存在(javap 逐版本实证),只是行为与
-        那版自家按钮不同。回归测试 compat/WutCyclingVersionTest(锁分界 19.5.0 与兜底方向)。dev 钉的 19.2.6 走旧版循环路径
-        ——dev 里我们的按钮直接切换、她真实环境里弹小窗,是版本分流不是 bug;要不要把 dev 升到 19.6.1 待她定,"勿擅自升级"仍在)。
+        那版自家按钮不同。回归测试 compat/WutCyclingVersionTest(锁分界 19.5.0 与兜底方向)。dev 现钉 19.6.1(同日她定稿升级)走新版选择小窗路径,与她的真实环境同一条路径;
+        要回归旧版循环路径时把 gradle.properties 的 ae2wtlib_version 临时改回 19.2.6(19.2.6 的两个包仍在 modmaven 与 Gradle 缓存里),验完改回——"勿擅自升级"仍在)。
         **废弃做法勿复活**:扫背包猜 WUT(2026-09-12 启发式)、"背包里没有无线通用终端"提示(定位不到时同 ae2wtlib 静默);
         "直接切下一台"与"打开 %s/单击右键打开 %s"文案只属于旧版路径,ae2wtlib ≥19.5.0 的环境里不出现(新版没有循环动作)。
         接入位置终稿(2026-09-12 三轮用户定稿)=**左侧**——树屏=悬浮"收"按钮正下方(2,22 同列)、

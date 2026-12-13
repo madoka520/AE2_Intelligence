@@ -20,8 +20,8 @@ class WutCyclingVersionTest {
     }
 
     @Test
-    void dev钉的19_2_6和更早的都算旧版() {
-        assertFalse(WutCycling.atLeast(19, 2), "dev 钉的 19.2.6：自家按钮直接切换");
+    void 旧版19_2_6和更早的都算旧版() {
+        assertFalse(WutCycling.atLeast(19, 2), "19.2.6（dev 曾钉的旧版）：自家按钮直接切换");
         assertFalse(WutCycling.atLeast(19, 1), "19.1.x-beta");
         assertFalse(WutCycling.atLeast(19, 0));
     }
