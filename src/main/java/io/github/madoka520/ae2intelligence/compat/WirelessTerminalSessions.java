@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.compat;
 
 import appeng.api.networking.IGrid;
+import appeng.menu.locator.ItemMenuHostLocator;
 import de.mari_023.ae2wtlib.api.terminal.ItemWUT;
 import de.mari_023.ae2wtlib.api.terminal.ItemWT;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
@@ -77,28 +78,59 @@ public final class WirelessTerminalSessions {
 
     // ---------- 打开入口（两个无线物品的 open() 调用） ----------
 
-    /** 打开无线树屏：建会话（覆盖旧）→ 发开屏包（无线锚）。前置（关容器/链接校验）在物品 open() 做 */
-    public static void openTree(ServerPlayer player, ItemStack stack) {
+    /**
+     * 打开无线树屏：建会话（覆盖旧）→ 发开屏包（无线锚 + WUT 槽位）。前置（关容器/链接校验）
+     * 在物品 open() 做。{@code locator} = 打开本界面的定位器（右键时分派链递进来的同一个）
+     * ——经 WUT 打开时由会话留作"切换终端"按钮的定位器（{@link WutCycling}，等价 ae2wtlib
+     * 从当前菜单取 locator：永远是打开本界面的那台）
+     */
+    public static void openTree(ServerPlayer player, ItemStack stack, ItemMenuHostLocator locator) {
         boolean viaWut = stack.getItem() instanceof ItemWUT;
         if (viaWut) {
             // ae2wtlib 的循环/热键只遍历"已装进 WUT"的终端——注册≠装配，缺组件会被循环
             // 跳过（"切得出去切不回来"根因），经 WUT 打开时自动补装
             WutCycling.ensureInstalled(player, stack, "smart_pattern_encoding");
         }
-        TREES.put(player.getUUID(), new TreeSession(player, viaWut));
-        PacketDistributor.sendToPlayer(player, new OpenScreen(TerminalAnchor.WIRELESS, viaWut));
+        var session = new TreeSession(player, viaWut, viaWut ? locator : null);
+        TREES.put(player.getUUID(), session);
+        PacketDistributor.sendToPlayer(player,
+                new OpenScreen(TerminalAnchor.WIRELESS, viaWut, wutSlot(session.wutLocator)));
     }
 
-    /** 打开无线管理总览：建会话 → 发开屏包（无线锚 + 玩家视角切换清单） */
-    public static void openManager(ServerPlayer player, ItemStack stack) {
+    /** 打开无线管理总览：建会话 → 发开屏包（无线锚 + 玩家视角切换清单 + WUT 槽位）。
+     *  {@code locator} 语义同 {@link #openTree} */
+    public static void openManager(ServerPlayer player, ItemStack stack, ItemMenuHostLocator locator) {
         boolean viaWut = stack.getItem() instanceof ItemWUT;
         if (viaWut) {
             WutCycling.ensureInstalled(player, stack, "smart_pattern_access");
         }
-        var session = new ManagerSession(player, viaWut);
+        var session = new ManagerSession(player, viaWut, viaWut ? locator : null);
         MANAGERS.put(player.getUUID(), session);
         PacketDistributor.sendToPlayer(player, new OpenPatternManager(
-                TerminalAnchor.WIRELESS, session.switchableTerminalsFor(player), viaWut));
+                TerminalAnchor.WIRELESS, session.switchableTerminalsFor(player), viaWut,
+                wutSlot(session.wutLocator)));
+    }
+
+    /** WUT 定位器在玩家背包里的槽位（开屏载荷带给客户端：切换按钮 tooltip 据此取<b>同一台</b>
+     *  WUT 算下一/上一个终端名，对齐 ae2wtlib 用菜单宿主堆算）。不是背包定位（如 curios
+     *  槽位）或非经 WUT 打开 = -1 */
+    private static int wutSlot(@Nullable ItemMenuHostLocator locator) {
+        Integer slot = locator == null ? null : locator.getPlayerInventorySlot();
+        return slot == null ? -1 : slot;
+    }
+
+    /** 打开玩家树会话的那台无线通用终端的定位器（非经 WUT 打开 / 无会话 = null）——切换按钮用 */
+    @Nullable
+    public static ItemMenuHostLocator treeWutLocator(ServerPlayer player) {
+        var session = TREES.get(player.getUUID());
+        return session == null ? null : session.wutLocator;
+    }
+
+    /** 打开玩家管理会话的那台无线通用终端的定位器（非经 WUT 打开 / 无会话 = null）——切换按钮用 */
+    @Nullable
+    public static ItemMenuHostLocator managerWutLocator(ServerPlayer player) {
+        var session = MANAGERS.get(player.getUUID());
+        return session == null ? null : session.wutLocator;
     }
 
     // ---------- 处理器取会话 ----------
@@ -115,12 +147,12 @@ public final class WirelessTerminalSessions {
         return MANAGERS.get(player.getUUID());
     }
 
-    /** 重开无线树屏（原版编码界面的返回按钮）：会话仍在才回，WUT 标记沿用会话记忆 */
+    /** 重开无线树屏（原版编码界面的返回按钮）：会话仍在才回，WUT 标记与槽位沿用会话记忆 */
     public static void reopenTree(ServerPlayer player) {
         var session = TREES.get(player.getUUID());
         if (session != null) {
-            PacketDistributor.sendToPlayer(player,
-                    new OpenScreen(TerminalAnchor.WIRELESS, session.viaWut));
+            PacketDistributor.sendToPlayer(player, new OpenScreen(
+                    TerminalAnchor.WIRELESS, session.viaWut, wutSlot(session.wutLocator)));
         }
     }
 
@@ -129,7 +161,8 @@ public final class WirelessTerminalSessions {
         var session = MANAGERS.get(player.getUUID());
         if (session != null) {
             PacketDistributor.sendToPlayer(player, new OpenPatternManager(
-                    TerminalAnchor.WIRELESS, session.switchableTerminalsFor(player), session.viaWut));
+                    TerminalAnchor.WIRELESS, session.switchableTerminalsFor(player), session.viaWut,
+                    wutSlot(session.wutLocator)));
         }
     }
 
@@ -214,6 +247,8 @@ public final class WirelessTerminalSessions {
     public static final class TreeSession implements TreeTerminalSession {
         private final ServerPlayer player;
         private final boolean viaWut;
+        /** 打开本会话的那台无线通用终端的定位器（经 WUT 打开才有；切换按钮用，见 WutCycling） */
+        private final ItemMenuHostLocator wutLocator;
         private final Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes = new LinkedHashMap<>();
         private final Map<String, Map<String, List<io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef>>> materialRecipes = new LinkedHashMap<>();
         /** 黑名单会话副本（构造时从组件载入；处理器增删后 {@link #persist} 写回） */
@@ -222,9 +257,10 @@ public final class WirelessTerminalSessions {
         private final Set<Item> truncations = new HashSet<>();
         private final LinkedHashMap<Item, ResourceLocation> recipeSelections = new LinkedHashMap<>();
 
-        TreeSession(ServerPlayer player, boolean viaWut) {
+        TreeSession(ServerPlayer player, boolean viaWut, @Nullable ItemMenuHostLocator wutLocator) {
             this.player = player;
             this.viaWut = viaWut;
+            this.wutLocator = wutLocator;
             this.blacklist = new HashSet<>();
             var located = locate(player, Kind.TREE);
             if (located != null) {
@@ -345,11 +381,14 @@ public final class WirelessTerminalSessions {
     public static final class ManagerSession implements ManagerTerminalSession {
         private final ServerPlayer player;
         private final boolean viaWut;
+        /** 打开本会话的那台无线通用终端的定位器（经 WUT 打开才有；切换按钮用，见 WutCycling） */
+        private final ItemMenuHostLocator wutLocator;
         private long viewerSignature = Long.MIN_VALUE;
 
-        ManagerSession(ServerPlayer player, boolean viaWut) {
+        ManagerSession(ServerPlayer player, boolean viaWut, @Nullable ItemMenuHostLocator wutLocator) {
             this.player = player;
             this.viaWut = viaWut;
+            this.wutLocator = wutLocator;
         }
 
         @Override
@@ -414,7 +453,8 @@ public final class WirelessTerminalSessions {
             host.markForSave();   // 装载的样板进组件——菜单构造再建宿主时可见
             io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu.openFor(player,
                     host.locator(), stack, this.anchor(),
-                    this.switchableTerminalsFor(player), this.isViaWutSession(player.getUUID()));
+                    this.switchableTerminalsFor(player), this.isViaWutSession(player.getUUID()),
+                    wutSlot(this.wutLocator));
         }
 
         @Override

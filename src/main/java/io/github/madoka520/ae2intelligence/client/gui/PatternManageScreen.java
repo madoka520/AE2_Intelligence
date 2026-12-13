@@ -78,6 +78,9 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     private int fusedCursor;
     /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示，2026-09-12 用户定稿） */
     private final boolean viaWut;
+    /** 打开本界面的那台无线通用终端在背包里的槽位（经 WUT 打开才有；-1 = 无）——切换按钮
+     *  tooltip 取<b>同一台</b> WUT 算下一/上一个终端名（对齐 ae2wtlib 用菜单宿主堆算） */
+    private final int wutSlot;
 
     /** 分块累积中的样板（全序列下标 → 定义；收到末块重建） */
     private final Map<Integer, PatternDef> pendingDefs = new TreeMap<>();
@@ -126,6 +129,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 io.github.madoka520.ae2intelligence.client.gui.TerminalBackButtonHook.SelfScreen.MANAGER);
         this.switchable = payload.switchable();
         this.viaWut = payload.viaWut();
+        this.wutSlot = payload.wutSlot();
     }
 
     /** S2C 打开载荷的客户端入口 */
@@ -290,9 +294,9 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         treeArea.child(this.canvas);
         if (this.viaWut) {
             var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
-            wutHolder.child(WutCycleUi.button());
+            wutHolder.child(WutCycleUi.button(this.wutSlot, true));
             wutHolder.positioning(Positioning.absolute(2, 2));
-            wutHolder.tooltip(WutCycleUi.floatingTooltip());
+            wutHolder.tooltip(WutCycleUi.floatingTooltip(this.wutSlot));
             treeArea.child(wutHolder);
             this.wutBtnRef = wutHolder;
         }

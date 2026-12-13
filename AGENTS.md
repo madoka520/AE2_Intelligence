@@ -130,11 +130,11 @@
         修复=compat/SmartTerminalMenuHost(WTMenuHost 最小子类,只为堆定位/组件同步,无菜单生命周期)ae2wtlib 自带的 CycleTerminalPacket 服务端要求
         当前菜单=AE2菜单且宿主=WUT物品——本模组两个自研界面是空壳菜单,在其 GUI 里切换会静默失效
         (用户实锤"没法切换成别的终端");自有链路=C2S CycleWutTerminal→compat/WutCycling(holder隔离,
-        扫背包定位 ItemWUT(**优先"当前终端=本模组两台之一"的那台**——切换按钮只在经它打开的会话出现,直接取第一台会在多 WUT 背包里切错对象,2026-09-12 实锤"切到没合成过的终端":旧测试 WUT 装满全家桶排前面被误切;客户端 tooltip 的下一/上一名同口径)→MenuLocators.forInventorySlot(i)→WUTHandler.cycle[切换+客户端物品同步]
-        +WUTHandler.open[经 containerOpener.tryOpen 分派,对我们即各自 open()]);客户端按钮=
+        **2026-12-14 用户定稿"改成和别的无线终端的那个按钮一样"后,服务端与 ae2wtlib 自家按钮(CycleTerminalPacket.processPacketData)逐行一致**:定位器→locateItem→是 ItemWUT 才 WUTHandler.cycle[切换+客户端物品同步],否则静默不动(不扫背包、不发"没有 WUT"提示)。定位器=**打开当前界面的那台 WUT**(ae2wtlib 取 AEBaseMenu.getLocator();本模组自研界面无服务端菜单→无线会话 open 时把 open(player,locator,..) 收到的 locator 留在 TreeSession/ManagerSession.wutLocator,C2S CycleWutTerminal 带 manager 标明发起侧——同义)。**旧版是扫背包猜**(优先"当前终端=本模组两台之一"的那台:2026-09-12 为修"切到没合成过的终端"加的启发式,多台 WUT 都指向本模组时仍会切到排在前面的另一台,已废)
+        +WUTHandler.open(player,locator,**true**)[经 containerOpener.tryOpen 分派,对我们即各自 open()];**true=从子界面返回**:新终端恢复上次搜索词、不清 EMI/JEI 搜索栏(AE2 MEStorageScreen 的 isReturnedFromSubScreen 分支;ae2wtlib 传的就是 true——旧版传 false=全新打开,搜索框空/按配置清空外部搜索栏,是与 ae2wtlib 唯一肉眼可见的差异);客户端按钮=
         client/gui/WutCycleUi(构造路径零 ae2wtlib 类引用,图标按注册表字符串取 ae2wtlib:wireless_universal_terminal;
         tooltip 镜像 ae2wtlib 文案=物品名+gui.ae2wtlib.cycle_terminal.desc"打开 %s"+desc1"单击右键打开 %s"
-        [%s=WUTHandler.nextTerminal(stack,反向).formattedName(),客户端本地算,Names holder 隔离];
+        [%s=WUTHandler.nextTerminal(stack,反向).formattedName(),客户端本地算,Names holder 隔离;stack=**打开本界面的那台 WUT**——槽位随 OpenScreen/OpenPatternManager 的 wutSlot 下发(协议 v10;编辑回切经 EditSession.wutSlot 带回),与 ae2wtlib 取菜单宿主堆同义,旧版扫背包猜已废];
         左键下一个/右键上一个,载荷带 backward),
         接入位置终稿(2026-09-12 三轮用户定稿)=**左侧**——树屏=悬浮"收"按钮正下方(2,22 同列)、
         管理总览=悬浮画布左上角(2,2),对齐 ae2wtlib 自家终端的左侧按钮位。**用户指图曾被误读成右侧

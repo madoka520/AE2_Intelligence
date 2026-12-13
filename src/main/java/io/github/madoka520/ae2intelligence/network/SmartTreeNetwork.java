@@ -77,14 +77,16 @@ public final class SmartTreeNetwork {
     }
 
     /**
-     * 注册全部载荷与处理器（协议版本 "9"：锚点对象化——全部载荷的 pos+side 并成
+     * 注册全部载荷与处理器（协议版本 "10"：WUT 切换对齐 ae2wtlib——OpenScreen /
+     * OpenPatternManager 增 wutSlot（经 WUT 打开时那台无线通用终端的背包槽位），
+     * CycleWutTerminal 增 manager（发起侧）；v9 = 锚点对象化——全部载荷的 pos+side 并成
      * {@link TerminalAnchor}（null 坐标 = 无线会话哨兵，无线终端物品自持会话不再
      * 依赖网络里的有线部件）；v8 曾新增 ToggleMachineBlacklist + #mbl 头行；
      * C2S 侧统一经 serverPlayer 解包出服务端玩家）
      */
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("9");
+        PayloadRegistrar registrar = event.registrar("10");
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeScreen.open(payload)));
         registrar.playToClient(StorageItems.TYPE, StorageItems.CODEC, (payload, ctx) ->

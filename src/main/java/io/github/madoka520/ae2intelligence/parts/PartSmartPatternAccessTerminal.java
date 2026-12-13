@@ -340,7 +340,7 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart
         encodedSlot.setItemDirect(0, stack.copy());
         io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu.openFor(player,
                 appeng.menu.locator.MenuLocators.forPart(editor), stack, this.anchor(),
-                this.switchableTerminalsFor(player), this.isViaWutSession(player.getUUID()));
+                this.switchableTerminalsFor(player), this.isViaWutSession(player.getUUID()), -1);
     }
 
     /**

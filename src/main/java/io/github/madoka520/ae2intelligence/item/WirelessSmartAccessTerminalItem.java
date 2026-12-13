@@ -74,7 +74,7 @@ public class WirelessSmartAccessTerminalItem extends ItemWT {
             errors.forEach(serverPlayer::sendSystemMessage);
             return false;
         }
-        io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.openManager(serverPlayer, stack);
+        io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.openManager(serverPlayer, stack, locator);
         return true;
     }
 

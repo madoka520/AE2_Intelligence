@@ -61,12 +61,13 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
 
     /**
      * 就地编辑会话：原样板 + 发起方锚点（编码完成后切回其总览——有线部件坐标或
-     * 无线会话哨兵）。服务端暂存：双击发起时登记，菜单构造（服务端侧）时取走；
-     * put 与构造同线程（玩家打开菜单同步执行），无并发问题。原样板只在服务端用于
-     * 定位写回目标，客户端菜单实例不消费
+     * 无线会话哨兵）+ 重开总览时原样带回的经 WUT 标记与 WUT 槽位（切换按钮的显示与
+     * tooltip 取同一台 WUT，见 OpenPatternManager）。服务端暂存：双击发起时登记，菜单
+     * 构造（服务端侧）时取走；put 与构造同线程（玩家打开菜单同步执行），无并发问题。
+     * 原样板只在服务端用于定位写回目标，客户端菜单实例不消费
      */
     private record EditSession(ItemStack original, TerminalAnchor returnAnchor,
-                               List<String> fusedTerminals, boolean viaWut) {
+                               List<String> fusedTerminals, boolean viaWut, int wutSlot) {
     }
 
     private static final Map<UUID, EditSession> PENDING_SESSIONS = new HashMap<>();
@@ -198,12 +199,14 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
      * 编辑宿主双模（2026-12-07 无线自持）：有线 = 同网络编码终端部件
      * （{@code forPart}）；无线 = 无线智能终端物品堆（{@code forInventorySlot} →
      * 物品 getMenuHost 提供公开契约宿主，编码槽状态在物品组件）。
+     * {@code viaWut}/{@code wutSlot} = 发起方总览的经 WUT 标记与那台 WUT 的背包槽位，
+     * 切回总览时原样带回（非经 WUT = false / -1）。
      */
     public static void openFor(ServerPlayer player, MenuHostLocator editorLocator, ItemStack original,
                                TerminalAnchor returnAnchor, List<String> fusedTerminals,
-                               boolean viaWut) {
+                               boolean viaWut, int wutSlot) {
         PENDING_SESSIONS.put(player.getUUID(),
-                new EditSession(original.copy(), returnAnchor, fusedTerminals, viaWut));
+                new EditSession(original.copy(), returnAnchor, fusedTerminals, viaWut, wutSlot));
         if (!MenuOpener.open(TYPE, player, editorLocator)) {
             PENDING_SESSIONS.remove(player.getUUID());
         }
@@ -239,7 +242,7 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
         if (changed && this.replaceInNetwork(encoded.copy())) {
             // 继续编辑（理论上切回总览后不会再编码，保留会话以防万一）以最新版本为就地目标
             this.session = new EditSession(encoded.copy(), session.returnAnchor(),
-                    session.fusedTerminals(), session.viaWut());
+                    session.fusedTerminals(), session.viaWut(), session.wutSlot());
             this.getPlayerInventory().player.sendSystemMessage(Component.translatable(
                     "message.ae2intelligence.pattern_edit.updated").withStyle(ChatFormatting.GREEN));
         } else if (changed) {
@@ -268,7 +271,7 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
         // →grabMouse 把光标拉回窗口中心（编辑完成回总览时鼠标瞬移的根因，2026-09-12）
         player.doCloseContainer();
         PacketDistributor.sendToPlayer(player, new OpenPatternManager(
-                session.returnAnchor(), session.fusedTerminals(), session.viaWut()));
+                session.returnAnchor(), session.fusedTerminals(), session.viaWut(), session.wutSlot()));
     }
 
     /** 关界面收尾：输出槽里属于本次会话的内容一律撤回——原样板/最新版拷贝（没编码过

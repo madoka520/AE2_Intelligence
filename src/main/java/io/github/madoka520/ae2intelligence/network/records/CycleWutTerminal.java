@@ -7,17 +7,19 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * C2S 无线通用终端切换：本模组自研界面（树/管理总览——空壳菜单）里发 Ae2wtlibAPI 的
- * {@code CycleTerminalPacket} 会被服务端拒识（其要求当前菜单是 AE2 菜单且宿主为
- * 无线通用终端物品），故自带载荷：服务端在玩家背包里定位无线通用终端并切换到
- * 下一个/上一个已注册终端（{@code backward} = 右键反向，见 compat/WutCycling）。
+ * C2S 无线通用终端切换：本模组自研界面（树/管理总览——没有服务端菜单）里发的切换请求，
+ * 服务端逻辑与 ae2wtlib 自家按钮的 {@code CycleTerminalPacket} 逐行一致（见 compat/WutCycling）。
+ * {@code backward} = 右键反向（上一个）；{@code manager} = 发自哪一侧的界面（样板管理总览
+ * = true，合成树 = false）——ae2wtlib 从当前菜单取定位器，本模组没有服务端菜单，靠它找到
+ * 打开该界面的无线会话，再取会话记下的那台 WUT。
  */
-public record CycleWutTerminal(boolean backward) implements CustomPacketPayload {
+public record CycleWutTerminal(boolean backward, boolean manager) implements CustomPacketPayload {
 
     public static final Type<CycleWutTerminal> TYPE = new Type<>(AE2Intelligence.id("wut_cycle"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, CycleWutTerminal> CODEC = StreamCodec.composite(
             ByteBufCodecs.BOOL, CycleWutTerminal::backward,
+            ByteBufCodecs.BOOL, CycleWutTerminal::manager,
             CycleWutTerminal::new);
 
     /** 载荷类型标识（注册键，见 TYPE） */

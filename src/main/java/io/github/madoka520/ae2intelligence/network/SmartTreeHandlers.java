@@ -518,9 +518,16 @@ public final class SmartTreeHandlers {
         }
     }
 
-    /** C2S 无线通用终端切换：自研界面里切到下一个/上一个已注册终端（见 compat/WutCycling） */
+    /**
+     * C2S 无线通用终端切换：逻辑与 ae2wtlib 自家按钮一致（见 compat/WutCycling）。定位器 =
+     * 打开当前界面的那台 WUT——ae2wtlib 从当前菜单取，本模组自研界面没有服务端菜单，按载荷
+     * 点明的发起侧（树屏/管理总览）取对应无线会话记下的那个（等价语义）
+     */
     public static void handleCycleWutTerminal(ServerPlayer player, CycleWutTerminal payload) {
-        io.github.madoka520.ae2intelligence.compat.WutCycling.handle(player, payload.backward());
+        var wutLocator = payload.manager()
+                ? io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.managerWutLocator(player)
+                : io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.treeWutLocator(player);
+        io.github.madoka520.ae2intelligence.compat.WutCycling.handle(player, wutLocator, payload.backward());
     }
 
     /** C2S 批量编码样板：解析会话后由 PatternBatchEncoder 编码投放（统计回报聊天栏），重发树 */

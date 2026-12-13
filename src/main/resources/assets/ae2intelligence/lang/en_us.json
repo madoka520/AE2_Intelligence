@@ -118,7 +118,6 @@
   "message.ae2intelligence.manager.mod_missing": "[Pattern Manager] that terminal's mod is not loaded, cannot switch",
   "message.ae2intelligence.manager.pattern_gone": "[Pattern Manager] this pattern is no longer on the network (the list refreshes automatically shortly)",
   "message.ae2intelligence.manager.no_editor": "[Pattern Manager] no pattern encoding terminal on the network, cannot edit",
-  "message.ae2intelligence.wut.missing": "[Terminal] no Wireless Universal Terminal in your inventory, cannot switch",
   "message.ae2intelligence.wut.installed": "[Terminal] installed %s into the Wireless Universal Terminal (you can cycle back to it)",
   "message.ae2intelligence.tree_cmd.truncated": " [Truncated]",
   "message.ae2intelligence.tree_cmd.cycle": " [Cycle, stopped]",
