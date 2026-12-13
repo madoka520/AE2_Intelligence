@@ -80,10 +80,10 @@ final class NodeGestures {
      * recipeId</b>（{@code singleRecipeGroup}）——树已收拢到该分支，或物品本来就只有
      * 一个配方组；两种情况都没有分支可选，机器图标才是机器级入口。
      * <p>
-     * 未选分支的机器行<b>整行盖遮罩</b>（{@code TreeGraph.Style.optionMask}，经
-     * {@code SmartTreePresenter.optionsInteractive} 注入）：机器照常悬浮展开让人看清这个
-     * 分支有哪些机器，但图标左键/中键一律不响应、无图标级悬停高亮；点击遮罩任意
-     * 位置 = 选用此分支（见 {@link #recipeSelectable}）。
+     * 未选分支的机器行<b>整行盖遮罩</b>（无色透明、不绘制——经
+     * {@code SmartTreePresenter.optionsInteractive} 注入）：机器照常悬浮展开、tooltip 照常
+     * 报出悬停的机器名，让人看清这个分支有哪些机器，但图标左键/中键一律不响应、无
+     * 图标级悬停高亮；点击遮罩任意位置 = 选用此分支（见 {@link #recipeSelectable}）。
      * <p>
      * <b>NEVER 用"任一槽 selected"判分支已选</b>（2026-12-13 用户实锤"没选择分支的
      * 时候还是可以交互"）：{@code TreeEntries.machineSlots} 对<b>单配方引用行</b>的全部槽

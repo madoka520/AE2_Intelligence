@@ -205,7 +205,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
      *  会连分支一起拉黑，用户实锤"拉黑的实际上是当前分支而机器没被拉黑"）；单配方组
      *  物品节点 = 拉黑其机器行首选机器；物品节点 = 拉黑物品（配方/材料叶子不参与）。
      *  未选定分支的机器窗口<b>禁止一切交互</b>（左/中键同，S-43 两层入口）——只有
-     *  "点击框空白选分支"一个入口，先选分支才能拉黑/选用机器 */
+     *  "点击遮罩（整行任意位置）选分支"一个入口，先选分支才能拉黑/选用机器 */
     @Override
     public void onNodeMiddleClick(SmartNodeData hit, @Nullable TreeGraph.NodeOption option) {
         if (option != null) {
@@ -221,7 +221,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         // 无法拉黑（2026-09-14 实锤）
         if (!hit.label().isEmpty() && !hit.machines().isEmpty()) {
             if (!NodeGestures.machineSelectable(hit)) {
-                return;   // 分支未选定：窗口只允许"点击选分支"（框空白左键）
+                return;   // 分支未选定：窗口只允许"点击遮罩选分支"（整行任意位置左键）
             }
             var slots = hit.machines();
             MachineSlot pick = null;

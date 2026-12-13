@@ -41,9 +41,6 @@ public final class UiStyle {
     public static final int HOVER_TINT = 0x4000E5D0;
     /** 状态色半透明底的 alpha 前缀 */
     public static final int STATUS_ALPHA = 0x30000000;
-    /** 未选分支机器行的遮罩（面板底色近六成不透明：盖住行内图标——照常展开看得见
-     *  有哪些机器，但不可交互；点击遮罩任意位置=选用该分支，TREE_SPEC S-43） */
-    public static final int OPTION_MASK = 0x960A0E14;
 
     // ---------- 树：节点状态色（取色表与图例共用；EMI 风格低饱和，弱化描边存在感） ----------
 
