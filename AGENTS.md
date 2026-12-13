@@ -17,6 +17,15 @@
   **mods.toml 版本范围与工具链解耦（2026-09-14 生产实锤）**：NeoForge 声明用独立的
   `neo_version_range=[21.1.0,)`，NEVER 把 `${neo_version}`（dev 工具链 21.1.249）直接当范围——
   会把用户环境的旧补丁版（如 21.1.221）拒之门外。**gradle 不转发 stdin**——无头验证用临时 ServerStartedEvent dump，用完删。
+  **依赖仓库走本地代理（2026-12-13 实锤）**：maven.neoforged.net 国内直连超时（github 同挂=梯子没开），而
+  ModDevGradle 的 `neoForgeConfigOnly` 配置每次配置期要拉 `neoforge-21.1.249-moddev-config.json`（不进 modules-2
+  缓存，--offline 也兜不住"No cached version available"）；配置缓存条目一旦被丢弃（序列化错误/daemon 不兼容）
+  就触发重解析→联网失败→runClient 挂"Connection timed out"、IDEA 里 Gradle 同步失败连带模块 classpath 破损
+  报**"没有 net.neoforged.devlaunch.Main"**（该类是 ModDevGradle init-script 现场编译的启动器，同步坏了模块里就没有）。
+  修=gradle.properties 顶部 `systemProp.http(s).proxyHost/Port=127.0.0.1:10808`（本机 http 代理端口，探测
+  7890/7897/10809/1080/10808 后命中 10808；只影响 Gradle daemon 的依赖下载，devlaunch 起的游戏子进程不带代理）
+  + `./gradlew --stop` 重启 daemon 生效。换代理端口时改这里；bmclapi 镜像
+  （https://bmclapi2.bangbang93.com/maven）是断网备胎。
 
 ## 架构数据流（一屏）
 
