@@ -55,7 +55,7 @@ Applied Energistics 2 附属模组（Minecraft **1.21.1** · **NeoForge 21.1** �
 
 | 模组 | 要求 | 说明 |
 |---|---|---|
-| [Applied Energistics 2](https://modrinth.com/mod/applied-energistics-2) | `19.2.0+` | 必需（含 GuideME） |
+| [Applied Energistics 2](https://modrinth.com/mod/ae2) | `19.2.0+` | 必需（含 GuideME） |
 | [owo-lib](https://modrinth.com/mod/owo-lib) | `0.12.0+` | 必需（UI 框架） |
 | [EMI](https://modrinth.com/mod/emi) 或 [JEI](https://modrinth.com/mod/jei) | 二选一 | 必需二选一；两者均安装时优先使用 EMI |
 
