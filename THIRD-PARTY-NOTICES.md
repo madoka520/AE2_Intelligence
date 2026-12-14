@@ -11,9 +11,10 @@
 - `assets/ae2intelligence/textures/item/printed_neural_processor.png`（智能电路板）：
   像素级衍生自 AE2 的 `printed_engineering_processor.png`（同一剪影，整板按"进料
   宝石色"家族规则重着色为紫水晶色阶）。
-- `assets/ae2intelligence/textures/item/misc_storage_cell.png`（智能物品存储元件）：
-  像素级衍生自 AE2 的 `item_storage_cell_16k.png`（同一外壳/高光，仅核心色像素
-  重着色为"智能"紫，与 AE2 元件系列同观感，2026-10-25 用户定稿）。
+- `assets/ae2intelligence/textures/item/misc_storage_cell.png`、
+  `smart_cell_housing.png`、`smart_storage_cell_*.png`（ME 智能深度存储元件系列与外壳）：
+  像素级衍生自 AE2 的存储元件/外壳贴图（同一外壳/高光剪影，重着色为智能紫系列，
+  与 AE2 元件系列同观感）。
 
 原许可声明（MIT）：
 

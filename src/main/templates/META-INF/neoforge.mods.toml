@@ -1,13 +1,17 @@
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
+issueTrackerURL="https://github.com/madoka520/AE2_Intelligence/issues"
 
 [[mods]]
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
+displayURL="https://github.com/madoka520/AE2_Intelligence"
+logoFile="logo.png"
+authors="madoka520"
 description='''
-AE2 Smart Crafting (智能工艺) - an addon for Applied Energistics 2.
+AE2 Smart Crafting (AE2 智能工艺) - an Applied Energistics 2 addon featuring interactive crafting trees with one-click batch pattern encoding, Pattern Cache block, visual Pattern Access Terminal with in-place editing & terminal fusion, standalone wireless terminals, and dynamic-type ME Smart Deep Storage Cells (up to 16,384 types).
 '''
 
 # 客户端 mixin（创造物品栏搜索框聚焦行为）
