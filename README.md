@@ -6,6 +6,13 @@ Applied Energistics 2 附属模组（Minecraft **1.21.1** · **NeoForge 21.1** �
 
 > **English Summary**: An Applied Energistics 2 addon for Minecraft 1.21.1 (NeoForge) that adds a holographic interactive **Crafting Tree & Batch Pattern Encoder**, a **Pattern Cache** block, a visual **Pattern Access Terminal** with in-place editing and terminal fusion, standalone **Wireless Terminals** (with WUT integration), and dynamic-type **ME Smart Deep Storage Cells** (up to 16,384 types). Full in-game documentation is included in **GuideME** (English & Simplified Chinese).
 
+## 介绍视频 / Showcase
+
+**B站**: [【Minecraft】AE2 智能工艺：一棵合成树搞定样板编码，杂物不再占爆类型槽｜1.21.1 NeoForge 附属发布](https://www.bilibili.com/video/BV1HzUczLEwk/)
+
+> 约 4 分半的介绍视频（中文字幕），按章节实机演示合成树、批量编码、样板缓存器、样板管理终端、无线终端与智能深度存储元件。
+> A 4.5-minute walkthrough (Chinese subtitles) with in-game footage of every core device, chapter by chapter.
+
 ## 作者 / Authors
 
 - **圆环之理鹿目圆 (ultimatemadoka)** — 设计与实现 / Design & implementation
