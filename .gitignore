@@ -47,5 +47,11 @@ repo/
 .fl-bytecode.txt
 aefull/
 
-### ZCode 本地会话 ###
+### ZCode 本地会话与个人开发记忆 ###
 .zcode/
+.ai/
+AGENTS.md
+docs/回滚-*.md
+__pycache__/
+*.pyc
+
