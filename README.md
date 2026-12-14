@@ -1,6 +1,7 @@
 # AE2 智能工艺（AE2 Smart Crafting）
 
 Applied Energistics 2 附属模组（Minecraft **1.21.1** · **NeoForge 21.1** · **AE2 19.2.x** · **MIT** 开源）。  
+作者 / Author：**圆环之理鹿目圆 (ultimatemadoka)**
 把 AE2 的样板编码、样板管理、终端切换与零散杂物存储整套流程真正“智能”化。
 
 > **English Summary**: An Applied Energistics 2 addon for Minecraft 1.21.1 (NeoForge) that adds a holographic interactive **Crafting Tree & Batch Pattern Encoder**, a **Pattern Cache** block, a visual **Pattern Access Terminal** with in-place editing and terminal fusion, standalone **Wireless Terminals** (with WUT integration), and dynamic-type **ME Smart Deep Storage Cells** (up to 16,384 types). Full in-game documentation is included in **GuideME** (English & Simplified Chinese).
