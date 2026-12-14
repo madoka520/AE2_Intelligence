@@ -1,11 +1,11 @@
 ---
 navigation:
-  title: AE2 Smart Crafting
+  title: AE2 Intelligence
   icon: ae2intelligence:smart_pattern_encoding_terminal
   position: 70
 ---
 
-# AE2 Smart Crafting
+# AE2 Intelligence
 
 This addon provides a family of smart devices for ME networks, organizing the viewing,
 selection and generation of patterns around the complete crafting tree:

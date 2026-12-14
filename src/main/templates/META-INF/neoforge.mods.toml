@@ -9,9 +9,9 @@ version="${mod_version}"
 displayName="${mod_name}"
 displayURL="https://github.com/madoka520/AE2_Intelligence"
 logoFile="logo.png"
-authors="ultimatemadoka (圆环之理鹿目圆)"
+authors="ultimatemadoka (圆环之理鹿目圆), GLM (Z.ai)"
 description='''
-AE2 Smart Crafting (AE2 智能工艺) - an Applied Energistics 2 addon featuring interactive crafting trees with one-click batch pattern encoding, Pattern Cache block, visual Pattern Access Terminal with in-place editing & terminal fusion, standalone wireless terminals, and dynamic-type ME Smart Deep Storage Cells (up to 16,384 types).
+AE2 Intelligence (AE2 智能工艺) - an Applied Energistics 2 addon featuring interactive crafting trees with one-click batch pattern encoding, Pattern Cache block, visual Pattern Access Terminal with in-place editing & terminal fusion, standalone wireless terminals, and dynamic-type ME Smart Deep Storage Cells (up to 16,384 types).
 '''
 
 # 客户端 mixin（创造物品栏搜索框聚焦行为）
