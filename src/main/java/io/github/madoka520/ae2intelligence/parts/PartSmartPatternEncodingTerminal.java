@@ -61,7 +61,6 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     private String targetKey = null;
     public final Set<Item> truncations = new HashSet<>();
     public final Set<Item> blacklist = new HashSet<>();
-    private final Set<String> bannedMods = new HashSet<>();
     /** 多配方物品的手动配方选择（物品 → 配方 id），序列化为 #sel 行 */
     public final LinkedHashMap<Item, ResourceLocation> recipeSelections = new LinkedHashMap<>();
     /**
