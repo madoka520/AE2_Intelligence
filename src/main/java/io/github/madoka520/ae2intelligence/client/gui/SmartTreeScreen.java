@@ -130,7 +130,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 检查卡（inspector hover card）引用：输入让位守卫/悬停阻断/拖放投放区经它取占据区 */
     @Nullable
     public InspectorCard inspectorRef;
-    /** 加载指示器（圆环之理星座动画）：开屏挂树画布中央常驻，首棵树数据到达后
+    /** 加载指示器（彗尾旋转动画）：开屏挂树画布中央常驻，首棵树数据到达后
      *  setLoading(false) 关闭（显隐归组件自管） */
     @Nullable
     private LoadingIndicator loadingIndicator;
@@ -539,7 +539,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 this.contentW + 2 - 6 - InspectorCard.COLLAPSED, 2));
         this.inspectorRef = inspector;
         treeArea.child(inspector);
-        // 加载指示器（圆环之理星座动画）：开屏期树画布中央悬浮，首棵树数据到达
+        // 加载指示器（彗尾旋转动画）：开屏期树画布中央悬浮，首棵树数据到达
         // （onTreeData）即卸下——与"收"/WUT/检查卡同为绝对定位单元素悬浮件（不套
         // 覆盖层，同前述 tooltip 候选链教训）；无输入无 tooltip，不与画布交互冲突
         var loading = new LoadingIndicator();

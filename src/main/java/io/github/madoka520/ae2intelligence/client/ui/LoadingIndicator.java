@@ -5,10 +5,7 @@ import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import io.wispforest.owo.ui.core.Sizing;
 
 /**
- * 加载动画组件：经典 <b>12 点彗尾旋转指示器</b>（iOS UIActivityIndicator 同构，
- * 2026-09-19 用户定稿"换一个好看一点的"后替换自研的"圆环之理"星座动画——后者
- * 大部分周期故意静止，用户实锤"不会动"；被否决规格 docs/loading-analysis/final/
- * FINAL_SPEC.md 转为历史档案，勿再照它实现）。
+ * 加载动画组件：经典 <b>12 点彗尾旋转指示器</b>（iOS UIActivityIndicator 同构）。
  * <p>
  * 形态：12 个方点等角排成圆环，相位随时间连续推进（一圈 {@link #ROTATE_MS}）；
  * 每个点的亮度 = 头部相位落后量的线性衰减——头点最亮（青白）、身后 {@link #TRAIL}
