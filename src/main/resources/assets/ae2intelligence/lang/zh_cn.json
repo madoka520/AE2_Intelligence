@@ -16,8 +16,6 @@
   "item.ae2intelligence.wireless_smart_pattern_access_terminal": "无线智能样板管理终端",
   "gui.ae2intelligence.switch_terminal": "切换终端",
   "gui.ae2intelligence.back_tree": "返回合成树",
-  "item.ae2intelligence.loading_test": "加载动画测试",
-  "gui.ae2intelligence.loading_preview": "加载动画预览",
   "gui.ae2intelligence.machine_generic": "机器",
   "gui.ae2intelligence.tree.empty": "（空）点击下方物品设为目标",
   "gui.ae2intelligence.pattern_type.custom": "自定义样板",

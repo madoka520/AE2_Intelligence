@@ -29,7 +29,7 @@ public class LoadingIndicator extends BaseComponent {
     private static final int TRAIL_COLOR = 0x00E5D0;
     private static final int HEAD_COLOR = 0xBFFFF6;
 
-    /** 默认尺寸（方环指示器；预览屏另行传三档尺寸） */
+    /** 默认尺寸（方环指示器） */
     public static final int DEFAULT_W = 64;
     public static final int DEFAULT_H = 64;
 
@@ -38,12 +38,7 @@ public class LoadingIndicator extends BaseComponent {
     private long cycleStart = System.currentTimeMillis();
 
     public LoadingIndicator() {
-        this(DEFAULT_W, DEFAULT_H);
-    }
-
-    /** @param w 宽 @param h 高（环取 min(w,h) 内切） */
-    public LoadingIndicator(int w, int h) {
-        this.sizing(Sizing.fixed(w), Sizing.fixed(h));
+        this.sizing(Sizing.fixed(DEFAULT_W), Sizing.fixed(DEFAULT_H));
     }
 
     /** 加载状态开关：屏幕在首棵树数据到达时关掉即可，显隐归组件自管（挂载常驻）。

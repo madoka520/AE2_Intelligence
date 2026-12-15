@@ -16,8 +16,6 @@
   "item.ae2intelligence.wireless_smart_pattern_access_terminal": "Wireless Smart Pattern Access Terminal",
   "gui.ae2intelligence.switch_terminal": "Switch Terminal",
   "gui.ae2intelligence.back_tree": "Back to Crafting Tree",
-  "item.ae2intelligence.loading_test": "Loading Animation Test",
-  "gui.ae2intelligence.loading_preview": "Loading Animation Preview",
   "gui.ae2intelligence.machine_generic": "Machine",
   "gui.ae2intelligence.tree.empty": "(Empty) Click an item below to set it as the target",
   "gui.ae2intelligence.pattern_type.custom": "Custom pattern",
