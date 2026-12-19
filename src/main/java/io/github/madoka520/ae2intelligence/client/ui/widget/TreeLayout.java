@@ -331,6 +331,9 @@ final class TreeNode<T> {
     final String text;
     /** 状态色（方框底/描边） */
     final int color;
+    /** 外框画成菱形（Presenter.diamondFrame 快照）；false = 矩形。是否生效还看内容
+     *  形态（机器行/文字回退恒矩形），判定在 TreeGraph.isDiamond */
+    final boolean diamond;
     /** 右下角数量角标（<=1 不显示） */
     final int badge;
     /** 非物品图标（自绘渲染路径） */
@@ -365,6 +368,7 @@ final class TreeNode<T> {
         this.icon = presenter.icon(this.data);
         this.text = presenter.text(this.data);
         this.color = presenter.color(this.data);
+        this.diamond = presenter.diamondFrame(this.data);
         this.badge = presenter.badge(this.data);
         this.customPaint = presenter.customPaint(this.data);
         this.options = presenter.options(this.data);

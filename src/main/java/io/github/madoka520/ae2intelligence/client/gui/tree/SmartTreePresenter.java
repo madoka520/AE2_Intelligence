@@ -63,6 +63,13 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return data.kind().color;
     }
 
+    /** 外框形状（SPEC S-55）：机器行以外的节点（物品/流体/化学品/展开节点）画菱形外框，
+     *  机器行保持矩形——两类节点靠形状一眼区分，不再只靠蓝白框的浓淡 */
+    @Override
+    public boolean diamondFrame(SmartNodeData data) {
+        return data.machines().isEmpty();
+    }
+
     /** 分支导航列表只对分支类子行弹：配方/机器行（label+machines）的子行全是材料，
      *  悬停弹出"材料→材料"的无意义列表（2026-10-22 用户实锤）——排除之 */
     @Override

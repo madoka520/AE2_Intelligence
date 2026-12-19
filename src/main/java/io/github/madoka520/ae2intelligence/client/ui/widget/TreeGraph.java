@@ -1,5 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.ui.widget;
 
+import io.github.madoka520.ae2intelligence.client.ui.DiamondSpan;
+import io.github.madoka520.ae2intelligence.client.ui.PixelShapes;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -33,6 +35,10 @@ import static io.github.madoka520.ae2intelligence.client.ui.widget.TreeLayout.NO
  * <li>双击窗口内同身份连点 = 双击；有双击资格的节点，其未修饰左键单击
  *     挂起到窗口结束再执行（双击发生时取消）——避免双击的第一下误触发单击；</li>
  * <li>Shift+左键 / 中键不参与挂起，立即送达。</li>
+ * <li>节点外框形状由 {@link Presenter#diamondFrame} 决定（SPEC S-55）：物品/材料节点
+ *     可画成<b>菱形</b>（图标正向居中、尺寸不变；外接框 = 图标边长的两倍，节点间距
+ *     按外接框撑开），机器行恒为矩形。<b>命中与悬停恒按内容框</b>——图标那一圈矩形，
+ *     与画矩形框时完全相同的区域；菱形的尖角只是装饰，不参与命中。</li>
  * </ul>
  */
 public class TreeGraph<T> implements CanvasComponent.Content {
@@ -72,6 +78,18 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         /** 多配方书签竖条（true = 节点框左侧画 2px 竖条，Style.bookmark 色）——
          *  2026-10-18 用户定稿"存在多种配方的物品节点即使是函数节点也应特别标识" */
         default boolean bookmark(T data) {
+            return false;
+        }
+
+        /**
+         * 节点外框形状：true = <b>菱形</b>（物品/材料节点——与机器行的矩形靠形状一眼
+         * 区分，SPEC S-55）；默认 false = 矩形。只换外框的画法：图标仍正向居中、尺寸
+         * 不变，<b>命中与悬停仍按内容框</b>（图标那一圈矩形，与矩形框时完全相同），
+         * 手势/提示/连线全不受影响。菱形要把正着放的图标整个框住，外接框只能是图标
+         * 边长的两倍（内接正方形只有菱形宽度的一半），所以菱形节点比矩形节点占位大、
+         * 节点间距随之撑开。机器行与文字回退节点恒为矩形（本标记对其无效）
+         */
+        default boolean diamondFrame(T data) {
             return false;
         }
 
@@ -263,6 +281,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private int graphWidth = 60;
     /** 最深内容行（行单位，小数）；普通树 == 最大深度 + 1 */
     private double maxRow = 0;
+    /** 当前可见节点里有菱形外框的（relayout 时判定）：间距下限改按菱形外接框算 */
+    private boolean anyDiamond;
 
     /** 悬停中的节点本体（null = 未悬停在节点上） */
     @Nullable
@@ -528,6 +548,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.roots.addAll(layout.roots);
         this.flat.addAll(layout.flat);
         this.maxRow = layout.maxRow;
+        this.anyDiamond = this.flat.stream().anyMatch(TreeGraph::isDiamond);
         this.graphWidth = layout.graphWidth;
         // 跳转落地目标重绑（relayout 重建全部节点实例，按 nodeId 找回）
         this.jumpTargetNode = null;
@@ -595,9 +616,19 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
     /** 树内容缩放后的像素高：按屏幕级距公式计算，与 screenY 保持一致 */
     private int contentHeight() {
-        // 与 screenY 的屏幕级距保持一致（低倍率下比 graphHeight*zoom 更高）；
-        // maxRow 含最深行占用的整行（普通树 == 最大深度 + 1，与旧公式等价）
-        return (int) Math.round((this.maxRow - 1) * this.levelPitchScreen() + (4 + NODE + 6) * this.canvas.zoom());
+        return this.contentHeightAt(this.canvas.zoom());
+    }
+
+    /** 指定缩放下的内容屏幕高（{@link #contentHeight} 的显式缩放版，"收"的整树适配
+     *  逐档试算用）：与 screenY 的屏幕级距保持一致（低倍率下比 graphHeight*zoom 更高）；
+     *  maxRow 含最深行占用的整行（普通树 == 最大深度 + 1，与旧公式等价） */
+    private int contentHeightAt(double zoom) {
+        // 最深一行的底缘：矩形图沿用原式（4 + NODE + 6 个逻辑像素）；菱形图的外接框
+        // 比逻辑行高大得多，按真实外框算（SPEC S-55）
+        double below = this.anyDiamond
+                ? Math.round(4 * zoom) + this.nodeOuterAt(zoom)
+                : (4 + NODE + 6) * zoom;
+        return (int) Math.round((this.maxRow - 1) * this.levelPitchAt(zoom) + below);
     }
 
     /** 待定位标记：置位后下一帧 draw（画布已完成布局）执行顶级节点居中 */
@@ -656,7 +687,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         }
     }
 
-    /** 顶级节点居中 + 100% 的目标视口 [panX, panY]（zoom=1 时 pan 即逻辑坐标偏移）；
+    /** 顶级节点居中 + 100% 的目标视口 [panX, panY]（pan 的横向单位 = 100% 下的横向屏幕
+     *  间距——矩形图该间距 = 1，即逻辑坐标；菱形图按外接框撑开后 ≠ 1）；
      *  无根/画布未布局返回 null。定位按钮与首载居中共用同一目标算法 */
     @Nullable
     private int[] rootCenterTarget() {
@@ -664,7 +696,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             return null;
         }
         TreeNode<T> root = this.roots.get(0);
-        double cx = root.x + TreeLayout.nodeContentWidth(root, this.style.optionWrap()) / 2.0;
+        double cx = root.x * this.pitchXAt(1.0) + TreeLayout.nodeContentWidth(root, this.style.optionWrap()) / 2.0;
         // 根在层级 0：内容坐标 y = 0*LEVEL_H + 4（TreeLayout.place），框中心 = 4 + NODE/2
         double cy = 4 + TreeLayout.NODE / 2.0;
         // 画布实际指派尺寸优先（draw 时布局已完成；尺寸异常时回退构造尺寸）
@@ -682,6 +714,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.pendingCenterRoot = false;   // 整树适配与顶级居中互斥：fit 即最终视口
         double logicalHeight = this.maxRow * LEVEL_H + NODE + 10;
         double zoom = Math.max(0.5, Math.min(1.0, this.canvas.viewHeight() / Math.max(1, logicalHeight)));
+        // 菱形节点：行距下限随外接框放大，按逻辑行高估出来的缩放放不下整棵树——逐档
+        // 下调（1/16 档 = 图标 1px）直到内容屏幕高放进视口，下限仍 50%（SPEC S-55）
+        while (this.anyDiamond && zoom > 0.5 && this.contentHeightAt(zoom) > this.canvas.viewHeight()) {
+            zoom = Math.max(0.5, zoom - 1.0 / 16);
+        }
         this.canvas.setViewport(zoom, 0, 0);
         this.canvas.centerContent(this.contentWidth(), this.contentHeight());
     }
@@ -689,15 +726,24 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /** 节点方框左上角的屏幕 X：布局坐标 × 横向屏幕间距 + 平移 + 画布原点。
      *  横向不直接用 zoom——低倍率下帧相对变大（frameSize 反向补偿），列带
      *  （LEAF_W=24 逻辑）×zoom 会装不下长大的帧，间距下限兜住相邻帧不重叠
-     *  （与纵向 levelPitchScreen 的下限思想对称） */
+     *  （与纵向 levelPitchScreen 的下限思想对称）。菱形节点的外接框以同一中心
+     *  向外扩，左上角回退 diamondInset */
     private int screenX(TreeNode<T> node) {
-        return this.canvas.originX() + (int) Math.round(node.x * this.pitchX()) + this.canvas.panX();
+        return this.canvas.originX() + (int) Math.round(node.x * this.pitchX()) + this.canvas.panX()
+                - this.diamondInset(node);
     }
 
-    /** 横向屏幕间距：max(zoom, (帧宽+间隙)/LEAF_W) —— 帧在低倍率下长大/钳制时
-     *  横向跟着展开，并保证相邻帧之间恒有 ≥3px 间隙（曾只有帧宽下限 → 贴在一起） */
+    /** 横向屏幕间距：max(zoom, (外框+间隙)/LEAF_W) —— 帧在低倍率下长大/钳制时
+     *  横向跟着展开，并保证相邻帧之间恒有间隙（曾只有帧宽下限 → 贴在一起） */
     private double pitchX() {
-        return Math.max(this.canvas.zoom(), (this.frameSize() + 3) / (double) TreeLayout.LEAF_W);
+        return this.pitchXAt(this.canvas.zoom());
+    }
+
+    /** 指定缩放下的横向屏幕间距（根节点居中按 100% 换算时用）：相邻<b>外框</b>的间隙
+     *  下限 = 矩形 2px / 菱形 4px（顶点对顶点，尖角之间看着本来就稀） */
+    private double pitchXAt(double zoom) {
+        int outer = this.nodeOuterAt(zoom);
+        return Math.max(zoom, (outer + (this.anyDiamond ? 4 : 2)) / (double) TreeLayout.LEAF_W);
     }
 
     /** 节点方框左上角的屏幕 Y：行偏移 × 屏幕级距（不直接缩放布局 Y，见方法体内说明）。
@@ -706,12 +752,17 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         // 低倍率下 26*zoom 会把层间空隙压到 2~3px，竖向连线细得像断裂；
         // 改为屏幕级距展开：保证父框底与子框顶之间至少留出画连线的空隙
         return this.canvas.originY() + (int) Math.round(node.rowOffset * this.levelPitchScreen() + 4 * this.canvas.zoom())
-                + this.canvas.panY();
+                + this.canvas.panY() - this.diamondInset(node);
     }
 
     /** 屏幕上的层级间距：常规随缩放，但不小于 方框+12px（连线至少有 ~5px 竖向长度） */
     private int levelPitchScreen() {
-        return (int) Math.max(LEVEL_H * this.canvas.zoom(), this.frameSize() + 12.0);
+        return this.levelPitchAt(this.canvas.zoom());
+    }
+
+    /** 指定缩放下的层级间距（"收"的整树适配按它试算内容高）：下限 = 外框 + 11px */
+    private int levelPitchAt(double zoom) {
+        return (int) Math.max(LEVEL_H * zoom, this.nodeOuterAt(zoom) + 11.0);
     }
 
     /** 节点方框外沿的屏幕尺寸：统一 = 图标整像素尺寸 + 3（图标整数居中，两侧各 1px
@@ -720,6 +771,33 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      *  比物品"小一圈"，用户实锤） */
     private int frameSize() {
         return this.iconPx() + 3;
+    }
+
+    /** 节点<b>外框</b>边长（含 1px 描边）在指定缩放下的值：矩形 = 图标 + 4（内容框
+     *  自己）；图里有菱形节点时按菱形外接框 2r 算——间距下限要让最大的那种节点也放得下
+     *  （SPEC S-55） */
+    private int nodeOuterAt(double zoom) {
+        int icon = this.iconPxAt(zoom);
+        return this.anyDiamond ? 2 * DiamondSpan.radius(icon) : icon + 4;
+    }
+
+    /** 节点是否画成菱形外框：Presenter 标记 + 方形内容（机器行/文字回退恒矩形） */
+    private static <T2> boolean isDiamond(TreeNode<T2> node) {
+        return node.diamond && node.options.isEmpty() && contentOf(node) != Content.TEXT;
+    }
+
+    /** 菱形节点的外接框（含描边 2r）比内容框（含描边 iconPx+4）每边宽出的量 ≈ 图标
+     *  边长的一半（差 iconPx，偶数边长两侧各半；奇数边长差 iconPx+1，右下多出的那
+     *  1px 来自图标相对角点中心的半像素偏移）；矩形节点 = 0 */
+    private int diamondInset(TreeNode<T> node) {
+        return isDiamond(node) ? this.iconPx() / 2 : 0;
+    }
+
+    /** 方形节点（非机器行、非文字回退）的方框尺寸：矩形 = frameSize；菱形 = 外接框
+     *  （含描边 2r——与矩形同口径记"不含最右/最下那圈描边"的 2r−1，描边画在 sx-1 与
+     *  sx+bw-1 上，命中/连线/定义框包围盒都按外接框走） */
+    private int squareBox(TreeNode<T> node) {
+        return isDiamond(node) ? 2 * DiamondSpan.radius(this.iconPx()) - 1 : this.frameSize();
     }
 
     /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器框 = 收起宽与展开网格宽按
@@ -742,6 +820,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             }
             return Math.max(this.frameSize(), (int) Math.round(TreeLayout.NODE * z));
         }
+        // 菱形节点恒为方形外接框（材料叶子/展开节点带着 label 走自绘，不能落进文字宽分支）
+        if (isDiamond(node)) {
+            return this.squareBox(node);
+        }
         if (node.text.isEmpty() || !node.icon.isEmpty()) {
             return this.frameSize();
         }
@@ -754,7 +836,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      *  （连线倒挂守卫永不触发 = 无闪烁）；其余 = 方形尺寸 */
     private int boxHeight(TreeNode<T> node) {
         if (node.options.isEmpty()) {
-            return this.frameSize();
+            return this.squareBox(node);
         }
         double p = this.expandProgressOf(node);
         if (p <= 0) {
@@ -775,14 +857,28 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         return gx >= sx - 1 && gx < sx + bw && gy >= sy - 1 && gy < sy + size;
     }
 
+    /** 节点命中（点击与悬停共用，SPEC S-55）：矩形节点 = 方框外沿；菱形节点 = 外接框里
+     *  居中的<b>内容框</b>（图标那一圈矩形——与画矩形框时完全相同的区域）。菱形的四个
+     *  尖角只是装饰、不参与命中：NEVER 改用外接框，四个空角会把空白处的拖拽变成节点
+     *  手势（误触截断/选分支） */
+    private boolean inNodeFrame(TreeNode<T> node, double gx, double gy) {
+        if (!isDiamond(node)) {
+            return inFrame(gx, gy, this.screenX(node), this.screenY(node),
+                    this.boxWidth(node), this.boxHeight(node));
+        }
+        // 内容框 = 外接框缩进 diamondInset 后的 frameSize 见方矩形（图标 + 3，与矩形
+        // 节点同一个框、同一个原点公式）
+        int fs = this.frameSize();
+        int inset = this.diamondInset(node);
+        return inFrame(gx, gy, this.screenX(node) + inset, this.screenY(node) + inset, fs, fs);
+    }
+
     /** 视口内坐标命中测试：遍历全部节点方框（几何与绘制完全一致，含 1px 描边余量） */
     @Nullable
     private TreeNode<T> hitNode(double gx, double gy) {
         for (TreeNode<T> node : this.flat) {
-            int sx = this.screenX(node);
-            int sy = this.screenY(node);
-            // 命中区域 = 方框外沿（与绘制完全一致；机器框随折行加宽加高）
-            if (inFrame(gx, gy, sx, sy, this.boxWidth(node), this.boxHeight(node))) {
+            // 命中区域 = 方框外沿（与绘制完全一致；机器框随折行加宽加高；菱形按内容框）
+            if (this.inNodeFrame(node, gx, gy)) {
                 return node;
             }
         }
@@ -1438,14 +1534,22 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
     /**
      * 画一个节点（绘制顺序有意为之，后画的盖住先画的）：
-     * 子树连线（转角被上层方框盖住更干净）→ 内容（选项行/自绘/文字/物品）→
-     * 状态色方框（半透明底 + 描边）→ 右下角数量角标 → 悬停高亮并记录悬停目标。
+     * 子树连线（转角被上层方框盖住更干净）→ 状态色框（半透明底 + 描边，矩形或菱形）→
+     * 多配方取景刻线 → 内容（选项行/自绘/文字/物品）→ 右下角数量角标 →
+     * 悬停高亮并记录悬停目标。
      */
     private void drawNode(OwoUIDrawContext context, TreeNode<T> node, int mouseX, int mouseY) {
         int size = this.boxHeight(node);      // 方框外沿高度（机器框随折行加高）
         int bw = this.boxWidth(node);         // 方框外沿宽度（机器框/文字回退节点随内容加宽）
         int sx = this.screenX(node);          // 方框左上
         int sy = this.screenY(node);
+        // 菱形节点（SPEC S-55）：sx/sy/bw/size 是外接框（含描边 2r×2r），中心像素角点在
+        // 外接框正中；内容框 = 外接框每边缩进 diamondInset 后居中的那圈矩形
+        boolean diamond = isDiamond(node);
+        int r = (bw + 1) / 2;
+        int cx = sx - 1 + r;
+        int cy = sy - 1 + r;
+        int inset = this.diamondInset(node);
 
         // 视口剔除（懒渲染，2026-09-14 用户定稿"屏幕外面的先不渲染"）：屏幕外的节点
         // 不画本体（物品 3D 渲染是最大开销）、不参与悬停；子树恒在本节点<b>下方</b>——
@@ -1471,41 +1575,66 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             return;
         }
 
-        // 状态色方框（半透明底贴满内沿 + 1px 描边——最初的无缝观感，
+        // 状态色框（半透明底贴满内沿 + 1px 描边——最初的无缝观感，
         // 底色与描边之间不留空隙，用户要求恢复）。
         // 先画框再画内容（画架算法）：内容里的查看器贴图（JEI 化学品/流体）是平面
         // blit，被后画的框直接盖住——历史上物品图标靠 3D 深度幸存，平面图标全部
         // 被盖成"空白框"（2026-09-13 JEI 模式实锤）
         int status = node.color;
-        context.fill(sx, sy, sx + bw - 1, sy + size - 1, (status & 0x00FFFFFF) | this.style.statusAlpha());
-        context.fill(sx - 1, sy - 1, sx + bw, sy, status);
-        context.fill(sx - 1, sy + size - 1, sx + bw, sy + size, status);
-        context.fill(sx - 1, sy, sx, sy + size - 1, status);
-        context.fill(sx + bw - 1, sy, sx + bw, sy + size - 1, status);
+        int statusFill = (status & 0x00FFFFFF) | this.style.statusAlpha();
+        if (diamond) {
+            PixelShapes.fillDiamond(context, cx, cy, r, statusFill);
+            PixelShapes.diamond(context, cx, cy, r, status);
+        } else {
+            context.fill(sx, sy, sx + bw - 1, sy + size - 1, statusFill);
+            context.fill(sx - 1, sy - 1, sx + bw, sy, status);
+            context.fill(sx - 1, sy + size - 1, sx + bw, sy + size, status);
+            context.fill(sx - 1, sy, sx, sy + size - 1, status);
+            context.fill(sx + bw - 1, sy, sx + bw, sy + size - 1, status);
+        }
 
         // 多配方四角取景刻线（2026-10-20 用户定稿，书签竖条废弃"太丑"）：框外四角
         // 各一段 L 形短刻线（取景框语感，与框线留 1px 空隙）——状态色不变并行，
         // 具体几条配方靠悬停 tooltip。豁免形态见 Presenter.bookmark（样板绿/截断金）
         if (node.bookmark) {
-            this.drawCornerTicks(context, sx, sy, bw, size, this.style.bookmark());
+            if (diamond) {
+                this.drawDiamondTicks(context, cx, cy, r, this.style.bookmark());
+            } else {
+                this.drawCornerTicks(context, sx, sy, bw, size, this.style.bookmark());
+            }
         }
 
         // 内容分发：选项行 / 自绘节点 / 文字回退 / 物品图标
-        //（材料自绘传量化缩放 iconScale——整像素尺寸交给查看器渲染器，减少半像素边）
+        //（材料自绘传量化缩放 iconScale——整像素尺寸交给查看器渲染器，减少半像素边）。
+        // 菱形节点按内容框定位（sx+inset, sy+inset, frameSize）——与矩形节点同一个
+        // 原点公式，材料自绘的兜底色块不会按外接框画成大方块
         switch (contentOf(node)) {
             case OPTIONS -> this.drawOptionsRow(context, node, sx, sy, mouseX, mouseY);
-            case CUSTOM -> this.presenter.paint(context, node.data, sx, sy, size, this.iconScale());
+            case CUSTOM -> this.presenter.paint(context, node.data, sx + inset, sy + inset,
+                    this.frameSize(), this.iconScale());
             case TEXT -> this.drawText(context, node, sx, sy, bw, size);
-            case ITEM -> this.drawItem(context, node, sx, sy);
+            case ITEM -> this.drawItem(context, node, sx + inset, sy + inset);
         }
 
-        // 右下角数量角标（<=1 由渲染器自跳过）
+        // 右下角数量角标（<=1 由渲染器自跳过）。菱形的右下角是斜边：角标贴斜边外侧
+        // （文本块左上角距描边 1px、向右下延伸），字号仍按内容框算
         var font = Minecraft.getInstance().font;
-        StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.badge);
+        if (diamond) {
+            StackSizeRenderer.renderAt(context, font, cx + r / 2 + 1, cy + r - r / 2,
+                    this.frameSize() + 1, node.badge);
+        } else {
+            StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.badge);
+        }
 
-        if (inFrame(mouseX, mouseY, sx, sy, bw, size) && !this.insideBranchNav(mouseX, mouseY)
+        if (this.inNodeFrame(node, mouseX, mouseY) && !this.insideBranchNav(mouseX, mouseY)
                 && !this.insideHoverBlock(mouseX, mouseY)) {
-            context.fill(sx - 2, sy - 2, sx + bw + 1, sy + size + 1, this.style.hoverTint);
+            if (diamond) {
+                // 悬停高亮贴着菱形走：画矩形环会露出那圈看不见的命中矩形
+                PixelShapes.fillDiamond(context, cx, cy, r, this.style.hoverTint());
+                PixelShapes.diamond(context, cx, cy, r, this.style.hoverTint());
+            } else {
+                context.fill(sx - 2, sy - 2, sx + bw + 1, sy + size + 1, this.style.hoverTint);
+            }
             this.hoveredNode = node;
             // 只有多于一台机器才展开：单机器无选择余地（唯一机器默认选中），
             // 展开只会让边框几何跳一下（收起单格 ≠ 一格网格的带内边距尺寸）
@@ -1748,6 +1877,28 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         context.fill(l, b - len, l + 1, b, color);
         context.fill(r - len, b - 1, r, b, color);
         context.fill(r - 1, b - len, r, b, color);
+    }
+
+    /** 菱形节点的取景刻线（S-53 多配方标记在菱形上的对应物）：同心大一号菱形
+     *  （半径 +2）在四个顶点处各取 4 行——顶点上下是人字线、左右顶点旁是尖括号；
+     *  同心菱形同一条边正好差 2 列/行，刻线与描边恒隔 1 像素 */
+    private void drawDiamondTicks(OwoUIDrawContext context, int cx, int cy, int r, int color) {
+        final int len = 4;
+        int big = r + 2;
+        for (int i = 0; i < len; i++) {
+            this.drawDiamondEdgeRow(context, cx, cy, big, -(r + 2) + i, color);   // 顶点上方 ^
+            this.drawDiamondEdgeRow(context, cx, cy, big, r + 1 - i, color);       // 底点下方 v
+        }
+        for (int dy = -len; dy < len; dy++) {
+            this.drawDiamondEdgeRow(context, cx, cy, big, dy, color);              // 左右顶点旁 < >
+        }
+    }
+
+    /** 画半径 r 的菱形描边在第 dy 行的左右两颗像素（行跨度取自 DiamondSpan） */
+    private static void drawDiamondEdgeRow(OwoUIDrawContext context, int cx, int cy, int r, int dy, int color) {
+        int[] s = DiamondSpan.edge(r, dy);
+        context.fill(cx + s[0], cy + dy, cx + s[1], cy + dy + 1, color);
+        context.fill(cx + s[2], cy + dy, cx + s[3], cy + dy + 1, color);
     }
 
     /** 后退一步：回到上一次函数跳转前的视口（平移+缩放同插值飞回；栈空无动作）。
@@ -2139,7 +2290,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /** 物品图标：整数像素原点 + 量化尺寸渲染——在宽松帧（图标+3）内整数居中
-     *  （两侧各 1px 余量容纳方块 3D 模型的四边形外溢；紧框方案实测会让物品/机器溢出） */
+     *  （两侧各 1px 余量容纳方块 3D 模型的四边形外溢；紧框方案实测会让物品/机器溢出）。
+     *  (sx, sy) = <b>内容框</b>左上（矩形节点即节点框；菱形节点由 drawNode 先减掉外扩量） */
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
         int pad = Math.max(0, (this.frameSize() - this.iconPx()) / 2);
         var pose = context.pose();
@@ -2164,7 +2316,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
      *  <b>整数倍缩放（16 的倍数档）+ 半像素原点会让 NEAREST 采样恰好丢掉
      *  最右/最下一排像素（用户实锤：整倍档必有右下缝），所以原点也必须整像素对齐 */
     private int iconPx() {
-        return Math.max(1, (int) Math.round(NODE * this.iconZoom()));
+        return this.iconPxAt(this.canvas.zoom());
+    }
+
+    /** 指定缩放下的图标屏幕像素尺寸（缩放先钳到缩停下限）——外框/间距按任意缩放试算用 */
+    private int iconPxAt(double zoom) {
+        return Math.max(1, (int) Math.round(NODE * Math.max(zoom, MIN_ICON_ZOOM)));
     }
 
     /** 图标渲染缩放 = 整数量化尺寸 / 16px 基准（原点整像素 + 尺寸整像素 = 边缘不丢） */

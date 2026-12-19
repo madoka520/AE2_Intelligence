@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 机器级交互资格的回归测试（TREE_SPEC S-43）：未选分支的多机器行，图标左键选用 /
- * 中键拉黑一律不响应。
+ * 中键拉黑一律不响应；另锁节点外框形状的资格分派（S-55：机器行矩形、其余菱形）。
  * <p>
  * 锁住的回归（2026-12-13 用户实锤"没选择分支的时候还是可以交互"）：旧判定是
  * "任一槽 selected 即分支已选"，而 {@code TreeEntries.machineSlots} 对<b>单配方引用行</b>
@@ -78,6 +78,29 @@ class NodeGesturesTest {
                 true, 0, ITEM + "#" + SMELT, NodeKind.MACHINE, 0);
 
         assertFalse(NodeGestures.machineSelectable(data));
+    }
+
+    @Test
+    void 外框形状_机器行矩形_其余节点菱形() {
+        // TREE_SPEC S-55：树只有物品节点/机器行两类——机器行（带机器列表）保持矩形，
+        // 物品/流体/化学品/展开节点（无机器列表）画菱形外框，靠形状一眼区分
+        assertFalse(SmartTreePresenter.INSTANCE.diamondFrame(
+                machineRow(true, slot(SMELT, "minecraft:furnace", true))), "机器行：矩形");
+        assertTrue(SmartTreePresenter.INSTANCE.diamondFrame(
+                squareNode("", "", NodeKind.RAW)), "物品节点：菱形");
+        assertTrue(SmartTreePresenter.INSTANCE.diamondFrame(
+                squareNode("水", "fluid:minecraft:water 1000", NodeKind.RAW)), "流体叶子：菱形");
+        assertTrue(SmartTreePresenter.INSTANCE.diamondFrame(
+                squareNode("…", "x", NodeKind.EXPAND)), "展开节点：菱形");
+    }
+
+    /** 无机器列表的方形节点（物品/材料叶子/展开节点）：label 与 material/fn 按需给 */
+    private static SmartNodeData squareNode(String label, String materialOrFn, NodeKind kind) {
+        boolean expand = kind == NodeKind.EXPAND;
+        return new SmartNodeData(0, null, null, null, false, false, false, "", 1,
+                null, false, false, false, false, label,
+                List.of(), expand ? "" : materialOrFn, expand ? materialOrFn : "",
+                false, 0, ITEM, kind, 0);
     }
 
     /** 一台机器槽（图标不参与资格判定，留空） */
