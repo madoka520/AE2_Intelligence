@@ -52,16 +52,6 @@ public class LoadingIndicator extends BaseComponent {
         return this.loading;
     }
 
-    /** 彗尾体色（RGB）：全息 = 主题青；仿 AE = AE2 正文色（浅底上看得清） */
-    private static int trailColor() {
-        return UiStyle.aeStyle() ? 0x413F54 : 0x00E5D0;
-    }
-
-    /** 头点色（RGB）：全息 = 青白；仿 AE = 近黑 */
-    private static int headColor() {
-        return UiStyle.aeStyle() ? 0x1E1D2A : 0xBFFFF6;
-    }
-
     /** 非加载态不再占据包围盒：owo 的 tooltip 候选链按 isInBoundingBox 几何遍历     *  （不看不画不画）——不可见（loading=false，draw 直接返回）的组件包围盒
      *  若仍参与候选，会盖住树画布正中央节点的悬停提示（画布 tooltip 被链截断，
      *  2026-09-18 用户实锤"鼠标移动到节点上的提示没了"） */
@@ -95,10 +85,10 @@ public class LoadingIndicator extends BaseComponent {
             if (behind < TRAIL) {
                 a = 1.0f - (float) (behind / TRAIL);   // 头 1.0 → 尾部渐灭
                 a = BASE_ALPHA + (1.0f - BASE_ALPHA) * a;
-                color = behind < 1.0 ? headColor() : trailColor();
+                color = behind < 1.0 ? UiStyle.loadingHead() : UiStyle.loadingTrail();
             } else {
                 a = BASE_ALPHA;
-                color = trailColor();
+                color = UiStyle.loadingTrail();
             }
             int off = dotPx / 2;
             context.fill(px - off, py - off, px - off + dotPx, py - off + dotPx,

@@ -29,10 +29,6 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
     private static final int BAR_W = 5;
     /** 材料图标兜底色块（主题紫 19% 透明——查看器不可用/未索引时保底可见） */
     private static final int FALLBACK_TINT = 0x309F6BFF;
-    /** 滚动条轨道（全息 = 白 31% 透明；仿 AE = 正文色 31% 透明——浅底上白轨道看不见） */
-    private static int scrollTrack() {
-        return UiStyle.aeStyle() ? 0x50413F54 : 0x50FFFFFF;
-    }
     /** 滚动条滑块常态色（悬停走面板描边色） */
     private static final int SCROLL_THUMB = 0xFF8A8FA3;
 
@@ -221,7 +217,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         // 滚动条：轨道 + 滑块（有溢出行才画）
         if (this.menu.maxScroll() > 0) {
             int tx = x + BAR_X;
-            guiGraphics.fill(tx, this.barTrackY(), tx + BAR_W, this.barTrackY() + this.barTrackH(), scrollTrack());
+            guiGraphics.fill(tx, this.barTrackY(), tx + BAR_W, this.barTrackY() + this.barTrackH(), UiStyle.scrollTrack());
             boolean hover = this.insideBar(mouseX, mouseY) || this.draggingBar;
             guiGraphics.fill(tx, this.thumbY(), tx + BAR_W, this.thumbY() + this.thumbH(),
                     hover ? UiStyle.panelBorder() : SCROLL_THUMB);

@@ -67,7 +67,8 @@ public class InspectorCard extends BaseComponent {
     private static final int FOOTER_DIV_Y = 96;
     /** 自转角速度（度/毫秒；25°/s，14.4s 一圈） */
     private static final float SPIN_DEG_PER_MS = 0.025f;
-    // ---------- 取色（随配色主题实时求值：全息档 = 原常量值原样，仿 AE 档取 AE2 调色板） ----------
+    // ---------- 取色：随主题变的自有色（三档文字）住 UiStyle 色板的 Widget 组，这里只留
+    //            从主题色/面板描边色推透明度的几个变体（全息档 = 原常量值原样） ----------
 
     /** 引线（主题色 ~72% 透明度）；锚点 = 实心主题色 + 白心 */
     private static int leaderColor() {
@@ -84,11 +85,6 @@ public class InspectorCard extends BaseComponent {
         return Argb.alpha(UiStyle.panelBorder(), 102 / 255f);
     }
 
-    /** 暗标签（参数两段式的标签段；仿 AE = 深一档，浅底上才读得出） */
-    private static int labelColor() {
-        return UiStyle.aeStyle() ? 0xFF6F7792 : 0xFF5F7480;
-    }
-
     /** 取景环扫描线底纹（主题色 5% 透明） */
     private static int scanlineColor() {
         return Argb.alpha(UiStyle.flux(), 14 / 255f);
@@ -97,16 +93,6 @@ public class InspectorCard extends BaseComponent {
     /** 取景环四向刻度（主题色 50% 透明） */
     private static int tickColor() {
         return Argb.alpha(UiStyle.flux(), 128 / 255f);
-    }
-
-    /** 参数值亮色（全息 = 近白；仿 AE = 正文色） */
-    private static int valueBright() {
-        return UiStyle.aeStyle() ? UiStyle.text() : 0xFFF2F8FA;
-    }
-
-    /** 参数值次级色（灰蓝；仿 AE = 深灰蓝） */
-    private static int valueMuted() {
-        return UiStyle.aeStyle() ? 0xFF5F6A85 : 0xFF9FB4BE;
     }
 
     /** 页脚 ::SCAN 文字（主题色 ~69% 透明） */
@@ -240,7 +226,7 @@ public class InspectorCard extends BaseComponent {
                 : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         String serial = String.format("TGT-%03d", Math.floorMod(key.hashCode(), 999));
         int sx = cardX + WIDTH - 6 - font.width(serial);
-        context.drawText(Component.literal(serial), sx, cardY + 3, 1.0f, labelColor());
+        context.drawText(Component.literal(serial), sx, cardY + 3, 1.0f, UiStyle.inspectorLabel());
         // 脉冲指示灯：正弦呼吸（260ms 周期渐明渐暗）
         float pulse = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 260.0);
         context.fill(sx - 7, cardY + 5, sx - 4, cardY + 8,
@@ -302,11 +288,11 @@ public class InspectorCard extends BaseComponent {
                         : tr("gui.ae2intelligence.inspector.auto")},
         };
         int[] valueColors = {
-                valueBright(),
-                valueMuted(),
-                this.screen.inspectorStored > 0 ? UiStyle.pattern() : valueBright(),
-                valueBright(),
-                this.screen.inspectorRecipeLocked ? UiStyle.flux() : valueMuted(),
+                UiStyle.inspectorValue(),
+                UiStyle.inspectorValueMuted(),
+                this.screen.inspectorStored > 0 ? UiStyle.pattern() : UiStyle.inspectorValue(),
+                UiStyle.inspectorValue(),
+                this.screen.inspectorRecipeLocked ? UiStyle.flux() : UiStyle.inspectorValueMuted(),
         };
         var font = Minecraft.getInstance().font;
         for (int i = 0; i < rows.length; i++) {
@@ -324,7 +310,7 @@ public class InspectorCard extends BaseComponent {
             String label = rows[i][0];
             int vx = cardX + TEXT_X;
             if (label != null) {
-                context.drawText(Component.literal(label), vx, rowY, 1.0f, labelColor());
+                context.drawText(Component.literal(label), vx, rowY, 1.0f, UiStyle.inspectorLabel());
                 vx += font.width(label);
             }
             String value = rows[i][1];
@@ -346,7 +332,7 @@ public class InspectorCard extends BaseComponent {
         var font = Minecraft.getInstance().font;
         String rot = block ? String.format("ROT %03d°", (int) angle % 360) : "ROT --";
         context.drawText(Component.literal(rot),
-                cardX + WIDTH - 6 - font.width(rot), cardY + FOOTER_DIV_Y + 3, 1.0f, labelColor());
+                cardX + WIDTH - 6 - font.width(rot), cardY + FOOTER_DIV_Y + 3, 1.0f, UiStyle.inspectorLabel());
     }
 
     /**

@@ -86,8 +86,9 @@ public final class HoloPanelDecor implements Surface {
         if (w <= 0 || h <= 0) {
             return;
         }
-        // 白色仿 AE 风格下不画全息装饰（AE2 终端是素底）：Surface 链照挂，只是不出墨
-        if (UiStyle.aeStyle()) {
+        // 当前主题不画全息装饰时不出墨（白色仿 AE 风格是素底）：Surface 链照挂，
+        // 画不画是色板的属性（Palette.holoDecor），不在这里认主题
+        if (!UiStyle.palette().holoDecor()) {
             return;
         }
         long now = System.currentTimeMillis();

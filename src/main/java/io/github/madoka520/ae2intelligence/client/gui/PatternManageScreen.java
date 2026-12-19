@@ -119,6 +119,18 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
      *  内容未变化时服务端签名比对直接跳过，轮询本身只是一个小 C2S 包 */
     private static final long POLL_INTERVAL_MS = 2000;
 
+    // ---------- 样板总览的树样式：两套主题通用的几项是本屏自有色；随主题变的（悬停高亮/
+    // 状态色/文字）不在这里，建树时从 UiStyle 现取（见 graphStyle） ----------
+    /** 树线（蓝灰——总览重在陈列，比合成树的流程线更淡） */
+    private static final int GRAPH_LINE = 0xFF6B7686;
+    /** 状态色底的 alpha（总览节点比合成树略实一档） */
+    private static final int GRAPH_STATUS_ALPHA = 0x40000000;
+    /** 节点选中描边（紫）与函数定义框（品红） */
+    private static final int GRAPH_SELECTED_TINT = 0xFF9F6BFF;
+    private static final int GRAPH_FUNCTION_BOX = 0xFFE058C8;
+    /** 机器行内选项每行图标数 */
+    private static final int GRAPH_OPTION_WRAP = 3;
+
     /** WUT 切换悬浮按钮（仅 WUT 会话非空，画布左上角；画布点击路由让位守卫用） */
     @Nullable
     private io.wispforest.owo.ui.core.Component wutBtnRef;
@@ -258,11 +270,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         panel.child(titleRow);
 
         this.canvas = new CanvasComponent(contentW + 2, Math.max(36, panelH - 40));
-        this.tree = new TreeGraph<>(this.canvas, new Presenter(),
-                // 节点悬停：全息 = 白 19% 透明（原值）；仿 AE = AE2 选中色（浅底上白色高亮看不见）
-                new TreeGraph.Style(0xFF6B7686, UiStyle.aeStyle() ? 0x60ACE9FF : 0x30FFFFFF,
-                        0x40000000, 0xFF9F6BFF, 0xFFE058C8,
-                        UiStyle.hub(), 3, UiStyle.multiRecipeMark(), UiStyle.text()));
+        this.tree = new TreeGraph<>(this.canvas, new Presenter(), graphStyle());
         // 定义组常显（2026-09-20 用户定稿）：管理界面的职责是陈列全部样板——
         // 函数定义组不做"点击引用才出现"的惰性揭示（那是树屏聚焦语义），
         // 引用节点左键跳转定义框仍然可用
@@ -347,6 +355,13 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     /** 界面面板边界（EMI 面板避让/侧栏定位用；树屏同款实现） */
     public net.minecraft.client.renderer.Rect2i getGuiBounds() {
         return ScreenWidgets.guiBounds(this.uiAdapter);
+    }
+
+    /** 组装样板总览的树样式：每次建树现取（配色主题可切换，NEVER 缓存成 static final） */
+    private static TreeGraph.Style graphStyle() {
+        return new TreeGraph.Style(GRAPH_LINE, UiStyle.patternHoverTint(), GRAPH_STATUS_ALPHA,
+                GRAPH_SELECTED_TINT, GRAPH_FUNCTION_BOX, UiStyle.hub(), GRAPH_OPTION_WRAP,
+                UiStyle.multiRecipeMark(), UiStyle.text());
     }
 
     /** UI 根容器（设置弹窗挂/卸 overlay 用） */
