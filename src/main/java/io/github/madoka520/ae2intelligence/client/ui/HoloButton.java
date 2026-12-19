@@ -35,16 +35,16 @@ public class HoloButton extends AbstractButton {
         boolean hover = this.isHovered();
         // 底色 = 面板底 + 悬停青色浮层
         guiGraphics.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height,
-                UiStyle.PANEL_BG);
+                UiStyle.panelBg());
         if (hover) {
             guiGraphics.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height,
-                    UiStyle.HOVER_TINT);
+                    UiStyle.hoverTint());
         }
         PixelShapes.outline(guiGraphics, this.getX(), this.getY(), this.width, this.height,
-                hover ? UiStyle.FLUIX : UiStyle.PANEL_BORDER);
+                hover ? UiStyle.flux() : UiStyle.panelBorder());
         String text = this.getMessage().getString();
         int tx = this.getX() + (this.width - font.width(text)) / 2;
         int ty = this.getY() + (this.height - font.lineHeight) / 2;
-        guiGraphics.drawString(font, text, tx, ty, hover ? UiStyle.FLUIX : UiStyle.DIM_TEXT, false);
+        guiGraphics.drawString(font, text, tx, ty, hover ? UiStyle.flux() : UiStyle.dimText(), false);
     }
 }

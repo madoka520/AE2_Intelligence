@@ -13,7 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 机器级交互资格的回归测试（TREE_SPEC S-43）：未选分支的多机器行，图标左键选用 /
- * 中键拉黑一律不响应；另锁节点外框形状的资格分派（S-55：机器行矩形、其余菱形）。
+ * 中键拉黑一律不响应；另锁节点外框形状的资格分派（S-55：默认方形，菱形是可选外观，
+ * 打开后机器行矩形、其余菱形）。
  * <p>
  * 锁住的回归（2026-12-13 用户实锤"没选择分支的时候还是可以交互"）：旧判定是
  * "任一槽 selected 即分支已选"，而 {@code TreeEntries.machineSlots} 对<b>单配方引用行</b>
@@ -81,17 +82,24 @@ class NodeGesturesTest {
     }
 
     @Test
-    void 外框形状_机器行矩形_其余节点菱形() {
-        // TREE_SPEC S-55：树只有物品节点/机器行两类——机器行（带机器列表）保持矩形，
-        // 物品/流体/化学品/展开节点（无机器列表）画菱形外框，靠形状一眼区分
-        assertFalse(SmartTreePresenter.INSTANCE.diamondFrame(
-                machineRow(true, slot(SMELT, "minecraft:furnace", true))), "机器行：矩形");
-        assertTrue(SmartTreePresenter.INSTANCE.diamondFrame(
-                squareNode("", "", NodeKind.RAW)), "物品节点：菱形");
-        assertTrue(SmartTreePresenter.INSTANCE.diamondFrame(
-                squareNode("水", "fluid:minecraft:water 1000", NodeKind.RAW)), "流体叶子：菱形");
-        assertTrue(SmartTreePresenter.INSTANCE.diamondFrame(
-                squareNode("…", "x", NodeKind.EXPAND)), "展开节点：菱形");
+    void 外框形状_默认方形_打开后机器行矩形其余菱形() {
+        // TREE_SPEC S-55：菱形是可选外观——配置关时全部矩形（默认观感；单测环境配置
+        // 未加载，经 Presenter 读到的恒为关）。打开后树只有物品节点/机器行两类——
+        // 机器行（带机器列表）保持矩形，物品/流体/化学品/展开节点（无机器列表）画
+        // 菱形外框，靠形状一眼区分
+        var machine = machineRow(true, slot(SMELT, "minecraft:furnace", true));
+        var item = squareNode("", "", NodeKind.RAW);
+
+        assertFalse(SmartTreePresenter.INSTANCE.diamondFrame(machine), "配置关：机器行矩形");
+        assertFalse(SmartTreePresenter.INSTANCE.diamondFrame(item), "配置关：物品节点也是方形（默认观感）");
+
+        assertFalse(NodeGestures.diamondFrame(machine, true), "配置开：机器行仍矩形");
+        assertTrue(NodeGestures.diamondFrame(item, true), "配置开：物品节点菱形");
+        assertTrue(NodeGestures.diamondFrame(
+                squareNode("水", "fluid:minecraft:water 1000", NodeKind.RAW), true), "配置开：流体叶子菱形");
+        assertTrue(NodeGestures.diamondFrame(
+                squareNode("…", "x", NodeKind.EXPAND), true), "配置开：展开节点菱形");
+        assertFalse(NodeGestures.diamondFrame(item, false), "显式关：方形");
     }
 
     /** 无机器列表的方形节点（物品/材料叶子/展开节点）：label 与 material/fn 按需给 */

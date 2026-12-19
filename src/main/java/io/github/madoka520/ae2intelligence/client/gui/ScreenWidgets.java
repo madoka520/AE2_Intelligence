@@ -69,13 +69,13 @@ final class ScreenWidgets {
         screen.searchBox = searchBox(searchW - 2, screen::onSearchChanged);
         toolbar.child(clipSearch(screen.searchBox, searchW));
         screen.blankPatternSlot = screen.slotItem(net.minecraft.world.item.ItemStack.EMPTY, null);
-        screen.blankPatternSlot.frameColor(UiStyle.FLUIX);
+        screen.blankPatternSlot.frameColor(UiStyle.flux());
         toolbar.child(screen.blankPatternSlot);
         // 黑名单按钮：槽位图标按钮（2026-09-13 文字"禁"换矢量禁示图标 🚫——用户定稿）；
         // 悬停保持红色系身份（红图标+红描边提亮）
         var blButton = new GlyphSlotButton(GlyphSlotButton.PROHIBIT,
                 PROHIBIT_RED, PROHIBIT_RED_HOVER,
-                (UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA, UiStyle.HUB,
+                (UiStyle.hub() & 0x00FFFFFF) | UiStyle.statusAlpha(), UiStyle.hub(),
                 PROHIBIT_HOVER_BG, PROHIBIT_RED);
         blButton.tooltip(Component.translatable("gui.ae2intelligence.blacklist.title"));
         blButton.mouseDown().subscribe((mx, my, btn) -> {
@@ -95,7 +95,7 @@ final class ScreenWidgets {
         // ItemSlot 与标题行其它按钮同款样式（18px 槽位+描边+图标内缩）——无子件遮挡，
         // 悬停天然工作（旧"容器装图案"结构的双侧订阅换肤已随之删除）
         var batchButton = new ItemSlot(new ItemStack(
-                BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:processing_pattern"))), UiStyle.PATTERN);
+                BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:processing_pattern"))), UiStyle.pattern());
         batchButton.tooltip(java.util.List.of(
                 Component.translatable("tooltip.ae2intelligence.batch.title").withStyle(net.minecraft.ChatFormatting.YELLOW),
                 Component.translatable("tooltip.ae2intelligence.batch.desc").withStyle(net.minecraft.ChatFormatting.GRAY),
@@ -207,7 +207,7 @@ final class ScreenWidgets {
     /** 底部坞的区块标签（:: 终端风小字，青灰弱化，与状态行同款观感；:: 前缀随语言值保留） */
     private static io.wispforest.owo.ui.component.LabelComponent sectionLabel(Component text) {
         var label = Components.label(text);
-        label.color(Color.ofRgb(UiStyle.DIM_TEXT));
+        label.color(Color.ofRgb(UiStyle.dimText()));
         return label;
     }
 
@@ -220,9 +220,9 @@ final class ScreenWidgets {
         // 18×18 槽位图标按钮（2026-09-13 文字"收"换矢量折叠三角 ▲——用户定稿）：
         // 悬停换肤亮底+青描边+图标提亮白，移开还原 HUB 槽位底
         var collapseBtn = new GlyphSlotButton(GlyphSlotButton.CHEVRON_UP,
-                UiStyle.FLUIX, CHEVRON_HOVER,
-                (UiStyle.HUB & 0x00FFFFFF) | UiStyle.STATUS_ALPHA, UiStyle.HUB,
-                HOVER_BG, UiStyle.FLUIX);
+                UiStyle.flux(), CHEVRON_HOVER,
+                (UiStyle.hub() & 0x00FFFFFF) | UiStyle.statusAlpha(), UiStyle.hub(),
+                HOVER_BG, UiStyle.flux());
         collapseBtn.positioning(Positioning.absolute(2, 2));
         collapseBtn.tooltip(java.util.List.of(
                 Component.translatable("tooltip.ae2intelligence.collapse.left"),
@@ -250,13 +250,13 @@ final class ScreenWidgets {
         legendRow.verticalAlignment(VerticalAlignment.CENTER);
         // 色块标签走翻译键（宽度按解析后的实际文案动态测量——en 文字更宽时余量自动收紧，
         // 状态标签吃剩的余量，行恒不溢出）
-        int legendW = legendPair(legendRow, UiStyle.HUB, Component.translatable("gui.ae2intelligence.legend.multi"));
-        legendW += 7 + legendPair(legendRow, UiStyle.TRUNCATED, Component.translatable("gui.ae2intelligence.legend.truncated"));
-        legendW += 7 + legendPair(legendRow, UiStyle.PATTERN, Component.translatable("gui.ae2intelligence.legend.pattern"));
-        legendW += 7 + legendPair(legendRow, UiStyle.FLUIX, Component.translatable("gui.ae2intelligence.legend.locked"));
-        legendW += 7 + legendPair(legendRow, UiStyle.CYCLE, Component.translatable("gui.ae2intelligence.legend.cycle"));
-        legendW += 7 + legendPair(legendRow, UiStyle.FUNCTION, Component.translatable("gui.ae2intelligence.legend.function"));
-        legendW += 7 + legendPair(legendRow, UiStyle.RAW, Component.translatable("gui.ae2intelligence.legend.raw"));
+        int legendW = legendPair(legendRow, UiStyle.hub(), Component.translatable("gui.ae2intelligence.legend.multi"));
+        legendW += 7 + legendPair(legendRow, UiStyle.truncated(), Component.translatable("gui.ae2intelligence.legend.truncated"));
+        legendW += 7 + legendPair(legendRow, UiStyle.pattern(), Component.translatable("gui.ae2intelligence.legend.pattern"));
+        legendW += 7 + legendPair(legendRow, UiStyle.flux(), Component.translatable("gui.ae2intelligence.legend.locked"));
+        legendW += 7 + legendPair(legendRow, UiStyle.cycle(), Component.translatable("gui.ae2intelligence.legend.cycle"));
+        legendW += 7 + legendPair(legendRow, UiStyle.function(), Component.translatable("gui.ae2intelligence.legend.function"));
+        legendW += 7 + legendPair(legendRow, UiStyle.raw(), Component.translatable("gui.ae2intelligence.legend.raw"));
         // 系统状态行（图例尾端，:: 终端风）：真实数据（树行数/空白样板）——叙事内一致，
         // cosmicbroth 式监控数据流；屏幕在树数据到达时刷新。宽度 = 行内余量（全定宽
         // 模式，同标题行"定宽占满左侧余量"，NEVER fill 弹簧——实锤翻车在案）；
@@ -265,7 +265,7 @@ final class ScreenWidgets {
         int statusW = Math.max(40, innerW - legendW - 7);
         screen.statusLabel = new ScaledLabel()
                 .text(Component.literal("::BOOT"))
-                .color(UiStyle.DIM_TEXT);
+                .color(UiStyle.dimText());
         screen.statusLabel.horizontalSizing(Sizing.fixed(statusW));
         legendRow.child(screen.statusLabel);
         return legendRow;
@@ -279,9 +279,29 @@ final class ScreenWidgets {
         var swatch = Containers.horizontalFlow(Sizing.fixed(6), Sizing.fixed(6));
         swatch.surface(Surface.flat(color));
         pair.child(swatch);
-        pair.child(Components.label(text));
+        pair.child(io.github.madoka520.ae2intelligence.client.ui.UI.Label(text));
         parent.child(pair);
         return 6 + 3 + net.minecraft.client.Minecraft.getInstance().font.width(text.getString());
+    }
+
+    /**
+     * "界面设置"按钮（两个终端标题行右缘的齿轮槽位按钮，2026-12-19）：开/关弹窗由
+     *  调用方决定。槽位底/描边/悬停换肤与"收起"按钮同一套（HUB 槽位底 + 主题色描边）
+     */
+    static GlyphSlotButton settingsButton(Runnable onClick) {
+        var button = new GlyphSlotButton(GlyphSlotButton.COG,
+                UiStyle.flux(), CHEVRON_HOVER,
+                (UiStyle.hub() & 0x00FFFFFF) | UiStyle.statusAlpha(), UiStyle.hub(),
+                HOVER_BG, UiStyle.flux());
+        button.tooltip(Component.translatable("gui.ae2intelligence.ui_settings"));
+        button.mouseDown().subscribe((mx, my, btn) -> {
+            if (btn == 0) {
+                onClick.run();
+                return true;
+            }
+            return false;
+        });
+        return button;
     }
 
     /**

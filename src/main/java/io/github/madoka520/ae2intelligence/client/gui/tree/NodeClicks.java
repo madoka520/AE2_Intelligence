@@ -36,12 +36,19 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
 
     // ---------- 输入入口（屏幕一行委托） ----------
 
+    /** 是否有弹窗开着（黑名单 / 终端选择小窗 / 界面设置）：开着时树视口输入一律
+     *  让位给 owo 弹层——让位判定的单一权威，新增弹窗只在这里登记 */
+    private boolean popupOpen() {
+        return this.screen.blacklistPanel.isOpen() || this.screen.wutSelectPanel.isOpen()
+                || this.screen.uiSettingsPanel.isOpen();
+    }
+
     /**
      * 树视口内的点击路由；返回 true = 已消费（屏幕不再走 owo 派发）。
      * 弹窗/收按钮让位守卫在这里，视口判定与节点/拖拽仲裁在画布。
      */
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return !this.screen.blacklistPanel.isOpen() && !this.screen.wutSelectPanel.isOpen()
+        return !this.popupOpen()
                 && !this.insideCollapseButton(mouseX, mouseY)
                 && this.screen.canvas != null
                 && this.screen.canvas.mouseClicked(mouseX, mouseY, button);
@@ -63,11 +70,13 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
      *  （含展开的检查卡区域）不缩放——卡底下的树不可见，缩了也是瞎缩；
      *  分支导航列表内 = 滚列表并拦截（不透传给画布缩放，2026-09-14 用户定稿） */
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        if (this.popupOpen()) {
+            return false;
+        }
         if (this.screen.tree != null && this.screen.tree.onMouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
-        return !this.screen.blacklistPanel.isOpen() && !this.screen.wutSelectPanel.isOpen()
-                && !this.insideCollapseButton(mouseX, mouseY)
+        return !this.insideCollapseButton(mouseX, mouseY)
                 && this.screen.canvas != null
                 && this.screen.canvas.mouseScrolled(mouseX, mouseY, scrollY);
     }

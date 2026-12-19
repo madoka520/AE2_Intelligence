@@ -29,8 +29,10 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
     private static final int BAR_W = 5;
     /** 材料图标兜底色块（主题紫 19% 透明——查看器不可用/未索引时保底可见） */
     private static final int FALLBACK_TINT = 0x309F6BFF;
-    /** 滚动条轨道（白 31% 透明） */
-    private static final int SCROLL_TRACK = 0x50FFFFFF;
+    /** 滚动条轨道（全息 = 白 31% 透明；仿 AE = 正文色 31% 透明——浅底上白轨道看不见） */
+    private static int scrollTrack() {
+        return UiStyle.aeStyle() ? 0x50413F54 : 0x50FFFFFF;
+    }
     /** 滚动条滑块常态色（悬停走面板描边色） */
     private static final int SCROLL_THUMB = 0xFF8A8FA3;
 
@@ -156,7 +158,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         // 与样板管理界面同款的全屏暗化背景（不用原版 panorama/blur）
-        guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.SCREEN_BG_TOP, UiStyle.SCREEN_BG_BOTTOM);
+        guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.screenBgTop(), UiStyle.screenBgBottom());
         // 面板棋盘格鼠标点亮特效：坐标每帧喂入装饰层（树屏同款）
         HoloPanelDecor.mouse(mouseX, mouseY);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
@@ -204,8 +206,8 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         int x = this.leftPos;
         int y = this.topPos;
         // 深色面板底 + 主题紫描边
-        guiGraphics.fill(x, y, x + this.imageWidth, y + this.imageHeight, UiStyle.PANEL_BG);
-        PixelShapes.outline(guiGraphics, x, y, this.imageWidth, this.imageHeight, UiStyle.PANEL_BORDER);
+        guiGraphics.fill(x, y, x + this.imageWidth, y + this.imageHeight, UiStyle.panelBg());
+        PixelShapes.outline(guiGraphics, x, y, this.imageWidth, this.imageHeight, UiStyle.panelBorder());
         // 全息棋盘装饰（实例 paint 直调——vanilla 容器屏没有 owo Surface 通道；
         // 画在槽位框之下，网格不盖物品图标）
         this.holoDecor.paint(guiGraphics, x, y, this.imageWidth, this.imageHeight);
@@ -214,29 +216,29 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         // 这样物品在框内居中留 1px 边（原版纹理格子同几何；曾画在同坐标导致物品贴左上角，用户实锤）
         for (Slot slot : this.menu.slots) {
             drawSlotFrame(guiGraphics, x + slot.x - 1, y + slot.y - 1,
-                    slot.index < PatternCacheMenu.VISIBLE_SLOTS ? UiStyle.PATTERN : UiStyle.RAW);
+                    slot.index < PatternCacheMenu.VISIBLE_SLOTS ? UiStyle.pattern() : UiStyle.raw());
         }
         // 滚动条：轨道 + 滑块（有溢出行才画）
         if (this.menu.maxScroll() > 0) {
             int tx = x + BAR_X;
-            guiGraphics.fill(tx, this.barTrackY(), tx + BAR_W, this.barTrackY() + this.barTrackH(), SCROLL_TRACK);
+            guiGraphics.fill(tx, this.barTrackY(), tx + BAR_W, this.barTrackY() + this.barTrackH(), scrollTrack());
             boolean hover = this.insideBar(mouseX, mouseY) || this.draggingBar;
             guiGraphics.fill(tx, this.thumbY(), tx + BAR_W, this.thumbY() + this.thumbH(),
-                    hover ? UiStyle.PANEL_BORDER : SCROLL_THUMB);
+                    hover ? UiStyle.panelBorder() : SCROLL_THUMB);
         }
     }
 
     /** 槽位 18×18：半透明底 + 四边 1px 状态色描边（与树界面 ItemSlot 同款观感） */
     private static void drawSlotFrame(GuiGraphics guiGraphics, int x, int y, int frameColor) {
-        guiGraphics.fill(x, y, x + 18, y + 18, (frameColor & 0x00FFFFFF) | UiStyle.STATUS_ALPHA);
+        guiGraphics.fill(x, y, x + 18, y + 18, (frameColor & 0x00FFFFFF) | UiStyle.statusAlpha());
         PixelShapes.outline(guiGraphics, x, y, 18, 18, frameColor);
     }
 
     /** 标题与玩家背包标签（主题紫/暗灰） */
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int x, int y) {
-        guiGraphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, UiStyle.FLUIX, false);
+        guiGraphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, UiStyle.flux(), false);
         guiGraphics.drawString(this.font, this.playerInventoryTitle,
-                this.inventoryLabelX, this.inventoryLabelY, UiStyle.DIM_TEXT, false);
+                this.inventoryLabelX, this.inventoryLabelY, UiStyle.dimText(), false);
     }
 }

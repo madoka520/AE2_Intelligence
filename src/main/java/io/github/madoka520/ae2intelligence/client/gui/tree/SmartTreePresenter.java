@@ -57,17 +57,17 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return data.label().isEmpty() ? data.amount() : 0;
     }
 
-    /** 节点主色 = 节点种类色（NodeKind） */
+    /** 节点主色 = 节点种类色（NodeKind；每次建树现取，随配色主题走） */
     @Override
     public int color(SmartNodeData data) {
-        return data.kind().color;
+        return data.kind().color();
     }
 
-    /** 外框形状（SPEC S-55）：机器行以外的节点（物品/流体/化学品/展开节点）画菱形外框，
-     *  机器行保持矩形——两类节点靠形状一眼区分，不再只靠蓝白框的浓淡 */
+    /** 外框形状（SPEC S-55）：客户端配置打开"菱形物品框"时，机器行以外的节点（物品/
+     *  流体/化学品/展开节点）画菱形外框，机器行恒矩形；配置关（默认）= 全部方形 */
     @Override
     public boolean diamondFrame(SmartNodeData data) {
-        return data.machines().isEmpty();
+        return NodeGestures.diamondFrame(data, io.github.madoka520.ae2intelligence.ClientConfig.diamondItemFrames());
     }
 
     /** 分支导航列表只对分支类子行弹：配方/机器行（label+machines）的子行全是材料，
@@ -126,7 +126,7 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         // 展开节点（S-52 分页）：像素角标居中——amount>0 = "…"（还有隐藏分支），
         // amount=0 = ∧（全部已显示的收起态）；角标色用比框线亮一档的青保辨识
         if (data.kind() == NodeKind.EXPAND) {
-            int accent = UiStyle.LOADING_LINE;
+            int accent = UiStyle.loadingLine();
             int cx = sx + size / 2;
             int cy = sy + size / 2;
             if (data.amount() > 0) {

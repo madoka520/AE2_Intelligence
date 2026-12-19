@@ -22,12 +22,10 @@ public class ItemSlot extends ItemComponent {
 
     /** 警告角标底色（红） */
     private static final int WARNING_RED = 0xFFFF3B30;
-    /** 悬停高亮（白 25% 透明覆盖整格） */
-    private static final int HOVER_TINT_WHITE = 0x40FFFFFF;
 
     public static final int SIZE = 18;
 
-    private int frameColor = UiStyle.RAW;
+    private int frameColor = UiStyle.raw();
     @Nullable
     private Runnable onLeftClick;
     /** 树画布拖拽进行中的判定（注入；非空且为 true = 画布平移而非查看器拖放） */
@@ -130,7 +128,7 @@ public class ItemSlot extends ItemComponent {
         int y = this.y;
 
         // 格子底色 + 描边
-        int bgColor = (this.frameColor & 0x00FFFFFF) | UiStyle.STATUS_ALPHA;
+        int bgColor = (this.frameColor & 0x00FFFFFF) | UiStyle.statusAlpha();
         context.fill(x, y, x + SIZE, y + SIZE, bgColor);
         PixelShapes.outline(context, x, y, SIZE, SIZE, this.frameColor);
 
@@ -159,9 +157,9 @@ public class ItemSlot extends ItemComponent {
             this.height = oldH;
         }
 
-        // 数量（右下角）
+        // 数量（右下角；文字色随配色主题）
         var font = Minecraft.getInstance().font;
-        StackSizeRenderer.render(context, font, x, y, this.stack.getCount());
+        StackSizeRenderer.render(context, font, x, y, this.stack.getCount(), UiStyle.text());
 
         // 警告角标（右上角，略出血盖住描边）：红底 8×8 + 白色叹号居中
         //（叹号宽 1px，与 GlyphSlotButton 同款墨迹补偿思路：字格居中 +1）
@@ -174,9 +172,10 @@ public class ItemSlot extends ItemComponent {
                     0xFFFFFFFF, true);
         }
 
-        // 悬停高亮：半透明白覆盖整格（AE2 槽位观感，画在图标之后不遮数量角标可读性）
+        // 悬停高亮：半透明覆盖整格（全息 = 白、仿 AE = AE2 选中色；AE2 槽位观感，画在
+        // 图标之后不遮数量角标可读性）
         if (this.hovering) {
-            context.fill(x, y, x + SIZE, y + SIZE, HOVER_TINT_WHITE);
+            context.fill(x, y, x + SIZE, y + SIZE, UiStyle.slotHoverTint());
         }
     }
 }

@@ -69,7 +69,8 @@ import io.github.madoka520.ae2intelligence.network.records.TakePattern;
  * <p>
  * 活性刷新：界面开着每 2s 轮询（服务端按清单签名比对，未变不重发）；刷新携带视口。
  */
-public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu> {
+public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu>
+        implements UiSettingsPanel.Host {
 
     private final TerminalAnchor anchor;
 
@@ -84,6 +85,10 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     private final int wutSlot;
     /** 无线通用终端的终端选择小窗（切换按钮打开；屏幕层输入让位与 ESC 关闭的依据） */
     private final WutSelectPanel wutSelectPanel = new WutSelectPanel();
+    /** 界面设置弹窗（标题行齿轮按钮打开；屏幕层输入让位与 ESC 关闭的依据） */
+    private final UiSettingsPanel uiSettingsPanel = new UiSettingsPanel(this);
+    /** 界面设置变化后的重建待办：弹窗关闭发生在 owo 事件派发里，重建推迟到下一帧 render */
+    private boolean uiRebuildPending;
 
     /** 分块累积中的样板（全序列下标 → 定义；收到末块重建） */
     private final Map<Integer, PatternDef> pendingDefs = new TreeMap<>();
@@ -188,17 +193,21 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         int innerW = contentW - 4;
         int searchW = 110;   // 搜索框本体，外层裁剪容器 +2（EditBox 边框各溢出 1px）
         int searchClipW = searchW + 2;
-        int buttonCount = (this.switchable.isEmpty() ? 0 : 1) + 1;   // 切换(可选) + 缓存
+        int buttonCount = (this.switchable.isEmpty() ? 0 : 1) + 2;   // 切换(可选) + 缓存 + 界面设置
         int labelW = (innerW - searchClipW) / 2 - 4;
         // 搜索框右缘到按钮组左缘之间的定宽占位（children = 标题+搜索+占位+按钮组，
-        // 相邻 gap 4；极端小窗保底 0）
-        int spacerW = Math.max(0, innerW - labelW - searchClipW
-                - buttonCount * ItemSlot.SIZE - (2 + buttonCount) * 4);
+        // 相邻 gap 4；极端小窗余量为负时从标题定宽里扣，不让行溢出面板）
+        int spacerW = innerW - labelW - searchClipW
+                - buttonCount * ItemSlot.SIZE - (2 + buttonCount) * 4;
+        if (spacerW < 0) {
+            labelW = Math.max(24, labelW + spacerW);
+            spacerW = 0;
+        }
         var titleRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18));
         titleRow.gap(4);
         titleRow.verticalAlignment(VerticalAlignment.CENTER);
         titleRow.child(Components.label(this.title.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
-                .color(Color.ofRgb(UiStyle.FLUIX))
+                .color(Color.ofRgb(UiStyle.flux()))
                 .horizontalSizing(Sizing.fixed(labelW)));
         // 搜索框：树屏同款做法（边框溢出的裁剪容器治法在 ScreenWidgets.searchBox/clipSearch），
         // 文本变化即时重筛（纯客户端）
@@ -219,7 +228,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                         ? entry.title().getString() : id)).withStyle(ChatFormatting.GRAY));
             }
             var switchButton = new ItemSlot(nextEntry == null ? ItemStack.EMPTY : nextEntry.icon(),
-                    UiStyle.HUB)
+                    UiStyle.hub())
                     .onLeftClick(() -> {
                         this.fusedCursor++;
                         PacketDistributor.sendToServer(new SwitchPatternTerminal(
@@ -229,7 +238,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
             titleRow.child(switchButton);
         }
         var cacheButton = new ItemSlot(new ItemStack(BuiltInRegistries.ITEM.get(
-                ResourceLocation.parse("ae2:blank_pattern"))), UiStyle.PATTERN)
+                ResourceLocation.parse("ae2:blank_pattern"))), UiStyle.pattern())
                 .onLeftClick(() -> PacketDistributor.sendToServer(
                         new OpenPatternCache(this.anchor)));
         cacheButton.tooltip(List.of(
@@ -238,18 +247,28 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 Component.translatable("gui.ae2intelligence.pattern_cache.hint")
                         .withStyle(ChatFormatting.GRAY)));
         titleRow.child(cacheButton);
+        // 界面设置（菱形物品框 / 白色仿 AE 风格背景）：再点齿轮 = 关弹窗
+        titleRow.child(ScreenWidgets.settingsButton(() -> {
+            if (this.uiSettingsPanel.isOpen()) {
+                this.uiSettingsPanel.close();
+            } else {
+                this.uiSettingsPanel.open();
+            }
+        }));
         panel.child(titleRow);
 
         this.canvas = new CanvasComponent(contentW + 2, Math.max(36, panelH - 40));
         this.tree = new TreeGraph<>(this.canvas, new Presenter(),
-                new TreeGraph.Style(0xFF6B7686, 0x30FFFFFF, 0x40000000, 0xFF9F6BFF, 0xFFE058C8,
-                        UiStyle.HUB, 3, UiStyle.MULTI_RECIPE_MARK));
+                // 节点悬停：全息 = 白 19% 透明（原值）；仿 AE = AE2 选中色（浅底上白色高亮看不见）
+                new TreeGraph.Style(0xFF6B7686, UiStyle.aeStyle() ? 0x60ACE9FF : 0x30FFFFFF,
+                        0x40000000, 0xFF9F6BFF, 0xFFE058C8,
+                        UiStyle.hub(), 3, UiStyle.multiRecipeMark(), UiStyle.text()));
         // 定义组常显（2026-09-20 用户定稿）：管理界面的职责是陈列全部样板——
         // 函数定义组不做"点击引用才出现"的惰性揭示（那是树屏聚焦语义），
         // 引用节点左键跳转定义框仍然可用
         this.tree.setBoxedAlwaysVisible(true);
-        // 终端选择小窗打开时阻断画布悬停（防止弹层底下的样板节点响应悬停高亮）
-        this.tree.setHoverBlock(() -> this.wutSelectPanel.isOpen()
+        // 终端选择小窗 / 界面设置弹窗打开时阻断画布悬停（防止弹层底下的样板节点响应悬停高亮）
+        this.tree.setHoverBlock(() -> this.wutSelectPanel.isOpen() || this.uiSettingsPanel.isOpen()
                 ? new net.minecraft.client.renderer.Rect2i(0, 0, this.width, this.height) : null);
         this.tree.setListener(new TreeGraph.Listener<>() {
             @Override
@@ -330,12 +349,41 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return ScreenWidgets.guiBounds(this.uiAdapter);
     }
 
+    /** UI 根容器（设置弹窗挂/卸 overlay 用） */
+    @Override
+    public FlowLayout uiRoot() {
+        return this.uiAdapter.rootComponent;
+    }
+
+    /** 界面设置变化（UiSettingsPanel 关闭时调用）：挂起重建，下一帧 render 开头执行 */
+    @Override
+    public void requestUiRebuild() {
+        this.uiRebuildPending = true;
+    }
+
+    /** 界面设置变化后的整体重建（颜色是 build 时定进组件的，重建才换肤）：置空适配器
+     *  让 init 重跑 build；搜索词保留，清单数据在 lastDefs 直接重画（不等轮询回包） */
+    private void rebuildUi() {
+        String search = this.searchBox != null ? this.searchBox.getValue() : "";
+        this.wutSelectPanel.close();
+        this.uiAdapter = null;
+        super.resize(this.minecraft, this.width, this.height);
+        if (this.searchBox != null && !search.isEmpty()) {
+            this.searchBox.text(search);
+        }
+        this.rebuildFromStore();
+    }
+
     // ---------- 渲染帧与输入路由（树视口：拖拽/缩放/悬停） ----------
 
     @Override
     public void render(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        if (this.uiRebuildPending) {
+            this.uiRebuildPending = false;
+            this.rebuildUi();
+        }
         this.pollIfDue();
-        guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.SCREEN_BG_TOP, UiStyle.SCREEN_BG_BOTTOM);
+        guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.screenBgTop(), UiStyle.screenBgBottom());
         // 面板棋盘格鼠标点亮特效：坐标每帧喂入装饰层（树屏同款）
         HoloPanelDecor.mouse(mouseX, mouseY);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
@@ -345,6 +393,9 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     @Override
     public void resize(Minecraft minecraft, int width, int height) {
         this.wutSelectPanel.close();
+        // 设置弹窗开着时窗口变了：同样先摘掉；它挂起的重建由本次 resize 一并完成
+        this.uiSettingsPanel.close();
+        this.uiRebuildPending = false;
         super.resize(minecraft, width, height);
     }
 
@@ -362,6 +413,11 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
             this.wutSelectPanel.close();
             return true;
         }
+        // 界面设置弹窗同理
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && this.uiSettingsPanel.isOpen()) {
+            this.uiSettingsPanel.close();
+            return true;
+        }
         // 搜索框输入中 E 不关界面（树屏同款守卫）：E 走原版物品栏键会直接关屏
         if (ScreenWidgets.eKeyClose(this, keyCode)) {
             this.onClose();
@@ -373,10 +429,10 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     /** 画布点击让位守卫：WUT 按钮区域不透传画布，其余先问画布再交超类；
      *  画布消费的点击手动清 owo 焦点（事件走屏幕层直路由绕过了 super 的
      *  updateClickFocus，不主动清的话搜索框会一直保持焦点吸走键盘输入）；
-     *  终端选择小窗打开时画布不收点击（交给 owo 弹层） */
+     *  终端选择小窗 / 界面设置弹窗打开时画布不收点击（交给 owo 弹层） */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (!this.wutSelectPanel.isOpen()
+        if (!this.wutSelectPanel.isOpen() && !this.uiSettingsPanel.isOpen()
                 && (this.wutBtnRef == null || !this.wutBtnRef.isInBoundingBox(mouseX, mouseY))) {
             if (this.canvas != null && this.canvas.mouseClicked(mouseX, mouseY, button)) {
                 // BaseOwoHandledScreen 没有 focusHandler() 访问器，经根组件取共享
@@ -407,10 +463,10 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
-    /** 滚轮优先缩放画布（终端选择小窗打开时不缩） */
+    /** 滚轮优先缩放画布（终端选择小窗 / 界面设置弹窗打开时不缩） */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (!this.wutSelectPanel.isOpen()
+        if (!this.wutSelectPanel.isOpen() && !this.uiSettingsPanel.isOpen()
                 && this.canvas != null && this.canvas.mouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
@@ -735,7 +791,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
 
         @Override
         public int color(PatternNode data) {
-            return data.isReference() ? UiStyle.FUNCTION : UiStyle.PATTERN;
+            return data.isReference() ? UiStyle.function() : UiStyle.pattern();
         }
 
         @Override
@@ -789,7 +845,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
             }
             float scale = Math.max(0.6f, zoom);
             context.drawText(display.title(),
-                    x + 2, y + (height - 9 * scale) / 2.0f, scale, UiStyle.HUB);
+                    x + 2, y + (height - 9 * scale) / 2.0f, scale, UiStyle.hub());
             return true;
         }
 

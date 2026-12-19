@@ -71,7 +71,7 @@ public final class BlacklistPanel {
         var titleRow = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(18));
         titleRow.verticalAlignment(VerticalAlignment.CENTER);
         titleRow.child(Components.label(
-                Component.translatable("gui.ae2intelligence.blacklist.title").withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.FLUIX)));
+                Component.translatable("gui.ae2intelligence.blacklist.title").withStyle(ChatFormatting.LIGHT_PURPLE)).color(Color.ofRgb(UiStyle.flux())));
         content.child(titleRow);
 
         // 搜索框（与树屏/管理终端同款做法）：vanilla EditBox 边框各溢出 1px，
@@ -95,7 +95,7 @@ public final class BlacklistPanel {
 
         content.child(Components.label(
                 Component.translatable("gui.ae2intelligence.blacklist.hint").withStyle(ChatFormatting.GRAY))
-                .color(Color.ofRgb(UiStyle.DIM_TEXT)).margins(Insets.top(4)));
+                .color(Color.ofRgb(UiStyle.dimText())).margins(Insets.top(4)));
     }
 
     /** 关闭并卸载 overlay（同步复位 open 标记） */
@@ -121,7 +121,7 @@ public final class BlacklistPanel {
         this.rows.clearChildren();
         if (this.screen.blacklistItems.isEmpty() && this.screen.machineBlacklistItems.isEmpty()) {
             this.rows.child(Components.label(
-                    Component.translatable("gui.ae2intelligence.blacklist.empty").withStyle(ChatFormatting.GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
+                    Component.translatable("gui.ae2intelligence.blacklist.empty").withStyle(ChatFormatting.GRAY)).color(Color.ofRgb(UiStyle.dimText())));
             return;
         }
         int shown = 0;
@@ -139,8 +139,8 @@ public final class BlacklistPanel {
             }
             var row = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(20));
             row.verticalAlignment(VerticalAlignment.CENTER);
-            row.child(new ItemSlot(stack, UiStyle.RAW));
-            var label = Components.label(Component.literal(name));
+            row.child(new ItemSlot(stack, UiStyle.raw()));
+            var label = io.github.madoka520.ae2intelligence.client.ui.UI.Label(Component.literal(name));
             label.margins(Insets.left(4));
             row.child(label);
             row.mouseDown().subscribe((mx, my, button) -> {
@@ -156,12 +156,12 @@ public final class BlacklistPanel {
         }
         if (this.screen.machineBlacklistItems.stream().anyMatch(this::matches)) {
             this.rows.child(Components.label(
-                    Component.translatable("gui.ae2intelligence.blacklist.machines").withStyle(ChatFormatting.DARK_GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
+                    Component.translatable("gui.ae2intelligence.blacklist.machines").withStyle(ChatFormatting.DARK_GRAY)).color(Color.ofRgb(UiStyle.dimText())));
             shown += this.appendMachineRows();
         }
         if (shown == 0 && !this.searchQuery.isEmpty()) {
             this.rows.child(Components.label(
-                    Component.translatable("gui.ae2intelligence.blacklist.no_match").withStyle(ChatFormatting.GRAY)).color(Color.ofRgb(UiStyle.DIM_TEXT)));
+                    Component.translatable("gui.ae2intelligence.blacklist.no_match").withStyle(ChatFormatting.GRAY)).color(Color.ofRgb(UiStyle.dimText())));
         }
     }
 
@@ -205,13 +205,13 @@ public final class BlacklistPanel {
             var row = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(20));
             row.verticalAlignment(VerticalAlignment.CENTER);
             if (!stack.isEmpty()) {
-                row.child(new ItemSlot(stack, UiStyle.MACHINE));
+                row.child(new ItemSlot(stack, UiStyle.machine()));
             }
-            var label = Components.label(Component.literal(
+            var label = io.github.madoka520.ae2intelligence.client.ui.UI.Label(Component.literal(
                     stack.isEmpty() ? key : stack.getHoverName().getString()));
             label.margins(Insets.left(4));
             if (stack.isEmpty()) {
-                label.color(Color.ofRgb(UiStyle.DIM_TEXT));
+                label.color(Color.ofRgb(UiStyle.dimText()));
             }
             row.child(label);
             row.mouseDown().subscribe((mx, my, button) -> {

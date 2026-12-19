@@ -58,7 +58,8 @@ import io.github.madoka520.ae2intelligence.network.records.SwitchEncodingTermina
  * {@link CanvasComponent} + {@link TreeGraph}（通用组件，呈现/事件经
  * {@link SmartTreePresenter} / {@link NodeClicks} 注入；数据流：行 → TreeEntries → 布局 → 绘制）。
  */
-public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu> {
+public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu>
+        implements UiSettingsPanel.Host {
 
     /** 9 列格子的宽度（18px × 9，网格与搜索行的统一宽度基准） */
     static final int GRID_W = 162;
@@ -73,10 +74,14 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 客户端树行数保险丝：超过即拒绝重建（服务端节点预算失效时的最后防线，防布局冻结） */
     private static final int MAX_TREE_ROWS = 10000;
     /** 通用树组件的视觉常量注入（连线/悬停/状态底/选中描边/定义框/组块框——组块框
-     *  仅样板管理图使用，合成树无分组，色值仅占位），取自 UiStyle 色板 */
-    static final TreeGraph.Style TREE_STYLE = new TreeGraph.Style(
-            UiStyle.LINE, UiStyle.HOVER_TINT, UiStyle.STATUS_ALPHA, UiStyle.FLUIX, UiStyle.FUNCTION,
-            UiStyle.HUB, 3, UiStyle.MULTI_RECIPE_MARK);
+     *  仅样板管理图使用，合成树无分组，色值仅占位），取自 UiStyle 色板。
+     *  <b>是方法不是常量</b>：连线/悬停/文字色随配色主题实时求值，static final 会在
+     *  类加载期把当时那一套色板焊死（每次重建树组件时现取） */
+    static TreeGraph.Style treeStyle() {
+        return new TreeGraph.Style(
+                UiStyle.line(), UiStyle.hoverTint(), UiStyle.statusAlpha(), UiStyle.flux(), UiStyle.function(),
+                UiStyle.hub(), 3, UiStyle.multiRecipeMark(), UiStyle.text());
+    }
     /** 空白样板的物品 id（样板格显示网络存量） */
     private static final String BLANK_PATTERN_ID = "ae2:blank_pattern";
     /** 面板内容宽（屏幕宽的 55%，下限 240），build 时计算 */
@@ -160,6 +165,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     public final BlacklistPanel blacklistPanel = new BlacklistPanel(this);
     /** 无线通用终端的终端选择小窗（切换按钮打开；屏幕层输入让位与 ESC 关闭的依据） */
     public final WutSelectPanel wutSelectPanel = new WutSelectPanel();
+    /** 界面设置弹窗（标题行齿轮按钮打开；屏幕层输入让位与 ESC 关闭的依据） */
+    public final UiSettingsPanel uiSettingsPanel = new UiSettingsPanel(this);
+    /** 界面设置变化后的重建待办：弹窗关闭发生在 owo 事件派发里，重建推迟到下一帧 render */
+    private boolean uiRebuildPending;
     /** 当前生效的配方选择（服务端 #sel 行：物品 id → 配方 id），锁定节点可左键恢复全展开 */
     final Map<String, String> recipeSelections = new LinkedHashMap<>();
     /** 当前生效的机器选择（#sel 第 4 列：物品 id → 机器键），同配方下"用哪台机器" */
@@ -408,6 +417,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         String search = this.searchBox != null ? this.searchBox.getValue() : "";
         // 窗口重建会换掉 uiAdapter，先关小窗防 open 标记滞留锁死画布点击
         this.wutSelectPanel.close();
+        // 设置弹窗开着时窗口变了：同样先摘掉；它挂起的重建由本次 resize 一并完成
+        this.uiSettingsPanel.close();
+        this.uiRebuildPending = false;
         this.uiAdapter = null;
         super.resize(minecraft, width, height);
         if (this.searchBox != null && !search.isEmpty()) {
@@ -461,8 +473,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      *  （treeH/innerW 是 build() 按窗口算出的局部量，经 lambda 传入） */
     private void buildBody(FlowLayout panel, int treeH) {
 
-        // 标题行：标题定宽占满左侧余量 + "切换终端"按钮贴行右缘（与管理终端标题行同款
-        // 观感/布局，2026-09-12 用户定稿"参考管理终端的切换"）——固定单一目标：
+        // 标题行：标题定宽占满左侧余量 + "切换终端"/"界面设置"两枚按钮贴行右缘（与
+        // 管理终端标题行同款观感/布局，2026-09-12 用户定稿"参考管理终端的切换"）——
+        // 切换是固定单一目标：
         // AE2 原版样板编码终端界面（本部件继承原版编码终端，代开即原生工作；手动
         // 自由挑输入做自定义样板的缺口由原版界面补齐）。返回 = 原版界面里的返回
         // 按钮（TerminalBackButtonHook 注入）或关掉重右键本部件
@@ -471,15 +484,15 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             var titleRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18));
             titleRow.gap(4);
             titleRow.verticalAlignment(VerticalAlignment.CENTER);
-            // 全息风标题：加粗 + 主题青（颜色随 UiStyle.FLUIX）
+            // 全息风标题：加粗 + 主题青（颜色随 UiStyle.flux()）
             // 终端式标题：:: 前缀 + 加粗 + 主题青（cosmicbroth 式伪代码语言）
             titleRow.child(Components.label(
                             Component.literal("::").append(this.title.copy()).withStyle(ChatFormatting.BOLD))
-                    .color(Color.ofRgb(UiStyle.FLUIX))
-                    .horizontalSizing(Sizing.fixed(innerW - ItemSlot.SIZE - 4)));
+                    .color(Color.ofRgb(UiStyle.flux()))
+                    .horizontalSizing(Sizing.fixed(innerW - 2 * (ItemSlot.SIZE + 4))));
             var switchIcon = new ItemStack(BuiltInRegistries.ITEM.get(
                     ResourceLocation.parse("ae2:pattern_encoding_terminal")));
-            var switchButton = new ItemSlot(switchIcon, UiStyle.HUB)
+            var switchButton = new ItemSlot(switchIcon, UiStyle.hub())
                     .onLeftClick(() -> PacketDistributor.sendToServer(
                             new SwitchEncodingTerminal(this.anchor)));
             switchButton.tooltip(List.of(
@@ -487,6 +500,14 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                             .withStyle(ChatFormatting.YELLOW),
                     switchIcon.getHoverName().copy().withStyle(ChatFormatting.GRAY)));
             titleRow.child(switchButton);
+            // 界面设置（菱形物品框 / 白色仿 AE 风格背景）：再点齿轮 = 关弹窗
+            titleRow.child(ScreenWidgets.settingsButton(() -> {
+                if (this.uiSettingsPanel.isOpen()) {
+                    this.uiSettingsPanel.close();
+                } else {
+                    this.uiSettingsPanel.open();
+                }
+            }));
             panel.child(titleRow);
             // header 分隔线（2026-09-13 用户定稿）：标题区与内容区的全息分区线
             panel.child(ScreenWidgets.holoDivider(innerW));
@@ -560,13 +581,20 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     }
 
     /** UI 根容器（供 BlacklistPanel 等同包协作者挂/卸 overlay） */
-    FlowLayout uiRoot() {
+    @Override
+    public FlowLayout uiRoot() {
         return this.uiAdapter.rootComponent;
+    }
+
+    /** 界面设置变化（UiSettingsPanel 关闭时调用）：挂起重建，下一帧 render 开头执行 */
+    @Override
+    public void requestUiRebuild() {
+        this.uiRebuildPending = true;
     }
 
     /** 造一个物品格子；itemId 非空时左键 = 把该物品设为合成树目标 */
     ItemSlot slotItem(ItemStack stack, @Nullable String itemId) {
-        var comp = new ItemSlot(stack, UiStyle.RAW);
+        var comp = new ItemSlot(stack, UiStyle.raw());
         // 树画布拖拽中格子物品照常显示（与查看器拖放区分，见 SlotComponent.draw）
         comp.treePanning(() -> this.canvas != null && this.canvas.isDragging());
         if (itemId != null) {
@@ -895,7 +923,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             // 开屏加载期间（首棵树数据未到）不显示"（空）"占位——树区只留中央加载动画；
             // 空提示属于"确认无目标"之后的状态（首次数据到达、动画已关时才出现）
             if (this.loadingIndicator == null || !this.loadingIndicator.isLoading()) {
-                this.treeFlow.child(Components.label(
+                this.treeFlow.child(io.github.madoka520.ae2intelligence.client.ui.UI.Label(
                         Component.translatable("gui.ae2intelligence.tree.empty").withStyle(ChatFormatting.GRAY)));
             }
             this.canvas = null;
@@ -929,7 +957,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 重建换的是全新树组件实例，但交互状态（揭示/高亮/展开目标/后退栈）住在
         // 共享 Session 里逐实例转交——新增状态默认跟走，不再逐字段搬运
         this.canvas = new CanvasComponent(this.contentW + 2, this.treeViewportH);
-        this.tree = new TreeGraph<>(this.canvas, SmartTreePresenter.INSTANCE, TREE_STYLE, this.treeSession);
+        this.tree = new TreeGraph<>(this.canvas, SmartTreePresenter.INSTANCE, treeStyle(), this.treeSession);
         this.tree.setListener(this.nodeClicks);
         this.tree.setHoverBlock(this::inspectorHoverBlock);
         this.tree.setData(seeds);
@@ -979,11 +1007,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 b.getX() - pad, b.getY() - pad, b.getWidth() + pad * 2, b.getHeight() + pad * 2);
     }
 
-    /** 树组件悬停阻断区：终端选择小窗打开时整屏阻断（画布节点不响应悬停/展开）；
-     *  检查卡展开时阻断卡区域（收起时 18px 小框不阻断） */
+    /** 树组件悬停阻断区：终端选择小窗/界面设置弹窗打开时整屏阻断（画布节点不响应
+     *  悬停/展开）；检查卡展开时阻断卡区域（收起时 18px 小框不阻断） */
     @Nullable
     net.minecraft.client.renderer.Rect2i inspectorHoverBlock() {
-        if (this.wutSelectPanel.isOpen()) {
+        if (this.wutSelectPanel.isOpen() || this.uiSettingsPanel.isOpen()) {
             return new net.minecraft.client.renderer.Rect2i(0, 0, this.width, this.height);
         }
         return this.inspectorRef != null && this.inspectorRef.isCardShown()
@@ -1031,6 +1059,12 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        // 界面设置变化后的重建（弹窗关闭时挂起）：颜色/外框是 build 时定进组件的，整体
+        // 重建才换肤——走窗口 resize 同一条路径（搜索词/树数据/视口状态都带得过去）
+        if (this.uiRebuildPending) {
+            this.uiRebuildPending = false;
+            this.resize(this.minecraft, this.width, this.height);
+        }
         this.requestInitialDataIfFirstFrame();
         // 活性刷新：每 2s 请求一次存储清单（对齐样板管理总览的轮询惯例）——批量编码
         // 耗空白样板/玩家再放入后，空白样板格与底部物品栏跟着网络实际状态走
@@ -1040,7 +1074,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             PacketDistributor.sendToServer(new RequestStorage(this.anchor));
         }
         // 世界背景压暗（仿通量网络的沉浸感）；挂起单击的结算在树组件 draw 里
-        guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.SCREEN_BG_TOP, UiStyle.SCREEN_BG_BOTTOM);
+        guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.screenBgTop(), UiStyle.screenBgBottom());
         // 面板棋盘格的鼠标点亮特效：坐标每帧喂入装饰层（cosmicbroth/checkerboard 式交互）
         HoloPanelDecor.mouse(mouseX, mouseY);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
@@ -1146,6 +1180,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.wutSelectPanel.isOpen()) {
             this.wutSelectPanel.close();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.uiSettingsPanel.isOpen()) {
+            this.uiSettingsPanel.close();
             return true;
         }
         if (ScreenWidgets.eKeyClose(this, keyCode)) {

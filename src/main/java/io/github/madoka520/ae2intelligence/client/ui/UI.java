@@ -1,11 +1,15 @@
 package io.github.madoka520.ae2intelligence.client.ui;
 
+import io.wispforest.owo.ui.component.Components;
+import io.wispforest.owo.ui.component.LabelComponent;
 import io.wispforest.owo.ui.container.Containers;
 import io.wispforest.owo.ui.container.FlowLayout;
 import io.wispforest.owo.ui.container.OverlayContainer;
+import io.wispforest.owo.ui.core.Color;
 import io.wispforest.owo.ui.core.Insets;
 import io.wispforest.owo.ui.core.Sizing;
 import io.wispforest.owo.ui.core.Surface;
+import net.minecraft.network.chat.Component;
 
 import java.util.function.Consumer;
 
@@ -34,8 +38,8 @@ public final class UI {
     public static FlowLayout Panel(int width, int height, Insets padding, Consumer<FlowLayout> slot) {
         // owo 的通用方法（surface/padding）返回接口类型会截断链，配置分语句保住 FlowLayout
         var panel = Containers.verticalFlow(Sizing.fixed(width), Sizing.fixed(height));
-        panel.surface(Surface.flat(UiStyle.PANEL_BG)
-                .and(Surface.outline(UiStyle.PANEL_BORDER))
+        panel.surface(Surface.flat(UiStyle.panelBg())
+                .and(Surface.outline(UiStyle.panelBorder()))
                 .and(HoloPanelDecor.holo()));
         panel.padding(padding);
         panel.gap(2);
@@ -48,15 +52,15 @@ public final class UI {
      *  返回 overlay，由调用方挂到 uiRoot */
     public static OverlayContainer<FlowLayout> Modal(Consumer<FlowLayout> slot, int width, Runnable onClose) {
         var content = Containers.verticalFlow(Sizing.fixed(width), Sizing.content());
-        content.surface(Surface.flat(UiStyle.POPUP_BG)
-                .and(Surface.outline(UiStyle.PANEL_BORDER))
+        content.surface(Surface.flat(UiStyle.popupBg())
+                .and(Surface.outline(UiStyle.panelBorder()))
                 .and(HoloPanelDecor.holo()));
         content.padding(Insets.of(6));
         content.gap(2);
         slot.accept(content);
         // 链序：OverlayContainer 专属方法在前（通用方法会把链类型收窄成 Component）
         var overlay = Containers.overlay(content).closeOnClick(false);
-        overlay.surface(Surface.flat(UiStyle.OVERLAY_DIM));
+        overlay.surface(Surface.flat(UiStyle.overlayDim()));
         overlay.zIndex(300);
         // 子组件已处理的点击不会走到这里；走到这里的一律消费：内容外 → 关闭，
         // 内容内空白 → 挡住，绝不穿透到底下 UI
@@ -72,7 +76,14 @@ public final class UI {
     /** 全息<b>分隔线</b>（1px，主题描边色）——面板页眉/页脚对称装饰共用 */
     public static FlowLayout Divider(int width) {
         var divider = Containers.horizontalFlow(Sizing.fixed(width), Sizing.fixed(1));
-        divider.surface(Surface.flat(UiStyle.PANEL_BORDER));
+        divider.surface(Surface.flat(UiStyle.panelBorder()));
         return divider;
+    }
+
+    /** <b>主题色文字标签</b>：owo 的 {@code Components.label} 默认白字（LabelComponent
+     *  构造器把颜色初始化成 Color.WHITE，字节码实证），白色仿 AE 背景下不可见——面板内
+     *  不带自备样式的文字一律经此构造，文字色 = {@link UiStyle#text()}（随配色主题） */
+    public static LabelComponent Label(Component text) {
+        return Components.label(text).color(Color.ofRgb(UiStyle.text()));
     }
 }

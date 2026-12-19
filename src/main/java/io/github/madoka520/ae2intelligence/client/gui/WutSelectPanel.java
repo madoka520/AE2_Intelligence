@@ -120,8 +120,8 @@ public final class WutSelectPanel {
         int cols = grid[1];
 
         var card = Containers.horizontalFlow(Sizing.content(), Sizing.content());
-        card.surface(Surface.flat(UiStyle.POPUP_BG)
-                .and(Surface.outline(UiStyle.PANEL_BORDER))
+        card.surface(Surface.flat(UiStyle.popupBg())
+                .and(Surface.outline(UiStyle.panelBorder()))
                 .and(HoloPanelDecor.holo()));
         card.padding(Insets.of(Layout.PADDING));
         card.gap(Layout.GAP);
@@ -135,7 +135,7 @@ public final class WutSelectPanel {
             for (int i = start; i < end; i++) {
                 var terminal = terminals.get(i);
                 // 当前终端用主题青描边标出（ae2wtlib 面板同义：当前终端带选中高亮）
-                var slot = new ItemSlot(terminal.icon(), terminal.current() ? UiStyle.FLUIX : UiStyle.HUB);
+                var slot = new ItemSlot(terminal.icon(), terminal.current() ? UiStyle.flux() : UiStyle.hub());
                 slot.tooltip(List.of(terminal.title()));
                 slot.onLeftClick(() -> {
                     this.close();

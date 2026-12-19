@@ -67,23 +67,52 @@ public class InspectorCard extends BaseComponent {
     private static final int FOOTER_DIV_Y = 96;
     /** 自转角速度（度/毫秒；25°/s，14.4s 一圈） */
     private static final float SPIN_DEG_PER_MS = 0.025f;
-    /** 引线颜色（主题青 ~72% 透明度）；锚点 = 实心青 + 白心 */
-    private static final int LEADER_COLOR = 0xB800E5D0;
-    /** 取景环/刻度/分隔线（半透明青暗） */
-    private static final int RING_COLOR = 0x5000E5D0;
-    private static final int DIVIDER_COLOR = 0x660E7A72;
-    /** 暗标签（参数两段式的标签段） */
-    private static final int LABEL_COLOR = 0xFF5F7480;
-    /** 取景环扫描线底纹（主题青 5% 透明） */
-    private static final int SCANLINE_COLOR = 0x0E00E5D0;
-    /** 取景环四向刻度（青 50% 透明） */
-    private static final int TICK_COLOR = 0x8000E5D0;
-    /** 参数值亮色（近白） */
-    private static final int VALUE_BRIGHT = 0xFFF2F8FA;
-    /** 参数值次级色（灰蓝） */
-    private static final int VALUE_MUTED = 0xFF9FB4BE;
-    /** 页脚 ::SCAN 文字（青 ~69% 透明） */
-    private static final int FOOTER_SCAN_COLOR = 0xB000E5D0;
+    // ---------- 取色（随配色主题实时求值：全息档 = 原常量值原样，仿 AE 档取 AE2 调色板） ----------
+
+    /** 引线（主题色 ~72% 透明度）；锚点 = 实心主题色 + 白心 */
+    private static int leaderColor() {
+        return Argb.alpha(UiStyle.flux(), 184 / 255f);
+    }
+
+    /** 取景环（主题色 ~31% 透明） */
+    private static int ringColor() {
+        return Argb.alpha(UiStyle.flux(), 80 / 255f);
+    }
+
+    /** 页眉/页脚分隔线（面板描边色 ~40% 透明） */
+    private static int dividerColor() {
+        return Argb.alpha(UiStyle.panelBorder(), 102 / 255f);
+    }
+
+    /** 暗标签（参数两段式的标签段；仿 AE = 深一档，浅底上才读得出） */
+    private static int labelColor() {
+        return UiStyle.aeStyle() ? 0xFF6F7792 : 0xFF5F7480;
+    }
+
+    /** 取景环扫描线底纹（主题色 5% 透明） */
+    private static int scanlineColor() {
+        return Argb.alpha(UiStyle.flux(), 14 / 255f);
+    }
+
+    /** 取景环四向刻度（主题色 50% 透明） */
+    private static int tickColor() {
+        return Argb.alpha(UiStyle.flux(), 128 / 255f);
+    }
+
+    /** 参数值亮色（全息 = 近白；仿 AE = 正文色） */
+    private static int valueBright() {
+        return UiStyle.aeStyle() ? UiStyle.text() : 0xFFF2F8FA;
+    }
+
+    /** 参数值次级色（灰蓝；仿 AE = 深灰蓝） */
+    private static int valueMuted() {
+        return UiStyle.aeStyle() ? 0xFF5F6A85 : 0xFF9FB4BE;
+    }
+
+    /** 页脚 ::SCAN 文字（主题色 ~69% 透明） */
+    private static int footerScanColor() {
+        return Argb.alpha(UiStyle.flux(), 176 / 255f);
+    }
 
     private final SmartTreeScreen screen;
     /** 展开锁存：进入小框触发展开；展开后鼠标在 小框∪卡 内保持；离开两者才收起——
@@ -143,7 +172,7 @@ public class InspectorCard extends BaseComponent {
             } else if (!stack.isEmpty()) {
                 this.renderModel(context, stack, this.x, this.y, COLLAPSED / 2, COLLAPSED / 2, 16, 0);
             } else {
-                this.drawCenteredGlyph(context, "?", this.x, this.y, COLLAPSED, UiStyle.DIM_TEXT);
+                this.drawCenteredGlyph(context, "?", this.x, this.y, COLLAPSED, UiStyle.dimText());
             }
         }
         // 展开判定（锁存）：只有鼠标进入小框才触发；展开后 小框∪卡 区域内保持，
@@ -155,7 +184,11 @@ public class InspectorCard extends BaseComponent {
                 && mouseY >= this.y && mouseY < this.y + COLLAPSED;
         boolean inCard = mouseX >= cardX && mouseX < cardX + WIDTH
                 && mouseY >= this.y && mouseY < this.y + HEIGHT;
-        if (viewerDrag || !hasTarget || this.screen.wutSelectPanel.isOpen()) {
+        // 有弹窗开着（终端选择小窗 / 界面设置 / 黑名单）不展开：卡的绘制层与模态遮罩同在
+        // z=300、3D 模型还高一层，弹开会在弹窗上/下冒出来
+        boolean popupOpen = this.screen.wutSelectPanel.isOpen() || this.screen.uiSettingsPanel.isOpen()
+                || this.screen.blacklistPanel.isOpen();
+        if (viewerDrag || !hasTarget || popupOpen) {
             this.cardShown = false;
         } else if (inBox || (this.cardShown && inCard)) {
             this.cardShown = true;
@@ -190,7 +223,7 @@ public class InspectorCard extends BaseComponent {
         float angle = block ? (System.currentTimeMillis() % 14400L) * SPIN_DEG_PER_MS : 0;
         this.drawFrame(context, cardX, cardY, WIDTH, HEIGHT);
         context.drawText(Component.translatable("gui.ae2intelligence.inspector.title").withStyle(ChatFormatting.BOLD),
-                cardX + 6, cardY + 3, 1.0f, UiStyle.FLUIX);
+                cardX + 6, cardY + 3, 1.0f, UiStyle.flux());
         this.drawHeader(context, stack, material, cardX, cardY);
         this.drawReticleZone(context, stack, material, cardX, cardY, angle);
         this.drawCallouts(context, stack, material, cardX, cardY);
@@ -207,13 +240,13 @@ public class InspectorCard extends BaseComponent {
                 : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         String serial = String.format("TGT-%03d", Math.floorMod(key.hashCode(), 999));
         int sx = cardX + WIDTH - 6 - font.width(serial);
-        context.drawText(Component.literal(serial), sx, cardY + 3, 1.0f, LABEL_COLOR);
+        context.drawText(Component.literal(serial), sx, cardY + 3, 1.0f, labelColor());
         // 脉冲指示灯：正弦呼吸（260ms 周期渐明渐暗）
         float pulse = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 260.0);
         context.fill(sx - 7, cardY + 5, sx - 4, cardY + 8,
-                Argb.alpha(UiStyle.FLUIX, (0x50 + 0xA0 * pulse) / 255f));
+                Argb.alpha(UiStyle.flux(), (0x50 + 0xA0 * pulse) / 255f));
         context.fill(cardX + 1, cardY + HEADER_DIV_Y, cardX + WIDTH - 1,
-                cardY + HEADER_DIV_Y + 1, DIVIDER_COLOR);
+                cardY + HEADER_DIV_Y + 1, dividerColor());
     }
 
     /**
@@ -226,13 +259,13 @@ public class InspectorCard extends BaseComponent {
         int mx = cardX + MODEL_CX;
         int my = cardY + MODEL_CY;
         for (int sy = my - 31; sy < my + 32; sy += 3) {
-            context.fill(mx - 32, sy, mx + 32, sy + 1, SCANLINE_COLOR);
+            context.fill(mx - 32, sy, mx + 32, sy + 1, scanlineColor());
         }
-        PixelShapes.circle(context, mx, my, RING_R, RING_COLOR);
-        context.fill(mx, my - RING_R - 5, mx + 1, my - RING_R - 1, TICK_COLOR);
-        context.fill(mx, my + RING_R + 1, mx + 1, my + RING_R + 5, TICK_COLOR);
-        context.fill(mx - RING_R - 5, my, mx - RING_R - 1, my + 1, TICK_COLOR);
-        context.fill(mx + RING_R + 1, my, mx + RING_R + 5, my + 1, TICK_COLOR);
+        PixelShapes.circle(context, mx, my, RING_R, ringColor());
+        context.fill(mx, my - RING_R - 5, mx + 1, my - RING_R - 1, tickColor());
+        context.fill(mx, my + RING_R + 1, mx + 1, my + RING_R + 5, tickColor());
+        context.fill(mx - RING_R - 5, my, mx - RING_R - 1, my + 1, tickColor());
+        context.fill(mx + RING_R + 1, my, mx + RING_R + 5, my + 1, tickColor());
         if (material != null) {
             // 流体/化学品目标：2D 键空间图标铺满取景区（16×3.5=56px，无 3D 自转）
             io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds
@@ -269,11 +302,11 @@ public class InspectorCard extends BaseComponent {
                         : tr("gui.ae2intelligence.inspector.auto")},
         };
         int[] valueColors = {
-                VALUE_BRIGHT,
-                VALUE_MUTED,
-                this.screen.inspectorStored > 0 ? UiStyle.PATTERN : VALUE_BRIGHT,
-                VALUE_BRIGHT,
-                this.screen.inspectorRecipeLocked ? UiStyle.FLUIX : VALUE_MUTED,
+                valueBright(),
+                valueMuted(),
+                this.screen.inspectorStored > 0 ? UiStyle.pattern() : valueBright(),
+                valueBright(),
+                this.screen.inspectorRecipeLocked ? UiStyle.flux() : valueMuted(),
         };
         var font = Minecraft.getInstance().font;
         for (int i = 0; i < rows.length; i++) {
@@ -281,17 +314,17 @@ public class InspectorCard extends BaseComponent {
             int ty = rowY + 4;                        // 引线/端子对齐文字中线
             // 引线：锚点（环外接圆上，45° 斜段求交）→ 弯点 → 水平段 → 端子竖刻线 → 文字
             int[] anchor = this.anchorOnCircle(cardX, cardY, ty);
-            PixelShapes.line(context, anchor[0], anchor[1], cardX + BEND_X, ty, LEADER_COLOR);
-            context.fill(cardX + BEND_X, ty, cardX + TICK_X, ty + 1, LEADER_COLOR);
-            context.fill(cardX + TICK_X, ty - 2, cardX + TICK_X + 1, ty + 3, LEADER_COLOR);
+            PixelShapes.line(context, anchor[0], anchor[1], cardX + BEND_X, ty, leaderColor());
+            context.fill(cardX + BEND_X, ty, cardX + TICK_X, ty + 1, leaderColor());
+            context.fill(cardX + TICK_X, ty - 2, cardX + TICK_X + 1, ty + 3, leaderColor());
             // 锚点圆点：3px 实心青 + 白心（发光点观感）
-            context.fill(anchor[0] - 1, anchor[1] - 1, anchor[0] + 2, anchor[1] + 2, UiStyle.FLUIX);
+            context.fill(anchor[0] - 1, anchor[1] - 1, anchor[0] + 2, anchor[1] + 2, UiStyle.flux());
             context.fill(anchor[0], anchor[1], anchor[0] + 1, anchor[1] + 1, 0xFFFFFFFF);
             // 两段式文字：暗标签（可空）+ 亮值（值列定宽截断加省略号）
             String label = rows[i][0];
             int vx = cardX + TEXT_X;
             if (label != null) {
-                context.drawText(Component.literal(label), vx, rowY, 1.0f, LABEL_COLOR);
+                context.drawText(Component.literal(label), vx, rowY, 1.0f, labelColor());
                 vx += font.width(label);
             }
             String value = rows[i][1];
@@ -307,13 +340,13 @@ public class InspectorCard extends BaseComponent {
     /** 页脚：分隔线 + 左缘 ::SCAN 状态 + 右缘 ROT 自转角读数（方块才有自转） */
     private void drawFooter(OwoUIDrawContext context, int cardX, int cardY, float angle, boolean block) {
         context.fill(cardX + 1, cardY + FOOTER_DIV_Y, cardX + WIDTH - 1,
-                cardY + FOOTER_DIV_Y + 1, DIVIDER_COLOR);
+                cardY + FOOTER_DIV_Y + 1, dividerColor());
         context.drawText(Component.literal("::SCAN OK"),
-                cardX + 6, cardY + FOOTER_DIV_Y + 3, 1.0f, FOOTER_SCAN_COLOR);
+                cardX + 6, cardY + FOOTER_DIV_Y + 3, 1.0f, footerScanColor());
         var font = Minecraft.getInstance().font;
         String rot = block ? String.format("ROT %03d°", (int) angle % 360) : "ROT --";
         context.drawText(Component.literal(rot),
-                cardX + WIDTH - 6 - font.width(rot), cardY + FOOTER_DIV_Y + 3, 1.0f, LABEL_COLOR);
+                cardX + WIDTH - 6 - font.width(rot), cardY + FOOTER_DIV_Y + 3, 1.0f, labelColor());
     }
 
     /**
@@ -344,12 +377,12 @@ public class InspectorCard extends BaseComponent {
 
     /** 卡框：面板底 + 青暗四边 + 主题青四角括号（全息取景框观感；小框用短括号防挤满） */
     private void drawFrame(OwoUIDrawContext context, int x, int y, int w, int h) {
-        context.fill(x, y, x + w, y + h, UiStyle.PANEL_BG);
-        context.fill(x, y, x + w, y + 1, UiStyle.PANEL_BORDER);
-        context.fill(x, y + h - 1, x + w, y + h, UiStyle.PANEL_BORDER);
-        context.fill(x, y, x + 1, y + h, UiStyle.PANEL_BORDER);
-        context.fill(x + w - 1, y, x + w, y + h, UiStyle.PANEL_BORDER);
-        int b = UiStyle.FLUIX;
+        context.fill(x, y, x + w, y + h, UiStyle.panelBg());
+        context.fill(x, y, x + w, y + 1, UiStyle.panelBorder());
+        context.fill(x, y + h - 1, x + w, y + h, UiStyle.panelBorder());
+        context.fill(x, y, x + 1, y + h, UiStyle.panelBorder());
+        context.fill(x + w - 1, y, x + w, y + h, UiStyle.panelBorder());
+        int b = UiStyle.flux();
         int l = w >= 100 ? 8 : 5;   // 大卡 8px 括号；18px 小框 5px 短括号
         context.fill(x, y, x + l, y + 1, b);
         context.fill(x, y, x + 1, y + l, b);

@@ -86,6 +86,10 @@ public final class HoloPanelDecor implements Surface {
         if (w <= 0 || h <= 0) {
             return;
         }
+        // 白色仿 AE 风格下不画全息装饰（AE2 终端是素底）：Surface 链照挂，只是不出墨
+        if (UiStyle.aeStyle()) {
+            return;
+        }
         long now = System.currentTimeMillis();
         float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000.0f);
         lastFrameMs = now;
@@ -147,7 +151,7 @@ public final class HoloPanelDecor implements Surface {
                 a = Math.max(0, a - DECAY_PER_SEC * dt);
                 litAlpha[i] = a;
                 // 点亮格描边（主题青，alpha 随衰减；1px 边框）
-                int border = Argb.alpha(UiStyle.FLUIX, a);
+                int border = Argb.alpha(UiStyle.flux(), a);
                 // 边框画在格<b>边界</b>上（与静态网格线同位，同源码 strokeRect 的路径中心）——
                 // 相邻点亮格共享同一条边界线，不会出现双线（曾画在格内缩 1px 处，相邻亮格
                 // 之间两条线夹一像素空隙，实锤）

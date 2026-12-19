@@ -88,7 +88,7 @@ public final class WutCycleUi {
         if (!present()) {
             return null;
         }
-        var button = new ItemSlot(icon(), UiStyle.HUB);
+        var button = new ItemSlot(icon(), UiStyle.hub());
         if (WutCycling.hasTerminalSelection()) {
             var terminals = installedTerminals(wutSlot);
             button.tooltip(tooltipLines(terminals));

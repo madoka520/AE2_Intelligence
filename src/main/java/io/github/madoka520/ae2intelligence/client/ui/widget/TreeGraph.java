@@ -178,9 +178,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         boolean onNodeDoubleClick(T data);
     }
 
-    /** 视觉常量注入（连线/悬停/状态底/选项选中描边/分组定义框/组块框/选项每行图标数），业务从自家色板取值 */
+    /** 视觉常量注入（连线/悬停/状态底/选项选中描边/分组定义框/组块框/选项每行图标数/
+     *  面板朝向的文字色），业务从自家色板取值——每次建树<b>现取</b>（配色主题可切换，
+     *  NEVER 缓存成 static final） */
     public record Style(int line, int hoverTint, int statusAlpha, int selectedTint, int functionBox,
-                        int groupBox, int optionWrap, int bookmark) {
+                        int groupBox, int optionWrap, int bookmark, int text) {
     }
 
     /** 双击判定窗口（毫秒）：同身份连点间隔小于此值视为双击 */
@@ -1621,9 +1623,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         var font = Minecraft.getInstance().font;
         if (diamond) {
             StackSizeRenderer.renderAt(context, font, cx + r / 2 + 1, cy + r - r / 2,
-                    this.frameSize() + 1, node.badge);
+                    this.frameSize() + 1, node.badge, this.style.text());
         } else {
-            StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.badge);
+            StackSizeRenderer.renderAtFrame(context, font, sx - 1, sy - 1, bw + 1, size + 1, node.badge,
+                    this.style.text());
         }
 
         if (this.inNodeFrame(node, mouseX, mouseY) && !this.insideBranchNav(mouseX, mouseY)
@@ -2286,7 +2289,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         float textW = font.width(label) * scale;
         float textH = 8.0f * scale;
         context.drawText(Component.literal(label),
-                (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, 0xFFFFFFFF);
+                (float) (sx + (bw - textW) / 2.0), (float) (sy + (size - textH) / 2.0), scale, this.style.text());
     }
 
     /** 物品图标：整数像素原点 + 量化尺寸渲染——在宽松帧（图标+3）内整数居中

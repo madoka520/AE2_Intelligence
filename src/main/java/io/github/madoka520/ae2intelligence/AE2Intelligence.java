@@ -252,6 +252,8 @@ public class AE2Intelligence {
                     "AE2 Intelligence 需要 EMI 或 JEI 其中之一作为客户端前置（都装时优先使用 EMI），请至少安装其中一个");
         }
         modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, SmartTreeConfig.SPEC);
+        // 界面观感偏好（菱形物品框 / 白色仿 AE 背景）：只存客户端，默认全关
+        modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, ClientConfig.SPEC);
         // 杂物存储元件的元件处理器登记（StorageCells 按 isCell 认领——本模组物品不实现
         // IBasicCellItem，与 AE2 内置 BasicCellHandler 的认领集不相交，注册顺序无关）；
         // 须在 AE2 的 FMLCommonSetupEvent 之后注册（其 javadoc 契约）

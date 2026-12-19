@@ -10,33 +10,39 @@ import io.github.madoka520.ae2intelligence.crafting.TreeData;
  */
 public enum NodeKind {
     /** 截断：金 */
-    TRUNCATED(UiStyle.TRUNCATED),
+    TRUNCATED(UiStyle::truncated),
     /** 黑名单：深红（树上不会出现，仅语义完整） */
-    BLACKLISTED(UiStyle.BLACKLISTED),
+    BLACKLISTED(UiStyle::blacklisted),
     /** 网络已有样板：绿 */
-    PATTERN(UiStyle.PATTERN),
+    PATTERN(UiStyle::pattern),
     /** 环（上层已出现）：蓝 */
-    CYCLE(UiStyle.CYCLE),
+    CYCLE(UiStyle::cycle),
     /** 函数引用（同类型物品折叠，子树在首次出现处的定义框展开）：品红 */
-    FUNCTION(UiStyle.FUNCTION),
+    FUNCTION(UiStyle::function),
     /** 展开更多配方（S-52 分页：分支超上限时挂载，左键再放 5 条）：深青 */
-    EXPAND(UiStyle.LINE),
+    EXPAND(UiStyle::line),
     /** 配方/方式节点（机器行）：蓝灰 */
-    MACHINE(UiStyle.MACHINE),
+    MACHINE(UiStyle::machine),
     /** 已锁定配方：紫（主题色） */
-    LOCKED(UiStyle.FLUIX),
+    LOCKED(UiStyle::flux),
     /** 多配方 hub：黄 */
-    HUB(UiStyle.HUB),
+    HUB(UiStyle::hub),
     /** 普通配方物品：青 */
-    RECIPE(UiStyle.RECIPE),
+    RECIPE(UiStyle::recipe),
     /** 原料：灰 */
-    RAW(UiStyle.RAW);
+    RAW(UiStyle::raw);
 
-    /** 该种类的状态色（节点方框底/描边，与屏幕图例共用同一色板） */
-    final int color;
+    /** 该种类的状态色取值（节点方框底/描边，与屏幕图例共用同一色板）。存的是取值方法
+     *  而不是色值：枚举常量在类加载期构造，存色值会把当时那一套配色主题焊死 */
+    private final java.util.function.IntSupplier color;
 
-    NodeKind(int color) {
+    NodeKind(java.util.function.IntSupplier color) {
         this.color = color;
+    }
+
+    /** 该种类当前配色主题下的状态色（每次绘制现取，随全息/仿 AE 主题切换） */
+    public int color() {
+        return this.color.getAsInt();
     }
 
     /**

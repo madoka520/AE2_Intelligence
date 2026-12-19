@@ -76,6 +76,16 @@ final class NodeGestures {
     }
 
     /**
+     * 菱形外框资格（TREE_SPEC S-55）：客户端配置"菱形物品框"打开时，机器行以外的节点
+     * （物品/流体/化学品/展开节点）画菱形，机器行恒矩形；配置关（默认）= 全部方形。
+     *
+     * @param enabled 客户端配置 diamondItemFrames 的当前值
+     */
+    static boolean diamondFrame(SmartNodeData data, boolean enabled) {
+        return enabled && data.machines().isEmpty();
+    }
+
+    /**
      * 机器级交互资格（机器图标左键选用 / 中键拉黑，TREE_SPEC S-43）：<b>父节点已带
      * recipeId</b>（{@code singleRecipeGroup}）——树已收拢到该分支，或物品本来就只有
      * 一个配方组；两种情况都没有分支可选，机器图标才是机器级入口。

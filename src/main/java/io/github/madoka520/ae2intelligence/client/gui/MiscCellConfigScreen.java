@@ -137,15 +137,15 @@ public class MiscCellConfigScreen extends Screen {
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.SCREEN_BG_TOP, UiStyle.SCREEN_BG_BOTTOM);
+        guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.screenBgTop(), UiStyle.screenBgBottom());
         HoloPanelDecor.mouse(mouseX, mouseY);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         int x = (this.width - PANEL_W) / 2;
         int y = (this.height - PANEL_H) / 2;
-        guiGraphics.drawString(this.font, this.title, x + 8, y + 7, UiStyle.FLUIX, false);
+        guiGraphics.drawString(this.font, this.title, x + 8, y + 7, UiStyle.flux(), false);
         guiGraphics.drawString(this.font,
                 Component.translatable("gui.ae2intelligence.misc_cell.threshold"),
-                x + 8, y + LABEL_Y, UiStyle.DIM_TEXT, false);
+                x + 8, y + LABEL_Y, UiStyle.dimText(), false);
         // 字节/类型用量：与 AE2 元件 tooltip 同款助手（同文案/比率配色），总量按手持元件档位取；
         // 开屏后玩家改了手里拿的东西就显示当前手持的（不再手持智能元件则跳过）
         var player = this.minecraft != null ? this.minecraft.player : null;
@@ -156,17 +156,17 @@ public class MiscCellConfigScreen extends Screen {
                         appeng.core.localization.Tooltips.bytesUsed(
                                 io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.usedBytesOf(held),
                                 cell.totalBytes()),
-                        x + 8, y + STATS_Y, UiStyle.DIM_TEXT, false);
+                        x + 8, y + STATS_Y, UiStyle.dimText(), false);
                 guiGraphics.drawString(this.font,
                         appeng.core.localization.Tooltips.typesUsed(
                                 io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.typeCountOf(held),
                                 io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.typeCapOf(held)),
-                        x + 8, y + STATS_Y + 11, UiStyle.DIM_TEXT, false);
+                        x + 8, y + STATS_Y + 11, UiStyle.dimText(), false);
                 // 钳幅上限数据行（与服务端 maxLimitOf 同口径——步进/输入的数字就钳在这）
                 guiGraphics.drawString(this.font,
                         Component.translatable("gui.ae2intelligence.misc_cell.max_limit",
                                 MiscCellInventory.formatAmount(this.currentMaxLimit())),
-                        x + 8, y + STATS_Y + 22, UiStyle.DIM_TEXT, false);
+                        x + 8, y + STATS_Y + 22, UiStyle.dimText(), false);
             }
         }
     }
@@ -177,10 +177,10 @@ public class MiscCellConfigScreen extends Screen {
         super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
         int x = (this.width - PANEL_W) / 2;
         int y = (this.height - PANEL_H) / 2;
-        guiGraphics.fill(x, y, x + PANEL_W, y + PANEL_H, UiStyle.PANEL_BG);
-        PixelShapes.outline(guiGraphics, x, y, PANEL_W, PANEL_H, UiStyle.PANEL_BORDER);
+        guiGraphics.fill(x, y, x + PANEL_W, y + PANEL_H, UiStyle.panelBg());
+        PixelShapes.outline(guiGraphics, x, y, PANEL_W, PANEL_H, UiStyle.panelBorder());
         this.holoDecor.paint(guiGraphics, x, y, PANEL_W, PANEL_H);
-        guiGraphics.fill(x + 8, y + DIVIDER_Y, x + PANEL_W - 8, y + DIVIDER_Y + 1, UiStyle.LINE);
+        guiGraphics.fill(x + 8, y + DIVIDER_Y, x + PANEL_W - 8, y + DIVIDER_Y + 1, UiStyle.line());
     }
 
     @Override

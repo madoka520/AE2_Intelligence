@@ -25,9 +25,6 @@ public class LoadingIndicator extends BaseComponent {
     private static final int TRAIL = 5;
     /** 基环亮度（无彗尾经过时保持隐约可见，锚定圆环形状） */
     private static final float BASE_ALPHA = 0.13f;
-    /** 彗尾体色（主题青）与头点色（青白） */
-    private static final int TRAIL_COLOR = 0x00E5D0;
-    private static final int HEAD_COLOR = 0xBFFFF6;
 
     /** 默认尺寸（方环指示器） */
     public static final int DEFAULT_W = 64;
@@ -55,8 +52,17 @@ public class LoadingIndicator extends BaseComponent {
         return this.loading;
     }
 
-    /** 非加载态不再占据包围盒：owo 的 tooltip 候选链按 isInBoundingBox 几何遍历
-     *  （不看不画不画）——不可见（loading=false，draw 直接返回）的组件包围盒
+    /** 彗尾体色（RGB）：全息 = 主题青；仿 AE = AE2 正文色（浅底上看得清） */
+    private static int trailColor() {
+        return UiStyle.aeStyle() ? 0x413F54 : 0x00E5D0;
+    }
+
+    /** 头点色（RGB）：全息 = 青白；仿 AE = 近黑 */
+    private static int headColor() {
+        return UiStyle.aeStyle() ? 0x1E1D2A : 0xBFFFF6;
+    }
+
+    /** 非加载态不再占据包围盒：owo 的 tooltip 候选链按 isInBoundingBox 几何遍历     *  （不看不画不画）——不可见（loading=false，draw 直接返回）的组件包围盒
      *  若仍参与候选，会盖住树画布正中央节点的悬停提示（画布 tooltip 被链截断，
      *  2026-09-18 用户实锤"鼠标移动到节点上的提示没了"） */
     @Override
@@ -89,10 +95,10 @@ public class LoadingIndicator extends BaseComponent {
             if (behind < TRAIL) {
                 a = 1.0f - (float) (behind / TRAIL);   // 头 1.0 → 尾部渐灭
                 a = BASE_ALPHA + (1.0f - BASE_ALPHA) * a;
-                color = behind < 1.0 ? HEAD_COLOR : TRAIL_COLOR;
+                color = behind < 1.0 ? headColor() : trailColor();
             } else {
                 a = BASE_ALPHA;
-                color = TRAIL_COLOR;
+                color = trailColor();
             }
             int off = dotPx / 2;
             context.fill(px - off, py - off, px - off + dotPx, py - off + dotPx,

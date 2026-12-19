@@ -39,6 +39,33 @@ public class GlyphSlotButton extends BaseComponent {
         PixelShapes.line(context, cx - 3, cy - 3, cx + 3, cy + 3, color);
     };
 
+    /** 设置图标：齿轮 = 圆环 + 四正向 3px 齿 + 四角 1px 齿 + 轴心点（15px 见方，
+     *  留 1px 不压 18px 槽位描边） */
+    public static final IconPainter COG = (context, cx, cy, color) -> {
+        PixelShapes.circle(context, cx, cy, 5, color);
+        context.fill(cx - 1, cy - 7, cx + 2, cy - 5, color);   // 上齿
+        context.fill(cx - 1, cy + 5, cx + 2, cy + 7, color);   // 下齿
+        context.fill(cx - 7, cy - 1, cx - 5, cy + 2, color);   // 左齿
+        context.fill(cx + 5, cy - 1, cx + 7, cy + 2, color);   // 右齿
+        context.fill(cx + 4, cy - 5, cx + 5, cy - 4, color);   // 右上角齿
+        context.fill(cx + 5, cy - 6, cx + 6, cy - 5, color);
+        context.fill(cx - 5, cy - 5, cx - 4, cy - 4, color);   // 左上角齿
+        context.fill(cx - 6, cy - 6, cx - 5, cy - 5, color);
+        context.fill(cx - 5, cy + 4, cx - 4, cy + 5, color);   // 左下角齿
+        context.fill(cx - 6, cy + 5, cx - 5, cy + 6, color);
+        context.fill(cx + 4, cy + 4, cx + 5, cy + 5, color);   // 右下角齿
+        context.fill(cx + 5, cy + 5, cx + 6, cy + 6, color);
+        context.fill(cx, cy, cx + 1, cy + 1, color);           // 轴心
+    };
+
+    /** 勾选图标：2px 粗的勾（短撇 + 长捺，各由两条平行 1px 线加粗） */
+    public static final IconPainter CHECK = (context, cx, cy, color) -> {
+        PixelShapes.line(context, cx - 4, cy - 1, cx - 1, cy + 2, color);
+        PixelShapes.line(context, cx - 4, cy, cx - 1, cy + 3, color);
+        PixelShapes.line(context, cx - 1, cy + 3, cx + 4, cy - 4, color);
+        PixelShapes.line(context, cx, cy + 3, cx + 5, cy - 4, color);
+    };
+
     private final IconPainter icon;
     private int iconColor;
     private final int hoverIconColor;
@@ -49,7 +76,7 @@ public class GlyphSlotButton extends BaseComponent {
     private boolean hovering;
 
     /**
-     * @param icon       居中图标画师（CHEVRON_UP / PROHIBIT）
+     * @param icon       居中图标画师（CHEVRON_UP / PROHIBIT / COG / CHECK）
      * @param iconColor 底态图标色（ARGB）
      * @param hoverIconColor 悬停图标色（ARGB）
      * @param baseBg    底态底色（ARGB）
