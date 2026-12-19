@@ -1,5 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
+import appeng.client.gui.Icon;
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.GlyphSlotButton;
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
@@ -286,10 +287,12 @@ final class ScreenWidgets {
 
     /**
      * "界面设置"按钮（两个终端标题行右缘的齿轮槽位按钮，2026-12-19）：开/关弹窗由
-     *  调用方决定。槽位底/描边/悬停换肤与"收起"按钮同一套（HUB 槽位底 + 主题色描边）
+     *  调用方决定。图标 = AE2 自带的齿轮（{@link Icon#COG}，与 AE2 终端自己的设置按钮
+     *  同一枚图，见 {@link #paintAe2Cog}）。槽位底/描边/悬停换肤与"收起"按钮同一套
+     *  （HUB 槽位底 + 主题色描边）
      */
     static GlyphSlotButton settingsButton(Runnable onClick) {
-        var button = new GlyphSlotButton(GlyphSlotButton.COG,
+        var button = new GlyphSlotButton(ScreenWidgets::paintAe2Cog,
                 UiStyle.flux(), CHEVRON_HOVER,
                 (UiStyle.hub() & 0x00FFFFFF) | UiStyle.statusAlpha(), UiStyle.hub(),
                 HOVER_BG, UiStyle.flux());
@@ -302,6 +305,17 @@ final class ScreenWidgets {
             return false;
         });
         return button;
+    }
+
+    /**
+     * AE2 自带齿轮图标（{@link Icon#COG}）直接取自 AE2 的 states 图集、现画现染色，
+     * 不复制资产：原图 11×11 居中在 16×16 格里，画在以按钮中心为格中心的 16×16
+     * 目标区 = 槽位内缩 1px（与物品图标同位）。颜色经 AE2 的 Blitter 写进顶点色
+     * （乘到贴图上，原图的明暗保留），不动全局着色状态——深色/浅色两套面板都读得出。
+     */
+    private static void paintAe2Cog(io.wispforest.owo.ui.core.OwoUIDrawContext context,
+                                    int cx, int cy, int color) {
+        Icon.COG.getBlitter().dest(cx - 8, cy - 8).colorArgb(color).blit(context);
     }
 
     /**
