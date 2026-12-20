@@ -65,9 +65,6 @@ public final class UiStyle {
 
     /** 自绘控件的自有色——只收随主题变的那些；两套主题通用的中性色留在各控件自己那里 */
     public record Widget(
-            /** 加载指示的彗尾体色与头点色（RGB，透明度由控件另叠） */
-            int loadingTrail,
-            int loadingHead,
             /** 滚动条轨道 */
             int scrollTrack,
             /** 检查卡参数标注的三档文字：暗标签 / 亮值 / 次级值 */
@@ -104,8 +101,6 @@ public final class UiStyle {
                     0xFFE058C8,   // function
                     0x30FFFFFF),  // patternHoverTint
             new Widget(
-                    0x00E5D0,     // loadingTrail
-                    0xBFFFF6,     // loadingHead
                     0x50FFFFFF,   // scrollTrack
                     0xFF5F7480,   // inspectorLabel
                     0xFFF2F8FA,   // inspectorValue
@@ -140,8 +135,6 @@ public final class UiStyle {
                     0xFFB5329C,   // function
                     0x60ACE9FF),  // patternHoverTint
             new Widget(
-                    0x00413F54,   // loadingTrail
-                    0x001E1D2A,   // loadingHead
                     0x50413F54,   // scrollTrack
                     0xFF6F7792,   // inspectorLabel
                     0xFF413F54,   // inspectorValue
@@ -284,16 +277,6 @@ public final class UiStyle {
     }
 
     // ---------- Widget：自绘控件的自有色 ----------
-
-    /** 加载指示的彗尾体色（RGB）：全息 = 主题青；仿 AE = AE2 正文色（浅底上看得清） */
-    public static int loadingTrail() {
-        return palette().widget().loadingTrail();
-    }
-
-    /** 加载指示的头点色（RGB）：全息 = 青白；仿 AE = 近黑 */
-    public static int loadingHead() {
-        return palette().widget().loadingHead();
-    }
 
     /** 滚动条轨道（全息 = 白 31% 透明；仿 AE = 正文色 31% 透明——浅底上白轨道看不见） */
     public static int scrollTrack() {

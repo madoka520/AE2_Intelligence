@@ -51,50 +51,131 @@ public final class TreeEntries {
                                                      Map<String, String> machineChoices,
                                                      java.util.Set<String> machineBlacklist,
                                                      Map<String, Integer> branchPages) {
+        var builder = new Builder(rows, recipeSelections, machineChoices, machineBlacklist, branchPages);
+        builder.advance(-1L);
+        return builder.seeds();
+    }
+
+    /**
+     * 可分帧的行组装游标（{@link #build} 的同一套状态机，只是遍历可以暂停续跑）：首开时
+     * "行 → 展示条目"是最重的一段（每行要查查看器分类），一口气做完会冻住整个渲染循环、
+     * 加载进度条动不了——调用方每帧 {@link #advance} 一小片，帧间把进度画出来。
+     * 一次性跑完与分片跑完结果相同：遍历状态是同一份，只是跨调用保存在字段里。
+     */
+    public static final class Builder {
+        private final List<TreeData.Row> rows;
+        private final Map<String, String> recipeSelections;
+        private final Map<String, String> machineChoices;
+        private final java.util.Set<String> machineBlacklist;
+        private final Map<String, Integer> branchPages;
+
         // 预一遍：按父键数直接子行数（分页的 count 判定源——发射遍历据此决定超页
         // 分支跳过与展开节点发射；2026-09-19 重写：此前"事后拼接成品列表"两度
         // 算错插入位/深度，发射式下两者都隐含在遍历顺序与当前行深度里，结构上
         // 不可能错——用户定稿"根据 count 来判断是否显示分页节点"）
-        var branchTotal = countDirectChildren(rows);
-        var entries = new ArrayList<TreeGraph.Seed<SmartNodeData>>();
+        private final java.util.Map<String, Integer> branchTotal;
+        private final List<TreeGraph.Seed<SmartNodeData>> entries = new ArrayList<>();
         // 深度栈找父行：行按 DFS 序排列，最近一条 depth-1 的行即父行（键栈并行携带父行身份键）
-        var lastAtDepth = new ArrayList<TreeData.Row>();
-        var lastKeysAtDepth = new ArrayList<String>();
+        private final List<TreeData.Row> lastAtDepth = new ArrayList<>();
+        private final List<String> lastKeysAtDepth = new ArrayList<>();
         // 与深度栈同长的"各栈行已记录子行数"：本行的兄弟序号 = 父行已记录子行数 + 1
         // （行序 DFS，兄弟行之间隔着各自子树，只能按父计数不能数相邻行）——
         // 供展开节点算"当前可见分支数"（tooltip 判定收起提示，2026-09-18）
-        var childCountAtDepth = new ArrayList<Integer>();
+        private final List<Integer> childCountAtDepth = new ArrayList<>();
         // 跳过模式：正在跳过的超页分支子树深度界（行深度 > 界 → 跳过；回落到 ≤ 界结束）
-        int skipDeeperThan = -1;
+        private int skipDeeperThan = -1;
         // 待发射的展开节点（在"最后保留分支"的子树走完、深度回落到分支层时发射）；
         // 深度/身份都来自当时的遍历上下文——没有独立的"插入位"可算错
-        int expandDepth = -1;
-        String expandParent = null;
-        int expandTotal = 0;
-        int expandKept = 0;
-        boolean expandPending = false;
-        for (int index = 0; index < rows.size(); index++) {
-            var row = rows.get(index);
-            // 上一条保留分支的子树已走完（当前行深度回落到分支层）→ 发射展开节点
-            if (expandPending && row.depth() <= expandDepth) {
-                entries.add(expandEntry(expandDepth, expandParent, expandTotal - expandKept, expandKept));
-                expandPending = false;
+        private int expandDepth = -1;
+        private String expandParent = null;
+        private int expandTotal = 0;
+        private int expandKept = 0;
+        private boolean expandPending = false;
+        /** 已处理的行数（= 下一条待处理行的下标） */
+        private int index;
+        /** 遍历结束（收尾的展开节点已发射） */
+        private boolean finished;
+
+        /** 参数与 {@link #build} 相同（选择/拉黑快照取构造时的值，分帧期间不回读） */
+        public Builder(List<TreeData.Row> rows, Map<String, String> recipeSelections,
+                Map<String, String> machineChoices, java.util.Set<String> machineBlacklist,
+                Map<String, Integer> branchPages) {
+            this.rows = rows;
+            this.recipeSelections = recipeSelections;
+            this.machineChoices = machineChoices;
+            this.machineBlacklist = machineBlacklist;
+            this.branchPages = branchPages;
+            this.branchTotal = countDirectChildren(rows);
+        }
+
+        /**
+         * 处理若干行直到预算用完或遍历结束（每帧调用一次；至少处理一行，小树当帧走完）。
+         *
+         * @param budgetNanos 本次调用的时间预算；负数 = 不限（一次性跑完）
+         */
+        public void advance(long budgetNanos) {
+            if (this.finished) {
+                return;
             }
-            if (skipDeeperThan >= 0) {
-                if (row.depth() > skipDeeperThan) {
-                    continue;   // 超页分支的子树行
+            long deadline = budgetNanos < 0 ? Long.MAX_VALUE : System.nanoTime() + budgetNanos;
+            while (this.index < this.rows.size()) {
+                this.step();
+                if (System.nanoTime() >= deadline) {
+                    break;
                 }
-                skipDeeperThan = -1;   // 深度回落：跳过结束，本行照常处理
             }
-            while (lastAtDepth.size() > row.depth()) {
-                lastAtDepth.remove(lastAtDepth.size() - 1);
-                lastKeysAtDepth.remove(lastKeysAtDepth.size() - 1);
-                childCountAtDepth.remove(childCountAtDepth.size() - 1);
+            if (this.index >= this.rows.size()) {
+                // 展开节点是最后一行的情况（其后续无深度回落行可触发发射）
+                if (this.expandPending) {
+                    this.entries.add(expandEntry(this.expandDepth, this.expandParent,
+                            this.expandTotal - this.expandKept, this.expandKept));
+                }
+                this.finished = true;
             }
-            var parent = row.depth() > 0 && lastAtDepth.size() == row.depth()
-                    ? lastAtDepth.get(row.depth() - 1) : null;
-            String parentKey = row.depth() > 0 && lastKeysAtDepth.size() == row.depth()
-                    ? lastKeysAtDepth.get(row.depth() - 1) : null;
+        }
+
+        /** 是否遍历结束 */
+        public boolean done() {
+            return this.finished;
+        }
+
+        /** 已处理行占比 0..1（进度条用；空树恒 1） */
+        public float progress() {
+            return this.rows.isEmpty() ? 1f : (float) this.index / this.rows.size();
+        }
+
+        /** 组装结果（{@link #done} 之后才是完整清单） */
+        public List<TreeGraph.Seed<SmartNodeData>> seeds() {
+            return this.entries;
+        }
+
+        /** 处理一行（= 原 for 循环的一轮）。行号先自增再处理：循环体里的 continue 对应
+         *  这里的提前返回，两者对"下一轮从下一条行继续"的语义一致 */
+        private void step() {
+            int index = this.index;
+            this.index++;
+            var row = this.rows.get(index);
+            // 上一条保留分支的子树已走完（当前行深度回落到分支层）→ 发射展开节点
+            if (this.expandPending && row.depth() <= this.expandDepth) {
+                this.entries.add(expandEntry(this.expandDepth, this.expandParent,
+                        this.expandTotal - this.expandKept, this.expandKept));
+                this.expandPending = false;
+            }
+            if (this.skipDeeperThan >= 0) {
+                if (row.depth() > this.skipDeeperThan) {
+                    return;   // 超页分支的子树行
+                }
+                this.skipDeeperThan = -1;   // 深度回落：跳过结束，本行照常处理
+            }
+            while (this.lastAtDepth.size() > row.depth()) {
+                this.lastAtDepth.remove(this.lastAtDepth.size() - 1);
+                this.lastKeysAtDepth.remove(this.lastKeysAtDepth.size() - 1);
+                this.childCountAtDepth.remove(this.childCountAtDepth.size() - 1);
+            }
+            var parent = row.depth() > 0 && this.lastAtDepth.size() == row.depth()
+                    ? this.lastAtDepth.get(row.depth() - 1) : null;
+            String parentKey = row.depth() > 0 && this.lastKeysAtDepth.size() == row.depth()
+                    ? this.lastKeysAtDepth.get(row.depth() - 1) : null;
             // 身份键（一次算好，节点全部交互语义统一消费）——计算收敛 rowKey 单一权威
             //（预遍历与主遍历共用，见 countDirectChildren）
             String key = rowKey(row, parentKey);
@@ -136,16 +217,17 @@ public final class TreeEntries {
                 entryLabel = I18n.get("gui.ae2intelligence.machine_generic");
             }
             // 选择锁定标记（点击 = 恢复全展开）：按身份键查 #sel 选择记忆（物品/材料同格式）
-            boolean locked = recipeSelections.containsKey(key);
+            boolean locked = this.recipeSelections.containsKey(key);
             // 节点种类：行数据 + 选择记忆 + 子行结构（DFS 序下一行深度 +1 即有子行）
-            boolean hasChildren = index + 1 < rows.size() && rows.get(index + 1).depth() == row.depth() + 1;
+            boolean hasChildren = index + 1 < this.rows.size()
+                    && this.rows.get(index + 1).depth() == row.depth() + 1;
             var kind = NodeKind.of(row, locked, hasChildren);
             // 本行在其父下的兄弟序号（首行子数 0 → 序号 1）；展开节点用它得出
             // 可见分支数 = 序号 - 1（自身是末位的展开节点）
             int siblingOrdinal = 1;
             if (row.depth() > 0) {
-                siblingOrdinal = childCountAtDepth.get(row.depth() - 1) + 1;
-                childCountAtDepth.set(row.depth() - 1, siblingOrdinal);
+                siblingOrdinal = this.childCountAtDepth.get(row.depth() - 1) + 1;
+                this.childCountAtDepth.set(row.depth() - 1, siblingOrdinal);
             }
             // S-52 分页（count 判定）：父键分支总数 > 首页时——超页分支连同子树跳过
             //（不入栈不发射）；保留到最后一条时挂起展开节点（其子树走完、深度回落后
@@ -157,33 +239,34 @@ public final class TreeEntries {
             // 为什么也分页？注意是材料不是分支配方"；材料还按格数展开，>5 格的配方
             // 几乎必触发误伤）
             if (parentKey != null && !isMethodRow(parent)) {
-                int total = branchTotal.getOrDefault(parentKey, 0);
+                int total = this.branchTotal.getOrDefault(parentKey, 0);
                 if (total > BRANCH_PAGE) {
                     int page = Math.min(total,
-                            Math.max(BRANCH_PAGE, branchPages.getOrDefault(parentKey, BRANCH_PAGE)));
+                            Math.max(BRANCH_PAGE, this.branchPages.getOrDefault(parentKey, BRANCH_PAGE)));
                     if (siblingOrdinal > page) {
-                        skipDeeperThan = row.depth();
-                        continue;   // 超页分支：连同子树跳过（栈不动——深度栈从未见过它）
+                        this.skipDeeperThan = row.depth();
+                        return;   // 超页分支：连同子树跳过（栈不动——深度栈从未见过它）
                     }
                     if (siblingOrdinal == Math.min(page, total)) {
-                        expandDepth = row.depth();
-                        expandParent = parentKey;
-                        expandTotal = total;
-                        expandKept = Math.min(page, total);
-                        expandPending = true;
+                        this.expandDepth = row.depth();
+                        this.expandParent = parentKey;
+                        this.expandTotal = total;
+                        this.expandKept = Math.min(page, total);
+                        this.expandPending = true;
                     }
                 }
             }
-            var slots = machineSlots(row, pickParent, recipeSelections, machineChoices, machineBlacklist);
+            var slots = machineSlots(row, pickParent, this.recipeSelections, this.machineChoices,
+                    this.machineBlacklist);
             // 机器行槽全被拉黑（S-20 2026-12-13：键=机器物品 id，配方槽+工作台位槽都
             // 按图标过滤）→ 该配方没有可用机器，整枝跳过（配方行+材料子树），复用
             // S-52 的跳行机制。父 hub 的分支计数是服务端算的（含被跳行），极端时计数
             // 虚高——可接受的近似
             if (isMethodRow(row) && slots.isEmpty()) {
-                skipDeeperThan = row.depth();
-                continue;
+                this.skipDeeperThan = row.depth();
+                return;
             }
-            entries.add(new TreeGraph.Seed<>(row.depth(), new SmartNodeData(row.depth(), entryStack,
+            this.entries.add(new TreeGraph.Seed<>(row.depth(), new SmartNodeData(row.depth(), entryStack,
                     row.branchRecipe(), row.recipeId(), row.truncated(), row.cycle(), row.blacklisted(),
                     row.inputsSummary(), row.amount(), pickParent,
                     locked, row.processing(),
@@ -193,15 +276,10 @@ public final class TreeEntries {
                     parent != null && parent.recipeId() != null,
                     "x".equals(row.fn()) ? siblingOrdinal - 1 : 0,
                     key, kind, row.branchGroups())));
-            lastAtDepth.add(row);
-            lastKeysAtDepth.add(key);
-            childCountAtDepth.add(0);
+            this.lastAtDepth.add(row);
+            this.lastKeysAtDepth.add(key);
+            this.childCountAtDepth.add(0);
         }
-        // 展开节点是最后一行的情况（其后续无深度回落行可触发发射）
-        if (expandPending) {
-            entries.add(expandEntry(expandDepth, expandParent, expandTotal - expandKept, expandKept));
-        }
-        return entries;
     }
 
     /**

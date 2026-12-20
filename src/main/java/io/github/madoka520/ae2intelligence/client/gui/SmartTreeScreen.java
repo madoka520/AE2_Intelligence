@@ -3,7 +3,7 @@ package io.github.madoka520.ae2intelligence.client.gui;
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.HoloPanelDecor;
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
-import io.github.madoka520.ae2intelligence.client.ui.LoadingIndicator;
+import io.github.madoka520.ae2intelligence.client.ui.LoadingBar;
 import io.github.madoka520.ae2intelligence.client.gui.browser.TreeHarvest;
 import io.github.madoka520.ae2intelligence.client.gui.tree.NodeClicks;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
@@ -135,13 +135,30 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 检查卡（inspector hover card）引用：输入让位守卫/悬停阻断/拖放投放区经它取占据区 */
     @Nullable
     public InspectorCard inspectorRef;
-    /** 加载指示器（彗尾旋转动画）：开屏挂树画布中央常驻，首棵树数据到达后
-     *  setLoading(false) 关闭（显隐归组件自管） */
+    /** 加载进度条：开屏挂树画布中央常驻。等服务端算树期间流光循环；数据到齐后的分帧
+     *  组装期间按真实进度填充；首棵树落屏后满格淡出（显隐归组件自管） */
     @Nullable
-    private LoadingIndicator loadingIndicator;
-    /** 首棵树数据已到达（跨 resize 重建保留——重建会 new 新指示器且默认 loading=true，
-     *  不带此状态恢复的话加载动画会在已渲染的树上复活，2026-09-18 用户实锤） */
+    private LoadingBar loadingBar;
+    /** 首棵树已落屏（跨 resize 重建保留——重建会 new 新进度条且默认 loading=true，
+     *  不带此状态恢复的话加载条会在已渲染的树上复活，2026-09-18 用户实锤） */
     private boolean treeLoaded;
+
+    // ---------- 首棵树的分帧组装（数据到达后不一口气处理完，进度条才有机会动） ----------
+
+    /** 首棵树的行组装游标（非空 = 分帧进行中；期间又到的树数据直接换新游标） */
+    @Nullable
+    private TreeEntries.Builder firstTreeBuilder;
+    /** 每帧分给行组装的时间预算（一帧 16ms 里留一小段，其余留给绘制） */
+    private static final long FIRST_TREE_SLICE_NANOS = 6_000_000L;
+    /** 进度条刻度：解析完成记一成，行组装占八成，其余留给布局与首帧 */
+    private static final float FIRST_TREE_PARSED_FRACTION = 0.10f;
+    private static final float FIRST_TREE_ASSEMBLE_FRACTION = 0.80f;
+    /** 首开耗时埋点（debug 日志 [首开]）：首帧请求发出的时刻 / 行组装的起点与帧数 /
+     *  下一帧是否为树的首帧（量一次绘制耗时） */
+    private long firstOpenRequestedAtMs;
+    private long firstTreeAssembleStartNanos;
+    private int firstTreeSlices;
+    private boolean firstTreeFramePending;
 
     // ---------- 检查卡数据（refreshInspectorData 维护，InspectorCard 读取） ----------
 
@@ -219,11 +236,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     private boolean pendingUserUpdate = false;
     /** 本次用户动作是否需要视口锚定（结构变化类才有：布局坐标漂移须补偿；机器级
      *  选择行集合不变，锚了反而把画面拽去点击位——2026-09-18 用户实锤后与
-     *  pendingUserUpdate 拆开单独管理）。rebuildTree 窥读，onTreeData 消费 */
+     *  pendingUserUpdate 拆开单独管理）。rebuildTree 窥读，presentTree 消费 */
     private boolean pendingUserAnchor = false;
     /** 待居中节点 id（2026-12-13 用户定稿"选中分支后视图中心=当前分支；拉黑机器致
      *  分支消失则中心锁定上级节点"——居中语义与点击锚定[拉回点击位]并存且优先）。
-     *  rebuildTree 消费，onTreeData 兜底清 */
+     *  rebuildTree 消费，presentTree 兜底清 */
     private String pendingCenterNode = null;
 
     /** @param payload 服务端的打开指令（携带部件位置，后续 C2S 都定位回这个部件） */
@@ -317,29 +334,50 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         }
     }
 
-    /** S2C 树数据（分块已组装成整棵）到达：解析行/黑名单/选择，重建树组件并按需触发 EMI 收割 */
+    /** S2C 树数据（分块已组装成整棵）到达：解析行/黑名单/选择落入本地状态，随后重建树组件
+     *  并按需触发 EMI 收割。首棵树的"行 → 展示条目"不在这里做（最重的一段，一口气做完
+     *  进度条动不了）——建游标交给 render 逐帧推进，见 {@link #advanceFirstTree} */
     public void onTreeData(String data) {
         // 保险丝（先解析后动状态）：服务端预算失效时树可能爆炸（实锤 11 万行，
         // 布局/绘制直接冻结客户端）——超限拒绝重建，保住当前画面并留下日志定位
+        long parseStart = System.nanoTime();
         var parsed = TreeData.parse(data);
         if (parsed.rows().size() > MAX_TREE_ROWS) {
             io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.error(
                     "[树] 数据 {} 行超过客户端上限 {}，拒绝重建（服务端预算疑似失效）",
                     parsed.rows().size(), MAX_TREE_ROWS);
+            if (!this.treeLoaded) {
+                // 首开就被拒 = 这棵树不会落屏：收掉分帧游标与进度条，树区回到"（空）"提示
+                this.firstTreeBuilder = null;
+                if (this.loadingBar != null) {
+                    this.loadingBar.setLoading(false);
+                }
+                this.rebuildTree();
+            }
             return;
         }
-        // 系统状态行：真实数据流（树行数 / 空白样板存量）
-        if (this.statusLabel != null) {
-            this.statusLabel.text(Component.literal(
-                    "::NODES:" + parsed.rows().size() + " BLANK:" + this.blankPatternCount()));
+        this.applyTreeState(parsed);
+        if (!this.treeLoaded) {
+            // 首棵树：组装交给 render 分帧推进（游标取的选择/拉黑快照 = rebuildTree 现场
+            // 组装时会用的同一批状态；首载视图折叠恒未生效，全量行即可见行）
+            this.firstTreeBuilder = new TreeEntries.Builder(parsed.rows(), this.recipeSelections,
+                    this.machineChoices, java.util.Set.copyOf(this.machineBlacklistItems), this.branchPages);
+            this.firstTreeAssembleStartNanos = System.nanoTime();
+            this.firstTreeSlices = 0;
+            if (this.loadingBar != null) {
+                this.loadingBar.setProgress(FIRST_TREE_PARSED_FRACTION);
+            }
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                    "[首开] 请求→到达 {}ms，解析 {}ms，{} 行",
+                    System.currentTimeMillis() - this.firstOpenRequestedAtMs,
+                    (System.nanoTime() - parseStart) / 1_000_000L, parsed.rows().size());
+            return;
         }
-        // 首棵树到达：关掉加载指示器（显隐归组件自管，常驻不卸载；换目标/收割
-        // 重发期间树上已有内容，不再盖加载动画——指示器只属于"开屏空窗"这一段）。
-        // treeLoaded 落字段：resize 整体重建的新指示器按它恢复正确状态
-        this.treeLoaded = true;
-        if (this.loadingIndicator != null) {
-            this.loadingIndicator.setLoading(false);
-        }
+        this.presentTree(null);
+    }
+
+    /** 树数据落入本地状态：行/两类黑名单/两级选择整体替换，视图折叠复位，本地机器选择覆盖合并 */
+    private void applyTreeState(TreeData.Parsed parsed) {
         this.rows.clear();
         this.blacklistItems.clear();
         this.machineBlacklistItems.clear();
@@ -363,6 +401,28 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 this.machineChoices.put(e.getKey(), e.getValue());
             }
         }
+    }
+
+    /** 树状态落定后的呈现：状态行、进度条、树组件重建、黑名单弹窗、视口语义、收割派发。
+     *  @param prebuiltSeeds 首棵树分帧组装好的展示条目（对应全量行）；null = 重建时现场组装 */
+    private void presentTree(@Nullable List<TreeGraph.Seed<SmartNodeData>> prebuiltSeeds) {
+        // 系统状态行：真实数据流（树行数 / 空白样板存量）
+        if (this.statusLabel != null) {
+            this.statusLabel.text(Component.literal(
+                    "::NODES:" + this.rows.size() + " BLANK:" + this.blankPatternCount()));
+        }
+        // 首棵树到达：进度条走完——有树 = 满格后淡出（淡出盖在已落屏的树上，不拖慢树出现）；
+        // 空树 = 直接收。之后换目标/收割重发期间树上已有内容，不再盖加载条（它只属于
+        // "开屏空窗"这一段）。treeLoaded 落字段：resize 整体重建的新进度条按它恢复正确状态
+        boolean first = !this.treeLoaded;
+        this.treeLoaded = true;
+        if (this.loadingBar != null) {
+            if (first && !this.rows.isEmpty()) {
+                this.loadingBar.finish();
+            } else {
+                this.loadingBar.setLoading(false);
+            }
+        }
         this.refreshInspectorData();
         // 换目标（根键变化）重置视口：旧树的缩放/平移对新树毫无意义，
         // 携带过去只会把新树摇出视野（"切物品后树消失，右键收起才回来"的根因）。
@@ -382,7 +442,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             this.lastRootId = rootId;
             this.pendingViewportReset = true;
         }
-        this.rebuildTree();
+        this.rebuildTree(prebuiltSeeds);
         // 黑名单变化时同步刷新弹窗条目
         this.blacklistPanel.rebuildRows();
         // 收割重发期间的同目标更新：携带旧视口重建后再把顶级节点拉回中心
@@ -560,15 +620,15 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 this.contentW + 2 - 6 - InspectorCard.COLLAPSED, 2));
         this.inspectorRef = inspector;
         treeArea.child(inspector);
-        // 加载指示器（彗尾旋转动画）：开屏期树画布中央悬浮，首棵树数据到达
-        // （onTreeData）即卸下——与"收"/WUT/检查卡同为绝对定位单元素悬浮件（不套
-        // 覆盖层，同前述 tooltip 候选链教训）；无输入无 tooltip，不与画布交互冲突
-        var loading = new LoadingIndicator();
+        // 加载进度条：开屏期树画布中央悬浮，首棵树落屏后淡出——与"收"/WUT/检查卡同为
+        // 绝对定位单元素悬浮件（不套覆盖层，同前述 tooltip 候选链教训）；加载期间无输入
+        // 无 tooltip，不与画布交互冲突
+        var loading = new LoadingBar();
         loading.setLoading(!this.treeLoaded);   // resize 重建恢复正确状态（首开 = 加载中）
         loading.positioning(Positioning.absolute(
-                (this.contentW + 2 - LoadingIndicator.DEFAULT_W) / 2,
-                (treeH - LoadingIndicator.DEFAULT_H) / 2));
-        this.loadingIndicator = loading;
+                (this.contentW + 2 - LoadingBar.WIDTH) / 2,
+                (treeH - LoadingBar.HEIGHT) / 2));
+        this.loadingBar = loading;
         treeArea.child(loading);
         panel.child(treeArea);
 
@@ -915,14 +975,23 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      * 服务端重发整棵树并走这里，不带视口的话每次操作画面都会跳回居中 100%。
      */
     private void rebuildTree() {
+        this.rebuildTree(null);
+    }
+
+    /**
+     * 同上；首棵树可以带上游先分帧组装好的展示条目。
+     * @param prebuiltSeeds 首棵树分帧组装的结果（全量行、视图折叠未生效时的条目——只有
+     *                      首载满足）；null = 在这里一次性组装
+     */
+    private void rebuildTree(@Nullable List<TreeGraph.Seed<SmartNodeData>> prebuiltSeeds) {
         if (this.treeFlow == null) {
             return;
         }
         this.treeFlow.clearChildren();
         if (this.rows.isEmpty()) {
-            // 开屏加载期间（首棵树数据未到）不显示"（空）"占位——树区只留中央加载动画；
-            // 空提示属于"确认无目标"之后的状态（首次数据到达、动画已关时才出现）
-            if (this.loadingIndicator == null || !this.loadingIndicator.isLoading()) {
+            // 开屏加载期间（首棵树数据未到）不显示"（空）"占位——树区只留中央进度条；
+            // 空提示属于"确认无目标"之后的状态（首次数据到达、进度条已关时才出现）
+            if (this.loadingBar == null || !this.loadingBar.isLoading()) {
                 this.treeFlow.child(io.github.madoka520.ae2intelligence.client.ui.UI.Label(
                         Component.translatable("gui.ae2intelligence.tree.empty").withStyle(ChatFormatting.GRAY)));
             }
@@ -936,8 +1005,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         var visibleRows = this.displayDepth == Integer.MAX_VALUE
                 ? this.rows
                 : this.rows.stream().filter(r -> r.depth() < this.displayDepth).toList();
-        var seeds = TreeEntries.build(visibleRows, this.recipeSelections, this.machineChoices,
-                java.util.Set.copyOf(this.machineBlacklistItems), this.branchPages);
+        var seeds = prebuiltSeeds != null ? prebuiltSeeds
+                : TreeEntries.build(visibleRows, this.recipeSelections, this.machineChoices,
+                        java.util.Set.copyOf(this.machineBlacklistItems), this.branchPages);
         // 常规更新携带旧视口（缩放/平移不跳）；换目标/首载不携带——setData 默认
         // 顶级节点居中（SPEC S-30）；"收"按钮改为整树纵向适配视口——深树的收起
         // 发生在视野外，只有缩放到全貌每次点击的变化才可见
@@ -951,7 +1021,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 后节点布局坐标大幅漂移，裸携带旧 pan 会把视口留在新布局的空白处，2026-09-18
         // 用户实锤"视图不知道跑哪去了"；机器级选择行集合不变，经 pendingUserAnchor
         // 关掉锚定纯携带视口）。换目标不锚定（走顶级居中语义）；两个标志在此只窥读，
-        // 仍由 onTreeData 消费（收割级联的重定位判定不受影响）
+        // 仍由 presentTree 消费（收割级联的重定位判定不受影响）
         TreeGraph.ClickAnchor clickAnchor = !rootReset && this.pendingUserAnchor && this.tree != null
                 ? this.treeSession.lastClick : null;
         // 重建换的是全新树组件实例，但交互状态（揭示/高亮/展开目标/后退栈）住在
@@ -960,7 +1030,12 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.tree = new TreeGraph<>(this.canvas, SmartTreePresenter.INSTANCE, treeStyle(), this.treeSession);
         this.tree.setListener(this.nodeClicks);
         this.tree.setHoverBlock(this::inspectorHoverBlock);
+        long layoutStart = prebuiltSeeds != null ? System.nanoTime() : 0L;
         this.tree.setData(seeds);
+        if (prebuiltSeeds != null) {
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                    "[首开] 布局 {}ms", (System.nanoTime() - layoutStart) / 1_000_000L);
+        }
         if (prevView != null) {
             this.canvas.applyViewState(prevView);
         } else if (fitReset) {
@@ -1043,18 +1118,46 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 初始数据已请求（resize 重建不重发——实例字段在屏幕对象上，跨 build 存活） */
     private boolean initialDataRequested;
 
-    /** 首帧 render 主动请求树数据（客户端驱动开屏）：面板+加载动画已经上屏；请求在
-     *  render 里发保证至少一帧动画可见后才可能有数据到达（2026-09-19 用户定稿
+    /** 首帧 render 主动请求树数据（客户端驱动开屏）：面板+进度条已经上屏；请求在
+     *  render 里发保证至少一帧进度条可见后才可能有数据到达（2026-09-19 用户定稿
      *  "先打开面板再去请求数据"） */
     private void requestInitialDataIfFirstFrame() {
         if (!this.initialDataRequested) {
             this.initialDataRequested = true;
+            this.firstOpenRequestedAtMs = System.currentTimeMillis();
             PacketDistributor.sendToServer(new io.github.madoka520.ae2intelligence.network.records.RequestTree(
                     this.anchor));
             if (this.storageItems.isEmpty()) {
                 PacketDistributor.sendToServer(new RequestStorage(this.anchor));
             }
         }
+    }
+
+    /** 首棵树的分帧组装（render 每帧推进一片；游标非空 = 进行中）：进度条按已处理行数
+     *  填充，组装完当场落屏。重建发生在本帧 owo 绘制之前——与数据回调在帧间重建是同一
+     *   时机，不在 owo 事件派发中途（那里的重建才必须推迟，见 uiRebuildPending） */
+    private void advanceFirstTree() {
+        var builder = this.firstTreeBuilder;
+        if (builder == null) {
+            return;
+        }
+        builder.advance(FIRST_TREE_SLICE_NANOS);
+        this.firstTreeSlices++;
+        if (this.loadingBar != null) {
+            this.loadingBar.setProgress(FIRST_TREE_PARSED_FRACTION
+                    + FIRST_TREE_ASSEMBLE_FRACTION * builder.progress());
+        }
+        if (!builder.done()) {
+            return;
+        }
+        this.firstTreeBuilder = null;
+        var seeds = builder.seeds();
+        this.firstTreeFramePending = true;
+        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                "[首开] 行组装 {}ms / {} 帧，{} 行 → {} 条目",
+                (System.nanoTime() - this.firstTreeAssembleStartNanos) / 1_000_000L,
+                this.firstTreeSlices, this.rows.size(), seeds.size());
+        this.presentTree(seeds);
     }
 
     @Override
@@ -1066,6 +1169,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             this.resize(this.minecraft, this.width, this.height);
         }
         this.requestInitialDataIfFirstFrame();
+        this.advanceFirstTree();
         // 活性刷新：每 2s 请求一次存储清单（对齐样板管理总览的轮询惯例）——批量编码
         // 耗空白样板/玩家再放入后，空白样板格与底部物品栏跟着网络实际状态走
         long now = System.currentTimeMillis();
@@ -1077,7 +1181,14 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.screenBgTop(), UiStyle.screenBgBottom());
         // 面板棋盘格的鼠标点亮特效：坐标每帧喂入装饰层（cosmicbroth/checkerboard 式交互）
         HoloPanelDecor.mouse(mouseX, mouseY);
+        long frameStart = this.firstTreeFramePending ? System.nanoTime() : 0L;
         super.render(guiGraphics, mouseX, mouseY, partialTick);
+        if (this.firstTreeFramePending) {
+            // 树的首帧：图标烘焙/贴图上传都落在这一帧，单独量一笔
+            this.firstTreeFramePending = false;
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                    "[首开] 树首帧绘制 {}ms", (System.nanoTime() - frameStart) / 1_000_000L);
+        }
         this.rebuildPlayerInvIfChanged();
     }
 

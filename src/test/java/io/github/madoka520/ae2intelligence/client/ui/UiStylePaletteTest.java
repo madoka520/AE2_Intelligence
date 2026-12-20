@@ -50,8 +50,6 @@ class UiStylePaletteTest {
         assertEquals(node.blacklisted(), UiStyle.blacklisted());
         assertEquals(node.function(), UiStyle.function());
         assertEquals(node.patternHoverTint(), UiStyle.patternHoverTint());
-        assertEquals(widget.loadingTrail(), UiStyle.loadingTrail());
-        assertEquals(widget.loadingHead(), UiStyle.loadingHead());
         assertEquals(widget.scrollTrack(), UiStyle.scrollTrack());
         assertEquals(widget.inspectorLabel(), UiStyle.inspectorLabel());
         assertEquals(widget.inspectorValue(), UiStyle.inspectorValue());
@@ -62,8 +60,6 @@ class UiStylePaletteTest {
     void 从控件搬进色板的颜色_两套主题数值原样() {
         // 全息档 = 这些颜色原本散在各控件里时的字面值；仿 AE 档 = 同一批字面值
         var holo = UiStyle.HOLO;
-        assertEquals(0x00E5D0, holo.widget().loadingTrail());
-        assertEquals(0xBFFFF6, holo.widget().loadingHead());
         assertEquals(0x50FFFFFF, holo.widget().scrollTrack());
         assertEquals(0xFF5F7480, holo.widget().inspectorLabel());
         assertEquals(0xFFF2F8FA, holo.widget().inspectorValue());
@@ -71,8 +67,6 @@ class UiStylePaletteTest {
         assertEquals(0x30FFFFFF, holo.node().patternHoverTint());
 
         var ae = UiStyle.AE_STYLE;
-        assertEquals(0x00413F54, ae.widget().loadingTrail());
-        assertEquals(0x001E1D2A, ae.widget().loadingHead());
         assertEquals(0x50413F54, ae.widget().scrollTrack());
         assertEquals(0xFF6F7792, ae.widget().inspectorLabel());
         assertEquals(0xFF413F54, ae.widget().inspectorValue());
