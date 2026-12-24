@@ -43,7 +43,8 @@ import org.jetbrains.annotations.Nullable;
  * （含 fuzzy 替代输入）不进本元件——中间产物（如铁精华）直接落主存储，合成链直取，
  * 不在元件与网络间拉锯（键集缓存见 {@link PatternInputs}，被动/IO 搬入两口径同判）。</li>
  * <li><b>被动入库</b>（普通网络插入，单批 = 一次 insert 调用的完整数量）：网络其它存储
- * 已有该物品 → 不收；本批入库后网络总量（缓存读数含本元件持有 + 本批）&lt; Limit = 零散
+ * 已有该物品 → 不收；本批入库后总量（判定基线 = 缓存读数与本元件自身持有取大，+ 本批）
+ * &lt; Limit = 零散
  * → 整批收下；一达线 = 大宗 → 整批拒收流去主存储（2026-12-01 用户定稿）。要拦在主存储
  * 之前请把所在驱动器优先级调高。只收物品键（AEItemKey）。</li>
  * <li><b>IO 端口搬入</b>（元件在端口里、方向=从网络取）：网络总量（含本元件持有）
@@ -55,10 +56,11 @@ import org.jetbrains.annotations.Nullable;
  * 挂在驱动器里的元件永远不是端口的直接对象——被网络提取间接触达时不套搬出条件）。
  * <p>
  * <b>网格获取</b>（判定"网络总量"必需——元件库存本身拿不到网格）：从动作源反查——
- * 机器动作者是同网格机器（AEBaseMenu 证实终端玩家动作者也带终端宿主）。解析不到
- * （其它模组裸 PlayerSource 等）→ 开闸兜底：按"网络不存在该物品"处理，物品绝不
- * 因此丢失，只是该次过滤失效。缓存读数被 NetworkStorage 插入循环的递归守卫挡成
- * 空表时（读数 &lt; 本元件自身持有，物理不可能）同样开闸兜底。
+ * 机器动作者是同网格机器（AEBaseMenu 证实终端玩家动作者也带终端宿主）；动作源带不出
+ * 网格时退回<b>本元件挂载所在的网络</b>。两边都解析不到 → 开闸兜底：按"网络不存在
+ * 该物品"处理，物品绝不因此丢失，只是该次过滤失效。缓存读数被 NetworkStorage 插入
+ * 循环的递归守卫挡成空表时只影响"其它存储是否已有"的判定——单批判定的基线另与
+ * 本元件自身持有取大（见 insert），元件内每种恒不达 Limit。
  * <p>
  * <b>IO 搬出返回备忘</b>：端口清空方向里网络塞不下的部分会经
  * {@code src.insert} 无返回值检查地塞回本元件——若此时再套搬入条件会吞物品。
@@ -325,23 +327,12 @@ public class MiscCellInventory implements StorageCell {
      * invalidateCache 与同刻插入相撞仍可能读到空表（超窄窗口，可接受）。
      */
     void warmNetworkCache() {
-        // 主径一：宿主直连 IActionHost（未来 AE2 若直接传 BE）
-        IGridNode node = null;
-        if (this.saveProvider instanceof IActionHost host) {
-            node = host.getActionableNode();
-        }
-        // 主径二：反射拆出的挂载节点（驱动器 lambda 宿主，见 mountedNodeRef 注释）
-        if (node == null && this.mountedNodeRef != null) {
-            node = this.mountedNodeRef.get();
-        }
-        if (node == null) {
+        var grid = this.mountedGrid();
+        if (grid == null) {
             return;
         }
-        var grid = node.getGrid();
-        if (grid != null) {
-            grid.getStorageService().getCachedInventory();
-            KNOWN_GRIDS.add(grid);   // 交互登记：反射失败的网络靠它兜底预热
-        }
+        grid.getStorageService().getCachedInventory();
+        KNOWN_GRIDS.add(grid);   // 交互登记：反射失败的网络靠它兜底预热
     }
 
     @Override
@@ -485,13 +476,16 @@ public class MiscCellInventory implements StorageCell {
         }
         // 零散/大宗单批判定（2026-12-01 用户确认"shift 存一组=单次 insert(amount=整组)"后定稿：
         // 本批入库后网络总量达到 Limit = 大宗物品 → 整批拒收流去主存储；未达线 = 零散 →
-        // 整批收下。公式用 cached+amount（缓存读数已含本元件持有，NEVER 再加 mine——重复
-        // 计算会把"元件持有+单批"未达线的加量误拒）；通过判定后 amount < Limit − cached
-        // ≤ Limit − mine = 余量，天然不超线。amount 自身 ≥ Limit 时不依赖缓存读数即拒——
-        // 大单批天然抗"读数被挡空"的残余竞态。分批入口（漏斗逐个）在跨线批上仍会分裂，
+        // 整批收下。判定基线 = 网络缓存读数与本元件自身持有的较大者。缓存读数单独不可靠的
+        // 情况有三种：动作源带不出网格（-1）、读在 NetworkStorage.insert 的守卫窗口内被挡成
+        // 空表（0）、落后于本刻已入库的量——只认缓存时，物品持续入库则读数恒 0，Limit 形同
+        // 虚设（2026-12-24 用户实锤"元件内已超过 1000 还继续进"）。元件自己装了多少是唯一
+        // 始终可靠的数：取较大者后通过判定必有 amount < Limit − mine，元件内每种恒不达线。
+        // amount 自身 ≥ Limit 时不依赖缓存读数即拒。分批入口（漏斗逐个）在跨线批上仍会分裂，
         // 流式插入无全局视野，IO 搬出方向可腾退。
         long cached = this.networkTotal(what, source);
-        if (cached + amount >= this.threshold() || !this.canAcceptType(what) || this.isNonEmptyCell(what)) {
+        long base = Math.max(cached, mine);
+        if (base + amount >= this.threshold() || !this.canAcceptType(what) || this.isNonEmptyCell(what)) {
             return 0;
         }
         return this.store(what, amount, mode);
@@ -624,18 +618,40 @@ public class MiscCellInventory implements StorageCell {
         return cached.get(what);
     }
 
-    /** 从动作源反查网格：机器动作者（含终端菜单宿主——AEBaseMenu 的 PlayerSource 带 via）。
-     *  解析成功顺带登记进 KNOWN_GRIDS（刻末兜底预热用，O(1)） */
+    /**
+     * 从动作源反查网格：机器动作者（含终端菜单宿主——AEBaseMenu 的 PlayerSource 带 via）。
+     * 动作源带不出网格时（AE2 自家的<b>无线终端</b>存入用的就是不带宿主的
+     * {@code new PlayerSource(player)}——WirelessTerminalMenuHost；另有其它模组的裸动作源，
+     * 例如管道不经网络直接灌进 ME 箱子里的元件）退回<b>本元件挂载所在的网络</b>：元件装在哪，
+     * "网络总量"就是哪的。解析成功顺带登记进 KNOWN_GRIDS（刻末兜底预热用，O(1)）
+     */
     @Nullable
     private IGrid gridOf(IActionSource source) {
         var grid = source.machine()
                 .map(IActionHost::getActionableNode)
                 .map(IGridNode::getGrid)
                 .orElse(null);
+        if (grid == null) {
+            grid = this.mountedGrid();
+        }
         if (grid != null) {
             KNOWN_GRIDS.add(grid);
         }
         return grid;
+    }
+
+    /** 本元件挂载宿主所在的网络：宿主直连 IActionHost 取节点；驱动器的 lambda 宿主走反射拆出
+     *  的挂载节点（见 {@link #mountedNodeRef}）。端口内/预览等无宿主形态 = null */
+    @Nullable
+    private IGrid mountedGrid() {
+        IGridNode node = null;
+        if (this.saveProvider instanceof IActionHost host) {
+            node = host.getActionableNode();
+        }
+        if (node == null && this.mountedNodeRef != null) {
+            node = this.mountedNodeRef.get();
+        }
+        return node == null ? null : node.getGrid();
     }
 
     // ---------- IO 搬出返回备忘 ----------
