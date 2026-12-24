@@ -475,17 +475,18 @@ public class MiscCellInventory implements StorageCell {
             return 0;
         }
         // 零散/大宗单批判定（2026-12-01 用户确认"shift 存一组=单次 insert(amount=整组)"后定稿：
-        // 本批入库后网络总量达到 Limit = 大宗物品 → 整批拒收流去主存储；未达线 = 零散 →
-        // 整批收下。判定基线 = 网络缓存读数与本元件自身持有的较大者。缓存读数单独不可靠的
-        // 情况有三种：动作源带不出网格（-1）、读在 NetworkStorage.insert 的守卫窗口内被挡成
-        // 空表（0）、落后于本刻已入库的量——只认缓存时，物品持续入库则读数恒 0，Limit 形同
-        // 虚设（2026-12-24 用户实锤"元件内已超过 1000 还继续进"）。元件自己装了多少是唯一
-        // 始终可靠的数：取较大者后通过判定必有 amount < Limit − mine，元件内每种恒不达线。
-        // amount 自身 ≥ Limit 时不依赖缓存读数即拒。分批入口（漏斗逐个）在跨线批上仍会分裂，
-        // 流式插入无全局视野，IO 搬出方向可腾退。
-        long cached = this.networkTotal(what, source);
-        long base = Math.max(cached, mine);
-        if (base + amount >= this.threshold() || !this.canAcceptType(what) || this.isNonEmptyCell(what)) {
+        // 本批入库后总量达到 Limit = 大宗物品 → 整批拒收流去主存储；未达线 = 零散 → 整批收下）。
+        // 两条线任一达到即拒：
+        // ① 元件自身的账——元件内已有的 + 本批达到 Limit。只看本元件自己的持有，不依赖任何
+        //    外部读数（2026-12-24 用户实锤"元件内已超过 1000 还继续进"：此前只认网络缓存读数，
+        //    读数读不到时——动作源带不出网格为 -1、读在 NetworkStorage.insert 守卫窗口内被挡成
+        //    空表为 0——判定退化成"单批<Limit 就收"，元件内数量无限增长）；
+        // ② 其它存储里的存量同样计入（网络缓存读数，已含本元件持有；解析不到 = -1 时此线不生效）。
+        // 通过判定必有 amount < Limit − mine，元件内每种恒不达线。分批入口（漏斗逐个）在跨线批上
+        // 仍会分裂，流式插入无全局视野，IO 搬出方向可腾退。
+        long limit = this.threshold();
+        if (mine + amount >= limit || this.networkTotal(what, source) + amount >= limit
+                || !this.canAcceptType(what) || this.isNonEmptyCell(what)) {
             return 0;
         }
         return this.store(what, amount, mode);
