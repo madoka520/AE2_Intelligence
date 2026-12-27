@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.ui;
 
-import io.wispforest.owo.ui.core.OwoUIDrawContext;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIDrawContext;
 
 /**
  * 像素图元（Bresenham 线/圆/描圈、矩形与菱形描边）单一权威：{@code fill} 步进逐像素画。

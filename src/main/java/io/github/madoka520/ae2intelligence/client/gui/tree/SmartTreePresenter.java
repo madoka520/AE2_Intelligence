@@ -3,9 +3,9 @@ package io.github.madoka520.ae2intelligence.client.gui.tree;
 import io.github.madoka520.ae2intelligence.client.gui.browser.MaterialKinds;
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
-import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
-import io.wispforest.owo.ui.core.OwoUIDrawContext;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIDrawContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -167,14 +167,14 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return NodeGestures.doubleClickCapable(data);
     }
 
-    /** 节点身份：物品/材料 = 身份键；化学品配方行 = 键#配方id（详见体内注释） */
+    /** 节点身份：物品/材料 = 身份键；材料配方行 = 键#配方id（详见体内注释） */
     @Override
     public String nodeId(SmartNodeData data) {
-        // 点击身份：物品/材料 = 身份键；化学品配方机器行 = 键 + 配方 id
+        // 点击身份：物品/材料 = 身份键；材料配方机器行 = 键 + 配方 id
         // （机器行的物品图标相同（如发射器），不拼配方 id 会把不同行误判为同一节点）。
         // 后缀只给机器行（材料为空的行）——材料定义节点（单配方/已选配方时 recipeId
         // 是 chem id）若也拼后缀，与引用节点的裸键对不上，函数跳转会静默找不到定义
-        return ChemRecipeIds.is(data.recipeId()) && data.material().isEmpty()
+        return MaterialRecipeDef.isChemRecipeId(data.recipeId()) && data.material().isEmpty()
                 ? data.key() + "#" + data.recipeId()
                 : data.key();
     }

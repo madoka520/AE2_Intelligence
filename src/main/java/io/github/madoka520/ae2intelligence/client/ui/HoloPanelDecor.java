@@ -2,9 +2,9 @@ package io.github.madoka520.ae2intelligence.client.ui;
 
 import java.util.Random;
 
-import io.wispforest.owo.ui.core.OwoUIDrawContext;
-import io.wispforest.owo.ui.core.ParentComponent;
-import io.wispforest.owo.ui.core.Surface;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIDrawContext;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.ParentComponent;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Surface;
 
 /**
  * 全息面板装饰 Surface（2026-09-13 科幻化；算法 1:1 复刻

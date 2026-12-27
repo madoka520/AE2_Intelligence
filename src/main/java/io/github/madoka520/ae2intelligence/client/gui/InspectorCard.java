@@ -6,9 +6,9 @@ import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.github.madoka520.ae2intelligence.client.ui.PixelShapes;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.math.Axis;
-import io.wispforest.owo.ui.base.BaseComponent;
-import io.wispforest.owo.ui.core.OwoUIDrawContext;
-import io.wispforest.owo.ui.core.Sizing;
+import io.github.madoka520.ae2intelligence.client.ui.owo.base.BaseComponent;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIDrawContext;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Sizing;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -172,7 +172,7 @@ public class InspectorCard extends BaseComponent {
                 && mouseY >= this.y && mouseY < this.y + HEIGHT;
         // 有弹窗开着（终端选择小窗 / 界面设置 / 黑名单）不展开：卡的绘制层与模态遮罩同在
         // z=300、3D 模型还高一层，弹开会在弹窗上/下冒出来
-        boolean popupOpen = this.screen.wutSelectPanel.isOpen() || this.screen.uiSettingsPanel.isOpen()
+        boolean popupOpen = this.screen.uiSettingsPanel.isOpen()
                 || this.screen.blacklistPanel.isOpen();
         if (viewerDrag || !hasTarget || popupOpen) {
             this.cardShown = false;

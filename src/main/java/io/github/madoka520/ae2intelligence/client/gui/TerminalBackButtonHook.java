@@ -13,7 +13,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import io.github.madoka520.ae2intelligence.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.ArrayDeque;
@@ -75,12 +75,7 @@ public final class TerminalBackButtonHook {
             anchor = TerminalAnchor.of(tile.getBlockPos(), part.getSide());
             manager = part instanceof PartSmartPatternAccessTerminal;
         } else {
-            // 无线代开（切原版编码/融合切换以无线物品堆为宿主）：返回目标=最近的自研屏
-            if (!hostedWireless(menu)) {
-                return;
-            }
-            anchor = TerminalAnchor.WIRELESS;
-            manager = lastSelfScreen == SelfScreen.MANAGER;
+            return;   // 本分支 1.20.1 不带无线终端：只认"由本部件代开"的界面
         }
         var button = backButton(
                 manager
@@ -123,21 +118,6 @@ public final class TerminalBackButtonHook {
         }
     }
 
-    /**
-     * 菜单物品宿主（反射 {@code itemMenuHost} 字段）是否本模组无线物品宿主
-     * （WirelessEditorMenuHost）——无线代开的对方界面识别。compat 类引用在方法体内
-     * （惰性解析，缺 ae2wtlib 不触发加载）。
-     */
-    private static boolean hostedWireless(AEBaseMenu menu) {
-        try {
-            var field = AEBaseMenu.class.getDeclaredField("itemMenuHost");
-            field.setAccessible(true);
-            return field.get(menu) instanceof io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost;
-        } catch (ReflectiveOperationException e) {
-            return false;
-        }
-    }
-
     /** 屏幕里现有图标按钮的头部排位置（面板顶部 20px 内取最左者）：[x, y]；无则 null */
     @Nullable
     private static int[] findHeaderRow(Screen screen) {
@@ -163,8 +143,9 @@ public final class TerminalBackButtonHook {
         return minX == Integer.MAX_VALUE ? null : new int[]{minX, y};
     }
 
-    /** AE2 风格图标返回按钮（Icon.BACK，16×16，默认提示"返回样板管理总览"）——
-     *  注入按钮与样板缓存屏共用同一工厂保证观感一致 */
+    /** AE2 风格图标返回按钮（16×16，默认提示"返回样板管理总览"）——
+     *  注入按钮与样板缓存屏共用同一工厂保证观感一致。
+     *  AE2 15 的 Icon 没有 BACK（1.21 才加），用 ARROW_LEFT 表达"返回" */
     public static IconButton backButton(Runnable action) {
         return backButton(action, Component.translatable("gui.ae2intelligence.back_manager"));
     }
@@ -174,7 +155,7 @@ public final class TerminalBackButtonHook {
         return new IconButton(btn -> action.run()) {
             @Override
             protected Icon getIcon() {
-                return Icon.BACK;
+                return Icon.ARROW_LEFT;
             }
 
             @Override

@@ -2,20 +2,20 @@ package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
-import io.wispforest.owo.ui.component.Components;
-import io.wispforest.owo.ui.container.Containers;
-import io.wispforest.owo.ui.container.FlowLayout;
-import io.wispforest.owo.ui.container.OverlayContainer;
-import io.wispforest.owo.ui.core.Color;
-import io.wispforest.owo.ui.core.Insets;
-import io.wispforest.owo.ui.core.Sizing;
-import io.wispforest.owo.ui.core.VerticalAlignment;
+import io.github.madoka520.ae2intelligence.client.ui.owo.component.Components;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.Containers;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.FlowLayout;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.OverlayContainer;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Color;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Insets;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Sizing;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.VerticalAlignment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
+import io.github.madoka520.ae2intelligence.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import io.github.madoka520.ae2intelligence.network.records.ToggleBlacklist;
@@ -60,7 +60,7 @@ public final class BlacklistPanel {
     }
 
     /** 弹窗内容（UI.Modal 的 slot）：标题行 + 可滚动条目列表 + 底部提示 */
-    private void buildContent(io.wispforest.owo.ui.container.FlowLayout content) {
+    private void buildContent(io.github.madoka520.ae2intelligence.client.ui.owo.container.FlowLayout content) {
 
         // 标题行（全定宽）：标题定宽占满左侧余量 + X 贴右缘——与 PatternManageScreen
         // 标题行同款方案（fill 弹簧在常规面板行内实锤翻车，勿再引入）
@@ -133,7 +133,7 @@ public final class BlacklistPanel {
             ItemStack stack = ItemStack.EMPTY;
             String name = itemId;
             try {
-                stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId)));
+                stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(itemId)));
                 name = stack.getHoverName().getString();
             } catch (Exception ignored) {
             }

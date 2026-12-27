@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.network.PacketDistributor;
+import io.github.madoka520.ae2intelligence.network.PacketDistributor;
 
 /**
  * 样板缓存空间的容器屏幕（真实物品栏操作：光标拿放/Shift 快移/拖拽分组都是原版行为）。
@@ -138,19 +138,21 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         this.menu.clientScrollTo(rows);
     }
 
-    /** 滚轮整行滚动（一行 9 格；菜单层负责同步服务端偏移） */
+    /** 滚轮整行滚动（一行 9 格；菜单层负责同步服务端偏移）。
+     *  1.20.1 的 mouseScrolled 是三参（1.20.2+ 才拆出 scrollX） */
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (scrollY != 0) {
             this.menu.clientScrollTo(this.menu.scrollRows() + (scrollY > 0 ? -1 : 1));
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     // ---------- 渲染 ----------
 
-    /** 全屏暗化渐变打底（不用原版 panorama），其余交超类并补 tooltip */
+    /** 全屏暗化渐变打底（不用原版 panorama），其余交超类并补 tooltip；超类画完槽位后
+     *  再叠缓存槽的产物显示替身（见 {@link #renderCacheSlotDisplay}） */
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         // 与样板管理界面同款的全屏暗化背景（不用原版 panorama/blur）
@@ -158,42 +160,43 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         // 面板棋盘格鼠标点亮特效：坐标每帧喂入装饰层（树屏同款）
         HoloPanelDecor.mouse(mouseX, mouseY);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
+        // 缓存槽显示替身叠在超类的槽位渲染之上（1.20.1 的 renderSlot 是 private
+        // 不能覆写——super.render 先画样板纸本体，这里按槽位覆盖画产物）
+        for (Slot slot : this.menu.slots) {
+            if (slot instanceof PatternCacheMenu.CacheSlot cache) {
+                this.renderCacheSlotDisplay(guiGraphics, cache);
+            }
+        }
         this.renderTooltip(guiGraphics, mouseX, mouseY);
     }
 
     /** 缓存槽上的样板显示为<b>产物</b>图标（样板纸千篇一律看不出是什么配方）——
      *  消费槽位自己的显示替身（{@link PatternCacheMenu.CacheSlot#getDisplayStack()}，
-     *  AE2 PatternSlot 同款语义）；非物品产物（化学品/流体）经 AE2 键渲染注册表
+     *  AE2 PatternSlot 同款语义）；非物品产物（流体）经 AE2 键渲染注册表
      *  （AEKeyRendering）原样绘制；悬停 tooltip 仍是样板本体（输入/输出清单） */
-    @Override
-    protected void renderSlot(GuiGraphics guiGraphics, Slot slot) {
-        if (slot instanceof PatternCacheMenu.CacheSlot cache) {
-            ItemStack display = cache.getDisplayStack();
-            if (display != null) {
-                guiGraphics.pose().pushPose();
-                guiGraphics.pose().translate(0.0F, 0.0F, 100.0F);
-                guiGraphics.renderItem(display, slot.x, slot.y);
-                guiGraphics.renderItemDecorations(this.font, display, slot.x, slot.y, "");
-                guiGraphics.pose().popPose();
-                return;
-            }
-            var displayKey = cache.getDisplayKey();
-            if (displayKey != null) {
-                // 非物品产物直接走 AE2 的键渲染注册表（AEKeyRendering.drawInGui）——
-                // AM 给化学品注册的渲染器 = AE2 终端显示化学品的同一条路，任何已注册
-                // 键空间天然可用，不再依赖查看器收割索引（用户实锤浆液无贴图后点破
-                // "shift 都能看到，直接调那个方法"；2026-09-19）
-                try {
-                    appeng.api.client.AEKeyRendering.drawInGui(
-                            net.minecraft.client.Minecraft.getInstance(), guiGraphics, slot.x, slot.y, displayKey);
-                } catch (IllegalArgumentException noRenderer) {
-                    // 该键空间没有注册渲染器（如缺 AM 时的化学品键）：色块兜底保底可见
-                    guiGraphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, FALLBACK_TINT);
-                }
-                return;
+    private void renderCacheSlotDisplay(GuiGraphics guiGraphics, PatternCacheMenu.CacheSlot cache) {
+        ItemStack display = cache.getDisplayStack();
+        if (display != null) {
+            guiGraphics.pose().pushPose();
+            guiGraphics.pose().translate(0.0F, 0.0F, 100.0F);
+            guiGraphics.renderItem(display, cache.x, cache.y);
+            guiGraphics.renderItemDecorations(this.font, display, cache.x, cache.y, "");
+            guiGraphics.pose().popPose();
+            return;
+        }
+        var displayKey = cache.getDisplayKey();
+        if (displayKey != null) {
+            // 非物品产物直接走 AE2 的键渲染注册表（AEKeyRendering.drawInGui）——
+            // 任何已注册键空间天然可用，不再依赖查看器收割索引（用户实锤浆液无贴图
+            // 后点破"shift 都能看到，直接调那个方法"；2026-09-19）
+            try {
+                appeng.api.client.AEKeyRendering.drawInGui(
+                        net.minecraft.client.Minecraft.getInstance(), guiGraphics, cache.x, cache.y, displayKey);
+            } catch (IllegalArgumentException noRenderer) {
+                // 该键空间没有注册渲染器：色块兜底保底可见
+                guiGraphics.fill(cache.x, cache.y, cache.x + 16, cache.y + 16, FALLBACK_TINT);
             }
         }
-        super.renderSlot(guiGraphics, slot);
     }
 
     /** 自绘面板：底色+主题紫描边、槽位 18×18 状态色框（缓存绿/背包灰）、溢出时滚动条 */

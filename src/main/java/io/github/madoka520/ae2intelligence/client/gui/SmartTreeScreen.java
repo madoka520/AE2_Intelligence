@@ -12,18 +12,18 @@ import io.github.madoka520.ae2intelligence.client.gui.tree.TreeEntries;
 import io.github.madoka520.ae2intelligence.client.ui.widget.CanvasComponent;
 import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
-import io.wispforest.owo.ui.base.BaseOwoHandledScreen;
-import io.wispforest.owo.ui.component.Components;
-import io.wispforest.owo.ui.component.TextBoxComponent;
-import io.wispforest.owo.ui.container.Containers;
-import io.wispforest.owo.ui.container.FlowLayout;
-import io.wispforest.owo.ui.core.Color;
-import io.wispforest.owo.ui.core.HorizontalAlignment;
-import io.wispforest.owo.ui.core.Insets;
-import io.wispforest.owo.ui.core.OwoUIAdapter;
-import io.wispforest.owo.ui.core.Positioning;
-import io.wispforest.owo.ui.core.Sizing;
-import io.wispforest.owo.ui.core.VerticalAlignment;
+import io.github.madoka520.ae2intelligence.client.ui.owo.base.BaseOwoHandledScreen;
+import io.github.madoka520.ae2intelligence.client.ui.owo.component.Components;
+import io.github.madoka520.ae2intelligence.client.ui.owo.component.TextBoxComponent;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.Containers;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.FlowLayout;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Color;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.HorizontalAlignment;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Insets;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIAdapter;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Positioning;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Sizing;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.VerticalAlignment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -34,7 +34,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
-import net.neoforged.neoforge.network.PacketDistributor;
+import io.github.madoka520.ae2intelligence.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nullable;
@@ -88,13 +88,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     int contentW = 280;
 
     public final TerminalAnchor anchor;
-    /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示，2026-09-12 用户定稿） */
-    public final boolean viaWut;
-    /** 打开本界面的那台无线通用终端在背包里的槽位（经 WUT 打开才有；-1 = 无）——切换按钮的
-     *  tooltip 与终端选择小窗都取<b>同一台</b> WUT（对齐 ae2wtlib 用菜单宿主堆；
-     *  新版列出已装终端、旧版算下一/上一个终端名） */
-    public final int wutSlot;
-
     /** 服务端推来的树行数据（onTreeData 整体替换） */
     private final List<TreeData.Row> rows = new ArrayList<>();
     /** ME 网络存储清单快照（onStorageItems 整体替换） */
@@ -126,10 +119,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     io.github.madoka520.ae2intelligence.client.ui.ScaledLabel statusLabel;
     /** "依次截断"悬浮按钮的热区（左键截断/右键展开，服务端为权威） */
     @Nullable
-    public io.wispforest.owo.ui.core.Component collapseBtnRef;
-    /** 万能终端切换悬浮按钮引用（仅 WUT 会话非空，画布左上"收"下方；输入让位守卫同"收"按钮） */
-    @Nullable
-    public io.wispforest.owo.ui.core.Component wutBtnRef;
+    public io.github.madoka520.ae2intelligence.client.ui.owo.core.Component collapseBtnRef;
     /** 检查卡（inspector hover card）引用：树视口右上角悬浮，收起 18px/悬停展开；
      *  输入让位守卫同"收"按钮（NodeClicks.insideCollapseButton） */
     /** 检查卡（inspector hover card）引用：输入让位守卫/悬停阻断/拖放投放区经它取占据区 */
@@ -180,8 +170,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     public final List<String> machineBlacklistItems = new ArrayList<>();
     /** 黑名单弹窗控制器（UI 构建/开关/条目重建，见 BlacklistPanel） */
     public final BlacklistPanel blacklistPanel = new BlacklistPanel(this);
-    /** 无线通用终端的终端选择小窗（切换按钮打开；屏幕层输入让位与 ESC 关闭的依据） */
-    public final WutSelectPanel wutSelectPanel = new WutSelectPanel();
     /** 界面设置弹窗（标题行齿轮按钮打开；屏幕层输入让位与 ESC 关闭的依据） */
     public final UiSettingsPanel uiSettingsPanel = new UiSettingsPanel(this);
     /** 界面设置变化后的重建待办：弹窗关闭发生在 owo 事件派发里，重建推迟到下一帧 render */
@@ -249,8 +237,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 Component.translatable("gui.ae2intelligence.smart_tree"));
         this.anchor = payload.anchor();
         TerminalBackButtonHook.noteSelfScreen(TerminalBackButtonHook.SelfScreen.TREE);
-        this.viaWut = payload.viaWut();
-        this.wutSlot = payload.wutSlot();
     }
 
     /** S2C 打开载荷的客户端入口：切换到智能树屏幕 */
@@ -307,7 +293,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     /** ME 网络里空白样板（ae2:blank_pattern）的存量：首个命中格的数量，无则 0 */
     private int blankPatternCount() {
-        var pattern = BuiltInRegistries.ITEM.get(ResourceLocation.parse(BLANK_PATTERN_ID));
+        var pattern = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(BLANK_PATTERN_ID));
         for (ItemStack stack : this.storageItems) {
             if (stack.is(pattern)) {
                 return stack.getCount();
@@ -321,7 +307,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         if (this.blankPatternSlot == null) {
             return;
         }
-        var pattern = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(BLANK_PATTERN_ID)));
+        var pattern = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(BLANK_PATTERN_ID)));
         int available = this.blankPatternCount();
         if (available > 0) {
             var display = pattern.copy();
@@ -475,8 +461,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // owo 的 init() 对已有适配器只 moveAndResize、不重跑 build——不置空适配器界面就停在旧尺寸（缩一小圈）。
         // 搜索文字跨重建保留；树的行数据/视口状态在字段里，build→rebuildTree 会带过去
         String search = this.searchBox != null ? this.searchBox.getValue() : "";
-        // 窗口重建会换掉 uiAdapter，先关小窗防 open 标记滞留锁死画布点击
-        this.wutSelectPanel.close();
         // 设置弹窗开着时窗口变了：同样先摘掉；它挂起的重建由本次 resize 一并完成
         this.uiSettingsPanel.close();
         this.uiRebuildPending = false;
@@ -551,7 +535,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                     .color(Color.ofRgb(UiStyle.flux()))
                     .horizontalSizing(Sizing.fixed(innerW - 2 * (ItemSlot.SIZE + 4))));
             var switchIcon = new ItemStack(BuiltInRegistries.ITEM.get(
-                    ResourceLocation.parse("ae2:pattern_encoding_terminal")));
+                    ResourceLocation.tryParse("ae2:pattern_encoding_terminal")));
             var switchButton = new ItemSlot(switchIcon, UiStyle.hub())
                     .onLeftClick(() -> PacketDistributor.sendToServer(
                             new SwitchEncodingTerminal(this.anchor)));
@@ -592,24 +576,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.treeFlow.verticalAlignment(VerticalAlignment.CENTER);
         treeArea.child(this.treeFlow);
         treeArea.child(ScreenWidgets.collapseButton(this));
-        // 万能终端切换（仅经 WUT 会话）：悬浮在"收"按钮正下方——左侧一列，2026-09-12
-        // 用户定稿"和别的无线终端的按钮一样放左边"（早前误读截图挪过右侧，已否决）；
-        // 点击行为按 ae2wtlib 版本分流（2026-12-14）：新版（≥19.5.0）打开终端选择小窗、
-        // 旧版左键下一个 / 右键上一个（见 WutCycleUi）；
-        // 外包 tooltip 容器（画布悬浮位 ItemSlot 自带 tooltip 不显示，实锤），
-        // 输入让位守卫见 NodeClicks.insideCollapseButton
-        var wutButton = this.viaWut
-                ? WutCycleUi.button(this.wutSlot, false,
-                        terminals -> this.wutSelectPanel.open(this.uiRoot(), this.wutBtnRef, terminals, false))
-                : null;
-        if (wutButton != null) {
-            var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
-            wutHolder.child(wutButton);
-            wutHolder.positioning(Positioning.absolute(2, 22));   // "收"(2,2) 的下一行
-            wutHolder.tooltip(WutCycleUi.floatingTooltip(this.wutSlot));
-            this.wutBtnRef = wutHolder;
-            treeArea.child(wutHolder);
-        }
         // 检查卡（inspector hover card，2026-09-13 用户构想）：18px 小方框（与工具行
         // 按钮同尺寸），绝对定位贴树区右缘——x = 树区宽-右距6-框宽18，右缘与工具行
         // 最右按钮右缘对齐。组件 = 可见框本体（展开卡是小框 draw 里的纯绘制层），
@@ -620,7 +586,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 this.contentW + 2 - 6 - InspectorCard.COLLAPSED, 2));
         this.inspectorRef = inspector;
         treeArea.child(inspector);
-        // 加载进度条：开屏期树画布中央悬浮，首棵树落屏后淡出——与"收"/WUT/检查卡同为
+        // 加载进度条：开屏期树画布中央悬浮，首棵树落屏后淡出——与"收"/检查卡同为
         // 绝对定位单元素悬浮件（不套覆盖层，同前述 tooltip 候选链教训）；加载期间无输入
         // 无 tooltip，不与画布交互冲突
         var loading = new LoadingBar();
@@ -1082,11 +1048,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 b.getX() - pad, b.getY() - pad, b.getWidth() + pad * 2, b.getHeight() + pad * 2);
     }
 
-    /** 树组件悬停阻断区：终端选择小窗/界面设置弹窗打开时整屏阻断（画布节点不响应
+    /** 树组件悬停阻断区：界面设置弹窗打开时整屏阻断（画布节点不响应
      *  悬停/展开）；检查卡展开时阻断卡区域（收起时 18px 小框不阻断） */
     @Nullable
     net.minecraft.client.renderer.Rect2i inspectorHoverBlock() {
-        if (this.wutSelectPanel.isOpen() || this.uiSettingsPanel.isOpen()) {
+        if (this.uiSettingsPanel.isOpen()) {
             return new net.minecraft.client.renderer.Rect2i(0, 0, this.width, this.height);
         }
         return this.inspectorRef != null && this.inspectorRef.isCardShown()
@@ -1226,7 +1192,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             // BaseOwoHandledScreen 没有 focusHandler() 访问器，经根组件取共享
             // FocusHandler（Component 接口的公开方法）
             this.uiAdapter.rootComponent.focusHandler().focus(null,
-                    io.wispforest.owo.ui.core.Component.FocusSource.MOUSE_CLICK);
+                    io.github.madoka520.ae2intelligence.client.ui.owo.core.Component.FocusSource.MOUSE_CLICK);
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
@@ -1250,11 +1216,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
     /** 树视口内的滚轮 = 缩放（以视口中心为锚点）；弹窗打开时不抢 */
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (this.nodeClicks.mouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     // ---------- 视图折叠（"收"按钮：纯视图控制，不发包、不持久化、不影响截断标记） ----------
@@ -1287,10 +1253,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 弹窗打开时 ESC 只关弹窗（在屏幕层消费，避免 overlay 自移除导致状态失真）
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.blacklistPanel.isOpen()) {
             this.blacklistPanel.close();
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.wutSelectPanel.isOpen()) {
-            this.wutSelectPanel.close();
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.uiSettingsPanel.isOpen()) {

@@ -7,18 +7,18 @@ import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
 import io.github.madoka520.ae2intelligence.client.ui.widget.CanvasComponent;
 import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
-import io.wispforest.owo.ui.base.BaseOwoHandledScreen;
-import io.wispforest.owo.ui.component.Components;
-import io.wispforest.owo.ui.container.Containers;
-import io.wispforest.owo.ui.container.FlowLayout;
-import io.wispforest.owo.ui.core.Color;
-import io.wispforest.owo.ui.core.HorizontalAlignment;
-import io.wispforest.owo.ui.core.Insets;
-import io.wispforest.owo.ui.core.Positioning;
-import io.wispforest.owo.ui.core.OwoUIDrawContext;
-import io.wispforest.owo.ui.core.OwoUIAdapter;
-import io.wispforest.owo.ui.core.Sizing;
-import io.wispforest.owo.ui.core.VerticalAlignment;
+import io.github.madoka520.ae2intelligence.client.ui.owo.base.BaseOwoHandledScreen;
+import io.github.madoka520.ae2intelligence.client.ui.owo.component.Components;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.Containers;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.FlowLayout;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Color;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.HorizontalAlignment;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Insets;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Positioning;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIDrawContext;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIAdapter;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Sizing;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.VerticalAlignment;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -27,12 +27,10 @@ import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PackLocationInfo;
-import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.fml.ModList;
-import net.neoforged.neoforge.network.PacketDistributor;
+import io.github.madoka520.ae2intelligence.network.PacketDistributor;
 import net.minecraftforge.resource.ResourcePackLoader;
 
 import javax.annotation.Nullable;
@@ -77,14 +75,6 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     /** 可切换终端清单（内置原版样板访问终端 + 融合所得；恒非空 → 切换按钮常驻）与轮换光标 */
     private final java.util.List<String> switchable;
     private int fusedCursor;
-    /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示，2026-09-12 用户定稿） */
-    private final boolean viaWut;
-    /** 打开本界面的那台无线通用终端在背包里的槽位（经 WUT 打开才有；-1 = 无）——切换按钮的
-     *  tooltip 与终端选择小窗都取<b>同一台</b> WUT（对齐 ae2wtlib 用菜单宿主堆；
-     *  新版列出已装终端、旧版算下一/上一个终端名） */
-    private final int wutSlot;
-    /** 无线通用终端的终端选择小窗（切换按钮打开；屏幕层输入让位与 ESC 关闭的依据） */
-    private final WutSelectPanel wutSelectPanel = new WutSelectPanel();
     /** 界面设置弹窗（标题行齿轮按钮打开；屏幕层输入让位与 ESC 关闭的依据） */
     private final UiSettingsPanel uiSettingsPanel = new UiSettingsPanel(this);
     /** 界面设置变化后的重建待办：弹窗关闭发生在 owo 事件派发里，重建推迟到下一帧 render */
@@ -104,7 +94,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     private final Map<String, String> nameCache = new LinkedHashMap<>();
     /** 搜索框（标题行右侧；空 = 未构建） */
     @Nullable
-    private io.wispforest.owo.ui.component.TextBoxComponent searchBox;
+    private io.github.madoka520.ae2intelligence.client.ui.owo.component.TextBoxComponent searchBox;
 
     /** 模组 id → 分组框标题/图标（rebuild 时解析一次；paintGroupHeader 消费） */
     private final Map<String, GroupDisplay> modDisplays = new LinkedHashMap<>();
@@ -131,10 +121,6 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     /** 机器行内选项每行图标数 */
     private static final int GRAPH_OPTION_WRAP = 3;
 
-    /** WUT 切换悬浮按钮（仅 WUT 会话非空，画布左上角；画布点击路由让位守卫用） */
-    @Nullable
-    private io.wispforest.owo.ui.core.Component wutBtnRef;
-
     @Nullable
     private CanvasComponent canvas;
     @Nullable
@@ -148,8 +134,6 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         io.github.madoka520.ae2intelligence.client.gui.TerminalBackButtonHook.noteSelfScreen(
                 io.github.madoka520.ae2intelligence.client.gui.TerminalBackButtonHook.SelfScreen.MANAGER);
         this.switchable = payload.switchable();
-        this.viaWut = payload.viaWut();
-        this.wutSlot = payload.wutSlot();
     }
 
     /** S2C 打开载荷的客户端入口 */
@@ -193,7 +177,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 new RequestPatternList(this.anchor, false));
     }
 
-    /** 面板内容（UI.Panel 的 slot）：标题行（三段式）→ 样板总览画布（WUT 悬浮件）
+    /** 面板内容（UI.Panel 的 slot）：标题行（三段式）→ 样板总览画布
      *  （contentW/panelH 是 build() 的局部量，经 lambda 传入） */
     private void buildBody(FlowLayout panel, int contentW, int panelH) {
 
@@ -250,7 +234,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
             titleRow.child(switchButton);
         }
         var cacheButton = new ItemSlot(new ItemStack(BuiltInRegistries.ITEM.get(
-                ResourceLocation.parse("ae2:blank_pattern"))), UiStyle.pattern())
+                ResourceLocation.tryParse("ae2:blank_pattern"))), UiStyle.pattern())
                 .onLeftClick(() -> PacketDistributor.sendToServer(
                         new OpenPatternCache(this.anchor)));
         cacheButton.tooltip(List.of(
@@ -275,8 +259,8 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         // 函数定义组不做"点击引用才出现"的惰性揭示（那是树屏聚焦语义），
         // 引用节点左键跳转定义框仍然可用
         this.tree.setBoxedAlwaysVisible(true);
-        // 终端选择小窗 / 界面设置弹窗打开时阻断画布悬停（防止弹层底下的样板节点响应悬停高亮）
-        this.tree.setHoverBlock(() -> this.wutSelectPanel.isOpen() || this.uiSettingsPanel.isOpen()
+        // 界面设置弹窗打开时阻断画布悬停（防止弹层底下的样板节点响应悬停高亮）
+        this.tree.setHoverBlock(() -> this.uiSettingsPanel.isOpen()
                 ? new net.minecraft.client.renderer.Rect2i(0, 0, this.width, this.height) : null);
         this.tree.setListener(new TreeGraph.Listener<>() {
             @Override
@@ -318,24 +302,10 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 return true;
             }
         });
-        // 画布外包一层（承载悬浮按钮）；WUT 切换按钮仅经 WUT 打开的会话显示，悬浮在
-        // 画布左上角——与树屏"收"按钮同列同侧（2026-09-12 用户定稿"和别的无线终端的
-        // 按钮一样放左边"；早前误读截图放过右侧，已否决）；外包 tooltip 容器
-        // （画布悬浮位 ItemSlot 自带 tooltip 不显示，实锤教训）
+        // 画布外包一层（承载画布本身；本分支 1.20.1 不带无线终端，没有切换按钮）
         var treeArea = Containers.horizontalFlow(
                 Sizing.fixed(contentW + 2), Sizing.fixed(Math.max(36, panelH - 40)));
         treeArea.child(this.canvas);
-        if (this.viaWut) {
-            var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
-            // 点击行为按 ae2wtlib 版本分流（2026-12-14）：新版打开终端选择小窗、旧版循环切换
-            wutHolder.child(WutCycleUi.button(this.wutSlot, true,
-                    terminals -> this.wutSelectPanel.open(
-                            this.uiAdapter.rootComponent, this.wutBtnRef, terminals, true)));
-            wutHolder.positioning(Positioning.absolute(2, 2));
-            wutHolder.tooltip(WutCycleUi.floatingTooltip(this.wutSlot));
-            treeArea.child(wutHolder);
-            this.wutBtnRef = wutHolder;
-        }
         panel.child(treeArea);
     }
 
@@ -380,7 +350,6 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
      *  让 init 重跑 build；搜索词保留，清单数据在 lastDefs 直接重画（不等轮询回包） */
     private void rebuildUi() {
         String search = this.searchBox != null ? this.searchBox.getValue() : "";
-        this.wutSelectPanel.close();
         this.uiAdapter = null;
         super.resize(this.minecraft, this.width, this.height);
         if (this.searchBox != null && !search.isEmpty()) {
@@ -404,10 +373,9 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 
-    /** 窗口缩放时关掉终端选择小窗（锚点绝对坐标随按钮位置变化，防残留在旧坐标） */
+    /** 窗口缩放时关掉弹窗并整体重建界面 */
     @Override
     public void resize(Minecraft minecraft, int width, int height) {
-        this.wutSelectPanel.close();
         // 设置弹窗开着时窗口变了：同样先摘掉；它挂起的重建由本次 resize 一并完成
         this.uiSettingsPanel.close();
         this.uiRebuildPending = false;
@@ -420,15 +388,10 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         // 关掉原版容器标签（标题/物品栏）：面板内已有自己的标题行
     }
 
-    /** 按键：终端选择小窗打开时 ESC 只关小窗；E 在非输入焦点时关界面（树屏同款） */
+    /** 按键：界面设置弹窗打开时 ESC 只关弹窗；E 在非输入焦点时关界面（树屏同款） */
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // 小窗打开时 ESC 只关小窗（在屏幕层消费，避免 overlay 自移除导致状态失真）
-        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && this.wutSelectPanel.isOpen()) {
-            this.wutSelectPanel.close();
-            return true;
-        }
-        // 界面设置弹窗同理
+        // 界面设置弹窗打开时 ESC 只关弹窗（在屏幕层消费）
         if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && this.uiSettingsPanel.isOpen()) {
             this.uiSettingsPanel.close();
             return true;
@@ -441,19 +404,18 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    /** 画布点击让位守卫：WUT 按钮区域不透传画布，其余先问画布再交超类；
+    /** 画布点击让位守卫：界面设置弹窗打开时不透传画布，其余先问画布再交超类；
      *  画布消费的点击手动清 owo 焦点（事件走屏幕层直路由绕过了 super 的
      *  updateClickFocus，不主动清的话搜索框会一直保持焦点吸走键盘输入）；
      *  终端选择小窗 / 界面设置弹窗打开时画布不收点击（交给 owo 弹层） */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (!this.wutSelectPanel.isOpen() && !this.uiSettingsPanel.isOpen()
-                && (this.wutBtnRef == null || !this.wutBtnRef.isInBoundingBox(mouseX, mouseY))) {
+        if (!this.uiSettingsPanel.isOpen()) {
             if (this.canvas != null && this.canvas.mouseClicked(mouseX, mouseY, button)) {
                 // BaseOwoHandledScreen 没有 focusHandler() 访问器，经根组件取共享
                 // FocusHandler（Component 接口的公开方法）
                 this.uiAdapter.rootComponent.focusHandler().focus(null,
-                        io.wispforest.owo.ui.core.Component.FocusSource.MOUSE_CLICK);
+                        io.github.madoka520.ae2intelligence.client.ui.owo.core.Component.FocusSource.MOUSE_CLICK);
                 return true;
             }
         }
@@ -478,14 +440,14 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
-    /** 滚轮优先缩放画布（终端选择小窗 / 界面设置弹窗打开时不缩） */
+    /** 滚轮优先缩放画布（界面设置弹窗打开时不缩） */
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (!this.wutSelectPanel.isOpen() && !this.uiSettingsPanel.isOpen()
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        if (!this.uiSettingsPanel.isOpen()
                 && this.canvas != null && this.canvas.mouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     // ---------- 视图构建（样板清单 + 连线 → 分类型树，纯客户端） ----------
@@ -962,28 +924,25 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 if (pack == null) {
                     return null;
                 }
-                try (var resources = pack.openPrimary(new PackLocationInfo(
-                        "mod/" + modId, Component.empty(), PackSource.BUILT_IN, java.util.Optional.empty()))) {
-                    var supplier = resources.getRootResource(logoFile.split("[/\\\\]"));
-                    if (supplier == null) {
-                        return null;
-                    }
-                    NativeImage image = NativeImage.read(supplier.get());
-                    var texture = new DynamicTexture(image) {
-                        @Override
-                        public void upload() {
-                            this.bind();
-                            NativeImage td = this.getPixels();
-                            // 强制线性过滤：logo 源图普遍几百像素宽，缩进 ~16px 题条时
-                            // 最近邻采样（默认 logoBlur=false）会出颗粒噪点——无视模组声明
-                            td.upload(0, 0, 0, 0, 0, td.getWidth(), td.getHeight(),
-                                    true, false, false, false);
-                        }
-                    };
-                    ResourceLocation location = Minecraft.getInstance().getTextureManager()
-                            .register("ae2intelligence_modlogo_" + modId, texture);
-                    return new Logo(location, image.getWidth(), image.getHeight());
+                var supplier = pack.getRootResource(logoFile.split("[/\\\\]"));
+                if (supplier == null) {
+                    return null;
                 }
+                NativeImage image = NativeImage.read(supplier.get());
+                var texture = new DynamicTexture(image) {
+                    @Override
+                    public void upload() {
+                        this.bind();
+                        NativeImage td = this.getPixels();
+                        // 强制线性过滤：logo 源图普遍几百像素宽，缩进 ~16px 题条时
+                        // 最近邻采样（默认 logoBlur=false）会出颗粒噪点——无视模组声明
+                        td.upload(0, 0, 0, 0, 0, td.getWidth(), td.getHeight(),
+                                true, false, false, false);
+                    }
+                };
+                ResourceLocation location = Minecraft.getInstance().getTextureManager()
+                        .register("ae2intelligence_modlogo_" + modId, texture);
+                return new Logo(location, image.getWidth(), image.getHeight());
             } catch (Exception ignored) {
                 return null;
             }

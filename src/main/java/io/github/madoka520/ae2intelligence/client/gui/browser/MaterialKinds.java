@@ -2,8 +2,7 @@ package io.github.madoka520.ae2intelligence.client.gui.browser;
 
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 
-import javax.annotation.Nullable;
-import io.wispforest.owo.ui.core.OwoUIDrawContext;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIDrawContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -17,8 +16,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 材料键空间的客户端描述符注册表：每种键空间（{@link MaterialSpec#FLUID} 流体 /
- * {@link MaterialSpec#CHEMICAL} 化学品）在此声明自己的
+ * 材料键空间的客户端描述符注册表：每种键空间（{@link MaterialSpec#FLUID} 流体；
+ * 本分支 1.20.1 不带化学品，{@code ChemicalKind} 已随化学品链删除）在此声明自己的
  * 标题 / 图标绘制（查看器渲染 + 手绘兜底）/ tooltip 附加行 / 是否有可上溯收割的生产配方源。
  * <p>
  * 图标渲染、悬停提示、收割判定全部经 {@link #of} 分派——<b>新增键空间 = 注册一个
@@ -41,7 +40,7 @@ public final class MaterialKinds {
          * @param patternEditable 该节点<b>当前</b>双击是否能进样板编码（NodeGestures
          *                        双击资格，由调用方传入）——材料类型若需随双击资格
          *                        出现/隐藏动作提示，必须以此标记为准（防 tooltip 承诺
-         *                        做不到的动作）。当前流/化学品的双击提示统一走
+         *                        做不到的动作）。当前流体的双击提示统一走
          *                        NodeTooltip 的 [双击] 行，本方法只给数量与状态事实
          */
         List<Component> tooltipExtras(MaterialSpec spec, boolean patternEditable);
@@ -49,14 +48,13 @@ public final class MaterialKinds {
         /** 图标绘制：查看器渲染器（16px 逻辑基准 + pose 缩放）+ 手绘兜底 */
         void paint(OwoUIDrawContext context, MaterialSpec spec, int sx, int sy, int size, float zoom);
 
-        /** 是否有生产配方源可上溯收割（化学品：溶解室/洗矿机等；流体：热力膨胀熔融体系等
+        /** 是否有生产配方源可上溯收割（流体：热力膨胀熔融体系等
          *  有机器配方的流体，经查看器产出索引反查；无配方源的流体自然保持终端叶子） */
         boolean harvestUpstream();
     }
 
     private static final Map<String, Descriptor> REGISTRY = Map.of(
-            MaterialSpec.FLUID, new FluidKind(),
-            MaterialSpec.CHEMICAL, new ChemicalKind());
+            MaterialSpec.FLUID, new FluidKind());
 
     /** 兜底色块（气体语义紫——查看器渲染不可用时的保底可见） */
     private static final int FALLBACK_PURPLE = 0xFF9C6FD8;
@@ -84,7 +82,7 @@ public final class MaterialKinds {
         public Component title(MaterialSpec spec, String fallbackLabel) {
             var fluid = fluidOf(spec.id());
             return fluid != null
-                    ? new FluidStack(fluid, FluidType.BUCKET_VOLUME).getHoverName()
+                    ? new FluidStack(fluid, FluidType.BUCKET_VOLUME).getDisplayName()
                     : Component.literal(fallbackLabel);
         }
 
@@ -138,85 +136,6 @@ public final class MaterialKinds {
         public boolean harvestUpstream() {
             // 流体也可能有机器配方（热力膨胀熔融末影等）：同样上溯收割 + 函数折叠；
             // 查无配方的流体（纯环境水等）收割不到东西，自然保持终端叶子
-            return true;
-        }
-    }
-
-    // ---------- 化学品 ----------
-
-    /**
-     * Mekanism 化学品：<b>图标走 AE2 键渲染注册表，取名走 AEKey 实例方法</b>（2026-09-19 用户
-     * 定稿"只要是化学品就应该能看到"——经 AmCompatibility.chemicalKey 从注册表全量
-     * 还原 AEKey，任何已注册化学品天然可用，与查看器收割索引无关；缺 AM 时注册表
-     * 反查不可用，回退注册 id 文字 + 紫块兜底）；有上溯配方源
-     */
-    private static final class ChemicalKind implements Descriptor {
-
-        @Override
-        public String kind() {
-            return MaterialSpec.CHEMICAL;
-        }
-
-        @Override
-        public Component title(MaterialSpec spec, String fallbackLabel) {
-            var key = chemicalKey(spec);
-            // 取名走 AEKey 实例方法（AE2 接口管理终端同款，自带缓存，任何键空间天然
-            // 可用——不依赖渲染 handler 注册，无 AEKeyRendering.getOrThrow 异常路径）
-            if (key != null) {
-                return key.getDisplayName().copy().withStyle(ChatFormatting.WHITE);
-            }
-            return Component.literal(spec.id()).withStyle(ChatFormatting.WHITE);
-        }
-
-        /** 化学品 id → AEKey（AM 注册表全量反查；缺 AM/未注册返回 null） */
-        @Nullable
-        private static appeng.api.stacks.AEKey chemicalKey(MaterialSpec spec) {
-            var id = net.minecraft.resources.ResourceLocation.tryParse(spec.id());
-            return id == null ? null
-                    : io.github.madoka520.ae2intelligence.compat.AmCompatibility.chemicalKey(id);
-        }
-
-        @Override
-        public List<Component> tooltipExtras(MaterialSpec spec, boolean patternEditable) {
-            var lines = new ArrayList<Component>();
-            if (spec.amount() > 0) {
-                lines.add(Component.translatable("tooltip.ae2intelligence.material.amount", spec.amount())
-                        .withStyle(ChatFormatting.GRAY));
-            }
-            if (!io.github.madoka520.ae2intelligence.compat.AmCompatibility.enabled()) {
-                // 状态事实一行说清（最简语言，2026-09-18 用户定稿）；可编码时不再
-                // 重复动作提示——NodeTooltip 的 [双击] 行统一给（随 patternEditable）
-                lines.add(Component.translatable("tooltip.ae2intelligence.material.chem_not_encodable")
-                        .withStyle(ChatFormatting.DARK_GRAY));
-            }
-            return lines;
-        }
-
-        @Override
-        public void paint(OwoUIDrawContext context, MaterialSpec spec, int sx, int sy, int size, float zoom) {
-            // AE2 键渲染注册表（AM 注册的化学品渲染器 = AE2 终端同款）：translate 到
-            // 图标内沿后按 16px 逻辑基准缩放（先框后画，不存在被框盖住的问题）
-            var key = chemicalKey(spec);
-            if (key != null) {
-                var pose = context.pose();
-                pose.pushPose();
-                pose.translate(sx + iconPad(size, zoom), sy + iconPad(size, zoom), 0);
-                pose.scale(zoom, zoom, 1);
-                try {
-                    appeng.api.client.AEKeyRendering.drawInGui(
-                            net.minecraft.client.Minecraft.getInstance(), context, 0, 0, key);
-                    pose.popPose();
-                    return;
-                } catch (IllegalArgumentException noRenderer) {
-                    pose.popPose();
-                    // 该键空间无渲染器：落紫块兜底（下方 fallbackBlock）
-                }
-            }
-            fallbackBlock(context, sx, sy, size, zoom);
-        }
-
-        @Override
-        public boolean harvestUpstream() {
             return true;
         }
     }

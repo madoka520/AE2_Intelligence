@@ -1,14 +1,14 @@
 package io.github.madoka520.ae2intelligence.client.ui;
 
-import io.wispforest.owo.ui.component.Components;
-import io.wispforest.owo.ui.component.LabelComponent;
-import io.wispforest.owo.ui.container.Containers;
-import io.wispforest.owo.ui.container.FlowLayout;
-import io.wispforest.owo.ui.container.OverlayContainer;
-import io.wispforest.owo.ui.core.Color;
-import io.wispforest.owo.ui.core.Insets;
-import io.wispforest.owo.ui.core.Sizing;
-import io.wispforest.owo.ui.core.Surface;
+import io.github.madoka520.ae2intelligence.client.ui.owo.component.Components;
+import io.github.madoka520.ae2intelligence.client.ui.owo.component.LabelComponent;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.Containers;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.FlowLayout;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.OverlayContainer;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Color;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Insets;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Sizing;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Surface;
 import net.minecraft.network.chat.Component;
 
 import java.util.function.Consumer;

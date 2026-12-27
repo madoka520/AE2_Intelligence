@@ -1,9 +1,9 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
-import io.wispforest.owo.ui.container.Containers;
-import io.wispforest.owo.ui.container.FlowLayout;
-import io.wispforest.owo.ui.core.Sizing;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.Containers;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.FlowLayout;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Sizing;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;

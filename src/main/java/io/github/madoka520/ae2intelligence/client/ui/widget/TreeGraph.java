@@ -2,7 +2,7 @@ package io.github.madoka520.ae2intelligence.client.ui.widget;
 
 import io.github.madoka520.ae2intelligence.client.ui.DiamondSpan;
 import io.github.madoka520.ae2intelligence.client.ui.PixelShapes;
-import io.wispforest.owo.ui.core.OwoUIDrawContext;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIDrawContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -240,7 +240,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private int[] backBtn;
     /** 右下角定位按钮的图标材质（MDI crosshairs-gps 烘焙，16×16，Apache-2.0） */
     private static final net.minecraft.resources.ResourceLocation LOCATE_ICON =
-            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+            new net.minecraft.resources.ResourceLocation(
                     "ae2intelligence", "textures/gui/locate.png");
 
     // ---------- 自绘 HUD/浮层配色（具名常量——魔法数字防漂移，2026-09-18 定稿） ----------

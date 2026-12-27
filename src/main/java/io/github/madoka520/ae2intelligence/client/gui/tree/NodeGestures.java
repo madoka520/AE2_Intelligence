@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.tree;
 
-import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
+import net.minecraft.core.registries.BuiltInRegistries;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
 
@@ -52,7 +53,7 @@ final class NodeGestures {
 
     /**
      * 双击进样板编辑资格：任意物品节点（hub/样板覆盖态也行——配方由服务端按
-     * "选择记忆 > 首条收割配方 > 原版兜底"解析）；带配方的材料节点与化学品配方机器行同享。
+     * "选择记忆 > 首条收割配方 > 原版兜底"解析）；带配方的材料节点与材料配方机器行同享。
      * 机器图标、分支节点（label 节点）永远不构成双击。
      * 例外：已知配方为<b>合成</b>的物品节点（recipeId 非空且非处理配方）不构成双击——
      * 样板编辑一律拒绝合成配方（批量生成负责），有提示就是"点了没反应"（生物燃料案例）。
@@ -66,7 +67,7 @@ final class NodeGestures {
             return data.recipeId() == null || data.processingRecipe();
         }
         return (!data.material().isEmpty() && data.recipeId() != null)
-                || ChemRecipeIds.is(data.recipeId());
+                || MaterialRecipeDef.isChemRecipeId(data.recipeId());
     }
 
     /** 左键选用分支资格：分支节点（带配方标记、无机器行——机器行走图标点选） */

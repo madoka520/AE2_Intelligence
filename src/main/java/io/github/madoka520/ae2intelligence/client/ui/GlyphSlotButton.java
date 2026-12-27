@@ -1,8 +1,8 @@
 package io.github.madoka520.ae2intelligence.client.ui;
 
-import io.wispforest.owo.ui.base.BaseComponent;
-import io.wispforest.owo.ui.core.OwoUIDrawContext;
-import io.wispforest.owo.ui.core.Sizing;
+import io.github.madoka520.ae2intelligence.client.ui.owo.base.BaseComponent;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIDrawContext;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Sizing;
 
 /**
  * 槽位图标按钮（"收"/"禁"，2026-09-13 文字换<b>矢量图标</b>——用户定稿）：18×18 槽位

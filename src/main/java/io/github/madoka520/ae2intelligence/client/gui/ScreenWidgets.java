@@ -5,17 +5,17 @@ import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.GlyphSlotButton;
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.github.madoka520.ae2intelligence.client.ui.ScaledLabel;
-import io.wispforest.owo.ui.component.Components;
-import io.wispforest.owo.ui.component.TextBoxComponent;
-import io.wispforest.owo.ui.container.Containers;
-import io.wispforest.owo.ui.container.FlowLayout;
-import io.wispforest.owo.ui.container.ScrollContainer;
-import io.wispforest.owo.ui.core.Color;
-import io.wispforest.owo.ui.core.HorizontalAlignment;
-import io.wispforest.owo.ui.core.Positioning;
-import io.wispforest.owo.ui.core.Sizing;
-import io.wispforest.owo.ui.core.Surface;
-import io.wispforest.owo.ui.core.VerticalAlignment;
+import io.github.madoka520.ae2intelligence.client.ui.owo.component.Components;
+import io.github.madoka520.ae2intelligence.client.ui.owo.component.TextBoxComponent;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.Containers;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.FlowLayout;
+import io.github.madoka520.ae2intelligence.client.ui.owo.container.ScrollContainer;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Color;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.HorizontalAlignment;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Positioning;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Sizing;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Surface;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.VerticalAlignment;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -96,7 +96,7 @@ final class ScreenWidgets {
         // ItemSlot 与标题行其它按钮同款样式（18px 槽位+描边+图标内缩）——无子件遮挡，
         // 悬停天然工作（旧"容器装图案"结构的双侧订阅换肤已随之删除）
         var batchButton = new ItemSlot(new ItemStack(
-                BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:processing_pattern"))), UiStyle.pattern());
+                BuiltInRegistries.ITEM.get(ResourceLocation.tryParse("ae2:processing_pattern"))), UiStyle.pattern());
         batchButton.tooltip(java.util.List.of(
                 Component.translatable("tooltip.ae2intelligence.batch.title").withStyle(net.minecraft.ChatFormatting.YELLOW),
                 Component.translatable("tooltip.ae2intelligence.batch.desc").withStyle(net.minecraft.ChatFormatting.GRAY),
@@ -120,7 +120,7 @@ final class ScreenWidgets {
     static TextBoxComponent searchBox(int width, java.util.function.Consumer<String> onChanged) {
         var box = Components.textBox(Sizing.fixed(width));
         box.setHint(Component.translatable("gui.ae2intelligence.search"));
-        ((io.wispforest.owo.ui.core.Component) (Object) box).verticalSizing(Sizing.fixed(16));
+        ((io.github.madoka520.ae2intelligence.client.ui.owo.core.Component) (Object) box).verticalSizing(Sizing.fixed(16));
         box.onChanged().subscribe(onChanged::accept);
         return box;
     }
@@ -131,13 +131,13 @@ final class ScreenWidgets {
         var clip = Containers.horizontalFlow(Sizing.fixed(clipWidth), Sizing.fixed(18));
         clip.horizontalAlignment(HorizontalAlignment.CENTER);
         clip.verticalAlignment(VerticalAlignment.CENTER);
-        clip.child((io.wispforest.owo.ui.core.Component) (Object) box);
+        clip.child((io.github.madoka520.ae2intelligence.client.ui.owo.core.Component) (Object) box);
         return clip;
     }
 
     /** 界面面板边界（EMI 面板避让/侧栏定位用，树屏/管理总览同款）：panel = owo 根的第一个子组件 */
     static net.minecraft.client.renderer.Rect2i guiBounds(
-            io.wispforest.owo.ui.core.OwoUIAdapter<?> adapter) {
+            io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIAdapter<?> adapter) {
         if (adapter == null) {
             return null;
         }
@@ -164,7 +164,7 @@ final class ScreenWidgets {
      * screen 的 storageFlow / playerInvFlow。并排判定 = SmartTreeScreen.wideBottom
      * （与 build 的 fixedBudget 同一权威，勿在此重复写谓词）。
      */
-    static io.wispforest.owo.ui.core.Component bottomDock(SmartTreeScreen screen, int innerW) {
+    static io.github.madoka520.ae2intelligence.client.ui.owo.core.Component bottomDock(SmartTreeScreen screen, int innerW) {
         // 网络存储列：:: 区块标签 + 3 行可视滚动网格（9 列 162px）
         var storageCol = Containers.verticalFlow(Sizing.fixed(SmartTreeScreen.GRID_W), Sizing.content());
         storageCol.gap(2);
@@ -206,7 +206,7 @@ final class ScreenWidgets {
     }
 
     /** 底部坞的区块标签（:: 终端风小字，青灰弱化，与状态行同款观感；:: 前缀随语言值保留） */
-    private static io.wispforest.owo.ui.component.LabelComponent sectionLabel(Component text) {
+    private static io.github.madoka520.ae2intelligence.client.ui.owo.component.LabelComponent sectionLabel(Component text) {
         var label = Components.label(text);
         label.color(Color.ofRgb(UiStyle.dimText()));
         return label;
@@ -217,7 +217,7 @@ final class ScreenWidgets {
      * NodeClicks.insideCollapseButton）。左键 = 收起一层配方层（机器行连同材料收进父物品），
      * 右键 = 展开一层；纯客户端视图折叠（foldTree），不影响数据与截断标记。
      */
-    static io.wispforest.owo.ui.core.Component collapseButton(SmartTreeScreen screen) {
+    static io.github.madoka520.ae2intelligence.client.ui.owo.core.Component collapseButton(SmartTreeScreen screen) {
         // 18×18 槽位图标按钮（2026-09-13 文字"收"换矢量折叠三角 ▲——用户定稿）：
         // 悬停换肤亮底+青描边+图标提亮白，移开还原 HUB 槽位底
         var collapseBtn = new GlyphSlotButton(GlyphSlotButton.CHEVRON_UP,
@@ -286,9 +286,9 @@ final class ScreenWidgets {
     }
 
     /**
-     * "界面设置"按钮（两个终端标题行右缘的齿轮槽位按钮，2026-12-19）：开/关弹窗由
-     *  调用方决定。图标 = AE2 自带的齿轮（{@link Icon#COG}，与 AE2 终端自己的设置按钮
-     *  同一枚图，见 {@link #paintAe2Cog}）。槽位底/描边/悬停换肤与"收起"按钮同一套
+     * "界面设置"按钮（两个终端标题行右缘的设置槽位按钮，2026-12-19）：开/关弹窗由
+     *  调用方决定。图标 = AE2 自带的扳手（{@link Icon#WRENCH}——1.20.1 的 AE2
+     *  没有齿轮图，扳手 = 设置；见 {@link #paintAe2Cog}）。槽位底/描边/悬停换肤与"收起"按钮同一套
      *  （HUB 槽位底 + 主题色描边）
      */
     static GlyphSlotButton settingsButton(Runnable onClick) {
@@ -308,14 +308,14 @@ final class ScreenWidgets {
     }
 
     /**
-     * AE2 自带齿轮图标（{@link Icon#COG}）直接取自 AE2 的 states 图集、现画现染色，
+     * AE2 自带的设置图标直接取自 AE2 的 states 图集、现画现染色，
      * 不复制资产：原图 11×11 居中在 16×16 格里，画在以按钮中心为格中心的 16×16
      * 目标区 = 槽位内缩 1px（与物品图标同位）。颜色经 AE2 的 Blitter 写进顶点色
      * （乘到贴图上，原图的明暗保留），不动全局着色状态——深色/浅色两套面板都读得出。
      */
-    private static void paintAe2Cog(io.wispforest.owo.ui.core.OwoUIDrawContext context,
+    private static void paintAe2Cog(io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIDrawContext context,
                                     int cx, int cy, int color) {
-        Icon.COG.getBlitter().dest(cx - 8, cy - 8).colorArgb(color).blit(context);
+        Icon.WRENCH.getBlitter().dest(cx - 8, cy - 8).colorArgb(color).blit(context);
     }
 
     /**

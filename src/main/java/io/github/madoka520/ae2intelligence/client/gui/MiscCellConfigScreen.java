@@ -11,7 +11,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.network.PacketDistributor;
+import io.github.madoka520.ae2intelligence.network.PacketDistributor;
 
 /**
  * 智能物品存储元件的阈值配置界面（手持元件右键打开；纯屏幕无容器）：
@@ -172,9 +172,10 @@ public class MiscCellConfigScreen extends Screen {
     }
 
     /** 自绘面板底（按钮/输入框等控件由超类绘制） */
+    /** 1.20.1 的 renderBackground 只有 GuiGraphics 单参（1.20.2+ 才加鼠标/刻参数） */
     @Override
-    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+    public void renderBackground(GuiGraphics guiGraphics) {
+        super.renderBackground(guiGraphics);
         int x = (this.width - PANEL_W) / 2;
         int y = (this.height - PANEL_H) / 2;
         guiGraphics.fill(x, y, x + PANEL_W, y + PANEL_H, UiStyle.panelBg());

@@ -1,8 +1,8 @@
 package io.github.madoka520.ae2intelligence.client.ui.widget;
 
-import io.wispforest.owo.ui.base.BaseComponent;
-import io.wispforest.owo.ui.core.OwoUIDrawContext;
-import io.wispforest.owo.ui.core.Sizing;
+import io.github.madoka520.ae2intelligence.client.ui.owo.base.BaseComponent;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIDrawContext;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Sizing;
 import net.minecraft.network.chat.Component;
 
 import javax.annotation.Nullable;

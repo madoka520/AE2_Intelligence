@@ -2,8 +2,8 @@ package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
 import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
-import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
-import net.neoforged.neoforge.network.PacketDistributor;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
+import io.github.madoka520.ae2intelligence.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import io.github.madoka520.ae2intelligence.network.records.ToggleTruncation;
@@ -20,7 +20,7 @@ import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
  * <p>
  * 身份键（截断/选择/解锁/拉黑）统一用 {@link SmartNodeData}（组装时算好）；
  * 手势资格（哪个节点允许哪个手势）统一经 {@link NodeGestures}；
- * 化学品配方 id 判定统一经 {@link ChemRecipeIds}。
+ * 材料配方 id 判定统一经 {@link MaterialRecipeDef#isChemRecipeId}。
  * 输入路由（屏幕层守卫 → 画布）也经本类委托：黑名单弹窗打开时输入让位给 owo
  * overlay、"收起/展开"按钮悬浮在树视口内同样让位给按钮自身。
  * 拖拽平移/双击窗口/挂起单击等通用输入机制在树组件内部，不在这里。
@@ -36,10 +36,10 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
 
     // ---------- 输入入口（屏幕一行委托） ----------
 
-    /** 是否有弹窗开着（黑名单 / 终端选择小窗 / 界面设置）：开着时树视口输入一律
+    /** 是否有弹窗开着（黑名单 / 界面设置）：开着时树视口输入一律
      *  让位给 owo 弹层——让位判定的单一权威，新增弹窗只在这里登记 */
     private boolean popupOpen() {
-        return this.screen.blacklistPanel.isOpen() || this.screen.wutSelectPanel.isOpen()
+        return this.screen.blacklistPanel.isOpen()
                 || this.screen.uiSettingsPanel.isOpen();
     }
 
@@ -86,9 +86,6 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
      *  {@link InspectorCard#interactBounds()} 声明，底下的画布不可交互） */
     private boolean insideCollapseButton(double mouseX, double mouseY) {
         if (this.screen.collapseBtnRef != null && this.screen.collapseBtnRef.isInBoundingBox(mouseX, mouseY)) {
-            return true;
-        }
-        if (this.screen.wutBtnRef != null && this.screen.wutBtnRef.isInBoundingBox(mouseX, mouseY)) {
             return true;
         }
         if (this.screen.inspectorRef != null) {
@@ -303,14 +300,14 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
 
     /**
      * 双击进处理样板编辑（资格由 {@link NodeGestures#doubleClickCapable} 判定：
-     * 任意物品节点 / 带配方的材料节点 / 化学品配方机器行）。
-     * 材料路径（材料节点/化学品机器行）：itemId 无意义（非物品产物），服务端按
-     * 材料规格或配方 id 前缀（ae2intelligence:chem/）路由到化学品配方填充
+     * 任意物品节点 / 带配方的材料节点 / 材料配方机器行）。
+     * 材料路径（材料节点/材料配方机器行）：itemId 无意义（非物品产物），服务端按
+     * 材料规格或配方 id 前缀（ae2intelligence:chem/）路由到材料配方填充
      */
     @Override
     public boolean onNodeDoubleClick(SmartNodeData hit) {
         String itemId = hit.key();
-        if (!hit.material().isEmpty() || ChemRecipeIds.is(hit.recipeId())) {
+        if (!hit.material().isEmpty() || MaterialRecipeDef.isChemRecipeId(hit.recipeId())) {
             itemId = "";
         }
         PacketDistributor.sendToServer(new OpenPatternEditor(

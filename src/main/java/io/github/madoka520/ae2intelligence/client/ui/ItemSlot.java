@@ -1,9 +1,9 @@
 package io.github.madoka520.ae2intelligence.client.ui;
 
 import io.github.madoka520.ae2intelligence.client.ui.widget.StackSizeRenderer;
-import io.wispforest.owo.ui.component.ItemComponent;
-import io.wispforest.owo.ui.core.OwoUIDrawContext;
-import io.wispforest.owo.ui.core.Sizing;
+import io.github.madoka520.ae2intelligence.client.ui.owo.component.ItemComponent;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIDrawContext;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Sizing;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
@@ -74,7 +74,6 @@ public class ItemSlot extends ItemComponent {
             return;
         }
         var lines = this.stack.getTooltipLines(
-                net.minecraft.world.item.Item.TooltipContext.of(minecraft.level),
                 minecraft.player,
                 minecraft.options.advancedItemTooltips
                         ? net.minecraft.world.item.TooltipFlag.ADVANCED

@@ -1,8 +1,8 @@
 package io.github.madoka520.ae2intelligence.client.ui;
 
-import io.wispforest.owo.ui.base.BaseComponent;
-import io.wispforest.owo.ui.core.OwoUIDrawContext;
-import io.wispforest.owo.ui.core.Sizing;
+import io.github.madoka520.ae2intelligence.client.ui.owo.base.BaseComponent;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.OwoUIDrawContext;
+import io.github.madoka520.ae2intelligence.client.ui.owo.core.Sizing;
 
 /**
  * 加载进度条（合成树首开空窗的过渡指示器，2026-12-21 取代旧的彗尾点环——点环从开屏到
