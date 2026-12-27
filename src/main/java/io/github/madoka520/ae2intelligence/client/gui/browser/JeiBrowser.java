@@ -152,9 +152,9 @@ public class JeiBrowser implements RecipeBrowser {
                 if ("minecraft".equals(uid.getNamespace())) {
                     return; // 原版类别服务端已覆盖
                 }
-                int before = fresh.values().stream().mapToInt(List::size).sum();
+                int before = harvestedCount(fresh, freshChemicals);
                 harvestCategory(recipeManager, category, emptyFocus, fresh, freshChemicals);
-                int after = fresh.values().stream().mapToInt(List::size).sum();
+                int after = harvestedCount(fresh, freshChemicals);
                 contributions.put(uid.toString(), after - before);
             } catch (Throwable t) {
                 // 个别模组插件提取失败：跳过该类别，不影响其余（debug 留痕——
@@ -171,6 +171,20 @@ public class JeiBrowser implements RecipeBrowser {
         int chemDefs = freshChemicals.values().stream().mapToInt(List::size).sum();
         AE2Intelligence.LOGGER.debug("JEI 外部配方收割缓存已构建：{} 条机器配方 / {} 条材料配方，逐类别贡献：{}",
                 defs, chemDefs, contributions);
+    }
+
+    /** 两张收割表的总条数（产物品的机器配方 + 产流体/化学品的材料配方）：逐类目贡献按它算，
+     *  只产流体的类目（末影接口酿酒桶等）才不会在诊断日志里显示成 0 */
+    private static int harvestedCount(Map<?, ? extends List<?>> machine,
+                                      Map<?, ? extends List<?>> material) {
+        int count = 0;
+        for (var defs : machine.values()) {
+            count += defs.size();
+        }
+        for (var defs : material.values()) {
+            count += defs.size();
+        }
+        return count;
     }
 
     /** 收割单个 JEI 分类：跳过 minecraft 命名空间（服务端原版层已精确覆盖），逐配方建布局提取槽位 */
