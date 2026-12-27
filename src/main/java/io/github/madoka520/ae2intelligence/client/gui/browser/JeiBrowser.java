@@ -186,9 +186,25 @@ public class JeiBrowser implements RecipeBrowser {
         if ("minecraft".equals(type.getUid().getNamespace())) {
             return;
         }
-        recipeManager.createRecipeLookup(type).get().forEach(recipe ->
+        // 逐配方隔离（与 EMI 侧 harvest 的逐条 catch 对等）：单条配方建不出布局/提取失败
+        // 只丢它自己。异常冒到类目级会让整个类目的配方一起消失（2026-12-27 生产实锤：一个
+        // 空指针连累 16 个类目整体失收，日志里只剩一行"整类目跳过"）
+        var failures = new int[1];
+        var firstFailure = new Throwable[1];
+        recipeManager.createRecipeLookup(type).get().forEach(recipe -> {
+            try {
                 recipeManager.createRecipeLayoutDrawable(category, recipe, focus)
-                        .ifPresent(layout -> harvestRecipe(layout, type.getUid().toString(), out, chemOut)));
+                        .ifPresent(layout -> harvestRecipe(layout, type.getUid().toString(), out, chemOut));
+            } catch (Throwable t) {
+                if (failures[0]++ == 0) {
+                    firstFailure[0] = t;
+                }
+            }
+        });
+        if (failures[0] > 0) {
+            AE2Intelligence.LOGGER.debug("JEI 类目 {} 有 {} 条配方提取失败，已逐条跳过（附首个异常）",
+                    type.getUid(), failures[0], firstFailure[0]);
+        }
     }
 
     /** 一条配方的材料型产出（输出槽里的流体/化学品）：键空间 + 裸 id + 数量 */
@@ -217,7 +233,14 @@ public class JeiBrowser implements RecipeBrowser {
             if (slot.getRole() == RecipeIngredientRole.INPUT) {
                 // 流体输入（AE2 样板可直接编码）与气体等化学品（树上标注用）：
                 // 按材料类型分流——JEI 无化学品 id 公开 API，化学品以显示名为键
+                // 成分列表可能含 null：JEI 对建不出有效成分的条目（空物品栈 / Optional.empty）
+                // 用 null 占位以保持与配方成分的下标对齐，它自家的流式接口 getAllIngredients()
+                // 也是先 Objects::nonNull 过滤——遍历前必须跳过（2026-12-27 生产实锤：末影接口
+                // 酿酒桶的试剂槽触发空指针，整个类目失收）
                 for (ITypedIngredient<?> ingredient : slot.getAllIngredientsList()) {
+                    if (ingredient == null) {
+                        continue;
+                    }
                     Object value = ingredient.getIngredient();
                     if (ingredient.getType() == mezz.jei.api.neoforge.NeoForgeTypes.FLUID_STACK
                             && value instanceof net.neoforged.neoforge.fluids.FluidStack fluid
@@ -305,6 +328,9 @@ public class JeiBrowser implements RecipeBrowser {
                                        @Nullable mezz.jei.api.runtime.IIngredientManager ingredientManager,
                                        List<MaterialOutput> out) {
         for (ITypedIngredient<?> ingredient : slot.getAllIngredientsList()) {
+            if (ingredient == null) {
+                continue;   // null 占位（见 harvestRecipe 的说明）
+            }
             Object value = ingredient.getIngredient();
             if (ingredient.getType() == mezz.jei.api.neoforge.NeoForgeTypes.FLUID_STACK
                     && value instanceof net.neoforged.neoforge.fluids.FluidStack fluid
