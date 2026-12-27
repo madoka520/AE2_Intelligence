@@ -1,0 +1,61 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+issueTrackerURL="https://github.com/madoka520/AE2_Intelligence/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+displayURL="https://github.com/madoka520/AE2_Intelligence"
+logoFile="logo.png"
+authors="ultimatemadoka (圆环之理鹿目圆), GLM (Z.ai)"
+description='''
+AE2 Intelligence (AE2 智能工艺) - an Applied Energistics 2 addon featuring interactive crafting trees with one-click batch pattern encoding, Pattern Cache block, visual Pattern Access Terminal with in-place editing & terminal fusion, and dynamic-type ME Smart Deep Storage Cells (up to 16,384 types).
+'''
+
+# 客户端 mixin（创造物品栏搜索框聚焦行为）
+[[mixins]]
+config="ae2intelligence.mixins.json"
+
+# Forge 本体
+[[dependencies.${mod_id}]]
+    modId="forge"
+    mandatory=true
+    versionRange="${forge_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+# Minecraft 版本
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+# AE2：本模组是它的附属，必须存在，且在它之后加载。
+# guideme 是 AE2 自己的必需依赖，由 AE2 声明，这里不用列
+[[dependencies.${mod_id}]]
+    modId="ae2"
+    mandatory=true
+    versionRange="${ae2_version_range}"
+    ordering="AFTER"
+    side="BOTH"
+
+# 配方查看器二选一：EMI（优先）或 JEI。Forge 的依赖声明不支持"或"关系，故两条均为 optional，
+# "必需二选一"由模组构造期强制检查兜底（都没装则拒绝加载，见 AE2Intelligence 构造器）；
+# 运行时按 EMI > JEI 分派实现（client/gui/browser/RecipeBrowsers）。
+[[dependencies.${mod_id}]]
+    modId="emi"
+    mandatory=false
+    versionRange="[1.1.0,)"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="jei"
+    mandatory=false
+    versionRange="[15,)"
+    ordering="AFTER"
+    side="CLIENT"

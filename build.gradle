@@ -1,6 +1,8 @@
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.146'
+    // Forge 1.20.1 走 ModDevGradle 的 legacyforge 变体（与 main 分支的 moddev 同一个插件家族，
+    // 用法照 AE2 的 forge/1.20.1 分支）
+    id 'net.neoforged.moddev.legacyforge' version '2.0.146'
     id 'idea'
 }
 
@@ -11,51 +13,41 @@ base {
     archivesName = mod_id
 }
 
-// Mojang ships Java 21 to end users in 1.21, so mods should target Java 21.
+// 1.20.1 的玩家运行时是 Java 17：用本机的 JDK 21 编译，产物字节码目标定在 17（见下方 --release），
+// 这样 Java 17 和 21 的启动器都能加载，不必为了编译再装一个 JDK
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 repositories {
-    // AE2 和 guideme 都发布在 Maven Central
     mavenCentral()
-    // Modrinth 的 maven 仓库：测试用第三方模组从这里拉
-    maven { url = "https://api.modrinth.com/maven" }
-    // CurseMaven：JEI 按文件 id 精确拉 NeoForge 版（Modrinth maven 会解析到 Fabric 版）
-    maven {
-        url = "https://cursemaven.com"
-        content { includeGroup "curse.maven" }
-    }
-    // modmaven.dev：AE2WirelessTerminalLibrary（无线终端联动）
+    // modmaven.dev：AE2 1.20.1 Forge 版（appeng:appliedenergistics2-forge）与 JEI
     maven {
         url = "https://modmaven.dev"
-        content { includeGroup "de.mari_023" }
+        content {
+            includeGroup "appeng"
+            includeGroup "mezz.jei"
+        }
     }
+    // EMI 的 Forge 版发布在这里
+    maven {
+        url = "https://maven.terraformersmc.com/releases"
+        content { includeGroup "dev.emi" }
+    }
+    // Modrinth 的 maven 仓库：开发运行时的第三方模组从这里拉
+    maven { url = "https://api.modrinth.com/maven" }
 }
 
-neoForge {
-    version = project.neo_version
-
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
+legacyForge {
+    // 版本串格式：<MC 版本>-<Forge 版本>
+    version = "${minecraft_version}-${forge_version}"
 
     runs {
         client {
             client()
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
         server {
             server()
             programArgument '--nogui'
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        }
-
-        data {
-            data()
-            programArguments.addAll '--mod', project.mod_id, '--all',
-                    '--output', file('src/generated/resources/').getAbsolutePath(),
-                    '--existing', file('src/main/resources/').getAbsolutePath()
         }
 
         configureEach {
@@ -71,14 +63,7 @@ neoForge {
     }
 }
 
-// localRuntime：只在开发运行时出现的依赖（比如拿来联调的 AE2 完整包），
-// 不会被发布、不会传染给依赖本模组的其他工程
-configurations {
-    runtimeClasspath.extendsFrom localRuntime
-}
-
-// 单元测试类路径接入 MC/NeoForge 编译产物（moddev 提供的聚合配置——
-// 测试代码能引用 SavedData 等原版类，但运行时仍是纯 JVM 不引导游戏）
+// 单元测试类路径接入 MC/Forge 编译产物（测试代码能引用 SavedData 等原版类，运行时仍是纯 JVM）
 configurations {
     testImplementation.extendsFrom(modDevCompileDependencies)
 }
@@ -89,88 +74,38 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
-    // AE2 完整包（仅编译期）：PartItem、PatternEncodingTerminalPart 等部件基础设施
-    // 在内部包（appeng.parts.*），:api 里只有 org.appliedenergistics.api.*，
+    // AE2 完整包（编译期 + 开发运行时）：部件基础设施在内部包（appeng.parts.*），
     // 要把物品做成可放置的 AE2 部件就需要引用内部类（ExtendedAE 同款做法）
-    compileOnly "org.appliedenergistics:appliedenergistics2:${ae2_version}"
-    // AE2 完整模组包（仅开发运行时）：runClient 时游戏里会装上 AE2
-    localRuntime "org.appliedenergistics:appliedenergistics2:${ae2_version}"
-    // guideme：AE2 的必需依赖，开发运行时也要有
-    localRuntime "org.appliedenergistics:guideme:${guideme_version}"
-
-    // owo-lib：声明式 UI 库（NeoForge 版），智能树界面基于它
-    compileOnly "maven.modrinth:owo-lib:${owo_version}"
-    localRuntime "maven.modrinth:owo-lib:${owo_version}"
-    // MEGA Cells(大宗存储)联动:压缩链树上看可见化——compileOnly 查其公开静态服务,
-    // 运行时缺库判别恒空(holder 隔离);localRuntime 进 dev 联调
-    compileOnly "maven.modrinth:mega:4.11.0"
-    localRuntime "maven.modrinth:mega:4.11.0"
-    // PackagedAuto(封包合成)联动:机器内配方持有器的配方并入树(compileOnly 走其公开 API)
-    compileOnly "maven.modrinth:packagedauto:1.21.1-4.0.8.21"
-    localRuntime "maven.modrinth:packagedauto:1.21.1-4.0.8.21"
-    // PackagedAvaritia(封包无尽贪婪,附属)+Re:Avaritia(无尽贪婪重生,前置)——只进运行时:
-    // 附属有两条构建线(Neo 版配 AvaritiaNeo / Re 版配 Re:Avaritia 互不兼容),此处对齐
-    // 用户整合包实际用的 Re 线;附属经本体 PackagedAuto 同一套编码器/解包机链路
-    localRuntime "maven.modrinth:re-avaritia:1.21.1-1.4.2-release"
-    localRuntime "maven.modrinth:packagedavaritia:1.21.1-Re-3.0.1.5"
-
-    // （ModernUI 已移除：MUI 渲染管线与 vanilla renderItem 混用有状态污染问题，
-    //  两次尝试均回退，界面全部改用纯 fill 渲染；历史版本见分支 backup/pre-mui-ui）
-
-    // ---- 联调测试用的第三方模组（只进开发运行时，不进发布产物）----
-    // Modrinth maven 坐标格式：maven.modrinth:<项目slug>:<版本号>
-    // Mekanism：大型科技模组，测试配方收割对第三方机器配方的覆盖（只进开发运行时）
-    localRuntime "maven.modrinth:mekanism:${mekanism_version}"
-    // 编译期要引用 Mekanism 的 API（化学品注册表/ChemicalStack——Applied Mekanistics 联动用，
-    // compat/AmCompatibility 内 holder 类加载隔离，玩家没装也不会碰到这些类）
-    compileOnly "maven.modrinth:mekanism:${mekanism_version}"
-    // Applied Mekanistics：把 Mekanism 化学品注册成 AE2 第三键空间（MekanismKey extends AEKey），
-    // 样板可编码气体；我们的联动编译期 API + 开发运行时联调（玩家侧 optional，见 compat/AmCompatibility）
-    compileOnly "maven.modrinth:applied-mekanistics:${applied_mekanistics_version}"
-    localRuntime "maven.modrinth:applied-mekanistics:${applied_mekanistics_version}"
-    // AE2WirelessTerminalLibrary：无线智能样板编码终端（compileOnly——成品可选依赖，缺库不装此物品）
-    compileOnly "de.mari_023:ae2wtlib_api:${ae2wtlib_version}"
-    localRuntime "de.mari_023:ae2wtlib:${ae2wtlib_version}"
-    // ExtendedAE：验证神经处理器的 ae2:inscriber 配方在扩展压印器里可用
-    // （版本号自带 -neoforge 后缀，Modrinth maven 不会解析到其它加载器的构建）
-    localRuntime "maven.modrinth:extended-ae:${extendedae_version}"
-    // Glodium：ExtendedAE 的必需前置（作者 GlodBlock 的工具库）
-    localRuntime "maven.modrinth:glodium:${glodium_version}"
-    // AdvancedAE：兼容性联调（融合自动检测认它的终端？树收割/批量编码吃它的机器配方？）
-    localRuntime "maven.modrinth:advancedae:${advancedae_version}"
-    // GeckoLib：AdvancedAE 的必需前置（CurseMaven 按 NeoForge 文件 id 精确拉，
-    // 理由同 JEI：Modrinth maven 跨加载器撞号解析到 Fabric 构建）
-    localRuntime "curse.maven:geckolib-388172:${geckolib_file_id}"
+    modImplementation "appeng:appliedenergistics2-forge:${ae2_version}"
+    // guideme：AE2 的必需依赖
+    modImplementation "org.appliedenergistics:guideme:${guideme_version}"
 
     // 配方查看器二选一（EMI 优先 > JEI，运行时分派见 client/gui/browser/RecipeBrowsers）：
-    // 编译期两套 API 都要（compileOnly，运行时依赖由 mods.toml 声明为 optional）。
-    // JEI 走 CurseMaven 按文件 id 精确拉 NeoForge 版（Modrinth maven 的 jei 会解析到 Fabric 版）。
-    compileOnly "maven.modrinth:emi:${emi_version}"
-    compileOnly "curse.maven:jei-238222:${jei_file_id}"
+    // 编译期两套 API 都要（运行时依赖由 mods.toml 声明为 optional）
+    modCompileOnly "dev.emi:emi-forge:${emi_version}:api"
+    modCompileOnly "mezz.jei:jei-${jei_minecraft_version}-common-api:${jei_version}"
+    modCompileOnly "mezz.jei:jei-${jei_minecraft_version}-forge-api:${jei_version}"
 
-    // 开发运行时默认带 EMI；-PdevBrowser=jei 换成 JEI-only 验证 JEI 路径，
-    // -PdevBrowser=none 都不带验证"前置二选一"的加载报错。
-    // jei 模式同时带两个第三方桥（本模组的 Ae2JeiBridgePlugin 会相应让位）：
-    // AE2 JEI Integration（AE2 本体）+ FTB JEI Extras（ExtendedAE/AdvancedAE）
+    // 开发运行时默认带 EMI；-PdevBrowser=jei 换成 JEI，-PdevBrowser=none 都不带
     if (project.hasProperty("devBrowser") && project.property("devBrowser") == "jei") {
-        localRuntime "curse.maven:jei-238222:${jei_file_id}"
-        localRuntime "curse.maven:ae2-jei-integration-${ae2_jei_integration_project_id}:${ae2_jei_integration_file_id}"
-        localRuntime "curse.maven:ftb-jei-extras-${ftb_jei_extras_project_id}:${ftb_jei_extras_file_id}"
+        modRuntimeOnly "mezz.jei:jei-${jei_minecraft_version}-forge:${jei_version}"
     } else if (project.hasProperty("devBrowser") && project.property("devBrowser") == "none") {
-        // 不装任何查看器：验证模组构造期的前置强制检查（应进 NeoForge 错误屏）
+        // 不装任何查看器
     } else {
-        localRuntime "maven.modrinth:emi:${emi_version}"
+        modRuntimeOnly "dev.emi:emi-forge:${emi_version}"
     }
+
+    // Mixin 注解处理器：Forge 1.20.1 运行时用 SRG 名，Mixin 目标需要 refmap 映射
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 
-// 把 src/main/templates 里的 neoforge.mods.toml 做 ${属性} 替换后
-// 送进构建产物，避免把版本号硬编码在 toml 里
+// 把 src/main/templates 里的 mods.toml 做 ${属性} 替换后送进构建产物
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
     var replaceProperties = [
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
-            neo_version            : neo_version,
-            neo_version_range      : neo_version_range,
+            forge_version          : forge_version,
+            forge_version_range    : forge_version_range,
             loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
@@ -184,10 +119,14 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
     into "build/generated/sources/modMetadata"
 }
 sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
+legacyForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    // 字节码目标 Java 17（见上方工具链说明）；同时按 17 的 API 做检查
+    options.release = 17
+    // 放开 javac 默认的 100 条错误上限：移植期间要看全量错误清单
+    options.compilerArgs << '-Xmaxerrs' << '100000'
 }
 
 idea {
