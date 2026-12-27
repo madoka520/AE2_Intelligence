@@ -18,6 +18,22 @@ base {
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 repositories {
+    // 本机依赖目录：modmaven / EMI 官方源取不到时，把 EMI、AE2、JEI 的 Forge 版 jar（文件名
+    // <artifactId>-<版本>.jar，取自各家的发布页）手工下载放进一个目录，并用 local_mod_repo 指过去。
+    // 设了它这三样就<b>只</b>从该目录找（独占内容），不再去远程仓库——否则远程仓库连不上会让
+    // 解析直接失败，轮不到这个目录兜底。属性放在本机 ~/.gradle/gradle.properties，只影响这台机器
+    if (findProperty("local_mod_repo") != null) {
+        exclusiveContent {
+            forRepository {
+                flatDir { dirs = [local_mod_repo.toString()] }
+            }
+            filter {
+                includeModule("dev.emi", "emi-forge")
+                includeModule("appeng", "appliedenergistics2-forge")
+                includeModule("mezz.jei", "jei-${jei_minecraft_version}-forge")
+            }
+        }
+    }
     mavenCentral()
     // modmaven.dev：AE2 1.20.1 Forge 版（appeng:appliedenergistics2-forge）与 JEI
     maven {
@@ -34,6 +50,14 @@ repositories {
     }
     // Modrinth 的 maven 仓库：开发运行时的第三方模组从这里拉
     maven { url = "https://api.modrinth.com/maven" }
+
+    // Forge 官方仓库（上面 legacyforge 插件登记的 "MinecraftForge"）有的网络下直连、经代理都很慢：
+    // 设了 forge_mirror_url 就把它整体换成镜像（镜像的目录结构与官方一致，例如 BMCLAPI
+    // https://bmclapi2.bangbang93.com/maven）。属性放在本机 ~/.gradle/gradle.properties 里，
+    // 只影响这台机器，仓库里的构建脚本不用改
+    if (findProperty("forge_mirror_url") != null) {
+        repositories.named("MinecraftForge") { url = forge_mirror_url.toString() }
+    }
 }
 
 legacyForge {
@@ -74,6 +98,7 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
+
     // AE2 完整包（编译期 + 开发运行时）：部件基础设施在内部包（appeng.parts.*），
     // 要把物品做成可放置的 AE2 部件就需要引用内部类（ExtendedAE 同款做法）
     modImplementation "appeng:appliedenergistics2-forge:${ae2_version}"
@@ -81,12 +106,12 @@ dependencies {
     modImplementation "org.appliedenergistics:guideme:${guideme_version}"
 
     // 配方查看器二选一（EMI 优先 > JEI，运行时分派见 client/gui/browser/RecipeBrowsers）：
-    // 编译期两套 API 都要（运行时依赖由 mods.toml 声明为 optional）
-    modCompileOnly "dev.emi:emi-forge:${emi_version}:api"
-    modCompileOnly "mezz.jei:jei-${jei_minecraft_version}-common-api:${jei_version}"
-    modCompileOnly "mezz.jei:jei-${jei_minecraft_version}-forge-api:${jei_version}"
+    // 编译期两套 API 都要（运行时依赖由 mods.toml 声明为 optional）。
+    // 两个都用 Forge 完整包当编译依赖（完整包里 API 俱全；本机依赖目录放的也是它）
+    modCompileOnly "dev.emi:emi-forge:${emi_version}"
+    modCompileOnly "mezz.jei:jei-${jei_minecraft_version}-forge:${jei_version}"
 
-    // 开发运行时默认带 EMI；-PdevBrowser=jei 换成 JEI，-PdevBrowser=none 都不带
+    // 开发运行时：默认带 EMI；-PdevBrowser=jei 换 JEI-only（验证 JEI 路径）；-PdevBrowser=none 都不带
     if (project.hasProperty("devBrowser") && project.property("devBrowser") == "jei") {
         modRuntimeOnly "mezz.jei:jei-${jei_minecraft_version}-forge:${jei_version}"
     } else if (project.hasProperty("devBrowser") && project.property("devBrowser") == "none") {
@@ -95,8 +120,50 @@ dependencies {
         modRuntimeOnly "dev.emi:emi-forge:${emi_version}"
     }
 
+    // 构建工具 NeoFormRuntime 缺文件时会绕开 Gradle 的仓库设置、直连 Forge 官方仓库下载，而那条线路
+    // 有的网络下极慢甚至不通（上面的 forge_mirror_url 管不到它）。MCP 配置与 Forge userdev 流水线
+    // 点名的工具包在这里经 Gradle 解析一遍：把它们（连同传递依赖）写进 NFR 的文件清单
+    // （NeoFormRuntimeTask.addArtifactsToManifest），NFR 直接用清单里的文件。
+    // 版本跟着 minecraft_version / forge_version 走（来自 mcp_config 与 userdev 包里的 config.json），
+    // 升 MC / Forge 版本时对照着改。
+    // 每个坐标一个独立配置：同一模块的两个版本（installertools 1.2.0 / 1.3.2）放进同一个配置会被
+    // Gradle 的版本冲突解决吃掉一个，而流水线两个都要。
+    def nfrtToolCoordinates = [
+            'net.minecraftforge:mergetool:1.1.7:fatjar',
+            'net.minecraftforge:mergetool:1.1.7:api',
+            'net.minecraftforge:installertools:1.3.2:fatjar',
+            'net.minecraftforge:installertools:1.2.0:fatjar',
+            'net.minecraftforge:forgeflower:2.0.629.0',
+            'net.minecraftforge:ForgeAutoRenamingTool:1.0.2:all',
+            'net.minecraftforge:binarypatcher:1.1.1:fatjar',
+    ]
+    def nfrtToolConfigurations = nfrtToolCoordinates.withIndex().collect { coordinate, index ->
+        def tools = configurations.create("nfrtTool${index}") {
+            canBeConsumed = false
+        }
+        dependencies.add(tools.name, coordinate)
+        tools
+    }
+    tasks.withType(net.neoforged.nfrtgradle.NeoFormRuntimeTask).configureEach { nfrtTask ->
+        nfrtToolConfigurations.each { tools -> nfrtTask.addArtifactsToManifest(tools) }
+    }
+
     // Mixin 注解处理器：Forge 1.20.1 运行时用 SRG 名，Mixin 目标需要 refmap 映射
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+}
+
+// Mixin 配置与 refmap：注入点 / 影子字段在源码里写官方名，注解处理器据此生成
+// ae2intelligence.refmap.json（官方名 → SRG 名）；产物 jar 的 manifest 要登记
+// MixinConfigs，生产环境才会加载这个 mixin 配置
+mixin {
+    add sourceSets.main, 'ae2intelligence.refmap.json'
+    config 'ae2intelligence.mixins.json'
+}
+
+jar {
+    manifest.attributes([
+            'MixinConfigs': 'ae2intelligence.mixins.json'
+    ])
 }
 
 // 把 src/main/templates 里的 mods.toml 做 ${属性} 替换后送进构建产物
