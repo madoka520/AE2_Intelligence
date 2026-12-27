@@ -32,7 +32,7 @@ public final class MegaCompatibility {
 
     /** megacells 是否在场 */
     public static boolean enabled() {
-        return net.neoforged.fml.ModList.get().isLoaded("megacells");
+        return net.minecraftforge.fml.ModList.get().isLoaded("megacells");
     }
 
     /** 大宗存储元件物品（压缩行并入的"机器"图标；megacells 不在场 = EMPTY） */

@@ -52,7 +52,7 @@ final class ScreenWidgets {
      * 高度从面板高推导，预留自动由树区吸收
      */
     static int viewerBottomReserve() {
-        return net.neoforged.fml.ModList.get().isLoaded("emi") ? 24 : 0;
+        return net.minecraftforge.fml.ModList.get().isLoaded("emi") ? 24 : 0;
     }
 
     /**

@@ -60,8 +60,8 @@ public class JeiBrowser implements RecipeBrowser {
         // 渲染用满量（1 桶 = 满格视觉）：流体渲染器按数量画液位，材料叶子的数量是
         // 未知省略态（0/演示量），按真实量渲染只剩一线（2026-09-13 实锤"液体没填满"）；
         // 真实需求量由 tooltip 展示
-        var stack = new net.neoforged.neoforge.fluids.FluidStack(
-                fluid, Math.max(amountMb, net.neoforged.neoforge.fluids.FluidType.BUCKET_VOLUME));
+        var stack = new net.minecraftforge.fluids.FluidStack(
+                fluid, Math.max(amountMb, net.minecraftforge.fluids.FluidType.BUCKET_VOLUME));
         runtime.getIngredientManager().getIngredientRenderer(stack).render(context, stack);
         return true;
     }
@@ -257,13 +257,13 @@ public class JeiBrowser implements RecipeBrowser {
                     }
                     Object value = ingredient.getIngredient();
                     if (ingredient.getType() == mezz.jei.api.neoforge.NeoForgeTypes.FLUID_STACK
-                            && value instanceof net.neoforged.neoforge.fluids.FluidStack fluid
+                            && value instanceof net.minecraftforge.fluids.FluidStack fluid
                             && !fluid.isEmpty()) {
                         fluidInputs.add(BuiltInRegistries.FLUID.getKey(fluid.getFluid())
                                 + " " + Math.max(1, fluid.getAmount()));
                         break;   // 一槽只记首个流体代表
                     }
-                    if (!(value instanceof ItemStack) && !(value instanceof net.neoforged.neoforge.fluids.FluidStack)
+                    if (!(value instanceof ItemStack) && !(value instanceof net.minecraftforge.fluids.FluidStack)
                             && value != null && ingredientManager != null) {
                         var lines = tooltipTyped(ingredientManager, ingredient);
                         if (!lines.isEmpty()) {
@@ -347,7 +347,7 @@ public class JeiBrowser implements RecipeBrowser {
             }
             Object value = ingredient.getIngredient();
             if (ingredient.getType() == mezz.jei.api.neoforge.NeoForgeTypes.FLUID_STACK
-                    && value instanceof net.neoforged.neoforge.fluids.FluidStack fluid
+                    && value instanceof net.minecraftforge.fluids.FluidStack fluid
                     && !fluid.isEmpty()) {
                 out.add(new MaterialOutput(
                         io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.FLUID,
@@ -355,7 +355,7 @@ public class JeiBrowser implements RecipeBrowser {
                         Math.max(1, fluid.getAmount())));
                 return;
             }
-            if (!(value instanceof ItemStack) && !(value instanceof net.neoforged.neoforge.fluids.FluidStack)
+            if (!(value instanceof ItemStack) && !(value instanceof net.minecraftforge.fluids.FluidStack)
                     && value != null && ingredientManager != null) {
                 var chemicalId = io.github.madoka520.ae2intelligence.compat.AmCompatibility.chemicalIdOf(value);
                 long amount = io.github.madoka520.ae2intelligence.compat.AmCompatibility.chemicalAmountOf(value);

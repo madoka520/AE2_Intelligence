@@ -57,7 +57,7 @@ public final class WutCycleUi {
 
     /** ae2wtlib 是否在场（按钮出现条件） */
     public static boolean present() {
-        return net.neoforged.fml.ModList.get().isLoaded("ae2wtlib");
+        return net.minecraftforge.fml.ModList.get().isLoaded("ae2wtlib");
     }
 
     /** 这台 WUT 装了的终端（含当前，按 ae2wtlib 注册序）；槽位上不是 WUT / 缺库 = 空表。

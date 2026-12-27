@@ -27,7 +27,7 @@ public final class WirelessSmartAccessTerminals {
 
     /** 无线终端是否在场可用（ae2wtlib 不在则物品未注册，一切判别恒 false） */
     public static boolean enabled() {
-        return net.neoforged.fml.ModList.get().isLoaded("ae2wtlib");
+        return net.minecraftforge.fml.ModList.get().isLoaded("ae2wtlib");
     }
 
     /** 该堆是否为无线智能样板管理终端（物品未注册时恒 false——绝不触碰未绑定 Holder；

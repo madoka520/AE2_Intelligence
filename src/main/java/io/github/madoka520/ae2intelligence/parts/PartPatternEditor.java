@@ -95,7 +95,7 @@ public final class PartPatternEditor {
             if (fluid != null) {
                 collected.add(new GenericStack(
                         appeng.api.stacks.AEFluidKey.of(fluid),
-                        net.neoforged.neoforge.fluids.FluidType.BUCKET_VOLUME));
+                        net.minecraftforge.fluids.FluidType.BUCKET_VOLUME));
             }
             writeInputs(logic, collected);
             logic.getEncodedOutputInv().setStack(0, GenericStack.fromItemStack(

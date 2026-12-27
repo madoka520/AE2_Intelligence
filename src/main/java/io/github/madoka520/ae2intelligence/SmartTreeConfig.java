@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 import java.util.HashSet;
 import java.util.List;
@@ -15,7 +15,7 @@ import java.util.Set;
  */
 public final class SmartTreeConfig {
 
-    private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+    private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 
     /** 预设：变体生成器模组 */
     private static final List<String> DEFAULT_BANNED_MODS = List.of(
@@ -23,7 +23,7 @@ public final class SmartTreeConfig {
             "chipped"     // Chipped：每个方块 40+ 变体
     );
 
-    public static final ModConfigSpec.ConfigValue<List<? extends String>> BANNED_MODS = BUILDER
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> BANNED_MODS = BUILDER
             .comment("Banned mods: items from these mods (namespace) will never be used",
                     "in recipe trees, neither as intermediates nor as recipe inputs.",
                     "Preset with common decorative-variant generator mods; edit freely.")
@@ -54,14 +54,14 @@ public final class SmartTreeConfig {
             "ae2:smooth_quartz_wall"
     );
 
-    public static final ModConfigSpec.ConfigValue<List<? extends String>> BANNED_ITEMS = BUILDER
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> BANNED_ITEMS = BUILDER
             .comment("Banned items (full id like 'ae2:chiseled_quartz_block'):",
                     "treated like the per-terminal blacklist, but global.",
                     "Preset with AE2 decorative quartz variants; edit freely.")
             .defineListAllowEmpty("bannedItems", DEFAULT_BANNED_ITEMS,
                     () -> "", o -> o instanceof String s && s.contains(":"));
 
-    public static final ModConfigSpec.BooleanValue ALLOW_TAG_SUBSTITUTION = BUILDER
+    public static final ForgeConfigSpec.BooleanValue ALLOW_TAG_SUBSTITUTION = BUILDER
             .comment("Allow ore-dictionary/tag substitution by default when encoding patterns:",
                     "ingredients defined by tags (e.g. any planks) accept any matching item.",
                     "Tree rows show the vanilla member of such tags as the representative.")
@@ -71,7 +71,7 @@ public final class SmartTreeConfig {
      * 杂物存储元件的默认数量阈值：物品的网络总量低于阈值视为"杂物"（新类型自动收入、
      * IO 端口搬入搬出的判定线）。新元件未显式设置阈值时取此默认，手持右键可逐个调整。
      */
-    public static final ModConfigSpec.IntValue MISC_CELL_DEFAULT_THRESHOLD = BUILDER
+    public static final ForgeConfigSpec.IntValue MISC_CELL_DEFAULT_THRESHOLD = BUILDER
             .comment("Default quantity threshold for the misc storage cell:",
                     "items whose network-wide total is below this count as 'misc'",
                     "(auto-captured when new to the network; moved in/out via the ME IO Port).",
@@ -83,20 +83,20 @@ public final class SmartTreeConfig {
      * 用于"从任务获取"这类任务奖励伪配方（任务模组的 EMI/JEI 集成把任务奖励登记成
      * "配方"，会被收割进合成树成假分支；2026-09-14 生产环境实锤）。大小写不敏感。
      */
-    public static final ModConfigSpec.ConfigValue<List<? extends String>> HARVEST_CATEGORY_BLACKLIST = BUILDER
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> HARVEST_CATEGORY_BLACKLIST = BUILDER
             .comment("Harvest category blacklist: viewer categories matching any entry (id prefix OR localized title contains, case-insensitive) are skipped entirely, e.g. quest-reward pseudo recipes.")
             .defineListAllowEmpty("harvestCategoryBlacklist",
                     java.util.List.of("ftbquests", "heracles", "betterquesting", "quest", "任务"),
                     o -> o instanceof String);
 
-    public static final ModConfigSpec SPEC = BUILDER.build();
+    public static final ForgeConfigSpec SPEC = BUILDER.build();
 
     /** 工具类只放静态成员，禁止实例化 */
     private SmartTreeConfig() {
     }
 
     /** 列表配置转集合（屏蔽判定的成员查询用） */
-    private static Set<String> toSet(ModConfigSpec.ConfigValue<List<? extends String>> list) {
+    private static Set<String> toSet(ForgeConfigSpec.ConfigValue<List<? extends String>> list) {
         return new HashSet<>(list.get());
     }
 

@@ -31,9 +31,9 @@ import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.resource.ResourcePackLoader;
+import net.minecraftforge.resource.ResourcePackLoader;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;

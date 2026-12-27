@@ -44,7 +44,7 @@ public final class PackagedAutoCompat {
 
     /** packagedauto 是否在场（附属随本体，本体不在附属不可用） */
     public static boolean enabled() {
-        return net.neoforged.fml.ModList.get().isLoaded("packagedauto");
+        return net.minecraftforge.fml.ModList.get().isLoaded("packagedauto");
     }
 
     /** 网络上封包系编码器当前装载的配方（按产物物品分组；无 = 空表） */

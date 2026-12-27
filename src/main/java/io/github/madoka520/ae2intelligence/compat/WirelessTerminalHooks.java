@@ -5,9 +5,9 @@ import io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminalItem;
 import io.github.madoka520.ae2intelligence.item.WirelessSmartTerminalItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.Item;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredItem;
+import net.minecraftforge.registries.DeferredRegister;
 
 /**
  * ae2wtlib 可选联动的<b>引导 holder</b>：无线终端的物品注册表（{@link #WT_ITEMS} + 两个
@@ -67,7 +67,7 @@ public final class WirelessTerminalHooks {
                 .addTerminal());
         // 对接注册需要已绑定的 Item 实例：等本模组物品注册完成（ITEM RegisterEvent；
         // 构造器里直接 .get() 会踩 "unbound value" NPE——曾致启动崩溃）
-        modEventBus.addListener((net.neoforged.neoforge.registries.RegisterEvent event) -> {
+        modEventBus.addListener((net.minecraftforge.registries.RegisterEvent event) -> {
             if (event.getRegistryKey().equals(Registries.ITEM)) {
                 appeng.api.features.GridLinkables.register(WIRELESS_SMART_PATTERN_ENCODING_TERMINAL.get(),
                         appeng.items.tools.powered.WirelessTerminalItem.LINKABLE_HANDLER);

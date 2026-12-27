@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
-import net.neoforged.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import io.github.madoka520.ae2intelligence.network.records.StorageItems;
 import io.github.madoka520.ae2intelligence.network.records.TreeDataPayload;
 /**

@@ -3,7 +3,7 @@ package io.github.madoka520.ae2intelligence.compat;
 import appeng.api.stacks.GenericStack;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 
 /**
  * Applied Mekanistics 联动桥（optional，未安装自动降级）：

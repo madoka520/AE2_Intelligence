@@ -4,10 +4,10 @@ import appeng.api.util.AEColor;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.client.gui.PatternCacheScreen;
 import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RecipesUpdatedEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.client.event.RecipesUpdatedEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
@@ -71,7 +71,7 @@ public final class ClientSetup {
 
     /** 任意屏幕初始化后：给"由本模组管理终端代开的对方界面"注入返回按钮（见 TerminalBackButtonHook） */
     @SubscribeEvent
-    public static void onScreenInit(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post event) {
+    public static void onScreenInit(net.minecraftforge.client.event.ScreenEvent.Init.Post event) {
         io.github.madoka520.ae2intelligence.client.gui.TerminalBackButtonHook.onScreenInit(event);
     }
 
