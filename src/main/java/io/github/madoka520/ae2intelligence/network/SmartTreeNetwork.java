@@ -1,42 +1,48 @@
 package io.github.madoka520.ae2intelligence.network;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.client.gui.MiscCellConfigScreen;
+import io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen;
 import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
 import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreenHooks;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
-import net.neoforged.neoforge.network.registration.PayloadRegistrar;
-import io.github.madoka520.ae2intelligence.network.records.TreeDataPayload;
-import io.github.madoka520.ae2intelligence.network.records.ToggleTruncation;
-import io.github.madoka520.ae2intelligence.network.records.TogglePatternExpand;
-import io.github.madoka520.ae2intelligence.network.records.ToggleMachineBlacklist;
-import io.github.madoka520.ae2intelligence.network.records.ToggleBlacklist;
-import io.github.madoka520.ae2intelligence.network.records.TakePattern;
-import io.github.madoka520.ae2intelligence.network.records.SwitchPatternTerminal;
-import io.github.madoka520.ae2intelligence.network.records.SwitchEncodingTerminal;
-import io.github.madoka520.ae2intelligence.network.records.StorageItems;
-import io.github.madoka520.ae2intelligence.network.records.SetTarget;
-import io.github.madoka520.ae2intelligence.network.records.SetCacheScroll;
-import io.github.madoka520.ae2intelligence.network.records.SelectRecipe;
-import io.github.madoka520.ae2intelligence.network.records.ReturnToTree;
-import io.github.madoka520.ae2intelligence.network.records.ReturnToManager;
-import io.github.madoka520.ae2intelligence.network.records.RequestStorage;
-import io.github.madoka520.ae2intelligence.network.records.RequestPatternList;
-import io.github.madoka520.ae2intelligence.network.records.PatternGraph;
-import io.github.madoka520.ae2intelligence.network.records.OpenScreen;
-import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
-import io.github.madoka520.ae2intelligence.network.records.OpenPatternEditor;
-import io.github.madoka520.ae2intelligence.network.records.OpenPatternCache;
-import io.github.madoka520.ae2intelligence.network.records.ExternalRecipes;
-import io.github.madoka520.ae2intelligence.network.records.EditExistingPattern;
-import io.github.madoka520.ae2intelligence.network.records.SelectWutTerminal;
-import io.github.madoka520.ae2intelligence.network.records.CycleWutTerminal;
-import io.github.madoka520.ae2intelligence.network.records.ChemicalRecipes;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
+import io.github.madoka520.ae2intelligence.network.records.EditExistingPattern;
+import io.github.madoka520.ae2intelligence.network.records.ExternalRecipes;
+import io.github.madoka520.ae2intelligence.network.records.ChemicalRecipes;
+import io.github.madoka520.ae2intelligence.network.records.OpenMiscCellConfig;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternCache;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternEditor;
+import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
+import io.github.madoka520.ae2intelligence.network.records.OpenScreen;
+import io.github.madoka520.ae2intelligence.network.records.PatternGraph;
+import io.github.madoka520.ae2intelligence.network.records.RequestPatternList;
+import io.github.madoka520.ae2intelligence.network.records.RequestStorage;
+import io.github.madoka520.ae2intelligence.network.records.RequestTree;
+import io.github.madoka520.ae2intelligence.network.records.ReturnToManager;
+import io.github.madoka520.ae2intelligence.network.records.ReturnToTree;
+import io.github.madoka520.ae2intelligence.network.records.SelectRecipe;
+import io.github.madoka520.ae2intelligence.network.records.SetCacheScroll;
+import io.github.madoka520.ae2intelligence.network.records.SetMiscCellThreshold;
+import io.github.madoka520.ae2intelligence.network.records.SetTarget;
+import io.github.madoka520.ae2intelligence.network.records.StorageItems;
+import io.github.madoka520.ae2intelligence.network.records.SwitchEncodingTerminal;
+import io.github.madoka520.ae2intelligence.network.records.SwitchPatternTerminal;
+import io.github.madoka520.ae2intelligence.network.records.TakePattern;
+import io.github.madoka520.ae2intelligence.network.records.ToggleBlacklist;
+import io.github.madoka520.ae2intelligence.network.records.ToggleMachineBlacklist;
+import io.github.madoka520.ae2intelligence.network.records.TogglePatternExpand;
+import io.github.madoka520.ae2intelligence.network.records.ToggleTruncation;
+import io.github.madoka520.ae2intelligence.network.records.TreeDataPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * 智能合成树界面的网络载荷<b>注册中枢</b>与树分块工具。
@@ -44,13 +50,32 @@ import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
  * 各载荷定义已拆分至本包<b>一载荷一文件</b>（S2C/C2S 见各自类注释）；
  * 界面为纯客户端屏幕（无容器菜单），与服务端部件的交互全部经由这些载荷：
  * C2S 携带部件位置（方块坐标 + 朝向）定位服务端部件实例。
+ * <p>
+ * <b>1.20.1 版本线</b>：Forge 1.20.1 没有 NeoForge 的 {@code RegisterPayloadHandlersEvent}，
+ * 走 {@link SimpleChannel}——{@link #register()} 由主类构造器调用，按登记顺序给载荷编号
+ * （客户端 / 服务端各自按同一顺序登记，编号自然对齐），处理器一律在主线程执行
+ * （对应 main 分支的 {@code ctx.enqueueWork}）。载荷与编解码的写法不变，见
+ * {@link io.github.madoka520.ae2intelligence.network.codec}。
  */
-@EventBusSubscriber(modid = AE2Intelligence.MOD_ID)
 public final class SmartTreeNetwork {
 
     /** 工具类只放静态成员，禁止实例化 */
     private SmartTreeNetwork() {
     }
+
+    /** 协议版本号：两边不一致时 Forge 拒绝连接，不会带着对不上的载荷格式进游戏。
+     *  <p>
+     *  本分支（1.20.1）不带无线终端：v12 里的 SelectWutTerminal / CycleWutTerminal 两个载荷
+     *  不在本线（协议号沿用主线，不另起号）；ChemicalRecipes 保留——材料配方收割
+     *  （流体上溯）仍走它，本分支不带化学品，化学品键自然不再产生。 */
+    private static final String PROTOCOL = "12";
+
+    /** 收发本模组全部载荷的通道（Forge 1.20.1 的 newSimpleChannel 带 4 参：
+     *  通道名 + 版本 + 双侧版本兼容谓词——acceptMissingOr 允许"对面没声明"通过） */
+    public static final SimpleChannel CHANNEL =
+            NetworkRegistry.newSimpleChannel(AE2Intelligence.id("main"), () -> PROTOCOL,
+                    NetworkRegistry.acceptMissingOr(PROTOCOL),
+                    NetworkRegistry.acceptMissingOr(PROTOCOL));
 
     /** 单块字符数（低于 32767 的 STRING_UTF8 硬上限，留出余量） */
     private static final int TREE_CHUNK = 30000;
@@ -72,88 +97,99 @@ public final class SmartTreeNetwork {
         }
     }
 
-    /** C2S 处理器入口统一解包玩家（playToServer 的 player 必为服务端玩家） */
-    private static ServerPlayer serverPlayer(IPayloadContext ctx) {
-        return ctx.player() instanceof ServerPlayer sp ? sp : null;
+    /**
+     * 注册全部载荷与处理器（协议版本 "12"；锚点对象化——全部载荷的 pos+side 并成
+     * {@link TerminalAnchor}，C2S 侧统一收到发包玩家）。
+     * <p>
+     * 必须在模组构造器里调（SimpleChannel 要求加载期登记完，进世界后不再收新载荷）。
+     */
+    public static void register() {
+        PayloadRegistrar registrar = new PayloadRegistrar();
+        registrar.playToClient(OpenScreen.class, OpenScreen.CODEC, payload -> SmartTreeScreen.open(payload));
+        registrar.playToClient(StorageItems.class, StorageItems.CODEC, payload -> SmartTreeScreenHooks.storageItems(payload));
+        registrar.playToClient(TreeDataPayload.class, TreeDataPayload.CODEC, payload -> SmartTreeScreenHooks.treeData(payload));
+        registrar.playToServer(RequestStorage.class, RequestStorage.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleRequestStorage(player, payload));
+        registrar.playToServer(RequestTree.class, RequestTree.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleRequestTree(player, payload));
+        registrar.playToServer(SetTarget.class, SetTarget.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleSetTarget(player, payload));
+        registrar.playToServer(ToggleTruncation.class, ToggleTruncation.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleToggleTruncation(player, payload));
+        registrar.playToServer(ToggleBlacklist.class, ToggleBlacklist.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleToggleBlacklist(player, payload));
+        registrar.playToServer(ToggleMachineBlacklist.class, ToggleMachineBlacklist.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleToggleMachineBlacklist(player, payload));
+        registrar.playToServer(SelectRecipe.class, SelectRecipe.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleSelectRecipe(player, payload));
+        registrar.playToServer(TogglePatternExpand.class, TogglePatternExpand.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleTogglePatternExpand(player, payload));
+        registrar.playToServer(OpenPatternEditor.class, OpenPatternEditor.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleOpenPatternEditor(player, payload));
+        registrar.playToServer(ExternalRecipes.class, ExternalRecipes.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleExternalRecipes(player, payload));
+        // 材料配方收割（材料链上溯——本分支 1.20.1 只会收到流体侧；载荷名沿用主线）
+        registrar.playToServer(ChemicalRecipes.class, ChemicalRecipes.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleMaterialRecipes(player, payload));
+        // 样板管理终端
+        registrar.playToClient(OpenPatternManager.class, OpenPatternManager.CODEC,
+                payload -> PatternManageScreen.open(payload));
+        registrar.playToClient(PatternGraph.class, PatternGraph.CODEC,
+                payload -> PatternManageScreen.onPatternGraph(payload));
+        registrar.playToServer(RequestPatternList.class, RequestPatternList.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleRequestPatternList(player, payload));
+        registrar.playToServer(EditExistingPattern.class, EditExistingPattern.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleEditExistingPattern(player, payload));
+        registrar.playToServer(TakePattern.class, TakePattern.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleTakePattern(player, payload));
+        registrar.playToServer(SwitchPatternTerminal.class, SwitchPatternTerminal.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleSwitchPatternTerminal(player, payload));
+        registrar.playToServer(OpenPatternCache.class, OpenPatternCache.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleOpenPatternCache(player, payload));
+        registrar.playToServer(BatchEncodePatterns.class, BatchEncodePatterns.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleBatchEncode(player, payload));
+        registrar.playToServer(SetCacheScroll.class, SetCacheScroll.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleSetCacheScroll(player, payload));
+        // 杂物存储元件
+        registrar.playToClient(OpenMiscCellConfig.class, OpenMiscCellConfig.CODEC,
+                payload -> MiscCellConfigScreen.open(payload));
+        registrar.playToServer(SetMiscCellThreshold.class, SetMiscCellThreshold.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleSetMiscCellThreshold(player, payload));
+        registrar.playToServer(ReturnToManager.class, ReturnToManager.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleReturnToManager(player, payload));
+        registrar.playToServer(SwitchEncodingTerminal.class, SwitchEncodingTerminal.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleSwitchEncodingTerminal(player, payload));
+        registrar.playToServer(ReturnToTree.class, ReturnToTree.CODEC,
+                (player, payload) -> SmartTreeHandlers.handleReturnToTree(player, payload));
     }
 
     /**
-     * 注册全部载荷与处理器（协议版本 "12"：WUT 切换按 ae2wtlib 版本号分流——v11 删掉的循环
-     * 切换载荷 {@code CycleWutTerminal} 加回来给旧版 ae2wtlib（&lt;19.5.0）用，新版（带终端
-     * 选择）走 {@code SelectWutTerminal}，两个都注册、客户端按版本二选一地发；v11 = 载荷改为
-     * SelectWutTerminal（终端注册名 + 发起侧）；v10 = OpenScreen / OpenPatternManager 增 wutSlot
-     * （经 WUT 打开时那台无线通用终端的背包槽位，选择小窗/循环 tooltip 据此取同一台 WUT）；
-     * v9 = 锚点对象化——全部载荷的 pos+side 并成 {@link TerminalAnchor}（null 坐标 = 无线会话
-     * 哨兵，无线终端物品自持会话不再依赖网络里的有线部件）；v8 曾新增 ToggleMachineBlacklist +
-     * #mbl 头行；C2S 侧统一经 serverPlayer 解包出服务端玩家）
+     * 登记器（对应 main 分支 NeoForge 的 {@code PayloadRegistrar}）：把"载荷类型 + 编解码 + 处理器"
+     * 按登记顺序登进 {@link #CHANNEL}，并限定方向——客户端方向的包客户端发不出去，服务端方向的反之
      */
-    @SubscribeEvent
-    public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("12");
-        registrar.playToClient(OpenScreen.TYPE, OpenScreen.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeScreen.open(payload)));
-        registrar.playToClient(StorageItems.TYPE, StorageItems.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeScreenHooks.storageItems(payload)));
-        registrar.playToClient(TreeDataPayload.TYPE, TreeDataPayload.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeScreenHooks.treeData(payload)));
-        registrar.playToServer(RequestStorage.TYPE, RequestStorage.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestStorage(serverPlayer(ctx), payload)));
-        registrar.playToServer(io.github.madoka520.ae2intelligence.network.records.RequestTree.TYPE,
-                io.github.madoka520.ae2intelligence.network.records.RequestTree.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestTree(serverPlayer(ctx), payload)));
-        registrar.playToServer(SetTarget.TYPE, SetTarget.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleSetTarget(serverPlayer(ctx), payload)));
-        registrar.playToServer(ToggleTruncation.TYPE, ToggleTruncation.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleTruncation(serverPlayer(ctx), payload)));
-        registrar.playToServer(ToggleBlacklist.TYPE, ToggleBlacklist.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleBlacklist(serverPlayer(ctx), payload)));
-        registrar.playToServer(ToggleMachineBlacklist.TYPE, ToggleMachineBlacklist.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleMachineBlacklist(serverPlayer(ctx), payload)));
-        registrar.playToServer(SelectRecipe.TYPE, SelectRecipe.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleSelectRecipe(serverPlayer(ctx), payload)));
-        registrar.playToServer(TogglePatternExpand.TYPE, TogglePatternExpand.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleTogglePatternExpand(serverPlayer(ctx), payload)));
-        registrar.playToServer(OpenPatternEditor.TYPE, OpenPatternEditor.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleOpenPatternEditor(serverPlayer(ctx), payload)));
-        registrar.playToServer(ExternalRecipes.TYPE, ExternalRecipes.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleExternalRecipes(serverPlayer(ctx), payload)));
-        registrar.playToServer(ChemicalRecipes.TYPE, ChemicalRecipes.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleChemicalRecipes(serverPlayer(ctx), payload)));
-        // 样板管理终端
-        registrar.playToClient(OpenPatternManager.TYPE, OpenPatternManager.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.open(payload)));
-        registrar.playToClient(PatternGraph.TYPE, PatternGraph.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.onPatternGraph(payload)));
-        registrar.playToServer(RequestPatternList.TYPE, RequestPatternList.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestPatternList(serverPlayer(ctx), payload)));
-        registrar.playToServer(EditExistingPattern.TYPE, EditExistingPattern.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleEditExistingPattern(serverPlayer(ctx), payload)));
-        registrar.playToServer(TakePattern.TYPE, TakePattern.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleTakePattern(serverPlayer(ctx), payload)));
-        registrar.playToServer(SwitchPatternTerminal.TYPE, SwitchPatternTerminal.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleSwitchPatternTerminal(serverPlayer(ctx), payload)));
-        registrar.playToServer(OpenPatternCache.TYPE, OpenPatternCache.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleOpenPatternCache(serverPlayer(ctx), payload)));
-        registrar.playToServer(BatchEncodePatterns.TYPE, BatchEncodePatterns.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleBatchEncode(serverPlayer(ctx), payload)));
-        registrar.playToServer(SetCacheScroll.TYPE, SetCacheScroll.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleSetCacheScroll(serverPlayer(ctx), payload)));
-        // 杂物存储元件
-        registrar.playToClient(io.github.madoka520.ae2intelligence.network.records.OpenMiscCellConfig.TYPE,
-                io.github.madoka520.ae2intelligence.network.records.OpenMiscCellConfig.CODEC, (payload, ctx) ->
-                        ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.MiscCellConfigScreen.open(payload)));
-        registrar.playToServer(io.github.madoka520.ae2intelligence.network.records.SetMiscCellThreshold.TYPE,
-                io.github.madoka520.ae2intelligence.network.records.SetMiscCellThreshold.CODEC, (payload, ctx) ->
-                        ctx.enqueueWork(() -> SmartTreeHandlers.handleSetMiscCellThreshold(serverPlayer(ctx), payload)));
-        registrar.playToServer(ReturnToManager.TYPE, ReturnToManager.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleReturnToManager(serverPlayer(ctx), payload)));
-        registrar.playToServer(SelectWutTerminal.TYPE, SelectWutTerminal.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleSelectWutTerminal(serverPlayer(ctx), payload)));
-        registrar.playToServer(CycleWutTerminal.TYPE, CycleWutTerminal.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleCycleWutTerminal(serverPlayer(ctx), payload)));
-        registrar.playToServer(SwitchEncodingTerminal.TYPE, SwitchEncodingTerminal.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleSwitchEncodingTerminal(serverPlayer(ctx), payload)));
-        registrar.playToServer(ReturnToTree.TYPE, ReturnToTree.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleReturnToTree(serverPlayer(ctx), payload)));
+    private static final class PayloadRegistrar {
+
+        /** 下一个载荷的编号（登记顺序即编号，收发两端各自按同一顺序登记） */
+        private int nextIndex;
+
+        /** 服务端 → 客户端：客户端主线程执行处理器 */
+        <T extends CustomPacketPayload> void playToClient(Class<T> type, StreamCodec<FriendlyByteBuf, T> codec,
+                                                          Consumer<T> handler) {
+            CHANNEL.messageBuilder(type, nextIndex++, NetworkDirection.PLAY_TO_CLIENT)
+                    .encoder((payload, buf) -> codec.encode(buf, payload))
+                    .decoder(codec::decode)
+                    .consumerMainThread((payload, ctx) -> handler.accept(payload))
+                    .add();
+        }
+
+        /** 客户端 → 服务端：服务端主线程执行处理器，顺带交给它发包的玩家 */
+        <T extends CustomPacketPayload> void playToServer(Class<T> type, StreamCodec<FriendlyByteBuf, T> codec,
+                                                          BiConsumer<ServerPlayer, T> handler) {
+            CHANNEL.messageBuilder(type, nextIndex++, NetworkDirection.PLAY_TO_SERVER)
+                    .encoder((payload, buf) -> codec.encode(buf, payload))
+                    .decoder(codec::decode)
+                    .consumerMainThread((payload, ctx) -> handler.accept(ctx.get().getSender(), payload))
+                    .add();
+        }
     }
 }

@@ -2,9 +2,9 @@ package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
 
 /**
  * C2S 切换到原版样板编码终端界面：树屏标题行"切换终端"按钮发出——智能编码终端
@@ -19,7 +19,7 @@ public record SwitchEncodingTerminal(TerminalAnchor anchor) implements CustomPac
     public static final Type<SwitchEncodingTerminal> TYPE =
             new Type<>(AE2Intelligence.id("encoding_terminal_switch"));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, SwitchEncodingTerminal> CODEC =
+    public static final StreamCodec<FriendlyByteBuf, SwitchEncodingTerminal> CODEC =
             StreamCodec.composite(
                     TerminalAnchor.STREAM_CODEC, SwitchEncodingTerminal::anchor,
                     SwitchEncodingTerminal::new);

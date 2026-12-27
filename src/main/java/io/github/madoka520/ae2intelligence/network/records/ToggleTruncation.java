@@ -1,9 +1,9 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.ByteBufCodecs;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 /**
@@ -14,7 +14,7 @@ import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
  */
 public record ToggleTruncation(TerminalAnchor anchor, String itemId) implements CustomPacketPayload {
     public static final Type<ToggleTruncation> TYPE = new Type<>(AE2Intelligence.id("smart_tree_toggle"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, ToggleTruncation> CODEC = StreamCodec.composite(
+    public static final StreamCodec<FriendlyByteBuf, ToggleTruncation> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, ToggleTruncation::anchor,
             ByteBufCodecs.STRING_UTF8, ToggleTruncation::itemId,
             ToggleTruncation::new);

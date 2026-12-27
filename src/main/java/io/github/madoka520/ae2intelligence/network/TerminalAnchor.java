@@ -2,8 +2,8 @@ package io.github.madoka520.ae2intelligence.network;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
 
 import javax.annotation.Nullable;
 
@@ -12,11 +12,8 @@ import javax.annotation.Nullable;
  * <ul>
  * <li><b>有线锚</b> = 部件的世界坐标（{@code BlockPos + Direction}，经
  * {@code CableBusBlockEntity.getPart(side)} 解析回部件实例）；</li>
- * <li><b>无线哨兵</b>（{@link #WIRELESS}，pos 为 null）= 服务端按玩家 UUID 取
- * {@link io.github.madoka520.ae2intelligence.item.WirelessTerminalSessions} 的无线会话
- * ——不要求网络里存在有线部件（2026-12-07 用户定稿"禁止保留部件依赖"，无线终端
- * 物品自持会话：链接上网络即可用）。附带收益：无线锚不再按 {@code player.level()}
- * 查方块，量子桥卡跨维度会话不再静默失败。</li>
+ * <li><b>无线哨兵</b>（{@link #WIRELESS}，pos 为 null）= 无线会话的空坐标哨兵形态
+ * （本分支 1.20.1 不带无线终端，该形态保留为协议兼容，当前链路不会产生它）。</li>
  * </ul>
  * 全部 C2S/S2C 终端载荷的 {@code pos + side} 两字段统一并成本字段——字段数变化使
  * 全部构造点在编译期强制暴露，杜绝静默漏改。
@@ -37,10 +34,10 @@ public record TerminalAnchor(@Nullable BlockPos pos, @Nullable Direction side) {
     }
 
     /** 载荷编解码：先写无线位；有线再跟坐标 + 朝向（无线省 7 字节/包，批量编码 128 条/包有感） */
-    public static final StreamCodec<RegistryFriendlyByteBuf, TerminalAnchor> STREAM_CODEC =
+    public static final StreamCodec<FriendlyByteBuf, TerminalAnchor> STREAM_CODEC =
             new StreamCodec<>() {
                 @Override
-                public TerminalAnchor decode(RegistryFriendlyByteBuf buf) {
+                public TerminalAnchor decode(FriendlyByteBuf buf) {
                     if (buf.readBoolean()) {
                         return WIRELESS;
                     }
@@ -48,7 +45,7 @@ public record TerminalAnchor(@Nullable BlockPos pos, @Nullable Direction side) {
                 }
 
                 @Override
-                public void encode(RegistryFriendlyByteBuf buf, TerminalAnchor anchor) {
+                public void encode(FriendlyByteBuf buf, TerminalAnchor anchor) {
                     buf.writeBoolean(anchor.wireless());
                     if (!anchor.wireless()) {
                         buf.writeBlockPos(anchor.pos);

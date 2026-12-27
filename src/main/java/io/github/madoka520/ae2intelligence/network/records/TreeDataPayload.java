@@ -1,9 +1,9 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.ByteBufCodecs;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 /**
  * 树数据载荷。单字符串超过 32767 字符会让 STRING_UTF8 编码抛异常、直接踢掉连接
@@ -12,7 +12,7 @@ import io.github.madoka520.ae2intelligence.AE2Intelligence;
  */
 public record TreeDataPayload(String data, int partIndex, int partCount) implements CustomPacketPayload {
     public static final Type<TreeDataPayload> TYPE = new Type<>(AE2Intelligence.id("smart_tree_data"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, TreeDataPayload> CODEC = StreamCodec.composite(
+    public static final StreamCodec<FriendlyByteBuf, TreeDataPayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, TreeDataPayload::data,
             ByteBufCodecs.VAR_INT, TreeDataPayload::partIndex,
             ByteBufCodecs.VAR_INT, TreeDataPayload::partCount,

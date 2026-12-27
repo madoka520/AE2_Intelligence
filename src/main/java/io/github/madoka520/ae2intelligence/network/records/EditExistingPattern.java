@@ -2,10 +2,10 @@ package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.ByteBufCodecs;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
 
 /**
  * C2S 编辑网络上已有的样板（样板管理总览双击节点）：
@@ -16,7 +16,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public record EditExistingPattern(TerminalAnchor anchor, PatternDef def, int index)
         implements CustomPacketPayload {
     public static final Type<EditExistingPattern> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_edit"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, EditExistingPattern> CODEC = StreamCodec.composite(
+    public static final StreamCodec<FriendlyByteBuf, EditExistingPattern> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, EditExistingPattern::anchor,
             PatternDef.CODEC, EditExistingPattern::def,
             ByteBufCodecs.VAR_INT, EditExistingPattern::index,

@@ -2,10 +2,10 @@ package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.ByteBufCodecs;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
 
 /**
  * C2S 切换到融合的样板管理终端（总览界面"切换终端"按钮）：服务端校验该终端
@@ -14,7 +14,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public record SwitchPatternTerminal(TerminalAnchor anchor, String terminalId)
         implements CustomPacketPayload {
     public static final Type<SwitchPatternTerminal> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_switch"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, SwitchPatternTerminal> CODEC = StreamCodec.composite(
+    public static final StreamCodec<FriendlyByteBuf, SwitchPatternTerminal> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, SwitchPatternTerminal::anchor,
             ByteBufCodecs.STRING_UTF8, SwitchPatternTerminal::terminalId,
             SwitchPatternTerminal::new);

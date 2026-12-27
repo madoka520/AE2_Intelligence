@@ -2,10 +2,10 @@ package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.ByteBufCodecs;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
 
 /**
  * C2S 样板缓存滚动同步：客户端把可视窗口偏移（滚动行）同步给服务端菜单——
@@ -16,7 +16,7 @@ public record SetCacheScroll(TerminalAnchor anchor, int scrollRows) implements C
 
     public static final Type<SetCacheScroll> TYPE = new Type<>(AE2Intelligence.id("pattern_cache_scroll"));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, SetCacheScroll> CODEC = StreamCodec.composite(
+    public static final StreamCodec<FriendlyByteBuf, SetCacheScroll> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, SetCacheScroll::anchor,
             ByteBufCodecs.VAR_INT, SetCacheScroll::scrollRows,
             SetCacheScroll::new);

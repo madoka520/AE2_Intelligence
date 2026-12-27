@@ -1,14 +1,14 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.ByteBufCodecs;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 public record SelectRecipe(TerminalAnchor anchor, String itemId, String recipeId, String machineId) implements CustomPacketPayload {
     public static final Type<SelectRecipe> TYPE = new Type<>(AE2Intelligence.id("smart_tree_select_recipe"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, SelectRecipe> CODEC = StreamCodec.composite(
+    public static final StreamCodec<FriendlyByteBuf, SelectRecipe> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, SelectRecipe::anchor,
             ByteBufCodecs.STRING_UTF8, SelectRecipe::itemId,
             ByteBufCodecs.STRING_UTF8, SelectRecipe::recipeId,

@@ -1,9 +1,9 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.ByteBufCodecs;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import java.util.List;
@@ -16,7 +16,7 @@ import java.util.List;
 public record PatternGraph(TerminalAnchor anchor, boolean last, int offset,
                            List<PatternDef> defs, List<PatternLink> links) implements CustomPacketPayload {
     public static final Type<PatternGraph> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_list"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, PatternGraph> CODEC = StreamCodec.composite(
+    public static final StreamCodec<FriendlyByteBuf, PatternGraph> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, PatternGraph::anchor,
             ByteBufCodecs.BOOL, PatternGraph::last,
             ByteBufCodecs.VAR_INT, PatternGraph::offset,

@@ -2,10 +2,10 @@ package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.ByteBufCodecs;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
 
 /**
  * C2S 取出网络上已有的样板（样板管理总览单击节点）：从供应器槽位移除该样板并
@@ -15,7 +15,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public record TakePattern(TerminalAnchor anchor, PatternDef def, int index)
         implements CustomPacketPayload {
     public static final Type<TakePattern> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_take"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, TakePattern> CODEC = StreamCodec.composite(
+    public static final StreamCodec<FriendlyByteBuf, TakePattern> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, TakePattern::anchor,
             PatternDef.CODEC, TakePattern::def,
             ByteBufCodecs.VAR_INT, TakePattern::index,

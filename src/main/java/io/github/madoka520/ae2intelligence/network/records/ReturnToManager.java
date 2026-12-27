@@ -2,9 +2,9 @@ package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
 
 /**
  * C2S 返回样板管理总览：子界面（样板缓存等）的"返回"按钮发出——服务端关掉当前
@@ -15,7 +15,7 @@ public record ReturnToManager(TerminalAnchor anchor) implements CustomPacketPayl
 
     public static final Type<ReturnToManager> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_return"));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, ReturnToManager> CODEC = StreamCodec.composite(
+    public static final StreamCodec<FriendlyByteBuf, ReturnToManager> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, ReturnToManager::anchor,
             ReturnToManager::new);
 

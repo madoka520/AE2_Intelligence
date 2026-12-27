@@ -2,9 +2,9 @@ package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
 
 /**
  * C2S 返回智能合成树界面：原版样板编码终端界面里的"返回"按钮发出（经
@@ -17,7 +17,7 @@ public record ReturnToTree(TerminalAnchor anchor) implements CustomPacketPayload
     public static final Type<ReturnToTree> TYPE =
             new Type<>(AE2Intelligence.id("smart_tree_return"));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, ReturnToTree> CODEC =
+    public static final StreamCodec<FriendlyByteBuf, ReturnToTree> CODEC =
             StreamCodec.composite(
                     TerminalAnchor.STREAM_CODEC, ReturnToTree::anchor,
                     ReturnToTree::new);

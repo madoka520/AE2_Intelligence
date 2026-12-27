@@ -2,10 +2,10 @@ package io.github.madoka520.ae2intelligence.network.records;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.ByteBufCodecs;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
+import io.github.madoka520.ae2intelligence.network.codec.CustomPacketPayload;
 
 import java.util.List;
 
@@ -22,7 +22,7 @@ public record BatchEncodePatterns(TerminalAnchor anchor, List<Entry> entries)
         implements CustomPacketPayload {
 
     public static final Type<BatchEncodePatterns> TYPE = new Type<>(AE2Intelligence.id("smart_tree_batch_encode"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, BatchEncodePatterns> CODEC = StreamCodec.composite(
+    public static final StreamCodec<FriendlyByteBuf, BatchEncodePatterns> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, BatchEncodePatterns::anchor,
             Entry.CODEC.apply(ByteBufCodecs.list(128)), BatchEncodePatterns::entries,
             BatchEncodePatterns::new);
@@ -35,7 +35,7 @@ public record BatchEncodePatterns(TerminalAnchor anchor, List<Entry> entries)
                     : machineItemIds.stream().filter(s -> s != null && !s.isEmpty()).toList();
         }
 
-        public static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.composite(
+        public static final StreamCodec<FriendlyByteBuf, Entry> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Entry::itemId,
                 ByteBufCodecs.STRING_UTF8, Entry::recipeId,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(256)), Entry::machineItemIds,
