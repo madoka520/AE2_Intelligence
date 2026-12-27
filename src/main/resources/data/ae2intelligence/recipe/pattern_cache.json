@@ -5,5 +5,5 @@
     { "item": "minecraft:chest" },
     { "item": "ae2:fluix_crystal" }
   ],
-  "result": { "id": "ae2intelligence:pattern_cache", "count": 1 }
+  "result": { "item": "ae2intelligence:pattern_cache", "count": 1 }
 }

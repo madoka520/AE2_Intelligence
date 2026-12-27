@@ -12,8 +12,6 @@
   "gui.ae2intelligence.back": "Back",
   "gui.ae2intelligence.pattern_cache": "Pattern Cache",
   "gui.ae2intelligence.pattern_cache.hint": "Store encoded patterns you are not using right now",
-  "item.ae2intelligence.wireless_smart_pattern_encoding_terminal": "Wireless Smart Pattern Encoding Terminal",
-  "item.ae2intelligence.wireless_smart_pattern_access_terminal": "Wireless Smart Pattern Access Terminal",
   "gui.ae2intelligence.switch_terminal": "Switch Terminal",
   "gui.ae2intelligence.ui_settings": "Interface Settings",
   "gui.ae2intelligence.ui_settings.diamond_frames": "Diamond Item Frames",
@@ -74,7 +72,6 @@
   "tooltip.ae2intelligence.tree.raw_no_recipe": "(Raw) no recipe",
   "tooltip.ae2intelligence.tree.expand_more": "...%s more recipes",
   "tooltip.ae2intelligence.material.amount": "Requires %smB",
-  "tooltip.ae2intelligence.material.chem_not_encodable": "[Chemical] cannot be encoded (requires Applied Mekanistics)",
   "tooltip.ae2intelligence.inspector.expand": "Hover to expand the inspector card",
   "tooltip.ae2intelligence.inspector.drop": "Drop an item to set it as the target",
   "tooltip.ae2intelligence.batch.title": "Batch Encode Patterns",
@@ -119,7 +116,6 @@
   "message.ae2intelligence.manager.mod_missing": "[Pattern Manager] that terminal's mod is not loaded, cannot switch",
   "message.ae2intelligence.manager.pattern_gone": "[Pattern Manager] this pattern is no longer on the network (the list refreshes automatically shortly)",
   "message.ae2intelligence.manager.no_editor": "[Pattern Manager] no pattern encoding terminal on the network, cannot edit",
-  "message.ae2intelligence.wut.installed": "[Terminal] installed %s into the Wireless Universal Terminal (you can switch to it from the Wireless Universal Terminal)",
   "message.ae2intelligence.tree_cmd.truncated": " [Truncated]",
   "message.ae2intelligence.tree_cmd.cycle": " [Cycle, stopped]",
   "message.ae2intelligence.tree_cmd.raw": " (raw material)",
@@ -139,6 +135,5 @@
   "item.ae2intelligence.smart_storage_cell_64m": "64M ME Smart Deep Storage Cell",
   "item.ae2intelligence.smart_storage_cell_256m": "256M ME Smart Deep Storage Cell",
   "item.ae2intelligence.smart_storage_cell_1k": "1k ME Smart Deep Storage Cell",
-  "item.ae2intelligence.smart_storage_cell_4k": "4k ME Smart Deep Storage Cell",
-  "message.ae2intelligence.wireless.not_linked": "Terminal not in inventory, or the device is not linked to a wireless access point"
+  "item.ae2intelligence.smart_storage_cell_4k": "4k ME Smart Deep Storage Cell"
 }

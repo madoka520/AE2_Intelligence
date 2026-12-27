@@ -6,7 +6,6 @@ navigation:
   position: 20
 item_ids:
 - ae2intelligence:smart_pattern_access_terminal
-- ae2intelligence:wireless_smart_pattern_access_terminal
 ---
 
 # 智能样板管理终端
@@ -25,12 +24,3 @@ item_ids:
 ## 终端融合
 
 将本终端与 AE2 原版样板访问终端（或其它模组的同类终端）在合成格中合成，即可完成**融合**：产物仍为智能终端，并可通过标题栏切换到对方的界面；融合清单保存在物品自身。
-
-## 无线版
-
-无线版需要 AE2 Wireless Terminal Library。它远程打开样板总览，可安装到无线通用终端中，且不依赖网络中的有线终端。
-
-<Row>
-  <Recipe id="ae2intelligence:wireless_smart_pattern_access_terminal" fallbackText="" />
-  <Recipe id="ae2intelligence:upgrade_wireless_smart_pattern_access_terminal" fallbackText="" />
-</Row>

@@ -6,7 +6,6 @@ navigation:
   position: 20
 item_ids:
 - ae2intelligence:smart_pattern_access_terminal
-- ae2intelligence:wireless_smart_pattern_access_terminal
 ---
 
 # Smart Pattern Access Terminal
@@ -38,14 +37,3 @@ Craft this terminal together with the vanilla AE2 pattern access terminal (or an
 mod's equivalent) in a crafting grid to **fuse** them: the result is still a smart
 terminal and can switch to the other terminal's interface from the title bar; the
 fusion list is stored on the item itself.
-
-## Wireless
-
-The wireless version requires AE2 Wireless Terminal Library. It opens the overview
-remotely, can be installed into a Wireless Universal Terminal, and does not depend on
-a wired terminal on the network.
-
-<Row>
-  <Recipe id="ae2intelligence:wireless_smart_pattern_access_terminal" fallbackText="" />
-  <Recipe id="ae2intelligence:upgrade_wireless_smart_pattern_access_terminal" fallbackText="" />
-</Row>

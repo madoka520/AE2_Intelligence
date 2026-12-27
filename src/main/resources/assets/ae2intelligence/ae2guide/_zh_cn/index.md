@@ -15,4 +15,4 @@ navigation:
 - [ME 智能深度存储元件](smart_item_storage_cell.md)（1k–256M 共十档）：面向零散物品的存储元件，按数量上限（Limit）区分零散物品与大宗物品，可配合 IO 端口整理网络存储。
 - [智能处理器](neural_processor.md)：两台智能终端与样板缓存器共用的核心材料。
 
-两台智能终端均可切换到 AE2 原版的对应样板终端，并各有对应的无线版本（需要 AE2 Wireless Terminal Library）。
+两台智能终端均可切换到 AE2 原版的对应样板终端。

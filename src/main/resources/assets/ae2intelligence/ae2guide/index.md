@@ -25,5 +25,4 @@ selection and generation of patterns around the complete crafting tree:
 - [Smart Processor](neural_processor.md): the core material shared by both smart
   terminals and the pattern cache.
 
-Both smart terminals can switch to their vanilla AE2 counterparts, and each has a
-wireless version (requires AE2 Wireless Terminal Library).
+Both smart terminals can switch to their vanilla AE2 counterparts.

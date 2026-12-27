@@ -1,7 +1,7 @@
 {
-  "neoforge:conditions": [
+  "forge:conditions": [
     {
-      "type": "neoforge:mod_loaded",
+      "type": "forge:mod_loaded",
       "modid": "megacells"
     }
   ],
@@ -16,7 +16,7 @@
     }
   ],
   "result": {
-    "id": "ae2intelligence:misc_storage_cell",
+    "item": "ae2intelligence:misc_storage_cell",
     "count": 1
   }
 }

@@ -5,5 +5,5 @@
     "middle": { "item": "minecraft:amethyst_shard" }
   },
   "mode": "inscribe",
-  "result": { "count": 1, "id": "ae2intelligence:printed_neural_processor" }
+  "result": { "count": 1, "item": "ae2intelligence:printed_neural_processor" }
 }

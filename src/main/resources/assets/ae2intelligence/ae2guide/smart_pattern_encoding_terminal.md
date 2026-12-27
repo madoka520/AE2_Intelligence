@@ -6,7 +6,6 @@ navigation:
   position: 10
 item_ids:
 - ae2intelligence:smart_pattern_encoding_terminal
-- ae2intelligence:wireless_smart_pattern_encoding_terminal
 ---
 
 # Smart Pattern Encoding Terminal
@@ -26,7 +25,7 @@ every machine usable for the recipe.
 - **Right-click** a node: truncate or restore that branch, controlling how far the tree
   unfolds.
 - **Double-click** a node: encode a pattern for that product; processing patterns
-  support fluid and chemical inputs.
+  support fluid inputs.
 - **Batch encoding**: the pattern icon at the end of the search row generates patterns
   for every item on the tree that has none yet. Patterns are deposited into providers
   next to their machines — crafting patterns into providers next to molecular
@@ -42,17 +41,4 @@ every machine usable for the recipe.
 
 - Recipe choices, machine choices, truncations and blacklists are shared across all
   terminals on the network.
-- Machine recipes require either EMI or JEI; with Applied Mekanistics installed,
-  chemicals can be used directly as pattern inputs.
-
-## Wireless
-
-The wireless version requires AE2 Wireless Terminal Library. It links to an ME network
-and opens the crafting tree remotely, and can be installed into a Wireless Universal
-Terminal. It does not depend on a wired terminal on the network; the tree target and
-the item blacklist are stored on the terminal item itself.
-
-<Row>
-  <Recipe id="ae2intelligence:wireless_smart_pattern_encoding_terminal" fallbackText="" />
-  <Recipe id="ae2intelligence:upgrade_wireless_smart_pattern_encoding_terminal" fallbackText="" />
-</Row>
+- Machine recipes require either EMI or JEI.

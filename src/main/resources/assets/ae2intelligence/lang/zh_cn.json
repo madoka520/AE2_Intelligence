@@ -12,8 +12,6 @@
   "gui.ae2intelligence.back": "返回",
   "gui.ae2intelligence.pattern_cache": "样板缓存",
   "gui.ae2intelligence.pattern_cache.hint": "存放暂时没在用的已编码样板",
-  "item.ae2intelligence.wireless_smart_pattern_encoding_terminal": "无线智能样板编码终端",
-  "item.ae2intelligence.wireless_smart_pattern_access_terminal": "无线智能样板管理终端",
   "gui.ae2intelligence.switch_terminal": "切换终端",
   "gui.ae2intelligence.ui_settings": "界面设置",
   "gui.ae2intelligence.ui_settings.diamond_frames": "菱形物品框",
@@ -74,7 +72,6 @@
   "tooltip.ae2intelligence.tree.raw_no_recipe": "(原料) 无配方",
   "tooltip.ae2intelligence.tree.expand_more": "…还有 %s 条配方",
   "tooltip.ae2intelligence.material.amount": "需求 %smB",
-  "tooltip.ae2intelligence.material.chem_not_encodable": "[化学品] 无法编码（需 Applied Mekanistics）",
   "tooltip.ae2intelligence.inspector.expand": "悬停展开检查卡",
   "tooltip.ae2intelligence.inspector.drop": "拖入物品设为目标",
   "tooltip.ae2intelligence.batch.title": "批量编码样板",
@@ -119,7 +116,6 @@
   "message.ae2intelligence.manager.mod_missing": "[样板管理] 该终端的模组不在场，无法切换",
   "message.ae2intelligence.manager.pattern_gone": "[样板管理] 这条样板已不在网络上（清单稍后自动刷新）",
   "message.ae2intelligence.manager.no_editor": "[样板管理] 网络上没有样板编码终端，无法编辑",
-  "message.ae2intelligence.wut.installed": "[终端] 已把 %s 集成进无线通用终端（可在无线通用终端里切换到它）",
   "message.ae2intelligence.tree_cmd.truncated": " [截断]",
   "message.ae2intelligence.tree_cmd.cycle": " [环，已停]",
   "message.ae2intelligence.tree_cmd.raw": " （原材料）",
@@ -139,6 +135,5 @@
   "item.ae2intelligence.smart_storage_cell_64m": "64M ME智能深度存储元件",
   "item.ae2intelligence.smart_storage_cell_256m": "256M ME智能深度存储元件",
   "item.ae2intelligence.smart_storage_cell_1k": "1k ME智能深度存储元件",
-  "item.ae2intelligence.smart_storage_cell_4k": "4k ME智能深度存储元件",
-  "message.ae2intelligence.wireless.not_linked": "终端不在背包中，或设备未链接到无线访问点"
+  "item.ae2intelligence.smart_storage_cell_4k": "4k ME智能深度存储元件"
 }

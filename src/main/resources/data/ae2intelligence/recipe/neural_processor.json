@@ -6,5 +6,5 @@
     "bottom": { "item": "ae2:printed_silicon" }
   },
   "mode": "press",
-  "result": { "count": 1, "id": "ae2intelligence:neural_processor" }
+  "result": { "count": 1, "item": "ae2intelligence:neural_processor" }
 }
