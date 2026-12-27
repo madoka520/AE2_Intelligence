@@ -17,7 +17,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.items.IItemHandlerModifiable;
 import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.items.SlotItemHandler;
-import net.neoforged.neoforge.network.PacketDistributor;
+import io.github.madoka520.ae2intelligence.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 

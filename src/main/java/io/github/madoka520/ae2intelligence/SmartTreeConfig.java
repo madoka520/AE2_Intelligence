@@ -28,7 +28,7 @@ public final class SmartTreeConfig {
                     "in recipe trees, neither as intermediates nor as recipe inputs.",
                     "Preset with common decorative-variant generator mods; edit freely.")
             .defineListAllowEmpty("bannedMods", DEFAULT_BANNED_MODS,
-                    () -> "", o -> o instanceof String s && s.matches("[a-z0-9_-]+"));
+                    o -> o instanceof String s && s.matches("[a-z0-9_-]+"));
 
     /** AE2 装饰性赛特斯石英变体（切制/雕纹/砖纹/柱状/光滑及其台阶楼梯墙） */
     private static final List<String> DEFAULT_BANNED_ITEMS = List.of(
@@ -59,7 +59,7 @@ public final class SmartTreeConfig {
                     "treated like the per-terminal blacklist, but global.",
                     "Preset with AE2 decorative quartz variants; edit freely.")
             .defineListAllowEmpty("bannedItems", DEFAULT_BANNED_ITEMS,
-                    () -> "", o -> o instanceof String s && s.contains(":"));
+                    o -> o instanceof String s && s.contains(":"));
 
     public static final ForgeConfigSpec.BooleanValue ALLOW_TAG_SUBSTITUTION = BUILDER
             .comment("Allow ore-dictionary/tag substitution by default when encoding patterns:",

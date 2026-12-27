@@ -10,7 +10,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 
 import javax.annotation.Nullable;
@@ -30,7 +29,7 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 public final class RecipeSource {
 
     /** 索引条目：配方 + 索引期已算好的产物（查询转候选时不再重复 getResultItem） */
-    private record IndexedRecipe(RecipeHolder<?> holder, ItemStack result) {
+    private record IndexedRecipe(Recipe<?> holder, ItemStack result) {
     }
 
     private final Map<Item, List<IndexedRecipe>> recipeIndex;
@@ -89,7 +88,7 @@ public final class RecipeSource {
             candidates.add(toCandidate(recipe));
         }
         for (ExternalRecipe ext : this.external.getOrDefault(target, List.of())) {
-            Item output = BuiltInRegistries.ITEM.get(ResourceLocation.parse(ext.outputItemId()));
+            Item output = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(ext.outputItemId()));
             ItemStack outputStack = new ItemStack(output, Math.max(1, ext.outputCount()));
             // JEI 收割的外部机器配方：分类 uid 记入候选，客户端据此查 JEI 拿机器名/催化剂图标；
             // 非物品材料（流体 "id 毫桶数" / 化学品 "数量|键"）统一转成 MaterialSpec，
@@ -192,10 +191,10 @@ public final class RecipeSource {
      */
     private static Map<Item, List<IndexedRecipe>> buildIndex(RecipeManager recipes, RegistryAccess registryAccess) {
         var index = new LinkedHashMap<Item, List<IndexedRecipe>>();
-        for (RecipeHolder<?> holder : recipes.getRecipes()) {
+        for (Recipe<?> holder : recipes.getRecipes()) {
             ItemStack result;
             try {
-                result = holder.value().getResultItem(registryAccess);
+                result = holder.getResultItem(registryAccess);
             } catch (Exception e) {
                 continue;
             }
@@ -219,7 +218,7 @@ public final class RecipeSource {
         // （切石的 SingleItemRecipe/熔炼系都覆写）——template/base/addition 三字段包私有
         // 无 getter，反射取槽；不补这段，锻造配方会因"提不出材料"被空候选过滤整类丢弃。
         // SmithingTrimRecipe（模板复制）无固定产物，在索引层已被空产物过滤自然缺席。
-        if (recipe.holder().value() instanceof net.minecraft.world.item.crafting.SmithingTransformRecipe smithing) {
+        if (recipe.holder() instanceof net.minecraft.world.item.crafting.SmithingTransformRecipe smithing) {
             for (var field : SMITHING_SLOTS) {
                 try {
                     if (!(field.get(smithing) instanceof Ingredient ingredient) || ingredient.isEmpty()) {
@@ -234,7 +233,7 @@ public final class RecipeSource {
                 }
             }
         } else {
-            for (Ingredient ingredient : recipe.holder().value().getIngredients()) {
+            for (Ingredient ingredient : recipe.holder().getIngredients()) {
                 if (ingredient.isEmpty()) {
                     continue;
                 }
@@ -249,11 +248,11 @@ public final class RecipeSource {
         }
         // 提不出材料的配方（模组未实现 vanilla getIngredients）保留为空输入候选，
         // 由 JEI 收割的外部配方在 candidates 中取代
-        Recipe<?> value = recipe.holder().value();
+        Recipe<?> value = recipe.holder();
         Candidate.Method method = Candidate.methodInfo(value);
         var typeId = BuiltInRegistries.RECIPE_TYPE.getKey(value.getType());
-        return new Candidate(recipe.holder().id(), recipe.result(), inputs, value instanceof CraftingRecipe,
-                candidateScore(recipe.holder().id(), recipe.result(), inputs,
+        return new Candidate(recipe.holder().getId(), recipe.result(), inputs, value instanceof CraftingRecipe,
+                candidateScore(recipe.holder().getId(), recipe.result(), inputs,
                         typeId == null ? "" : typeId.toString()),
                 method.label(), method.icon(),
                 Candidate.fluidEnvironment(value), List.of(),
@@ -286,7 +285,7 @@ public final class RecipeSource {
         for (ItemStack stack : stacks) {
             Item member = stack.getItem();
             boolean minecraft = "minecraft".equals(
-                    member.builtInRegistryHolder().key().location().getNamespace());
+                    BuiltInRegistries.ITEM.getKey(member).getNamespace());
             if (minecraft && firstMinecraft == null) {
                 firstMinecraft = member;
             }
@@ -307,7 +306,7 @@ public final class RecipeSource {
         for (IndexedRecipe recipe : this.recipeIndex.getOrDefault(member, List.of())) {
             boolean anyInput = false;
             boolean pureConversion = true;
-            for (Ingredient ingredient : recipe.holder().value().getIngredients()) {
+            for (Ingredient ingredient : recipe.holder().getIngredients()) {
                 if (ingredient.isEmpty()) {
                     continue;
                 }
@@ -334,13 +333,13 @@ public final class RecipeSource {
 
     /** 模组亲和评分：模组物品的配方中，同命名空间输入材料的数量 */
     private static int modAffinityScore(ItemStack output, List<ItemStack> inputs) {
-        String namespace = output.getItem().builtInRegistryHolder().key().location().getNamespace();
+        String namespace = BuiltInRegistries.ITEM.getKey(output.getItem()).getNamespace();
         if ("minecraft".equals(namespace)) {
             return 0;
         }
         int score = 0;
         for (ItemStack input : inputs) {
-            if (namespace.equals(input.getItem().builtInRegistryHolder().key().location().getNamespace())) {
+            if (namespace.equals(BuiltInRegistries.ITEM.getKey(input.getItem()).getNamespace())) {
                 score++;
             }
         }
@@ -366,14 +365,14 @@ public final class RecipeSource {
         if ("minecraft".equals(recipeId.getNamespace())) {
             return 2000;
         }
-        String outputNs = output.getItem().builtInRegistryHolder().key().location().getNamespace();
+        String outputNs = BuiltInRegistries.ITEM.getKey(output.getItem()).getNamespace();
         boolean ownMachine = false;
         if (!typeUid.isEmpty() && typeUid.indexOf(':') >= 0) {
             ownMachine = outputNs.equals(typeUid.substring(0, typeUid.indexOf(':')));
         }
         boolean ownMaterials = true;
         for (ItemStack input : inputs) {
-            String ns = input.getItem().builtInRegistryHolder().key().location().getNamespace();
+            String ns = BuiltInRegistries.ITEM.getKey(input.getItem()).getNamespace();
             if (!"minecraft".equals(ns) && !ns.equals(outputNs)) {
                 ownMaterials = false;
                 break;
@@ -389,9 +388,9 @@ public final class RecipeSource {
     public static ResourceLocation externalIdOf(ExternalRecipe ext) {
         var sb = new StringBuilder(ext.outputItemId()).append('x').append(ext.outputCount());
         for (ItemStack input : ext.inputs()) {
-            sb.append('+').append(input.getItem().builtInRegistryHolder().key().location());
+            sb.append('+').append(BuiltInRegistries.ITEM.getKey(input.getItem()));
         }
-        return ResourceLocation.fromNamespaceAndPath(EXTERNAL_NAMESPACE,
+        return new ResourceLocation(EXTERNAL_NAMESPACE,
                 "jei/" + Integer.toHexString(sb.toString().hashCode()));
     }
 
@@ -399,11 +398,11 @@ public final class RecipeSource {
     static String dedupeKey(Candidate candidate) {
         var ids = new ArrayList<String>();
         for (ItemStack input : candidate.inputs()) {
-            ids.add(input.getItem().builtInRegistryHolder().key().location().toString());
+            ids.add(BuiltInRegistries.ITEM.getKey(input.getItem()).toString());
         }
         Collections.sort(ids);
         return String.join("+", ids) + ">"
-                + candidate.output().getItem().builtInRegistryHolder().key().location()
+                + BuiltInRegistries.ITEM.getKey(candidate.output().getItem())
                 + "x" + candidate.output().getCount();
     }
 
@@ -414,7 +413,8 @@ public final class RecipeSource {
 
     /**
      * 非物品材料的收割格式 → 统一材料键列表（public：样板编辑等复用）：
-     * 流体 "id 毫桶数" / 化学品 "数量|键"
+     * 流体 "id 毫桶数"（化学品 "数量|键" 一支已随化学品链删除——本分支 1.20.1 不带，
+     * chemicalInputs 恒空仅保留参数形状）
      */
     public static List<MaterialSpec> parseMaterials(List<String> fluidInputs, List<String> chemicalInputs) {
         var result = new ArrayList<MaterialSpec>();
@@ -427,19 +427,6 @@ public final class RecipeSource {
                 // 数量段异常：按未知（0）处理
             }
             result.add(new MaterialSpec(MaterialSpec.FLUID, seg[0], amount));
-        }
-        for (String spec : chemicalInputs) {
-            int bar = spec.indexOf('|');
-            String key = bar >= 0 ? spec.substring(bar + 1) : spec;
-            long amount = 0;
-            if (bar > 0) {
-                try {
-                    amount = Long.parseLong(spec.substring(0, bar));
-                } catch (NumberFormatException ignored) {
-                    // 数量段异常：按未知（0）处理
-                }
-            }
-            result.add(new MaterialSpec(MaterialSpec.CHEMICAL, key, amount));
         }
         return result;
     }
@@ -553,8 +540,8 @@ record Candidate(ResourceLocation recipeId, ItemStack output, List<ItemStack> in
     @Nullable
     static net.minecraft.world.level.material.Fluid fluidEnvironment(Recipe<?> recipe) {
         if (recipe instanceof appeng.recipes.transform.TransformRecipe transform
-                && transform.getCircumstance().isFluid()) {
-            for (var fluid : transform.getCircumstance().getFluidsForRendering()) {
+                && transform.circumstance.isFluid()) {
+            for (var fluid : transform.circumstance.getFluidsForRendering()) {
                 if (fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
                     return fluid;
                 }

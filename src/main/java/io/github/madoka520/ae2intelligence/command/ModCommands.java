@@ -7,7 +7,6 @@ import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.core.BlockPos;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.item.ItemArgument;
@@ -39,35 +38,8 @@ public final class ModCommands {
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         var tree = treeCommand(event.getBuildContext());
-        event.getDispatcher().register(Commands.literal("ae2intelligence").then(tree).then(probeCommand(event.getBuildContext())));
-        event.getDispatcher().register(Commands.literal("ae2int").then(treeCommand(event.getBuildContext()))
-                .then(probeCommand(event.getBuildContext())));
-    }
-
-    /** probe 子命令：封包系虚拟样板链路逐环诊断（探针，见 PackagedAutoCompat.probe） */
-    private static LiteralArgumentBuilder<CommandSourceStack> probeCommand(CommandBuildContext buildContext) {
-        return Commands.literal("probe")
-                .requires(source -> source.hasPermission(0))
-                .then(Commands.argument("item", ItemArgument.item(buildContext))
-                        .executes(ModCommands::runProbe));
-    }
-
-    private static int runProbe(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var source = context.getSource();
-        var item = ItemArgument.getItem(context, "item").getItem();
-        var lines = io.github.madoka520.ae2intelligence.compat.PackagedAutoCompat
-                .probe(source.getLevel(), BlockPos.containing(source.getPosition()), item);
-        if (lines == null) {
-            source.sendSuccess(() -> Component.literal("[探针] packagedauto 不在场"), false);
-            return 0;
-        }
-        StringBuilder sb = new StringBuilder();
-        for (String line : lines) {
-            sb.append(line).append(System.lineSeparator());
-        }
-        final var report = Component.literal(sb.toString()).withStyle(ChatFormatting.AQUA);
-        source.sendSuccess(() -> report, false);
-        return 1;
+        event.getDispatcher().register(Commands.literal("ae2intelligence").then(tree));
+        event.getDispatcher().register(Commands.literal("ae2int").then(treeCommand(event.getBuildContext())));
     }
 
     /** tree 子命令：/ae2intelligence tree <物品id> 在聊天栏打印合成树（阶段 A 验证工具） */
@@ -83,9 +55,9 @@ public final class ModCommands {
         var source = context.getSource();
         var item = ItemArgument.getItem(context, "item").getItem();
 
-        if (!(source.getLevel() instanceof ServerLevel level)) {
-            return 0;
-        }
+        // 1.20.1 的 CommandSourceStack.getLevel() 本来就返回 ServerLevel（1.21 才是 Level），
+        // 不需要 instanceof 收窄（收窄反而成了无条件模式，-source 17 编译不过）
+        ServerLevel level = source.getLevel();
         var resolved = RecipeTreeResolver.resolve(
                 level.getRecipeManager(), level.registryAccess(), item, Set.of(), Set.of(), Set.of(),
                 Map.of(), Map.of());

@@ -2,6 +2,7 @@ package io.github.madoka520.ae2intelligence.api;
 
 import appeng.api.networking.IGrid;
 import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.MenuType;

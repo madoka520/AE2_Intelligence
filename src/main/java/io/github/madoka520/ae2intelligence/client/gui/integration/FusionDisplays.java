@@ -2,7 +2,6 @@ package io.github.madoka520.ae2intelligence.client.gui.integration;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
-import io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminals;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
@@ -23,8 +22,8 @@ import java.util.List;
  * "not synthetic"，配方页画红边框警告（2026-09-12 实锤，EmiRecipes$Manager 的
  * devMode 分支就是查 {@code path.startsWith("/") && recipeIds.containsValue(id)}）；
  * JEI 侧无此校验，沿用同一 id 保持两查看器一致。不会判重冲突。内置原版终端
- * 免费可切、不参与融合，跳过。ae2wtlib 在场时每个对方终端额外展示一条<b>无线
- * 智能端</b>变体（无线终端同样可融合，id 加 {@code wireless/} 段区分）。
+ * 免费可切、不参与融合，跳过。（本分支 1.20.1 不带无线终端，
+ * 无线智能端变体条目已随无线链路删除。）
  */
 public final class FusionDisplays {
 
@@ -42,23 +41,17 @@ public final class FusionDisplays {
     }
 
     /** 当前在场可融合终端 → 展示配方清单（空清单 = 无可融合模组，查看器侧自然无事可注册）；
-     *  ae2wtlib 在场时每个对方终端产出有线+无线两条 */
+     */
     public static List<Display> all() {
         var entries = FusableTerminals.available().stream()
                 .filter(entry -> !entry.id().equals(FusableTerminals.BUILTIN))
                 .toList();
-        var out = new ArrayList<Display>(entries.size() * 2);
+        var out = new ArrayList<Display>(entries.size());
         for (var entry : entries) {
             String suffix = entry.id().replace(':', '_');
             out.add(new Display(
                     AE2Intelligence.id("/smart_terminal_fusion/" + suffix),
                     smartTerminal(), entry.icon()));
-            ItemStack wireless = WirelessSmartAccessTerminals.stack();
-            if (!wireless.isEmpty()) {
-                out.add(new Display(
-                        AE2Intelligence.id("/smart_terminal_fusion/wireless/" + suffix),
-                        wireless, entry.icon()));
-            }
         }
         return out;
     }

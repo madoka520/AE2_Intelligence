@@ -33,9 +33,8 @@ import org.jetbrains.annotations.Nullable;
  * 已存类型数，存量永不被设置失效），下调与设 0（清空模式=只出不进）恒可随时改</b>——
  * 空置门禁已被此精确约束取代（误设清空模式直接改回原值即可，无需先清空）。
  * <p>
- * 数据直接用 AE2 原生 {@code STORAGE_CELL_INV} 组件（GenericStack 扁平列表）存在
- * 物品上；旧页合并数据（{@code misc_cell_pages}）读入时自动摊平迁移，persist 时
- * 写扁平并清掉旧组件。容量/类型上限从物品实例读。
+ * 数据直接存在元件物品的 NBT 里（内容表 = 物品键 → 数量的扁平表，读写集中在
+ * {@link SmartCellData}）。容量/类型上限从物品实例读。
  * <p>
  * <b>杂物规则</b>（Limit = 零散/大宗判定线，手持右键可调）：
  * <ul>
@@ -177,7 +176,7 @@ public class MiscCellInventory implements StorageCell {
             try {
                 for (var field : provider.getClass().getDeclaredFields()) {
                     field.setAccessible(true);
-                    if (field.get(provider) instanceof appeng.blockentity.grid.AENetworkedBlockEntity be) {
+                    if (field.get(provider) instanceof appeng.blockentity.grid.AENetworkBlockEntity be) {
                         node = be.getActionableNode();
                         break;
                     }
@@ -189,27 +188,11 @@ public class MiscCellInventory implements StorageCell {
         return node == null ? null : new java.lang.ref.WeakReference<>(node);
     }
 
-    /** 读入扁平 STORAGE_CELL_INV；旧页合并数据（misc_cell_pages）摊平迁移（跨页同键数量求和） */
+    /** 读入物品 NBT 里的内容表（格式见 {@link SmartCellData}） */
     private void loadAmounts() {
-        var flat = this.stack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
-        if (flat != null) {
-            for (var genericStack : flat) {
-                this.addRaw(genericStack.what(), genericStack.amount());
-            }
-            return;
-        }
-        // 旧页格式：逐页摊平（persist 时写扁平并清掉旧组件）
-        var pages = this.stack.get(AE2Intelligence.MISC_CELL_PAGES.get());
-        if (pages != null) {
-            for (ItemStack page : pages) {
-                var data = page.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
-                if (data == null) {
-                    continue;
-                }
-                for (var genericStack : data) {
-                    this.addRaw(genericStack.what(), genericStack.amount());
-                }
-            }
+        var stored = SmartCellData.load(this.stack);
+        for (var entry : stored.object2LongEntrySet()) {
+            this.addRaw(entry.getKey(), entry.getLongValue());
         }
     }
 
@@ -273,18 +256,10 @@ public class MiscCellInventory implements StorageCell {
             return;
         }
         if (this.amounts.isEmpty()) {
-            this.stack.remove(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
+            SmartCellData.clear(this.stack);
         } else {
-            var list = new java.util.ArrayList<GenericStack>(this.amounts.size());
-            for (var entry : this.amounts.object2LongEntrySet()) {
-                if (entry.getLongValue() > 0) {
-                    list.add(new GenericStack(entry.getKey(), entry.getLongValue()));
-                }
-            }
-            this.stack.set(appeng.api.ids.AEComponents.STORAGE_CELL_INV, list);
+            SmartCellData.save(this.stack, this.amounts);
         }
-        // 旧页格式组件清理（迁移完成/新元件天然无）
-        this.stack.remove(AE2Intelligence.MISC_CELL_PAGES.get());
         this.persisted = true;
     }
 
@@ -510,7 +485,7 @@ public class MiscCellInventory implements StorageCell {
 
     /**
      * 非空存储元件不可嵌套入库（原生元件同语义——BasicCellInventory.innerInsert 同款守卫）：
-     * 元件物品自带 STORAGE_CELL_INV 组件，嵌套入库 = 组件规模炸弹。空元件仍可入库
+     * 元件物品自带内容表 NBT，嵌套入库 = NBT 规模炸弹。空元件仍可入库
      * （canFitInsideCell=true）。备忘返回路径不受此守卫——历史数据里已嵌套的元件必须允许取出回流。
      * <p>
      * 2026-11-30 崩服复盘勘误：首轮诊断曾把「箱内非空元件被逐件搬入」当作看门狗冻结的根因，
@@ -522,18 +497,12 @@ public class MiscCellInventory implements StorageCell {
         if (!(what instanceof AEItemKey itemKey)) {
             return false;
         }
-        // 自家元件快路径：键上组件只读判空——O(1) 且零拷贝（getReadOnlyStack 返回内部堆，约定不可变）。
-        // 走通用路径则是 toStack 整体拷贝组件 + StorageCells.getCellInventory 为临时堆全量装载
+        // 自家元件快路径：键上 NBT 直读判空——O(1) 且零拷贝（getReadOnlyStack 返回内部堆，约定不可变）。
+        // 走通用路径则是 toStack 整体拷贝 + StorageCells.getCellInventory 为临时堆全量装载
         // amounts——满元件 = O(类型数)，网络里流动的元件物品每判定一次就全量装载一次（2026-11-30
         // 复盘顺手加固：守卫语义不变，只消判定成本）。判空方向偏保守（误判非空=拒收嵌套，安全侧）。
         if (itemKey.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem) {
-            var stack = itemKey.getReadOnlyStack();
-            var flat = stack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
-            if (flat != null && !flat.isEmpty()) {
-                return true;
-            }
-            var pages = stack.get(AE2Intelligence.MISC_CELL_PAGES.get());
-            return pages != null && !pages.isEmpty();
+            return SmartCellData.hasItems(itemKey.getReadOnlyStack());
         }
         var stack = itemKey.toStack();
         var cellInv = StorageCells.getCellInventory(stack, null);
@@ -612,10 +581,6 @@ public class MiscCellInventory implements StorageCell {
             return -1;
         }
         var cached = grid.getStorageService().getCachedInventory();
-        if (what instanceof AEItemKey itemKey) {
-            return io.github.madoka520.ae2intelligence.compat.MegaCompatibility
-                    .chainAwareTotal(itemKey, cached);
-        }
         return cached.get(what);
     }
 

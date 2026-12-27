@@ -16,13 +16,9 @@ import java.util.Set;
 
 /**
  * 合成树会话宿主：处理器（SmartTreeHandlers 树侧）只认本接口，不区分锚点形态。
- * 实现者两个（2026-12-07 无线自持改造）：
- * <ul>
- * <li><b>有线</b>：{@link PartSmartPatternEncodingTerminal} 部件实例（世界坐标锚）；</li>
- * <li><b>无线</b>：{@code WirelessTerminalSessions.TreeSession}（物品自持会话——链接上
- * 网络即可用，<b>不要求网络里存在有线部件</b>；目标/黑名单随身存物品组件）。</li>
- * </ul>
- * 序列化/解析/存储收集等纯逻辑统一在 {@link TreeSerialization}，两实现共享零复制。
+ * 实现者（本分支 1.20.1 不带无线终端，WirelessTerminalSessions 的物品自持会话实现
+ * 已随无线链路删除）：{@link PartSmartPatternEncodingTerminal} 部件实例（世界坐标锚）。
+ * 序列化/解析/存储收集等纯逻辑统一在 {@link TreeSerialization}。
  */
 public interface TreeTerminalSession extends SmartTreeHost {
 
@@ -32,14 +28,14 @@ public interface TreeTerminalSession extends SmartTreeHost {
     /** 会话所在维度（部件 = 自身维度；无线 = 玩家所在维度） */
     Level level();
 
-    /** 当前合成树目标键（部件 NBT / 无线物品组件，持久随身） */
+    /** 当前合成树目标键（部件 NBT，持久随身） */
     @Nullable
     String targetKey();
 
     /** 设置目标键（实现负责持久化标记） */
     void setTargetKey(@Nullable String targetKey);
 
-    /** 物品黑名单（可变集合——处理器直接增删后调 {@link #persist}；部件 NBT / 无线组件） */
+    /** 物品黑名单（可变集合——处理器直接增删后调 {@link #persist}；部件 NBT） */
     Set<Item> blacklist();
 
     /**

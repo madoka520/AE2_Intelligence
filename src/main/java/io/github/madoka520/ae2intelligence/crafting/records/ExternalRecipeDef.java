@@ -1,8 +1,8 @@
 package io.github.madoka520.ae2intelligence.crafting.records;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
+import io.github.madoka520.ae2intelligence.network.codec.ByteBufCodecs;
+import io.github.madoka520.ae2intelligence.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -17,10 +17,10 @@ import java.util.List;
  */
 public record ExternalRecipeDef(String outputItemId, int outputCount, List<ItemStack> inputs, String category,
                                 List<String> fluidInputs, List<String> chemicalInputs) {
-    public static final StreamCodec<RegistryFriendlyByteBuf, ExternalRecipeDef> CODEC = StreamCodec.composite(
+    public static final StreamCodec<FriendlyByteBuf, ExternalRecipeDef> CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, ExternalRecipeDef::outputItemId,
             ByteBufCodecs.VAR_INT, ExternalRecipeDef::outputCount,
-            ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(64)), ExternalRecipeDef::inputs,
+            ByteBufCodecs.OPTIONAL_ITEM_STACK.apply(ByteBufCodecs.list(64)), ExternalRecipeDef::inputs,
             ByteBufCodecs.STRING_UTF8, ExternalRecipeDef::category,
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)), ExternalRecipeDef::fluidInputs,
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(16)), ExternalRecipeDef::chemicalInputs,

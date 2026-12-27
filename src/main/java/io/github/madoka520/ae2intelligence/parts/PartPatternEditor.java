@@ -11,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.Recipe;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -24,9 +24,8 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
  * JEI 收割的外部配方 → 无配方兜底（输出仅预填产物）。
  * 合成配方的样板由智能树批量生成，不手工编辑（直接拒绝进入）。
  * <p>
- * 2026-12-07 无线自持改造：吃 {@link TreeTerminalSession}——有线用部件自身编码逻辑，
- * 无线用物品宿主（{@code WirelessEditorMenuHost}：预填 → 组件落盘 →
- * {@code MenuOpener.forInventorySlot} 开菜单，菜单构造再建宿主从组件载入，状态不丢）。
+ * 会话上下文见 {@link TreeTerminalSession}（本分支 1.20.1 不带无线终端，
+ * 只有部件一条路径：预填走部件自身编码逻辑，{@code markForSave} 落盘）。
  */
 public final class PartPatternEditor {
 
@@ -38,39 +37,37 @@ public final class PartPatternEditor {
     public static void open(TreeTerminalSession session, ServerPlayer player, String itemId,
                      String recipeId, String materialSpec) {
         var level = session.level();
-        // 编辑上下文：有线 = 部件自身编码逻辑；无线 = 物品宿主（预填状态经组件往返）
+        // 编辑上下文：部件会话自身即编码逻辑（本分支 1.20.1 不带无线终端，只有部件一条路径）
         PartSmartPatternEncodingTerminal part = session instanceof PartSmartPatternEncodingTerminal p ? p : null;
-        io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost host = part == null
-                ? wirelessEditorHost(player) : null;
-        if (part == null && host == null) {
-            return;   // 无线：定位堆失效（物品不在背包），不开编辑
+        if (part == null) {
+            return;
         }
-        var logic = part != null ? part.getLogic() : host.getLogic();
+        var logic = part.getLogic();
         logic.getEncodedInputInv().clear();
         logic.getEncodedOutputInv().clear();
         logic.setMode(EncodingMode.PROCESSING);
 
         // 材料路径（双击材料节点或材料配方机器行）：按收割的材料配方填充
-        // （输出 = 材料本身，经 MaterialSpec.toGenericStack 按键空间编码——化学品需要
-        // Applied Mekanistics 的 MekanismKey；未装/查不到配方则不开编辑）。
-        // 路由判据：材料规格非空 或 配方 id 为化学品合成 id（ChemRecipeIds 单一权威）
+        // （输出 = 材料本身，经 MaterialSpec.toGenericStack 按键空间编码；查不到配方则不开编辑）。
+        // 路由判据：材料规格非空 或 配方 id 为材料合成 id（MaterialRecipeDef.isChemRecipeId
+        // 单一权威——ChemRecipeIds 类已随化学品链删除，形态判定是它存活下来的部分）
         var recipeIdLoc = ResourceLocation.tryParse(recipeId == null ? "" : recipeId);
         boolean materialPath = (materialSpec != null && !materialSpec.isBlank())
-                || io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds.is(recipeIdLoc);
+                || MaterialRecipeDef.isChemRecipeId(recipeIdLoc);
         if (materialPath) {
             fillFromChemicalRecipe(session, logic, recipeId);
             if (logic.getEncodedOutputInv().getStack(0) == null) {
                 return;   // 材料配方没找到/键空间无法编码：样板编不出材料输出，不开编辑
             }
-            openEditorMenu(part, host, player);
+            openEditorMenu(part, player);
             return;
         }
 
-        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId));
+        var item = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(itemId));
         var id = ResourceLocation.tryParse(recipeId);
-        RecipeHolder<?> holder = id != null && level != null && level.getServer() != null
+        Recipe<?> holder = id != null && level != null && level.getServer() != null
                 ? level.getServer().getRecipeManager().byKey(id).orElse(null) : null;
-        if (holder != null && holder.value() instanceof CraftingRecipe) {
+        if (holder != null && holder instanceof CraftingRecipe) {
             // 合成配方的样板由智能树批量生成，不允许进处理样板编辑
             return;
         }
@@ -80,7 +77,7 @@ public final class PartPatternEditor {
             var ext = findPreferredExternalRecipe(session, level, itemId);
             if (ext != null) {
                 fillFromExternalDef(logic, item, ext);
-                openEditorMenu(part, host, player);
+                openEditorMenu(part, player);
                 return;
             }
             holder = findProcessingRecipeFor(level, item);
@@ -88,10 +85,10 @@ public final class PartPatternEditor {
         if (holder != null && level != null) {
             // 输入：按配方材料聚合（处理样板无摆放位置概念，同类物品合并数量叠加）
             var collected = RecipeSource.mergedInputs(
-                    RecipeSource.representativeItems(holder.value().getIngredients()), List.of(), List.of());
+                    RecipeSource.representativeItems(holder.getIngredients()), List.of(), List.of());
             // 转化配方的流体环境是 AE2 一等材料：直接编码为流体输入（如 水×1000mB），
             // 不是水桶——AEKey 空间里物品与流体平级，AE2 样板原生支持
-            var fluid = RecipeSource.fluidEnvironmentOf(holder.value());
+            var fluid = RecipeSource.fluidEnvironmentOf(holder);
             if (fluid != null) {
                 collected.add(new GenericStack(
                         appeng.api.stacks.AEFluidKey.of(fluid),
@@ -99,38 +96,18 @@ public final class PartPatternEditor {
             }
             writeInputs(logic, collected);
             logic.getEncodedOutputInv().setStack(0, GenericStack.fromItemStack(
-                    holder.value().getResultItem(level.registryAccess())));
+                    holder.getResultItem(level.registryAccess())));
         } else {
             fillFromExternalRecipe(session, logic, item, recipeId);
         }
-        openEditorMenu(part, host, player);
+        openEditorMenu(part, player);
     }
 
-    /** 无线会话的物品编辑宿主（定位堆 → 宿主，logic 从 pattern_editor_state 组件载入） */
-    @Nullable
-    private static io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost wirelessEditorHost(
-            ServerPlayer player) {
-        var located = io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions
-                .locate(player, io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.Kind.TREE);
-        return located == null ? null
-                : io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost.create(player,
-                        appeng.menu.locator.MenuLocators.forInventorySlot(located.slot()));
-    }
-
-    /** 三条预填路径的统一出口：落盘后打开编辑界面（部件以自身为宿主；无线以物品堆为宿主） */
-    private static void openEditorMenu(@Nullable PartSmartPatternEncodingTerminal part,
-                                       @Nullable io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost host,
-                                       ServerPlayer player) {
-        if (part != null) {
-            part.getHost().markForSave();
-            appeng.menu.MenuOpener.open(part.getMenuType(player), player,
-                    appeng.menu.locator.MenuLocators.forPart(part));
-            return;
-        }
-        // 无线：预填先落组件，再以物品堆为宿主开原版编码菜单（菜单构造再建宿主从组件载入）
-        host.markForSave();
-        appeng.menu.MenuOpener.open(appeng.menu.me.items.PatternEncodingTermMenu.TYPE, player,
-                host.locator());
+    /** 预填路径的统一出口：落盘后打开编辑界面（部件以自身为宿主） */
+    private static void openEditorMenu(PartSmartPatternEncodingTerminal part, ServerPlayer player) {
+        part.getHost().markForSave();
+        appeng.menu.MenuOpener.open(part.getMenuType(player), player,
+                appeng.menu.locator.MenuLocators.forPart(part));
     }
 
     /** 收集好的输入列写入编码器输入槽（槽位上限截断，保持收集顺序） */
@@ -177,7 +154,7 @@ public final class PartPatternEditor {
                 }
             }
         }
-        var defs = session.externalRecipes().get(BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId)));
+        var defs = session.externalRecipes().get(BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(itemId)));
         return defs != null && !defs.isEmpty() ? defs.get(0) : null;
     }
 
@@ -186,22 +163,22 @@ public final class PartPatternEditor {
                                             Item item, RecipeTreeResolver.ExternalRecipe externalDef) {
         writeInputs(logic, RecipeSource.mergedInputs(
                 externalDef.inputs(), externalDef.fluidInputs(), externalDef.chemicalInputs()));
-        var outputItem = BuiltInRegistries.ITEM.get(ResourceLocation.parse(externalDef.outputItemId()));
+        var outputItem = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(externalDef.outputItemId()));
         logic.getEncodedOutputInv().setStack(0, GenericStack.fromItemStack(
                 new ItemStack(outputItem, Math.max(1, externalDef.outputCount()))));
     }
 
     /** 按产物遍历找第一条非合成配方（截断节点没有配方 id，双击编辑时的兜底查找） */
     @Nullable
-    private static RecipeHolder<?> findProcessingRecipeFor(net.minecraft.world.level.Level level, Item item) {
+    private static Recipe<?> findProcessingRecipeFor(net.minecraft.world.level.Level level, Item item) {
         if (level == null || level.getServer() == null) {
             return null;
         }
-        for (RecipeHolder<?> holder : level.getServer().getRecipeManager().getRecipes()) {
+        for (Recipe<?> holder : level.getServer().getRecipeManager().getRecipes()) {
             try {
-                var result = holder.value().getResultItem(level.registryAccess());
+                var result = holder.getResultItem(level.registryAccess());
                 if (result != null && !result.isEmpty() && result.getItem() == item
-                        && !(holder.value() instanceof CraftingRecipe)) {
+                        && !(holder instanceof CraftingRecipe)) {
                     return holder;
                 }
             } catch (Exception ignored) {
@@ -246,19 +223,26 @@ public final class PartPatternEditor {
         logic.getEncodedOutputInv().setStack(0, output);
     }
 
-    /** 按材料配方的确定性合成 id（ae2intelligence:chem/<hash>，单一权威 ChemRecipeIds）
-     *  在按键空间分组暂存的配方表里反查定义 */
+    /** 按材料配方的确定性合成 id（ae2intelligence:chem/<内容哈希>）在按键空间分组
+     *  暂存的配方表里反查定义（本分支 1.20.1 已删 ChemRecipeIds——化学品链随首版裁撤，
+     *  命名方案在此内联保留：稳定键哈希，跨会话恒等；与
+     *  RecipeTreeResolver.chemicalRecipeId 同一方案，改动须两处同改） */
     public static MaterialRecipeDef findChemicalRecipe(TreeTerminalSession session, String recipeId) {
         for (var byKey : session.materialRecipes().values()) {
             for (var defs : byKey.values()) {
                 for (var def : defs) {
-                    if (io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds.of(def)
-                            .toString().equals(recipeId)) {
+                    if (chemicalRecipeId(def).toString().equals(recipeId)) {
                         return def;
                     }
                 }
             }
         }
         return null;
+    }
+
+    /** 材料配方的确定性合成 id（ae2intelligence:chem/<内容哈希>，见 {@link #findChemicalRecipe}） */
+    private static ResourceLocation chemicalRecipeId(MaterialRecipeDef def) {
+        return new ResourceLocation("ae2intelligence",
+                "chem/" + Integer.toHexString(def.stableKey().hashCode()));
     }
 }

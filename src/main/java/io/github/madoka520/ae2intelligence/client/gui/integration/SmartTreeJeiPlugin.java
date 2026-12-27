@@ -17,7 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 
 import javax.annotation.Nullable;
@@ -74,37 +73,37 @@ public class SmartTreeJeiPlugin implements IModPlugin {
             }
             return new mezz.jei.api.gui.handlers.IGuiProperties() {
                 @Override
-                public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() {
+                public Class<? extends net.minecraft.client.gui.screens.Screen> getScreenClass() {
                     return SmartTreeScreen.class;
                 }
 
                 @Override
-                public int guiLeft() {
+                public int getGuiLeft() {
                     return bounds.getX();
                 }
 
                 @Override
-                public int guiTop() {
+                public int getGuiTop() {
                     return bounds.getY();
                 }
 
                 @Override
-                public int guiXSize() {
+                public int getGuiXSize() {
                     return bounds.getWidth();
                 }
 
                 @Override
-                public int guiYSize() {
+                public int getGuiYSize() {
                     return bounds.getHeight();
                 }
 
                 @Override
-                public int screenWidth() {
+                public int getScreenWidth() {
                     return screen.width;
                 }
 
                 @Override
-                public int screenHeight() {
+                public int getScreenHeight() {
                     return screen.height;
                 }
             };
@@ -128,37 +127,37 @@ public class SmartTreeJeiPlugin implements IModPlugin {
         }
         return new mezz.jei.api.gui.handlers.IGuiProperties() {
             @Override
-            public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() {
+            public Class<? extends net.minecraft.client.gui.screens.Screen> getScreenClass() {
                 return screen.getClass();
             }
 
             @Override
-            public int guiLeft() {
+            public int getGuiLeft() {
                 return bounds.getX();
             }
 
             @Override
-            public int guiTop() {
+            public int getGuiTop() {
                 return bounds.getY();
             }
 
             @Override
-            public int guiXSize() {
+            public int getGuiXSize() {
                 return bounds.getWidth();
             }
 
             @Override
-            public int guiYSize() {
+            public int getGuiYSize() {
                 return bounds.getHeight();
             }
 
             @Override
-            public int screenWidth() {
+            public int getScreenWidth() {
                 return screen.width;
             }
 
             @Override
-            public int screenHeight() {
+            public int getScreenHeight() {
                 return screen.height;
             }
         };
@@ -172,15 +171,16 @@ public class SmartTreeJeiPlugin implements IModPlugin {
      */
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        List<RecipeHolder<CraftingRecipe>> displays = new ArrayList<>();
+        List<CraftingRecipe> displays = new ArrayList<>();
         for (var display : FusionDisplays.all()) {
-            displays.add(new RecipeHolder<>(display.id(), new ShapelessRecipe("",
+            // 1.20.1 的 ShapelessRecipe 构造器带 ResourceLocation（1.21 去掉了）
+            displays.add(new ShapelessRecipe(display.id(), "",
                     CraftingBookCategory.MISC, display.smart(), NonNullList.of(Ingredient.EMPTY,
-                    Ingredient.of(display.smart()), Ingredient.of(display.other())))));
+                    Ingredient.of(display.smart()), Ingredient.of(display.other()))));
         }
-        registration.addRecipes(
-                RecipeType.createFromVanilla(net.minecraft.world.item.crafting.RecipeType.CRAFTING),
-                displays);
+        // JEI 15：原版合成类别的 RecipeType 常量在 constants.RecipeTypes
+        //（1.21 线的 RecipeType.createFromVanilla 这里没有）
+        registration.addRecipes(mezz.jei.api.constants.RecipeTypes.CRAFTING, displays);
     }
 
     /** Ghost ingredient 处理器：从 JEI 拖拽物品到界面的目标格（与 EMI 版拖放等价） */

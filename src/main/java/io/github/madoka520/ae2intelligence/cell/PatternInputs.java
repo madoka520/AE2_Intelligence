@@ -1,5 +1,6 @@
 package io.github.madoka520.ae2intelligence.cell;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -122,13 +123,13 @@ final class PatternInputs {
         @SuppressWarnings("unchecked")
         var type = (net.minecraft.world.item.crafting.RecipeType<InscriberRecipe>)
                 net.minecraft.core.registries.BuiltInRegistries.RECIPE_TYPE.get(
-                        net.minecraft.resources.ResourceLocation.parse("ae2:inscriber"));
+                        net.minecraft.resources.ResourceLocation.tryParse("ae2:inscriber"));
         if (type == null) {
             return Set.of();
         }
         Set<AEKey> out = new HashSet<>();
-        for (var holder : server.getRecipeManager().getAllRecipesFor(type)) {
-            var recipe = holder.value();
+        // 1.20.1 没有 RecipeHolder：getAllRecipesFor 直接给配方列表
+        for (InscriberRecipe recipe : server.getRecipeManager().getAllRecipesFor(type)) {
             if (recipe.getProcessType() != InscriberProcessType.INSCRIBE) {
                 continue;   // PRESS 型：上/下槽是耗材不是模具
             }

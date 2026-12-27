@@ -38,57 +38,61 @@ public class PatternCacheBlock extends AEBaseEntityBlock<PatternCacheBlockEntity
     }
 
     /** 掉落物携带缓存内容（2026-10-14 用户实锤"拆掉后样板全消失"）：把库存序列化进
-     *  BLOCK_ENTITY_DATA 组件，放置时 vanilla BlockItem 会经 loadAdditional→loadTag
-     *  原样恢复——"拆走方块=整柜随身"（指南承诺的行为）。空缓存不带组件，保持可堆叠 */
+     *  方块实体标签，放置时 vanilla BlockItem 会经 load→loadTag 原样恢复
+     *  ——"拆走方块=整柜随身"（指南承诺的行为）。空缓存不带标签，保持可堆叠 */
     @Override
     public List<ItemStack> getDrops(BlockState state, net.minecraft.world.level.storage.loot.LootParams.Builder builder) {
         var drops = super.getDrops(state, builder);
         if (builder.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY)
                 instanceof PatternCacheBlockEntity be && be.hasContents()) {
             var tag = new net.minecraft.nbt.CompoundTag();
-            tag.put("Slots", be.handler().serializeNBT(builder.getLevel().registryAccess()));
-            var data = net.minecraft.world.item.component.CustomData.of(tag);
+            tag.put("Slots", be.handler().serializeNBT());
             for (var stack : drops) {
                 if (stack.is(this.asItem())) {
-                    stack.set(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA, data);
+                    net.minecraft.world.item.BlockItem.setBlockEntityData(stack, be.getType(), tag);
                 }
             }
         }
         return drops;
     }
 
+    /** 1.20.1 的方块右键是 use(BlockState, Level, BlockPos, Player, InteractionHand, BlockHitResult)
+     *  （1.21 拆成 useWithoutItem），开菜单走 Forge 的 NetworkHooks.openScreen
+     *  （额外数据经 buf 附在开屏包尾，1.21 的 openMenu(provider, writer) 那条路不存在） */
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
-                                               Player player, BlockHitResult hitResult) {
+    public InteractionResult use(BlockState state, Level level, BlockPos pos,
+                                 Player player, net.minecraft.world.InteractionHand hand,
+                                 BlockHitResult hitResult) {
         if (level.getBlockEntity(pos) instanceof PatternCacheBlockEntity be) {
             if (!level.isClientSide()) {
-                player.openMenu(new net.minecraft.world.MenuProvider() {
-                    @Override
-                    public net.minecraft.world.inventory.AbstractContainerMenu createMenu(
-                            int id, net.minecraft.world.entity.player.Inventory inv,
-                            net.minecraft.world.entity.player.Player p) {
-                        // 直开无终端锚：占位锚=本方块位（fromTerminal=false 返回按钮不显示）
-                        return new io.github.madoka520.ae2intelligence.menu.PatternCacheMenu(
-                                id, inv, io.github.madoka520.ae2intelligence.network.TerminalAnchor.of(
-                                        pos, net.minecraft.core.Direction.NORTH), pos, false);
-                    }
+                net.minecraftforge.network.NetworkHooks.openScreen((net.minecraft.server.level.ServerPlayer) player,
+                        new net.minecraft.world.MenuProvider() {
+                            @Override
+                            public net.minecraft.world.inventory.AbstractContainerMenu createMenu(
+                                    int id, net.minecraft.world.entity.player.Inventory inv,
+                                    net.minecraft.world.entity.player.Player p) {
+                                // 直开无终端锚：占位锚=本方块位（fromTerminal=false 返回按钮不显示）
+                                return new io.github.madoka520.ae2intelligence.menu.PatternCacheMenu(
+                                        id, inv, io.github.madoka520.ae2intelligence.network.TerminalAnchor.of(
+                                                pos, net.minecraft.core.Direction.NORTH), pos, false);
+                            }
 
-                    @Override
-                    public net.minecraft.network.chat.Component getDisplayName() {
-                        return net.minecraft.network.chat.Component.translatable(
-                                "gui.ae2intelligence.pattern_cache");
-                    }
-                }, buf -> {
-                    io.github.madoka520.ae2intelligence.network.TerminalAnchor.STREAM_CODEC.encode(buf,
-                            io.github.madoka520.ae2intelligence.network.TerminalAnchor.of(
-                                    pos, net.minecraft.core.Direction.NORTH));
-                    buf.writeBlockPos(pos);
-                    buf.writeBoolean(false);
-                    buf.writeResourceKey(level.dimension());
-                });
+                            @Override
+                            public net.minecraft.network.chat.Component getDisplayName() {
+                                return net.minecraft.network.chat.Component.translatable(
+                                        "gui.ae2intelligence.pattern_cache");
+                            }
+                        }, buf -> {
+                            io.github.madoka520.ae2intelligence.network.TerminalAnchor.STREAM_CODEC.encode(buf,
+                                    io.github.madoka520.ae2intelligence.network.TerminalAnchor.of(
+                                            pos, net.minecraft.core.Direction.NORTH));
+                            buf.writeBlockPos(pos);
+                            buf.writeBoolean(false);
+                            buf.writeResourceKey(level.dimension());
+                        });
             }
             return InteractionResult.sidedSuccess(level.isClientSide());
         }
-        return super.useWithoutItem(state, level, pos, player, hitResult);
+        return super.use(state, level, pos, player, hand, hitResult);
     }
 }

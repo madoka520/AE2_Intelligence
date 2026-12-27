@@ -109,7 +109,7 @@ public final class RecipeTreeResolver {
     /** 物品 → 统一节点键（注册 id 字符串）。与材料自描述键形态互斥（物品恒单冒号、
      *  材料 ≥2 冒号，见 {@link MaterialSpec#isMaterialKey}），合并进同一张策略表不会互撞 */
     private static String itemKey(Item item) {
-        return item.builtInRegistryHolder().key().location().toString();
+        return BuiltInRegistries.ITEM.getKey(item).toString();
     }
 
     /**
@@ -247,7 +247,7 @@ public final class RecipeTreeResolver {
             MaterialSpec spec = MaterialSpec.parse(targetKey);
             root = resolver.resolveMaterial(params, spec, 0);
         } else {
-            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(targetKey));
+            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(targetKey));
             root = resolver.resolveItem(params, item, null, 1, 0);
         }
         // 收尾：出现过引用的物品/材料 → 定义节点标记 "d" 并从主树上摘下成为独立组
@@ -379,7 +379,7 @@ public final class RecipeTreeResolver {
             boolean had = !RecipeTreeResolver.this.source.candidates(this.item).isEmpty();
             return leaf(new ItemStack(this.item), branchRecipe, amount, false, had,
                     p.blacklist.contains(this.key())
-                            || p.bannedMods.contains(this.item.builtInRegistryHolder().key().location().getNamespace()));
+                            || p.bannedMods.contains(BuiltInRegistries.ITEM.getKey(this.item).getNamespace()));
         }
 
         @Override
@@ -746,7 +746,7 @@ public final class RecipeTreeResolver {
         // 图标物品缺失（未安装对应模组）时保持 EMPTY，客户端回退为文字标签
         ItemStack iconStack = ItemStack.EMPTY;
         if (primary.methodIcon() != null && !primary.methodIcon().isEmpty()) {
-            Item iconItem = BuiltInRegistries.ITEM.get(ResourceLocation.parse(primary.methodIcon()));
+            Item iconItem = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(primary.methodIcon()));
             if (iconItem != Items.AIR) {
                 iconStack = new ItemStack(iconItem);
             }
@@ -850,10 +850,12 @@ public final class RecipeTreeResolver {
     }
 
     /** 化学品配方的确定性合成 id（客户端按类型 uid 查机器名/图标，双击按它反查定义）——
-     *  命名方案单一权威见 {@link ChemRecipeIds}；稳定键哈希，跨会话恒等 */
+     *  本分支 1.20.1 已删 ChemRecipeIds（化学品链随首版裁撤），命名方案在此内联保留：
+     *  稳定键哈希，跨会话恒等（与 PartPatternEditor.chemicalRecipeId 同一方案） */
     private static ResourceLocation chemicalRecipeId(
             MaterialRecipeDef recipe) {
-        return ChemRecipeIds.of(recipe);
+        return new ResourceLocation("ae2intelligence",
+                "chem/" + Integer.toHexString(recipe.stableKey().hashCode()));
     }
 
     /** 化学品配方的材料摘要（机器行 tooltip 提示）：物品名×数量 + 流体/化学品计数 */
@@ -893,7 +895,7 @@ public final class RecipeTreeResolver {
             boolean banned = false;
             for (ItemStack input : candidate.inputs()) {
                 if (p.blacklist.contains(itemKey(input.getItem()))
-                        || p.bannedMods.contains(input.getItem().builtInRegistryHolder().key().location().getNamespace())) {
+                        || p.bannedMods.contains(BuiltInRegistries.ITEM.getKey(input.getItem()).getNamespace())) {
                     banned = true;
                     break;
                 }
@@ -912,7 +914,7 @@ public final class RecipeTreeResolver {
     private static String summarizeInputs(Candidate candidate) {
         var counts = new LinkedHashMap<String, Integer>();
         for (ItemStack input : candidate.inputs()) {
-            counts.merge(input.getItem().builtInRegistryHolder().key().location().toString(), 1, Integer::sum);
+            counts.merge(BuiltInRegistries.ITEM.getKey(input.getItem()).toString(), 1, Integer::sum);
         }
         var sb = new StringBuilder();
         for (var entry : counts.entrySet()) {

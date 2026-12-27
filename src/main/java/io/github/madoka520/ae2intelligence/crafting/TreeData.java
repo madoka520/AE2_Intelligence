@@ -181,9 +181,9 @@ public final class TreeData {
 
     /** 单个节点行 → Row（列数不足时按旧格式容错取默认值） */
     private static Row parseRow(String[] parts) {
-        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(parts[1]));
-        ResourceLocation branch = parts[2].equals("-") ? null : ResourceLocation.parse(parts[2]);
-        ResourceLocation own = parts[3].equals("-") ? null : ResourceLocation.parse(parts[3]);
+        var item = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(parts[1]));
+        ResourceLocation branch = parts[2].equals("-") ? null : ResourceLocation.tryParse(parts[2]);
+        ResourceLocation own = parts[3].equals("-") ? null : ResourceLocation.tryParse(parts[3]);
         String inputs = parts[6].equals("-") ? "" : parts[6];
         int amount = parts.length >= 9 ? Integer.parseInt(parts[8]) : 1;
         boolean processing = parts.length >= 10 && parts[9].equals("1");

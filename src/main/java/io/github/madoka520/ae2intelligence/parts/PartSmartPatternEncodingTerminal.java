@@ -7,7 +7,6 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -20,7 +19,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
+import io.github.madoka520.ae2intelligence.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -148,9 +147,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     // ---------- 打开/重开 ----------
 
-    /** 玩家空手右键部件（服务端，有线路径）：打开合成树界面（非万能终端会话） */
+    /** 玩家右键部件（服务端，有线路径）：打开合成树界面（非万能终端会话）。
+     *  AE2 15 的部件右键钩子是 onPartActivate（onActivate 被 AEBasePart 声明为 final
+     *  只做内存卡分流；1.21 的钩子名是 onUseWithoutItem(Player, Vec3)） */
     @Override
-    public boolean onUseWithoutItem(Player player, Vec3 pos) {
+    public boolean onPartActivate(Player player, net.minecraft.world.InteractionHand hand, Vec3 pos) {
         if (player instanceof ServerPlayer serverPlayer) {
             this.openTree(serverPlayer, false);
         }
@@ -206,10 +207,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     // ---------- NBT 持久化 ----------
 
-    /** 从部件 NBT 恢复全部状态（目标/截断/黑名单/配方选择/可见深度），并把旧格式数据迁移进全局记忆与配置 */
+    /** 从部件 NBT 恢复全部状态（目标/截断/黑名单/配方选择/可见深度），并把旧格式数据迁移进全局记忆与配置
+     *  （AE2 15 的部件 NBT 钩子是单参 CompoundTag——1.21 带 HolderLookup.Provider） */
     @Override
-    public void readFromNBT(CompoundTag data, HolderLookup.Provider provider) {
-        super.readFromNBT(data, provider);
+    public void readFromNBT(CompoundTag data) {
+        super.readFromNBT(data);
         this.targetKey = data.contains(TAG_TARGET) ? data.getString(TAG_TARGET) : null;
         readItemIdList(data, TAG_TRUNCATIONS, this.truncations);
         readItemIdList(data, TAG_BLACKLIST, this.blacklist);
@@ -218,8 +220,8 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         for (int i = 0; i < sList.size(); i++) {
             var entry = sList.getCompound(i);
             this.recipeSelections.put(
-                    BuiltInRegistries.ITEM.get(ResourceLocation.parse(entry.getString("item"))),
-                    ResourceLocation.parse(entry.getString("recipe")));
+                    BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(entry.getString("item"))),
+                    ResourceLocation.tryParse(entry.getString("recipe")));
         }
         // 旧 NBT 中的模组屏蔽并入全局配置（单一数据源）
         mergeLegacyBannedMods(data);
@@ -230,7 +232,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         out.clear();
         ListTag list = data.getList(key, Tag.TAG_STRING);
         for (int i = 0; i < list.size(); i++) {
-            out.add(BuiltInRegistries.ITEM.get(ResourceLocation.parse(list.getString(i))));
+            out.add(BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(list.getString(i))));
         }
     }
 
@@ -252,8 +254,8 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     /** 部件状态写入 NBT（区块卸载/存档时由 AE2 部件框架调用；全量覆盖写） */
     @Override
-    public void writeToNBT(CompoundTag data, HolderLookup.Provider provider) {
-        super.writeToNBT(data, provider);
+    public void writeToNBT(CompoundTag data) {
+        super.writeToNBT(data);
         if (this.targetKey != null) {
             data.putString(TAG_TARGET, this.targetKey);
         }

@@ -6,9 +6,8 @@ import appeng.helpers.IPatternTerminalMenuHost;
 import appeng.helpers.patternprovider.PatternContainer;
 import appeng.menu.MenuOpener;
 import appeng.menu.SlotSemantics;
-import appeng.menu.implementations.MenuTypeBuilder;
-import appeng.menu.locator.MenuHostLocator;
 import appeng.menu.me.items.PatternEncodingTermMenu;
+import appeng.menu.locator.MenuLocator;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
@@ -21,7 +20,7 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
+import io.github.madoka520.ae2intelligence.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
@@ -55,9 +54,48 @@ import java.util.UUID;
  */
 public class SmartPatternEditMenu extends PatternEncodingTermMenu {
 
-    public static final MenuType<SmartPatternEditMenu> TYPE = MenuTypeBuilder
-            .create(SmartPatternEditMenu::new, IPatternTerminalMenuHost.class)
-            .buildUnregistered(AE2Intelligence.id("smart_pattern_edit"));
+    // AE2 15 的 MenuTypeBuilder.build 走 ae2: 命名空间与 AE2 的注册队列（时机在本模组
+    // 注册事件之外），这里自建等价物：IForgeMenuType.create 工厂读 locator 解析宿主
+    // （与 AE2 15 MenuTypeBuilder.fromNetwork 同构），MenuOpener.addOpener 注册服务端
+    // 打开器（open() 没有注册过的 opener 会直接拒绝打开）——wire 格式照抄 AE2：
+    // locator + "returnedFromSubScreen" 布尔。经 type() 取字段，规避静态初始化的自引用。
+    public static final MenuType<SmartPatternEditMenu> TYPE =
+            net.minecraftforge.common.extensions.IForgeMenuType.create(
+                    (id, inv, buf) -> {
+                        var locator = appeng.menu.locator.MenuLocators.readFromPacket(buf);
+                        var host = locator.locate(inv.player, IPatternTerminalMenuHost.class);
+                        if (host == null) {
+                            throw new IllegalStateException("找不到就地编辑宿主（部件失联?）: " + locator);
+                        }
+                        buf.readBoolean();   // returnedFromSubScreen（打开器写入，本菜单不消费）
+                        return new SmartPatternEditMenu(type(), id, inv, host);
+                    });
+
+    /** TYPE 字段（lambda 里直接写 TYPE 会被 javac 判成静态初始化自引用） */
+    private static MenuType<SmartPatternEditMenu> type() {
+        return TYPE;
+    }
+
+    static {
+        appeng.menu.MenuOpener.addOpener(TYPE, (player, locator, fromSubMenu) -> {
+            if (!(player instanceof ServerPlayer serverPlayer)) {
+                return false;
+            }
+            var host = locator.locate(player, IPatternTerminalMenuHost.class);
+            if (host == null) {
+                return false;
+            }
+            // 1.20.1：开屏带额外数据走 NetworkHooks.openScreen（openMenu 只收 provider）
+            net.minecraftforge.network.NetworkHooks.openScreen(serverPlayer,
+                    new net.minecraft.world.SimpleMenuProvider(
+                            (id, inv, p) -> new SmartPatternEditMenu(type(), id, inv, host),
+                            Component.translatable("gui.ae2.pattern_encoding_terminal")), buf -> {
+                        appeng.menu.locator.MenuLocators.writeToPacket(buf, locator);
+                        buf.writeBoolean(fromSubMenu);
+                    });
+            return true;
+        });
+    }
 
     /**
      * 就地编辑会话：原样板 + 发起方锚点（编码完成后切回其总览——有线部件坐标或
@@ -160,11 +198,17 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
     }
 
     /**
-     * 两个样板槽锁定：<b>菜单服务端层拦截</b>一切玩家交互（点击取放/Shift 移出/
-     * 数字键换位/丢弃按槽下标拦；Shift 移入按语义拦）。槽本体保持原版实例——
-     * 位置/渲染/同步/编码读写全原生（输出槽正常展示正在编辑的原样板）。
+     * 两个样板槽锁定：<b>菜单服务端层拦截</b>玩家点击交互（点击取放/数字键换位/丢弃
+     * 按槽下标拦、双击收集整拦）。槽本体保持原版实例——位置/渲染/同步/编码读写全
+     * 原生（输出槽正常展示正在编辑的原样板）。
      * <b>槽实例 NEVER 按下标替换</b>：AEBaseMenu 的语义表（slotsBySemantic）
      * 仍指向旧实例，新槽拿不到样式定位、画到 (0,0) 左上角（实锤）。
+     * <p>
+     * 1.20.1 的原版点击钩子正是 {@code clicked(int, int, ClickType, Player)}（槽下标在前，
+     * 1.21 反而把 Player 挪到了第一位——main 的写法在 15 直接可用）。
+     * Shift <b>移入</b>的逐槽拦截（main 的 isValidQuickMoveDestination）在 15 没有
+     * 对应钩子——AE2 15 的快移目标判定只看槽自身 mayPlace，此处不做（行为差异
+     * 见类注释）；移出侧的锁已由本方法覆盖。
      */
     @Override
     public void clicked(int slotIdx, int button, ClickType clickType, Player player) {
@@ -182,27 +226,15 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
         super.clicked(slotIdx, button, clickType, player);
     }
 
-    /** Shift 快移的目标槽里排除两个样板槽（移入同样禁止） */
-    @Override
-    protected boolean isValidQuickMoveDestination(Slot candidateSlot, ItemStack stackToMove,
-                                                  boolean fromPlayerSide) {
-        var semantic = this.getSlotSemantic(candidateSlot);
-        if (semantic == SlotSemantics.BLANK_PATTERN || semantic == SlotSemantics.ENCODED_PATTERN) {
-            return false;
-        }
-        return super.isValidQuickMoveDestination(candidateSlot, stackToMove, fromPlayerSide);
-    }
-
     /**
      * 发起就地编辑：登记会话（原样板 + 返回锚 + 融合终端清单）后打开本菜单。
      * 调用前须已把原样板放进编辑宿主输出槽（AE2 原生链路自动装载编辑器）。
-     * 编辑宿主双模（2026-12-07 无线自持）：有线 = 同网络编码终端部件
-     * （{@code forPart}）；无线 = 无线智能终端物品堆（{@code forInventorySlot} →
-     * 物品 getMenuHost 提供公开契约宿主，编码槽状态在物品组件）。
+     * 编辑宿主 = 同网络编码终端部件（{@code MenuLocators.forPart}；本分支 1.20.1
+     * 不带无线终端，AE2 15 也没有 locator 接口层，定位器直接用 {@link MenuLocator}）。
      * {@code viaWut}/{@code wutSlot} = 发起方总览的经 WUT 标记与那台 WUT 的背包槽位，
      * 切回总览时原样带回（非经 WUT = false / -1）。
      */
-    public static void openFor(ServerPlayer player, MenuHostLocator editorLocator, ItemStack original,
+    public static void openFor(ServerPlayer player, MenuLocator editorLocator, ItemStack original,
                                TerminalAnchor returnAnchor, List<String> fusedTerminals,
                                boolean viaWut, int wutSlot) {
         PENDING_SESSIONS.put(player.getUUID(),
@@ -282,7 +314,7 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
         if (!player.level().isClientSide() && this.session != null) {
             var inv = this.host.getLogic().getEncodedPatternInv();
             ItemStack left = inv.getStackInSlot(0);
-            if (ItemStack.matches(left, this.session.original()) || AEItems.BLANK_PATTERN.is(left)) {
+            if (ItemStack.matches(left, this.session.original()) || AEItems.BLANK_PATTERN.isSameAs(left)) {
                 inv.setItemDirect(0, ItemStack.EMPTY);
             }
         }

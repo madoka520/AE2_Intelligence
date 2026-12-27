@@ -58,10 +58,12 @@ public interface RecipeBrowser {
     }
 
     /**
-     * 收集查看器中"产出指定化学品"的机器配方（化学品链上溯：溶解室 矿石→脏浆液、
-     * 洗矿机 脏浆液+水→纯净浆液…）。跳过 minecraft 命名空间；JEI 侧暂未实现（返回空）。
+     * 收集查看器中"产出指定<b>材料</b>"的机器配方（材料链上溯：溶解室 矿石→脏浆液、
+     * 热力膨胀熔融体系产流体…）。跳过 minecraft 命名空间。
+     * （main 的 harvestChemicals 改名而来：本分支 1.20.1 不带化学品，键只会是流体 id，
+     * 化学品索引/化学品分支已删，实现只按流体反查。）
      */
-    default List<MaterialRecipeDef> harvestChemicals(Set<String> chemicalKeys) {
+    default List<MaterialRecipeDef> harvestMaterials(Set<String> materialKeys) {
         return List.of();
     }
 

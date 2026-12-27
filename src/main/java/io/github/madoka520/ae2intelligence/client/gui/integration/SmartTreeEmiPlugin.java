@@ -35,8 +35,7 @@ public class SmartTreeEmiPlugin implements EmiPlugin {
         registry.addDragDropHandler(SmartTreeScreen.class, SmartTreeEmiPlugin::dropStack);
 
         // 终端融合（特殊配方）展示：原版「合成」类别的无序合成观感——类别/工作台位
-        // （合成台）由 EMI 原版合成类别自带，无需注册；每个在场可融合终端一条，
-        // ae2wtlib 在场时另有无线智能端变体各一条
+        // （合成台）由 EMI 原版合成类别自带，无需注册；每个在场可融合终端一条
         for (var display : FusionDisplays.all()) {
             registry.addRecipe(new EmiCraftingRecipe(
                     List.of(EmiStack.of(display.smart()), EmiStack.of(display.other())),
@@ -62,9 +61,9 @@ public class SmartTreeEmiPlugin implements EmiPlugin {
                 : new Bounds(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
     }
 
-    /** 从 EMI 拖拽到目标格：物品/流体/化学品都可设为合成树目标（流体/化学品 = 材料键
-     *  顶级目标，2026-10-23/25 用户定稿"液体、化学品可作顶级合成物品"；等价 JEI 版的
-     *  ghost ingredient，JEI 19 无流体/化学品原料类型只能拖物品） */
+    /** 从 EMI 拖拽到目标格：物品/流体都可设为合成树目标（流体 = 材料键
+     *  顶级目标，2026-10-23 用户定稿"液体可作顶级合成物品"；等价 JEI 版的
+     *  ghost ingredient。本分支 1.20.1 不带化学品，化学品堆的 chem: 拖放已删） */
     private static boolean dropStack(SmartTreeScreen screen, EmiIngredient ingredient, int x, int y) {
         Rect2i slot = screen.getTargetSlotBounds();
         if (slot == null || ingredient.getEmiStacks().isEmpty()) {
@@ -87,15 +86,8 @@ public class SmartTreeEmiPlugin implements EmiPlugin {
             screen.setTargetFromMaterialKey("fluid:" + fluid.getId());
             return true;
         }
-        // 化学品堆（气体/浆液/锭粉等，Mekanism ChemicalEmiStack 一族）：键空间 chem
-        //（渲染经 MaterialKinds 的化学品描述符/AE 键注册表反查；id 须为合法资源地址）
-        String id = emi.getId().toString();
-        if (net.minecraft.resources.ResourceLocation.tryParse(id) != null) {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[目标拖放] 化学品 {}", id);
-            screen.setTargetFromMaterialKey("chem:" + id);
-            return true;
-        }
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[目标拖放] 未识别的堆类型 {}", id);
+        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                "[目标拖放] 未识别的堆类型 {}", emi.getId());
         return false;
     }
 }

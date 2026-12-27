@@ -20,7 +20,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -242,7 +242,7 @@ public final class PatternBatchEncoder {
                 // 缓存里有该物品的样板：网络里有对应机器（贴机器供应器有空位）→ 取出部署；
                 // 没有 → 留在缓存（跳过）。部署走与新生成相同的投放链，但失败 NEVER 掉背包
                 var cached = cacheRef.be().handler().getStackInSlot(cacheRef.slot());
-                String where = cached.getItem() == appeng.core.definitions.AEItems.CRAFTING_PATTERN.get()
+                String where = cached.getItem() == appeng.core.definitions.AEItems.CRAFTING_PATTERN.asItem()
                         ? tryPlaceCrafting(level, providers, cached)
                         : tryPlaceProcessing(level, providers, cached, entry.machineItemIds());
                 if (where != null) {
@@ -279,7 +279,7 @@ public final class PatternBatchEncoder {
             }
             // 投放
             String where;
-            if (pattern.getItem() == appeng.core.definitions.AEItems.CRAFTING_PATTERN.get()) {
+            if (pattern.getItem() == appeng.core.definitions.AEItems.CRAFTING_PATTERN.asItem()) {
                 where = placeCrafting(level, providers, pattern, player, caches);
             } else {
                 where = placeProcessing(level, providers, pattern, entry.machineItemIds(), player, caches);
@@ -413,8 +413,8 @@ public final class PatternBatchEncoder {
 
     /**
      * 材料配方（化学品/流体输出的机器配方）→ 处理样板：物品输入按同类合并数量叠加
-     * （与收割配方路径同语义），流体/化学品输入经 {@link MaterialSpec#toGenericStack}
-     * 进输入列，输出 = 材料本体（化学品需 Applied Mekanistics，联动缺失返回 EMPTY）。
+     * （与收割配方路径同语义），流体输入经 {@link MaterialSpec#toGenericStack}
+     * 进输入列，输出 = 材料本体（键空间无法编码返回 EMPTY）。
      */
     private static ItemStack encodeMaterialRecipe(
             io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef def) {
@@ -424,7 +424,8 @@ public final class PatternBatchEncoder {
             return ItemStack.EMPTY;
         }
         var inputs = RecipeSource.mergedInputs(def.inputs(), def.fluidInputs(), def.chemicalInputs());
-        return PatternDetailsHelper.encodeProcessingPattern(inputs, List.of(output));
+        return PatternDetailsHelper.encodeProcessingPattern(toStackArray(inputs),
+                new appeng.api.stacks.GenericStack[]{output});
     }
 
     /** 编码一条：合成配方 → 合成样板；其余（原版机器配方/收割配方）→ 处理样板；失败返回 EMPTY */
@@ -432,27 +433,25 @@ public final class PatternBatchEncoder {
     private static ItemStack encode(TreeTerminalSession session, Level level,
                                     BatchEncodePatterns.Entry entry) {
         var id = ResourceLocation.tryParse(entry.recipeId());
-        RecipeHolder<?> holder = id == null ? null
+        Recipe<?> holder = id == null ? null
                 : level.getServer().getRecipeManager().byKey(id).orElse(null);
-        if (holder != null && holder.value() instanceof CraftingRecipe) {
-            @SuppressWarnings("unchecked")
-            RecipeHolder<CraftingRecipe> craftingHolder = (RecipeHolder<CraftingRecipe>) holder;
-            return encodeCrafting(craftingHolder, craftingHolder.value(), level);
+        if (holder instanceof CraftingRecipe crafting) {
+            return encodeCrafting(crafting, level);
         }
         // 处理样板：原版非合成配方（材料合并 + 转化配方流体环境）
         if (holder != null) {
             var inputs = RecipeSource.mergedInputs(
-                    RecipeSource.representativeItems(holder.value().getIngredients()), List.of(), List.of());
-            var fluid = RecipeSource.fluidEnvironmentOf(holder.value());
+                    RecipeSource.representativeItems(holder.getIngredients()), List.of(), List.of());
+            var fluid = RecipeSource.fluidEnvironmentOf(holder);
             if (fluid != null) {
                 inputs.add(new GenericStack(AEFluidKey.of(fluid), FluidType.BUCKET_VOLUME));
             }
-            var result = holder.value().getResultItem(level.registryAccess());
+            var result = holder.getResultItem(level.registryAccess());
             if (result.isEmpty()) {
                 return ItemStack.EMPTY;
             }
-            return PatternDetailsHelper.encodeProcessingPattern(inputs,
-                    List.of(GenericStack.fromItemStack(result.copy())));
+            return PatternDetailsHelper.encodeProcessingPattern(toStackArray(inputs),
+                    new appeng.api.stacks.GenericStack[]{GenericStack.fromItemStack(result.copy())});
         }
         // 收割的外部机器配方：按稳定 id 反查暂存定义
         var ext = RecipeSource.findExternal(session.externalRecipes(), entry.recipeId());
@@ -460,14 +459,19 @@ public final class PatternBatchEncoder {
             return ItemStack.EMPTY;
         }
         var inputs = RecipeSource.mergedInputs(ext.inputs(), ext.fluidInputs(), ext.chemicalInputs());
-        Item output = BuiltInRegistries.ITEM.get(ResourceLocation.parse(ext.outputItemId()));
-        return PatternDetailsHelper.encodeProcessingPattern(inputs, List.of(GenericStack.fromItemStack(
-                new ItemStack(output, Math.max(1, ext.outputCount())))));
+        Item output = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(ext.outputItemId()));
+        return PatternDetailsHelper.encodeProcessingPattern(toStackArray(inputs),
+                new appeng.api.stacks.GenericStack[]{GenericStack.fromItemStack(
+                        new ItemStack(output, Math.max(1, ext.outputCount())))});
+    }
+
+    /** AE2 15 的 encodeProcessingPattern 收数组不收 List（1.21 线收 List） */
+    private static appeng.api.stacks.GenericStack[] toStackArray(List<appeng.api.stacks.GenericStack> stacks) {
+        return stacks.toArray(new appeng.api.stacks.GenericStack[0]);
     }
 
     /** 合成样板：shaped 按宽高重排进 3×3 稀疏网格（位置错装配室做不出来），shapeless 依序 */
-    private static ItemStack encodeCrafting(RecipeHolder<CraftingRecipe> holder, CraftingRecipe recipe,
-                                            Level level) {
+    private static ItemStack encodeCrafting(CraftingRecipe recipe, Level level) {
         ItemStack out = recipe.getResultItem(level.registryAccess());
         if (out.isEmpty()) {
             return ItemStack.EMPTY;
@@ -499,7 +503,8 @@ public final class PatternBatchEncoder {
                 }
             }
         }
-        return PatternDetailsHelper.encodeCraftingPattern(holder, sparse, out.copy(),
+        // AE2 15 的 encodeCraftingPattern 直接收配方对象（1.21 线收 RecipeHolder）
+        return PatternDetailsHelper.encodeCraftingPattern(recipe, sparse, out.copy(),
                 SmartTreeConfig.ALLOW_TAG_SUBSTITUTION.get(), false);
     }
 
@@ -662,8 +667,13 @@ public final class PatternBatchEncoder {
          *  全部贴装配室的供应器被误判不可用，合成样板直落缓存） */
         boolean facesCraftingMachine(Level level) {
             for (BlockPos pos : this.faces) {
+                // AE2 15 的 of 是 (BlockEntity, Direction) 两参（1.21 有 (Level, BlockPos, Direction) 重载）
+                var be = level.getBlockEntity(pos);
+                if (be == null) {
+                    continue;
+                }
                 for (Direction dir : Direction.values()) {
-                    if (ICraftingMachine.of(level, pos, dir) != null) {
+                    if (ICraftingMachine.of(be, dir) != null) {
                         return true;
                     }
                 }
@@ -701,7 +711,7 @@ public final class PatternBatchEncoder {
      * 记账——有权限/存储分区的网络行为一致），网络没有再从玩家背包兜底
      */
     private static boolean consumeBlank(ServerPlayer player, @Nullable IGrid grid) {
-        var blank = BuiltInRegistries.ITEM.get(ResourceLocation.parse(BLANK_PATTERN_ID));
+        var blank = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(BLANK_PATTERN_ID));
         if (grid != null) {
             long got = grid.getStorageService().getInventory().extract(
                     appeng.api.stacks.AEItemKey.of(new ItemStack(blank)), 1,
@@ -723,7 +733,7 @@ public final class PatternBatchEncoder {
      * 同源同身份）+ 玩家背包持有量（主背包+副手，与消耗兜底同口径）
      */
     private static long countBlanks(ServerPlayer player, @Nullable IGrid grid) {
-        var blank = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(BLANK_PATTERN_ID)));
+        var blank = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(BLANK_PATTERN_ID)));
         long available = 0;
         if (grid != null) {
             available += grid.getStorageService().getInventory().extract(

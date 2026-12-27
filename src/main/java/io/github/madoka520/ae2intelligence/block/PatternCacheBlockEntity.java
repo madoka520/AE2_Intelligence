@@ -1,9 +1,8 @@
 package io.github.madoka520.ae2intelligence.block;
 
-import appeng.blockentity.grid.AENetworkedBlockEntity;
+import appeng.blockentity.grid.AENetworkBlockEntity;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -23,7 +22,7 @@ import net.minecraftforge.items.ItemStackHandler;
  * 电网节点仅用于<b>被网络发现</b>（批量编码按 {@code getMachineNodes(本类)} 收集，
  * owner=方块实体自身进机器表精确类索引）；节点无任何服务。
  */
-public class PatternCacheBlockEntity extends AENetworkedBlockEntity {
+public class PatternCacheBlockEntity extends AENetworkBlockEntity {
 
     /** 库存 NBT 键 */
     private static final String TAG_SLOTS = "Slots";
@@ -52,7 +51,7 @@ public class PatternCacheBlockEntity extends AENetworkedBlockEntity {
         return this.handler;
     }
 
-    /** 是否装有样板（掉落物是否要带内容组件的判定——空缓存不掉组件，保持可堆叠） */
+    /** 是否装有样板（掉落物是否要带内容标签的判定——空缓存不掉标签，保持可堆叠） */
     public boolean hasContents() {
         for (int i = 0; i < this.handler.getSlots(); i++) {
             if (!this.handler.getStackInSlot(i).isEmpty()) {
@@ -74,19 +73,19 @@ public class PatternCacheBlockEntity extends AENetworkedBlockEntity {
     }
 
     @Override
-    public void loadTag(CompoundTag data, HolderLookup.Provider registries) {
-        super.loadTag(data, registries);
+    public void loadTag(CompoundTag data) {
+        super.loadTag(data);
         if (data.contains(TAG_SLOTS, Tag.TAG_COMPOUND)) {
             // 新建实例再反序列化（deserializeNBT 内部 setSize 会清空——替换实例规避）
             this.handler = newHandler(PAGE_SIZE);
-            this.handler.deserializeNBT(registries, data.getCompound(TAG_SLOTS));
+            this.handler.deserializeNBT(data.getCompound(TAG_SLOTS));
         }
     }
 
     @Override
-    public void saveAdditional(CompoundTag data, HolderLookup.Provider registries) {
-        super.saveAdditional(data, registries);
-        data.put(TAG_SLOTS, this.handler.serializeNBT(registries));
+    public void saveAdditional(CompoundTag data) {
+        super.saveAdditional(data);
+        data.put(TAG_SLOTS, this.handler.serializeNBT());
     }
 
     /** 新建"变更即标脏"的库存实例（加载/扩页共用；匿名类内经限定 this 调本 BE 的 setChanged） */

@@ -8,6 +8,8 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import io.github.madoka520.ae2intelligence.crafting.records.ExternalRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -19,7 +21,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 
 /**
  * EMI 实现：收割走 byOutput 烘焙索引（免逐条构建布局），分类查询/工作台位/流体渲染
@@ -52,28 +53,9 @@ public class EmiBrowser implements RecipeBrowser {
         return true;
     }
 
-    // ---------- 化学品（气体等）：收割时索引，harvestChemicals 反查 ----------
-
-    /** 化学品注册 id → EmiStack（收割时顺手建立，harvestChemicals 反查用；
-     *  键与 ExternalDef.chemicalInputs 的键一致。图标渲染已改走 AE2 键渲染注册表，见 MaterialKinds） */
-    private final Map<String, EmiStack> chemicalIndex = new ConcurrentHashMap<>();
-
-    /** 化学品 EmiStack 反查（harvestChemicals 反查专用）：收割索引优先，未命中回退
-     *  EMI 全量栈表按 id 找一次并进缓存索引（getIndexStacks 是已烘焙的静态表，
-     *  线性扫一次只发生在首个未索引化学品上，此后走缓存） */
-    private EmiStack chemicalStack(String key) {
-        EmiStack stack = chemicalIndex.get(key);
-        if (stack != null) {
-            return stack;
-        }
-        for (EmiStack candidate : dev.emi.emi.api.EmiApi.getIndexStacks()) {
-            if (key.equals(candidate.getId().toString())) {
-                chemicalIndex.put(key, candidate);
-                return candidate;
-            }
-        }
-        return null;
-    }
+    // （化学品索引已随本分支 1.20.1 首版裁撤——材料上溯只保流体：按流体注册表反查
+    //  建 EmiStack，"有机器配方的流体"（热力膨胀熔融体系等）照常上溯；气体等
+    //  非物品非流体堆不进材料清单。）
 
     /**
      * 收集 EMI 中产出指定物品集合的全部配方（扁平列表，无需像 JEI 版那样为每条配方
@@ -143,15 +125,14 @@ public class EmiBrowser implements RecipeBrowser {
         }
         List<ItemStack> inputs = new ArrayList<>();
         List<String> fluidInputs = new ArrayList<>();
-        List<String> chemicalInputs = new ArrayList<>();
-        collectInputs(recipe, inputs, fluidInputs, chemicalInputs);
-        if (inputs.isEmpty() && fluidInputs.isEmpty() && chemicalInputs.isEmpty()) {
+        collectInputs(recipe, inputs, fluidInputs);
+        if (inputs.isEmpty() && fluidInputs.isEmpty()) {
             return VERDICT_NO_INPUTS;
         }
         if ("emi".equals(recipe.getCategory().id.getNamespace())) {
             // EMI 自家的合成伪配方（世界交互/燃料/堆肥/标签解析/材料页等，id 全在 emi:
             // 命名空间）：没有真实机器、无法编码样板——收割成假分支纯污染
-            // （2026-09-14 实锤：花复制/锄地/流体交互混进树，"emi:empty"空栈漏成假化学品键）
+            // （2026-09-14 实锤：花复制/锄地/流体交互混进树）
             return 4;
         }
         if (isBlacklistedCategory(recipe.getCategory().id.toString(),
@@ -159,19 +140,19 @@ public class EmiBrowser implements RecipeBrowser {
             return 4;   // 类别黑名单：任务奖励等伪配方整类跳过（2026-09-14 生产实锤）
         }
         out.add(new ExternalRecipeDef(
-                target.builtInRegistryHolder().key().location().toString(),
+                BuiltInRegistries.ITEM.getKey(target).toString(),
                 (int) Math.min(Integer.MAX_VALUE, outputCount), inputs,
-                recipe.getCategory().id.toString(), fluidInputs, chemicalInputs));
+                recipe.getCategory().id.toString(), fluidInputs, List.of()));
         return VERDICT_ADDED;
     }
 
     /**
-     * 从一条 EMI 配方的输入列表收集三类材料（物品/流体/化学品）：
+     * 从一条 EMI 配方的输入列表收集两类材料（物品/流体）：
      * 物品按所需数量展开成多份单件（与树的"格数"语义对齐）；流体记 "流体id 毫桶数"；
-     * 化学品记 "数量|注册id" 并顺手进反查索引（{@link #chemicalIndex}，harvestChemicals 用）。
+     * 其余堆类型（气体等化学品，本分支不带）跳过。
      */
     private void collectInputs(EmiRecipe recipe, List<ItemStack> inputs,
-                               List<String> fluidInputs, List<String> chemicalInputs) {
+                               List<String> fluidInputs) {
         for (EmiIngredient ingredient : recipe.getInputs()) {
             if (ingredient.getEmiStacks().isEmpty()) {
                 continue;
@@ -189,10 +170,7 @@ public class EmiBrowser implements RecipeBrowser {
             }
             ItemStack representative = first.getItemStack();
             if (representative.isEmpty()) {
-                // 气体等化学品：AE2 无法编码，但索引下来供树上渲染化学品叶子（观感与 EMI 一致）。
-                // 规格 "数量|注册id"（'|' 分隔：id 无空格，但与 JEI 显示名键的格式统一）
-                chemicalIndex.put(first.getId().toString(), first);
-                chemicalInputs.add(Math.max(1, first.getAmount()) + "|" + first.getId());
+                // 非物品非流体堆（气体等化学品，本分支 1.20.1 不带化学品链）：跳过
                 continue;
             }
             // 材料按所需数量展开为多份单件（clamp 64 防御异常数量）
@@ -228,39 +206,27 @@ public class EmiBrowser implements RecipeBrowser {
     }
 
     /**
-     * 化学品链上溯：收集 EMI 中产出指定化学品的机器配方（溶解室/洗矿机等），
-     * 化学品 EmiStack 从收割索引反查（与树叶子同键）。
+     * 材料链上溯（main 的 harvestChemicals 改名而来，化学品索引分支已删）：收集 EMI
+     * 中产出指定材料的机器配方。键只会是流体 id（本分支不带化学品）——流体注册表
+     * 反查建 EmiStack（与树叶子同键空间），逐产物反查 byOutput 索引；产出键空间恒
+     * {@link MaterialSpec#FLUID}。
      */
     @Override
-    public List<MaterialRecipeDef> harvestChemicals(Set<String> chemicalKeys) {
-        if (!available() || chemicalKeys.isEmpty()) {
+    public List<MaterialRecipeDef> harvestMaterials(Set<String> materialKeys) {
+        if (!available() || materialKeys.isEmpty()) {
             return List.of();
         }
         var manager = EmiApi.getRecipeManager();
         List<MaterialRecipeDef> result = new ArrayList<>();
-        for (String key : chemicalKeys) {
-            EmiStack target = this.chemicalStack(key);
-            if (target == null) {
-                // 流体键（收割索引只收化学品）：流体注册表反查建 EmiStack——
-                // 热力膨胀熔融体系等"有机器配方的流体"同样上溯
-                var fluidId = net.minecraft.resources.ResourceLocation.tryParse(key);
-                var fluid = fluidId == null ? null
-                        : net.minecraft.core.registries.BuiltInRegistries.FLUID.get(fluidId);
-                if (fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
-                    target = EmiStack.of(fluid, 1000);
-                }
+        for (String key : materialKeys) {
+            // 流体注册表反查建 EmiStack——热力膨胀熔融体系等"有机器配方的流体"上溯
+            var fluidId = net.minecraft.resources.ResourceLocation.tryParse(key);
+            var fluid = fluidId == null ? null
+                    : net.minecraft.core.registries.BuiltInRegistries.FLUID.get(fluidId);
+            if (fluid == null || fluid == net.minecraft.world.level.material.Fluids.EMPTY) {
+                continue;   // 不是注册流体（本分支没有化学品键）：没有可反查的 EmiStack
             }
-            if (target == null) {
-                continue;   // 既不在化学品索引也不是注册流体：没有可反查的 EmiStack
-            }
-            // 键空间按<b>解析到的栈类型</b>定，不看哪条查找路径命中（2026-10-25 用户实锤
-            // "盐水没有合成表配方"）：索引回退会从 EMI 全量索引表里捞到【流体】栈——盐水
-            // 在 EMI 索引里在场，经该路径命中时此前保持默认 kind=化学品，产出配方被存进
-            // chem 键空间，而流体根/流体叶子在解析器里按 fluid 键空间查——错位查无、
-            // 机器行全部消失（气态盐水是真化学品不受影响）
-            String kind = target.getKeyOfType(net.minecraft.world.level.material.Fluid.class) != null
-                    ? io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.FLUID
-                    : io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.CHEMICAL;
+            EmiStack target = EmiStack.of(fluid, 1000);
             for (EmiRecipe recipe : manager.getRecipesByOutput(target)) {
                 if ("minecraft".equals(recipe.getId().getNamespace()) || !recipe.supportsRecipeTree()
                         || "emi".equals(recipe.getCategory().id.getNamespace())) {
@@ -278,14 +244,13 @@ public class EmiBrowser implements RecipeBrowser {
                 }
                 List<ItemStack> inputs = new ArrayList<>();
                 List<String> fluidInputs = new ArrayList<>();
-                List<String> chemicalInputs = new ArrayList<>();
-                collectInputs(recipe, inputs, fluidInputs, chemicalInputs);
-                if (inputs.isEmpty() && fluidInputs.isEmpty() && chemicalInputs.isEmpty()) {
+                collectInputs(recipe, inputs, fluidInputs);
+                if (inputs.isEmpty() && fluidInputs.isEmpty()) {
                     continue;
                 }
-                result.add(new MaterialRecipeDef(kind, key,
+                result.add(new MaterialRecipeDef(MaterialSpec.FLUID, key,
                         (int) Math.min(Integer.MAX_VALUE, outputAmount), inputs,
-                        recipe.getCategory().id.toString(), fluidInputs, chemicalInputs));
+                        recipe.getCategory().id.toString(), fluidInputs, List.of()));
             }
         }
         return result;
@@ -420,11 +385,10 @@ public class EmiBrowser implements RecipeBrowser {
         }
     }
 
-    /** 清空查询/工作台位/化学品索引缓存（配方同步后由 ClientSetup 的 RecipesUpdatedEvent 调） */
+    /** 清空查询/工作台位缓存（配方同步后由 ClientSetup 的 RecipesUpdatedEvent 调） */
     @Override
     public void invalidateCaches() {
         cache.clear();
         workstations.clear();
-        chemicalIndex.clear();
     }
 }

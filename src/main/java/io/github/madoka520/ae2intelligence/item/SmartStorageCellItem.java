@@ -2,6 +2,7 @@ package io.github.madoka520.ae2intelligence.item;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.SmartTreeConfig;
+import io.github.madoka520.ae2intelligence.cell.SmartCellData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -12,8 +13,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.PacketDistributor;
+import io.github.madoka520.ae2intelligence.network.PacketDistributor;
 
+import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Optional;
 
@@ -90,7 +92,7 @@ public class SmartStorageCellItem extends Item {
     }
 
     /**
-     * 当前 Limit（组件优先，缺省取全局配置默认；单一实现，开屏载荷/tooltip/库存判定共用）。
+     * 当前 Limit（物品 NBT 优先，缺省取全局配置默认；单一实现，开屏载荷/tooltip/库存判定共用）。
      * 读取即钳到元件字节数（2026-10-27 用户定稿"物品数量上限不应该超过元件的字节数"——
      * 超过字节数的 Limit 物理上不可达且会把类型上限压成 1 个；历史超设值读取时自动收敛，
      * 无需迁移）。附带不变量：Limit ≤ 字节数 ⇒ 类型上限 = 物品位÷Limit ≥ 8——元件永远
@@ -99,59 +101,31 @@ public class SmartStorageCellItem extends Item {
     public static int thresholdOf(ItemStack stack) {
         long bound = stack.getItem() instanceof SmartStorageCellItem cell
                 ? cell.totalBytes() : 1_000_000_000L;
-        Integer value = stack.get(AE2Intelligence.MISC_CELL_THRESHOLD.get());
-        long raw = value != null ? value : SmartTreeConfig.MISC_CELL_DEFAULT_THRESHOLD.get();
+        int stored = SmartCellData.limit(stack);
+        long raw = stored >= 0 ? stored : SmartTreeConfig.MISC_CELL_DEFAULT_THRESHOLD.get();
         return (int) Math.max(0, Math.min(raw, bound));
     }
 
-    /** 已存类型数（客户端从同步组件直读，不建库存；扁平 STORAGE_CELL_INV 优先，
-     *  旧页格式兜底——迁移前 tooltip 也算得准） */
-    public static int typeCountOf(ItemStack stack) {
-        var flat = stack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
-        if (flat != null) {
-            return flat.size();
-        }
-        int count = 0;
-        for (ItemStack page : stack.getOrDefault(AE2Intelligence.MISC_CELL_PAGES.get(),
-                java.util.List.<ItemStack>of())) {
-            count += page.getOrDefault(appeng.api.ids.AEComponents.STORAGE_CELL_INV,
-                    java.util.List.<appeng.api.stacks.GenericStack>of()).size();
-        }
-        return count;
+    /** 写 Limit（服务端处理配置屏提交时调；钳幅由调用方按 maxLimitOf 做） */
+    public static void setLimit(ItemStack stack, int value) {
+        SmartCellData.setLimit(stack, value);
     }
 
-    /** 已用字节数（扁平引擎统一口径：类型数×8 + 物品数向上取整/8；
-     *  旧页格式兜底按各页元件规格算——迁移前 tooltip 也算得准） */
+    /** 已存类型数（客户端从同步的物品 NBT 直读，不建库存） */
+    public static int typeCountOf(ItemStack stack) {
+        return SmartCellData.typeCount(stack);
+    }
+
+    /** 已用字节数（扁平引擎统一口径：类型数×8 + 物品数向上取整/8） */
     public static long usedBytesOf(ItemStack stack) {
-        var flat = stack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
-        if (flat != null) {
-            long items = 0;
-            for (var genericStack : flat) {
-                items += genericStack.amount();
-            }
-            return flat.size() * 8L + (items + 7) / 8;
-        }
-        long bytes = 0;
-        for (ItemStack page : stack.getOrDefault(AE2Intelligence.MISC_CELL_PAGES.get(),
-                java.util.List.<ItemStack>of())) {
-            var list = page.getOrDefault(appeng.api.ids.AEComponents.STORAGE_CELL_INV,
-                    java.util.List.<appeng.api.stacks.GenericStack>of());
-            long items = 0;
-            for (var genericStack : list) {
-                items += genericStack.amount();
-            }
-            int bytesPerType = page.getItem() instanceof appeng.api.storage.cells.IBasicCellItem basicCell
-                    ? basicCell.getBytesPerType(page) : 8;
-            bytes += list.size() * (long) bytesPerType + (items + 7) / 8;
-        }
-        return bytes;
+        return SmartCellData.typeCount(stack) * 8L + (SmartCellData.totalItems(stack) + 7) / 8;
     }
 
     /** tooltip：与 AE2 原生元件完全同款（同 Tooltips 助手/同本地化/同比率配色，
      *  2026-10-25 用户定稿"tooltip 应和 ae 系列同类型物品相同"）+ Limit 一行专属数据；
      *  使用说明只在 AE2 指南页 */
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
         var cell = (SmartStorageCellItem) stack.getItem();
         lines.add(appeng.core.localization.Tooltips.bytesUsed(usedBytesOf(stack), cell.totalBytes()));
         lines.add(appeng.core.localization.Tooltips.typesUsed(typeCountOf(stack), typeCapOf(stack)));

@@ -11,7 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
+import io.github.madoka520.ae2intelligence.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 
@@ -51,13 +51,10 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart
      * <b>融合终端清单</b>（合成叠加而来，见 crafting/SmartTerminalFusionRecipe）：
      * 界面出现"切换终端"按钮，点击以本部件为宿主代开对应终端的菜单（继承 AE2
      * 样板访问终端部件 = 天然 {@code IPatternAccessTermMenuHost}，AE2 家族菜单都能挂）。
-     * 物品放置时经 importSettings 从物品组件读入、拆除时经 exportSettings 写回，
+     * 物品放置时经 importSettings 从物品 NBT 读入、拆除时经 exportSettings 写回，
      * 世界里走部件 NBT
      */
     private final List<String> fusedTerminals = new ArrayList<>();
-
-    /** 当前处于"经万能终端打开"会话的玩家（WUT 切换按钮可见性；非 WUT 打开即移除） */
-    private final java.util.Set<java.util.UUID> viaWutViewers = new java.util.HashSet<>();
 
     /** AE2 部件框架要求的构造（PartItem 工厂创建部件实例时调用） */
     public PartSmartPatternAccessTerminal(appeng.api.parts.IPartItem<?> partItem) {
@@ -89,33 +86,26 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart
         return this.getMainNode().isActive();
     }
 
+    /** 本分支 1.20.1 不带无线终端：恒不是经无线通用终端打开的会话（载荷字段保留） */
     @Override
     public boolean isViaWutSession(UUID player) {
-        return this.viaWutViewers.contains(player);
+        return false;
     }
 
     // ---------- 打开/重开 ----------
 
-    /** 玩家空手右键部件（服务端，有线路径）：打开样板管理界面（非万能终端会话） */
+    /** 玩家右键部件（服务端，有线路径）：打开样板管理界面（非万能终端会话）。
+     *  AE2 15 的部件右键钩子是 onPartActivate（onActivate 被 AEBasePart 声明为 final） */
     @Override
-    public boolean onUseWithoutItem(Player player, Vec3 pos) {
+    public boolean onPartActivate(Player player, net.minecraft.world.InteractionHand hand, Vec3 pos) {
         if (player instanceof ServerPlayer serverPlayer) {
             this.openManager(serverPlayer, false);
         }
         return true;
     }
 
-    /**
-     * 打开样板管理总览（服务端统一入口）：{@code viaWut} = 本次经万能终端分派打开
-     * ——界面只在该会话显示 WUT 切换按钮（2026-09-12 用户定稿"普通终端不应有"）。
-     * 会话标记按玩家记忆，供返回按钮/编辑回切等重开链路保持一致；非 WUT 打开即清除。
-     */
+    /** 打开样板管理总览（服务端统一入口）；{@code viaWut} 在本分支恒为 false（载荷字段保留） */
     public void openManager(ServerPlayer player, boolean viaWut) {
-        if (viaWut) {
-            this.viaWutViewers.add(player.getUUID());
-        } else {
-            this.viaWutViewers.remove(player.getUUID());
-        }
         PacketDistributor.sendToPlayer(player, new OpenPatternManager(
                 this.anchor(), this.switchableTerminalsFor(player), viaWut));
     }
@@ -140,21 +130,12 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart
     }
 
     /**
-     * <b>玩家视角</b>的切换目标清单：部件清单之上，并入玩家背包里无线智能样板管理终端
-     * 携带的融合清单（无线终端的融合能力随身生效——在背包里就并入，无线远程打开与
-     * 部件本体右键同语义；多台无线终端各带各的融合，全部生效）。开屏下发、切换校验、
-     * 编辑会话回切总览统一走这份。
+     * <b>玩家视角</b>的切换目标清单（本分支 1.20.1 不带无线终端，= 部件自身清单）。
+     * 开屏下发、切换校验、编辑会话回切总览统一走这份。
      */
     @Override
     public List<String> switchableTerminalsFor(Player player) {
-        var out = this.switchableTerminals();
-        for (String id : io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminals
-                .fusedIdsIn(player)) {
-            if (!out.contains(id)) {
-                out.add(id);
-            }
-        }
-        return out;
+        return this.switchableTerminals();
     }
 
     /**
@@ -175,45 +156,25 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart
                     .withStyle(ChatFormatting.RED));
             return;
         }
-        // 物品宿主菜单（2026-10-20，如 ae2wtlib 无线样板管理终端的 WATMenu）：以玩家
-        // 背包里的无线智能管理终端堆为宿主 MenuOpener 代开——ae2wtlib 的
-        // checkPreconditions 只校验其自家 tryOpen 入口，菜单类型的宿主工厂不挑物品。
-        // 背包里没有无线智能管理终端（纯有线融合）时兜底原版样板访问界面（本部件宿主）
-        if (entry.itemHosted()) {
-            var inv = player.getInventory();
-            for (int i = 0; i < inv.getContainerSize(); i++) {
-                if (io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminals
-                        .isWirelessSmartAccess(inv.getItem(i))) {
-                    appeng.menu.MenuOpener.open(entry.menu(), player,
-                            appeng.menu.locator.MenuLocators.forInventorySlot(i));
-                    return;
-                }
-            }
-            appeng.menu.MenuOpener.open(
-                    appeng.menu.implementations.PatternAccessTermMenu.TYPE, player,
-                    appeng.menu.locator.MenuLocators.forPart(this));
-            return;
-        }
         appeng.menu.MenuOpener.open(entry.menu(), player,
                 appeng.menu.locator.MenuLocators.forPart(this));
     }
 
-    /** 重开样板管理总览（返回按钮/编码完成回切用；锚点部件仍在才回；清单按玩家视角
-     *  合并——无线携带的融合同样生效；WUT 会话标记沿用部件记忆保持按钮可见性一致） */
+    /** 重开样板管理总览（返回按钮/编码完成回切用；锚点部件仍在才回） */
     public static void reopenManager(ServerPlayer player, TerminalAnchor anchor) {
-        if (!anchor.wireless() && player.level().getBlockEntity(anchor.pos()) instanceof appeng.blockentity.networking.CableBusBlockEntity bus
+        if (player.level().getBlockEntity(anchor.pos()) instanceof appeng.blockentity.networking.CableBusBlockEntity bus
                 && bus.getPart(anchor.side()) instanceof PartSmartPatternAccessTerminal part) {
             PacketDistributor.sendToPlayer(player, new OpenPatternManager(
-                    anchor, part.switchableTerminalsFor(player), part.isViaWutSession(player.getUUID())));
+                    anchor, part.switchableTerminalsFor(player), false));
         }
     }
 
     // ---------- NBT 持久化 ----------
 
-    /** 载入部件 NBT：融合清单（世界里走部件存储，物品形态在物品组件） */
+    /** 载入部件 NBT：融合清单（世界里走部件 NBT，物品形态在物品 NBT） */
     @Override
-    public void readFromNBT(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-        super.readFromNBT(tag, registries);
+    public void readFromNBT(net.minecraft.nbt.CompoundTag tag) {
+        super.readFromNBT(tag);
         this.fusedTerminals.clear();
         for (Tag t : tag.getList("FusedTerminals", Tag.TAG_STRING)) {
             this.fusedTerminals.add(t.getAsString());
@@ -222,8 +183,8 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart
 
     /** 写出部件 NBT：融合清单 */
     @Override
-    public void writeToNBT(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-        super.writeToNBT(tag, registries);
+    public void writeToNBT(net.minecraft.nbt.CompoundTag tag) {
+        super.writeToNBT(tag);
         var list = new net.minecraft.nbt.ListTag();
         for (String id : this.fusedTerminals) {
             list.add(net.minecraft.nbt.StringTag.valueOf(id));
@@ -231,39 +192,34 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart
         tag.put("FusedTerminals", list);
     }
 
-    /** 放置：从物品组件读入融合清单（AE2 放置链路自动带物品组件调用） */
+    /** 放置：从物品 NBT 读入融合清单（AE2 放置链路自动带物品标签调用） */
     @Override
     public void importSettings(appeng.util.SettingsFrom mode,
-                               net.minecraft.core.component.DataComponentMap input,
+                               net.minecraft.nbt.CompoundTag input,
                                @Nullable Player player) {
         super.importSettings(mode, input, player);
-        if (mode == appeng.util.SettingsFrom.DISMANTLE_ITEM) {
-            var data = input.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-            if (data != null) {
-                this.fusedTerminals.clear();
-                for (Tag t : data.copyTag().getList(
-                        io.github.madoka520.ae2intelligence.compat.FusableTerminals.TAG, Tag.TAG_STRING)) {
-                    this.fusedTerminals.add(t.getAsString());
-                }
-                this.getHost().markForSave();
+        if (mode == appeng.util.SettingsFrom.DISMANTLE_ITEM
+                && input.contains(io.github.madoka520.ae2intelligence.compat.FusableTerminals.TAG, Tag.TAG_LIST)) {
+            this.fusedTerminals.clear();
+            for (Tag t : input.getList(
+                    io.github.madoka520.ae2intelligence.compat.FusableTerminals.TAG, Tag.TAG_STRING)) {
+                this.fusedTerminals.add(t.getAsString());
             }
+            this.getHost().markForSave();
         }
     }
 
-    /** 拆除/掉落：融合清单写回物品组件（AE2 掉落链路自动调用） */
+    /** 拆除/掉落：融合清单写回物品 NBT（AE2 掉落链路自动调用；键与物品侧 fusedIds 读的是同一个） */
     @Override
     public void exportSettings(appeng.util.SettingsFrom mode,
-                               net.minecraft.core.component.DataComponentMap.Builder builder) {
-        super.exportSettings(mode, builder);
+                               net.minecraft.nbt.CompoundTag output) {
+        super.exportSettings(mode, output);
         if (mode == appeng.util.SettingsFrom.DISMANTLE_ITEM && !this.fusedTerminals.isEmpty()) {
-            var tag = new net.minecraft.nbt.CompoundTag();
             var list = new net.minecraft.nbt.ListTag();
             for (String id : this.fusedTerminals) {
                 list.add(net.minecraft.nbt.StringTag.valueOf(id));
             }
-            tag.put(io.github.madoka520.ae2intelligence.compat.FusableTerminals.TAG, list);
-            builder.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-                    net.minecraft.world.item.component.CustomData.of(tag));
+            output.put(io.github.madoka520.ae2intelligence.compat.FusableTerminals.TAG, list);
         }
     }
 
@@ -340,7 +296,7 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart
         encodedSlot.setItemDirect(0, stack.copy());
         io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu.openFor(player,
                 appeng.menu.locator.MenuLocators.forPart(editor), stack, this.anchor(),
-                this.switchableTerminalsFor(player), this.isViaWutSession(player.getUUID()), -1);
+                this.switchableTerminalsFor(player), false, -1);
     }
 
     /**

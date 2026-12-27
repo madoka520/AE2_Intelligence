@@ -1,6 +1,5 @@
 package io.github.madoka520.ae2intelligence.crafting;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -43,10 +42,11 @@ public class SmartTreeMemory extends SavedData {
     /** 机器黑名单（机器键 = 配方 id 或工作台位物品 id，见 TREE_SPEC S-20）：命中的机器不进树 */
     private final Set<String> machineBlacklist = new HashSet<>();
 
-    /** 取本世界的全局缓存记忆（不存在则创建；随世界存档自动保存） */
+    /** 取本世界的全局缓存记忆（不存在则创建；随世界存档自动保存）。
+     *  1.20.1 的 SavedData 没有 Factory/Provider 参数——computeIfAbsent(加载函数, 构造器, 名字) */
     public static SmartTreeMemory get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(SmartTreeMemory::new, SmartTreeMemory::load), DATA_NAME);
+                SmartTreeMemory::load, SmartTreeMemory::new, DATA_NAME);
     }
 
     // ---------- 配方选择 ----------
@@ -156,7 +156,7 @@ public class SmartTreeMemory extends SavedData {
     // ---------- 序列化 ----------
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         ListTag sel = new ListTag();
         for (var entry : this.selections.entrySet()) {
             var c = new CompoundTag();
@@ -196,7 +196,7 @@ public class SmartTreeMemory extends SavedData {
     }
 
     /** 从存档 NBT 恢复（空串/坏条目跳过，保证读到的是可用数据） */
-    private static SmartTreeMemory load(CompoundTag tag, HolderLookup.Provider registries) {
+    private static SmartTreeMemory load(CompoundTag tag) {
         var memory = new SmartTreeMemory();
         ListTag sel = tag.getList(TAG_SELECTIONS, Tag.TAG_COMPOUND);
         for (int i = 0; i < sel.size(); i++) {

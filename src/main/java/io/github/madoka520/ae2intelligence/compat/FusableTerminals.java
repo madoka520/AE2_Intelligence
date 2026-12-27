@@ -1,8 +1,6 @@
 package io.github.madoka520.ae2intelligence.compat;
 
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
@@ -12,7 +10,6 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.CustomData;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -44,7 +41,7 @@ import java.util.function.Supplier;
  * </ol>
  * 模组不在场时物品/菜单查不到，条目自动缺席。
  * <p>
- * 融合清单存在物品的 {@code CUSTOM_DATA} 组件里（键 {@link #TAG}），
+ * 融合清单存在物品 NBT 里（键 {@link #TAG} 的字符串列表），
  * 部件放置时经 {@code importSettings} 从物品读入、拆除时经 {@code exportSettings}
  * 写回物品（AE2 的放置/掉落链路自动调用）。
  */
@@ -54,7 +51,7 @@ public final class FusableTerminals {
     private FusableTerminals() {
     }
 
-    /** 融合清单在物品 CUSTOM_DATA 里的 NBT 键 */
+    /** 融合清单在物品 NBT 里的键（值 = 字符串列表） */
     public static final String TAG = "ae2i_fused_terminals";
 
     /**
@@ -81,12 +78,12 @@ public final class FusableTerminals {
     }
 
     static {
-        register(ResourceLocation.parse("extendedae:ex_pattern_access_part"),
+        register(ResourceLocation.tryParse("extendedae:ex_pattern_access_part"),
                 () -> BuiltInRegistries.MENU.get(
-                        ResourceLocation.parse("extendedae:ex_pattern_access_terminal")), false);
-        register(ResourceLocation.parse("ae2wtlib:wireless_pattern_access_terminal"),
+                        ResourceLocation.tryParse("extendedae:ex_pattern_access_terminal")), false);
+        register(ResourceLocation.tryParse("ae2wtlib:wireless_pattern_access_terminal"),
                 () -> BuiltInRegistries.MENU.get(
-                        ResourceLocation.parse("ae2wtlib:wireless_pattern_access_terminal")), true);
+                        ResourceLocation.tryParse("ae2wtlib:wireless_pattern_access_terminal")), true);
     }
 
     /** 不参与自动检测的自家物品（智能终端不与自己融合；注册层不受此限） */
@@ -151,8 +148,10 @@ public final class FusableTerminals {
                 if (seen.contains(id) || EXCLUDED.contains(id)) {
                     continue;
                 }
+                // AE2 15 没有 IPatternAccessTermMenuHost（1.21 的样板访问宿主契约），
+                // 对应契约 = appeng.helpers.IPatternTerminalMenuHost
                 if (!(item instanceof appeng.api.parts.IPartItem<?> partItem)
-                        || !appeng.api.storage.IPatternAccessTermMenuHost.class
+                        || !appeng.helpers.IPatternTerminalMenuHost.class
                         .isAssignableFrom(partItem.getPartClass())) {
                     continue;
                 }
@@ -213,28 +212,28 @@ public final class FusableTerminals {
         return null;
     }
 
-    /** 智能终端物品携带的融合清单（无组件 = 空表） */
+    /** 智能终端物品携带的融合清单（物品 NBT 里的字符串列表；没带 = 空表）。
+     *  1.20.1 没有 getTagElement（1.21 才有），用 getTag().get(TAG) 判 */
     public static List<String> fusedIds(ItemStack stack) {
-        var data = stack.get(DataComponents.CUSTOM_DATA);
-        if (data == null) {
-            return List.of();
-        }
         var out = new ArrayList<String>();
-        for (Tag t : data.copyTag().getList(TAG, Tag.TAG_STRING)) {
-            out.add(t.getAsString());
+        var tag = stack.getTag();
+        if (tag != null && tag.get(TAG) instanceof ListTag list) {
+            for (Tag t : list) {
+                out.add(t.getAsString());
+            }
         }
         return out;
     }
 
-    /** 在保留原型全部组件（含既有 CUSTOM_DATA 其它键）的基础上追加一个融合 id */
+    /** 在保留原型全部 NBT（含其它键）的基础上追加一个融合 id */
     public static ItemStack withFusedIdAdded(ItemStack proto, String id) {
         ItemStack out = proto.copy();
-        var tag = out.getOrDefault(DataComponents.CUSTOM_DATA,
-                CustomData.of(new CompoundTag())).copyTag();
-        ListTag list = tag.getList(TAG, Tag.TAG_STRING);
+        ListTag list = new ListTag();
+        for (String existing : fusedIds(out)) {
+            list.add(StringTag.valueOf(existing));
+        }
         list.add(StringTag.valueOf(id));
-        tag.put(TAG, list);
-        out.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        out.getOrCreateTag().put(TAG, list);
         return out;
     }
 }

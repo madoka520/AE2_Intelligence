@@ -7,11 +7,13 @@ import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.RecipesUpdatedEvent;
-import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraft.client.gui.screens.MenuScreens;
 
-@EventBusSubscriber(modid = AE2Intelligence.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = AE2Intelligence.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class ClientSetup {
 
     /** 工具类只放静态成员，禁止实例化 */
@@ -29,7 +31,7 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
         event.register(tinted(AEColor.PURPLE), AE2Intelligence.SMART_PATTERN_ENCODING_TERMINAL.get());
-        event.register(tinted(AEColor.GREEN), AE2Intelligence.SMART_PATTERN_ACCESS_TERMINAL.get());
+        event.getItemColors().register(tinted(AEColor.GREEN), AE2Intelligence.SMART_PATTERN_ACCESS_TERMINAL.get());
     }
 
     /** AEColor 色阶 → 不透明 ItemColor（tintIndex 无对应层返回 -1 = 不染） */
@@ -44,9 +46,14 @@ public final class ClientSetup {
      *  样板就地编辑屏幕 = AE2 编码终端界面原样 + 编码按钮提示词换成就地编辑语义
      *  （界面/槽位/交互全原版，样板槽锁定在菜单侧） */
     @SubscribeEvent
-    public static void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
-        event.register(AE2Intelligence.PATTERN_CACHE_MENU.get(), PatternCacheScreen::new);
-        event.register(AE2Intelligence.SMART_PATTERN_EDIT_MENU.get(), ClientSetup::createEditScreen);
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        // Forge 1.20.1 没有专门的菜单屏幕登记事件：客户端初始化时在主线程登记
+        event.enqueueWork(() -> {
+            MenuScreens.register(AE2Intelligence.PATTERN_CACHE_MENU.get(), PatternCacheScreen::new);
+            MenuScreens.register(io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu.TYPE, ClientSetup::createEditScreen);
+        });
+        // 屏幕事件走 Forge 总线（不在上面的模组总线上）
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ClientSetup::onScreenInit);
     }
 
     /** 就地编辑屏幕工厂（lambda 隐式参数推不出泛型，落成显式类型的方法引用） */
@@ -70,8 +77,7 @@ public final class ClientSetup {
     }
 
     /** 任意屏幕初始化后：给"由本模组管理终端代开的对方界面"注入返回按钮（见 TerminalBackButtonHook） */
-    @SubscribeEvent
-    public static void onScreenInit(net.minecraftforge.client.event.ScreenEvent.Init.Post event) {
+    public static void onScreenInit(ScreenEvent.Init.Post event) {
         io.github.madoka520.ae2intelligence.client.gui.TerminalBackButtonHook.onScreenInit(event);
     }
 

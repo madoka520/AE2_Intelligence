@@ -23,7 +23,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.fml.ModList;
@@ -37,14 +36,15 @@ import javax.annotation.Nullable;
  * 使 JEI 侧的收割、机器名/工作台位查询与 EMI 侧等价，玩家也能在 JEI 里浏览 AE2 配方。
  * <p>
  * 让位门槛（{@link #shouldBridge}）：装了 <b>AE2 JEI Integration</b>
- * （modid {@code ae2jeiintegration}，JEI 作者 mezz 参与维护的第三方 AE2↔JEI 桥）
- * 或 EMI 时由它们接管，本桥不注册分类，只补它们管不到的部分——
- * ExtendedAE 的扩展压印器/充能器在工作台位上的并列（ExtendedAE 只带 EMI 插件）。
+ * （modid {@code ae2jeiintegration}，JEI 作者 mezz 参与维护的第三方 AE2↔JEI 桥）、
+ * EMI，或 <b>AE2 自带 JEI 集成</b>（1.20.1 的 AE2 15 自带 {@code appeng.integration.modules.jei}
+ * 模块，1.21 的 AE2 21 才没有——类名探测让位）时完全让位，本桥不注册任何东西。
  * <p>
  * 分类 uid 必须用 AE2 的<b>配方类型</b> id（ae2:inscriber/charger/transform）：
  * 树数据的 typeUid 按原版 RECIPE_TYPE 映射（见 JeiBrowser.categoryIdOf），且
- * JEI {@code RecipeType.equals} 比较 uid+recipeClass——统一走 {@code createFromVanilla}
- * 才能与 AE2 JEI Integration 的分类值相等（催化剂才能跨插件挂到它的分类上）。
+ * JEI {@code RecipeType.equals} 比较 uid+recipeClass——1.20.1 的 JEI 15 没有
+ * {@code RecipeType.createFromVanilla}，直接以"原版配方类型 id + 配方类"构造
+ * {@code new RecipeType<>(...) }，语义与 createFromVanilla 等价（recipeClass 即配方类本身）。
  * EMI 侧的分类 id 与此不同（transform 在 EMI 是 ae2:item_transformation）。
  */
 @JeiPlugin
@@ -61,13 +61,29 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
         return PLUGIN_UID;
     }
 
-    /** 分类注册门槛：EMI（本模组走 EMI，JEI 面板被隐藏）与 AE2 JEI Integration 都不在场 */
+    /**
+     * 分类注册门槛：本桥只在 1.21 那条线补缺（AE2 21 只带 EMI/REI 集成，纯 JEI 下
+     * 机器配方不可见）。<b>1.20.1 的 AE2 15 自带完整 JEI 集成</b>
+     * （{@code appeng.integration.modules.jei.JEIPlugin}），三类配方分类它自己就会
+     * 注册——AE2 的 JEI 模块在场（用类名探测，不写硬引用，避免编译期依赖 AE2 内部类）
+     * 时本桥完全不介入（分类/催化剂/配方都不注册）。
+     */
     private static boolean shouldBridge() {
-        return !ModList.get().isLoaded("emi")
-                && !ModList.get().isLoaded(AE2_JEI_INTEGRATION_MODID);
+        if (ModList.get().isLoaded("emi")
+                || ModList.get().isLoaded(AE2_JEI_INTEGRATION_MODID)) {
+            return false;
+        }
+        try {
+            // 不 initialize：只确认类在不在，不触发 AE2 插件的静态初始化
+            Class.forName("appeng.integration.modules.jei.JEIPlugin", false,
+                    Ae2JeiBridgePlugin.class.getClassLoader());
+            return false;   // AE2 15 自带 JEI 集成：让位
+        } catch (ClassNotFoundException | LinkageError notPresent) {
+            return true;    // AE2 没带 JEI 模块（理论不出现）：桥保留兜底
+        }
     }
 
-    /** 注册补桥的三类配方分类：仅 EMI 与 AE2 JEI Integration 都不在场时（shouldBridge 门控） */
+    /** 注册补桥的三类配方分类：仅 shouldBridge 放行时（见 {@link #shouldBridge()}） */
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
         if (!shouldBridge()) {
@@ -82,35 +98,19 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
     }
 
     /**
-     * 催化剂（工作台位）：本桥激活时补基础机器；无论谁提供分类，都把 ExtendedAE 的
-     * 扩展压印器/充能器挂上——ExtendedAE 只带 EMI 插件，JEI 侧没人登记它们
-     * （EMI 模式下它登记为 AE2 压印/充电类别的工作台位，机器行并列由此而来）。
-     * 物品注册表探测代替模组加载检查：未装 ExtendedAE 时物品不存在自然跳过。
+     * 催化剂（工作台位）：仅本桥激活时补基础机器。
+     * （原"AE2 让位时仍补 ExtendedAE 扩展机器挂 AE2 分类"的分支已随让位门槛收紧删除——
+     * AE2 15 自带 JEI 集成时分类属于 AE2，ExtendedAE 的扩展压印/充能器工作台位由玩家
+     * 装 AE2 JEI 集成类附属桥时自行登记；本桥在 AE2 自带集成的机器行并列已由 EMI 侧
+     * 等价覆盖，1.21 线无此问题。）
      */
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        if (ModList.get().isLoaded("emi")) {
-            return;   // EMI 模式：JEI 面板被隐藏，注册无意义
+        if (!shouldBridge()) {
+            return;   // AE2 自带 JEI 集成 / EMI 在场：完全不介入
         }
-        if (shouldBridge()) {
-            registration.addRecipeCatalyst(item("ae2", "inscriber"), InscriberCategory.TYPE);
-            registration.addRecipeCatalyst(item("ae2", "charger"), ChargerCategory.TYPE);
-        }
-        registerExtendedAeCatalysts(registration);
-    }
-
-    /** ExtendedAE 扩展机器 → AE2 压印/充电类别的工作台位（与 EMI 模式的并列行为对齐） */
-    private static void registerExtendedAeCatalysts(IRecipeCatalystRegistration registration) {
-        Item exInscriber = item("extendedae", "ex_inscriber");
-        if (exInscriber != net.minecraft.world.item.Items.AIR) {
-            registration.addRecipeCatalyst(exInscriber,
-                    RecipeType.createFromVanilla(AERecipeTypes.INSCRIBER));
-        }
-        Item exCharger = item("extendedae", "ex_charger");
-        if (exCharger != net.minecraft.world.item.Items.AIR) {
-            registration.addRecipeCatalyst(exCharger,
-                    RecipeType.createFromVanilla(AERecipeTypes.CHARGER));
-        }
+        registration.addRecipeCatalyst(item("ae2", "inscriber"), InscriberCategory.TYPE);
+        registration.addRecipeCatalyst(item("ae2", "charger"), ChargerCategory.TYPE);
     }
 
     /**
@@ -141,16 +141,22 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
     /** 按命名空间+路径取物品（缺失时返回 AIR，调用方按需跳过） */
     @Nullable
     private static Item item(String namespace, String path) {
-        return BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(namespace, path));
+        return BuiltInRegistries.ITEM.get(new ResourceLocation(namespace, path));
+    }
+
+    /** JEI 15 的 RecipeType 构造（无 createFromVanilla）：uid = 原版配方类型注册 id、
+     *  recipeClass = 配方类本身（1.21 线的 createFromVanilla 语义等价物） */
+    private static <T extends net.minecraft.world.item.crafting.Recipe<?>> RecipeType<T> vanillaType(
+            net.minecraft.world.item.crafting.RecipeType<T> type, Class<T> recipeClass) {
+        return new RecipeType<>(BuiltInRegistries.RECIPE_TYPE.getKey(type), recipeClass);
     }
 
     /** 压印分类：上/中/下三个输入槽（中键必填、上下可选，见 InscriberRecipe）+ 输出。
      * 槽位坐标镜像 AE2 自带 EMI 集成（EmiInscriberRecipe）的布局 */
-    private static class InscriberCategory implements IRecipeCategory<RecipeHolder<InscriberRecipe>> {
+    private static class InscriberCategory implements IRecipeCategory<InscriberRecipe> {
 
-        /** createFromVanilla：uid=配方类型 id、recipeClass=RecipeHolder，与 AE2 JEI Integration 同构 */
-        static final RecipeType<RecipeHolder<InscriberRecipe>> TYPE =
-                RecipeType.createFromVanilla(AERecipeTypes.INSCRIBER);
+        static final RecipeType<InscriberRecipe> TYPE =
+                vanillaType(AERecipeTypes.INSCRIBER, InscriberRecipe.class);
 
         private final IDrawable icon;
 
@@ -159,7 +165,7 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
         }
 
         @Override
-        public RecipeType<RecipeHolder<InscriberRecipe>> getRecipeType() {
+        public RecipeType<InscriberRecipe> getRecipeType() {
             return TYPE;
         }
 
@@ -184,8 +190,7 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
         }
 
         @Override
-        public void setRecipe(IRecipeLayoutBuilder builder, RecipeHolder<InscriberRecipe> holder, IFocusGroup focuses) {
-            InscriberRecipe recipe = holder.value();
+        public void setRecipe(IRecipeLayoutBuilder builder, InscriberRecipe recipe, IFocusGroup focuses) {
             // 可选槽为空 Ingredient 时不画空槽（与 AE2 的 EMI 集成一致）
             if (!recipe.getTopOptional().isEmpty()) {
                 builder.addSlot(RecipeIngredientRole.INPUT, 2, 2).addIngredients(recipe.getTopOptional());
@@ -199,10 +204,10 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
     }
 
     /** 充电分类：单输入 → 单输出（镜像 AE2 的 EMI 集成布局，省略手摇曲柄装饰槽） */
-    private static class ChargerCategory implements IRecipeCategory<RecipeHolder<ChargerRecipe>> {
+    private static class ChargerCategory implements IRecipeCategory<ChargerRecipe> {
 
-        static final RecipeType<RecipeHolder<ChargerRecipe>> TYPE =
-                RecipeType.createFromVanilla(AERecipeTypes.CHARGER);
+        static final RecipeType<ChargerRecipe> TYPE =
+                vanillaType(AERecipeTypes.CHARGER, ChargerRecipe.class);
 
         private final IDrawable icon;
 
@@ -211,7 +216,7 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
         }
 
         @Override
-        public RecipeType<RecipeHolder<ChargerRecipe>> getRecipeType() {
+        public RecipeType<ChargerRecipe> getRecipeType() {
             return TYPE;
         }
 
@@ -236,8 +241,7 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
         }
 
         @Override
-        public void setRecipe(IRecipeLayoutBuilder builder, RecipeHolder<ChargerRecipe> holder, IFocusGroup focuses) {
-            ChargerRecipe recipe = holder.value();
+        public void setRecipe(IRecipeLayoutBuilder builder, ChargerRecipe recipe, IFocusGroup focuses) {
             builder.addSlot(RecipeIngredientRole.INPUT, 6, 9).addIngredients(recipe.getIngredient());
             builder.addSlot(RecipeIngredientRole.OUTPUT, 40, 9).addItemStack(recipe.getResultItem());
         }
@@ -245,10 +249,10 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
 
     /** 水晶转化分类（世界交互）：材料列 → 流体环境（水等）→ 产物。
      * 标题复用 AE2 自带的 REI/JEI 集成词条（中文"世界交互"）。 */
-    private static class TransformCategory implements IRecipeCategory<RecipeHolder<TransformRecipe>> {
+    private static class TransformCategory implements IRecipeCategory<TransformRecipe> {
 
-        static final RecipeType<RecipeHolder<TransformRecipe>> TYPE =
-                RecipeType.createFromVanilla(AERecipeTypes.TRANSFORM);
+        static final RecipeType<TransformRecipe> TYPE =
+                vanillaType(AERecipeTypes.TRANSFORM, TransformRecipe.class);
 
         private final IDrawable icon;
 
@@ -258,7 +262,7 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
         }
 
         @Override
-        public RecipeType<RecipeHolder<TransformRecipe>> getRecipeType() {
+        public RecipeType<TransformRecipe> getRecipeType() {
             return TYPE;
         }
 
@@ -283,8 +287,7 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
         }
 
         @Override
-        public void setRecipe(IRecipeLayoutBuilder builder, RecipeHolder<TransformRecipe> holder, IFocusGroup focuses) {
-            TransformRecipe recipe = holder.value();
+        public void setRecipe(IRecipeLayoutBuilder builder, TransformRecipe recipe, IFocusGroup focuses) {
             // 材料纵向排列（最多三行），超出换列
             int x = 2;
             int y = 2;
@@ -309,7 +312,7 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
                 }
                 if (!fluids.isEmpty()) {
                     builder.addSlot(RecipeIngredientRole.INPUT, 62, 20)
-                            .addIngredients(mezz.jei.api.neoforge.NeoForgeTypes.FLUID_STACK, fluids);
+                            .addIngredients(mezz.jei.api.forge.ForgeTypes.FLUID_STACK, fluids);
                 }
             }
             builder.addSlot(RecipeIngredientRole.OUTPUT, 96, 20).addItemStack(recipe.getResultItem());
