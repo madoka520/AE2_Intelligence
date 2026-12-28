@@ -55,7 +55,7 @@ public final class ModCommands {
     private static int runProbe(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var source = context.getSource();
         var item = ItemArgument.getItem(context, "item").getItem();
-        var lines = io.github.madoka520.ae2intelligence.compat.PackagedAutoCompat
+        var lines = io.github.madoka520.ae2intelligence.parts.PackagedAutoCompat
                 .probe(source.getLevel(), BlockPos.containing(source.getPosition()), item);
         if (lines == null) {
             source.sendSuccess(() -> Component.literal("[探针] packagedauto 不在场"), false);

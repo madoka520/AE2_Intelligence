@@ -105,24 +105,17 @@ public final class AmCompatibility {
     }
 
     /**
-     * AE2 键空间的材料产物 → 自描述材料键（样板缓存槽的图标渲染用）：
-     * AEFluidKey → fluid 键空间（无需联动）；appmek 的 MekanismKey → chem 键空间
-     * （需 AM 在场）；物品键/未知键空间返回 null（调用方按物品替身/原样渲染）。
+     * AE2 键 → 化学品注册 id：键是 appmek 的 MekanismKey 时给出它的注册 id，否则（含联动不可用）
+     * 返回 null。树 / 收割侧要把 AE2 键翻译成材料键时用它：流体键不需要联动，化学品键经这里取 id
+     * 后由调用方构造材料键（本桥只向上提供 id，不依赖材料键的类型）。
      * 当前无调用方——API 保留备树/收割侧将来用（2026-09-19 定稿，见 AGENTS）。
      */
-    public static io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec materialSpecOf(
-            appeng.api.stacks.AEKey key, long amount) {
-        if (key instanceof appeng.api.stacks.AEFluidKey fluid) {
-            return new io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec(
-                    io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.FLUID,
-                    net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(fluid.getFluid()).toString(),
-                    amount);
-        }
+    public static ResourceLocation chemicalIdOfKey(appeng.api.stacks.AEKey key) {
         if (!ENABLED) {
             return null;
         }
         try {
-            return Holder.materialSpec(key, amount);
+            return Holder.chemicalIdOfKey(key);
         } catch (Throwable ignored) {
             return null;
         }
@@ -132,12 +125,9 @@ public final class AmCompatibility {
     private static final class Holder {
         static final boolean PROBE = true;
 
-        static io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec materialSpec(
-                appeng.api.stacks.AEKey key, long amount) {
+        static ResourceLocation chemicalIdOfKey(appeng.api.stacks.AEKey key) {
             if (key instanceof me.ramidzkh.mekae2.ae2.MekanismKey chemical) {
-                return new io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec(
-                        io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.CHEMICAL,
-                        chemical.getId().toString(), amount);
+                return chemical.getId();
             }
             return null;
         }

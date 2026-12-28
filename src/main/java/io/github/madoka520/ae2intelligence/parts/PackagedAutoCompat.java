@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.compat;
+package io.github.madoka520.ae2intelligence.parts;
 
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import net.minecraft.core.registries.BuiltInRegistries;

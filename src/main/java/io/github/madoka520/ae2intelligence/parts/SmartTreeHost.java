@@ -35,7 +35,7 @@ public interface SmartTreeHost {
      */
     default Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes() {
         var own = ownExternalRecipes();
-        var packaged = io.github.madoka520.ae2intelligence.compat.PackagedAutoCompat.recipes(grid());
+        var packaged = io.github.madoka520.ae2intelligence.parts.PackagedAutoCompat.recipes(grid());
         if (packaged.isEmpty()) {
             return own;
         }
