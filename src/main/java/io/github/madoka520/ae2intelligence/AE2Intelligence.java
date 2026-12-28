@@ -7,20 +7,17 @@ import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
 import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.core.ModLog;
-import io.github.madoka520.ae2intelligence.menu.PatternCacheMenu;
-import io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal;
+import io.github.madoka520.ae2intelligence.registry.ModMenus;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -31,8 +28,6 @@ public class AE2Intelligence {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ModIds.MOD_ID);
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ModIds.MOD_ID);
-    public static final DeferredRegister<MenuType<?>> MENUS =
-            DeferredRegister.create(Registries.MENU, ModIds.MOD_ID);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> PATTERN_CACHE_ITEM =
             ITEMS.registerSimpleBlockItem(PatternCacheBlocks.PATTERN_CACHE_BLOCK);
@@ -45,19 +40,6 @@ public class AE2Intelligence {
             net.minecraft.world.item.crafting.RecipeSerializer<io.github.madoka520.ae2intelligence.crafting.SmartTerminalFusionRecipe>>
             SMART_TERMINAL_FUSION = RECIPE_SERIALIZERS.register("smart_terminal_fusion",
             () -> io.github.madoka520.ae2intelligence.crafting.SmartTerminalFusionRecipe.SERIALIZER);
-
-    // 样板缓存空间的容器类型：客户端工厂从打开包读 双锚点（终端会话锚+缓存器锚）+维度
-    public static final DeferredHolder<MenuType<?>, MenuType<PatternCacheMenu>> PATTERN_CACHE_MENU =
-            MENUS.register("pattern_cache", () -> IMenuTypeExtension.create(
-                    (id, inv, buf) -> new PatternCacheMenu(
-                            id, inv, io.github.madoka520.ae2intelligence.network.TerminalAnchor.STREAM_CODEC.decode(buf),
-                            buf.readBlockPos(), buf.readBoolean(),
-                            buf.readResourceKey(net.minecraft.core.registries.Registries.DIMENSION))));
-
-    // 样板就地编辑菜单：继承 AE2 样板编码终端菜单，编码保存写回供应器原样板
-    // （MenuType 由 MenuTypeBuilder 构建——宿主解析/MenuOpener 打开链路同 AE2 原生）
-    public static final DeferredHolder<MenuType<?>, MenuType<SmartPatternEditMenu>> SMART_PATTERN_EDIT_MENU =
-            MENUS.register("smart_pattern_edit", () -> SmartPatternEditMenu.TYPE);
 
     // 智能处理器：智能样板编码终端的升级材料。处理器家族正统压印链（2026-10-13 用户定稿
     // "处理器都应该用压印器做，加新的印刷板"）——智能电路板（工程压印板+紫水晶，
@@ -184,7 +166,7 @@ public class AE2Intelligence {
                         io.github.madoka520.ae2intelligence.cell.MiscCellInventory.flushPendingPersists());
         ITEMS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
-        MENUS.register(modEventBus);
+        ModMenus.register(modEventBus);
         RECIPE_SERIALIZERS.register(modEventBus);
         PatternCacheBlocks.register(modEventBus);
         ModDataComponents.register(modEventBus);

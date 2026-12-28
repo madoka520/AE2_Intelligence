@@ -2,18 +2,20 @@ package io.github.madoka520.ae2intelligence.menu;
 
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.AEItemKey;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.SetCacheScroll;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.DataSlot;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
@@ -37,6 +39,13 @@ import javax.annotation.Nullable;
  * 有效性 = 缓存器方块仍在世界且有电有频道（距离/维度不设限——无线远程可用）。
  */
 public class PatternCacheMenu extends AbstractContainerMenu {
+
+    /** 容器类型（登记在 registry.ModMenus）：客户端工厂从打开包读 双锚点（终端会话锚+缓存器锚）+维度 */
+    public static final MenuType<PatternCacheMenu> TYPE = IMenuTypeExtension.create(
+            (id, inv, buf) -> new PatternCacheMenu(
+                    id, inv, TerminalAnchor.STREAM_CODEC.decode(buf),
+                    buf.readBlockPos(), buf.readBoolean(),
+                    buf.readResourceKey(Registries.DIMENSION)));
 
     /** 可视格数（6 行 × 9 列） */
     public static final int VISIBLE_SLOTS = io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity.PAGE_SIZE;
@@ -76,7 +85,7 @@ public class PatternCacheMenu extends AbstractContainerMenu {
     /** 全参构造（客户端工厂从打开包读 dimension；服务端终端代开时传缓存器所在维度） */
     public PatternCacheMenu(int containerId, Inventory playerInv, TerminalAnchor anchor,
                             BlockPos cachePos, boolean fromTerminal, ResourceKey<Level> dimension) {
-        super(AE2Intelligence.PATTERN_CACHE_MENU.get(), containerId);
+        super(TYPE, containerId);
         this.anchor = anchor;
         this.cachePos = cachePos;
         this.fromTerminal = fromTerminal;

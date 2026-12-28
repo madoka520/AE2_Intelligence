@@ -5,6 +5,8 @@ import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.client.gui.PatternCacheScreen;
 import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
 import io.github.madoka520.ae2intelligence.core.ModIds;
+import io.github.madoka520.ae2intelligence.menu.PatternCacheMenu;
+import io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -41,13 +43,14 @@ public final class ClientSetup {
         };
     }
 
-    /** 样板缓存空间的容器屏幕（菜单类型在主类注册；打开入口在智能样板管理终端界面）；
+    /** 样板缓存空间的容器屏幕（菜单类型由 PatternCacheMenu 自己构建、登记在 registry.ModMenus；
+     *  打开入口在智能样板管理终端界面）；
      *  样板就地编辑屏幕 = AE2 编码终端界面原样 + 编码按钮提示词换成就地编辑语义
      *  （界面/槽位/交互全原版，样板槽锁定在菜单侧） */
     @SubscribeEvent
     public static void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
-        event.register(AE2Intelligence.PATTERN_CACHE_MENU.get(), PatternCacheScreen::new);
-        event.register(AE2Intelligence.SMART_PATTERN_EDIT_MENU.get(), ClientSetup::createEditScreen);
+        event.register(PatternCacheMenu.TYPE, PatternCacheScreen::new);
+        event.register(SmartPatternEditMenu.TYPE, ClientSetup::createEditScreen);
     }
 
     /** 就地编辑屏幕工厂（lambda 隐式参数推不出泛型，落成显式类型的方法引用） */
