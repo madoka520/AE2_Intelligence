@@ -324,7 +324,7 @@ public class EmiBrowser implements RecipeBrowser {
     @Nullable
     /** 类别是否命中收割黑名单：id 前缀 或 本地化标题包含（大小写不敏感；配置项可扩展） */
     static boolean isBlacklistedCategory(String categoryId, String categoryTitle) {
-        var blacklist = io.github.madoka520.ae2intelligence.SmartTreeConfig.HARVEST_CATEGORY_BLACKLIST.get();
+        var blacklist = io.github.madoka520.ae2intelligence.config.SmartTreeConfig.HARVEST_CATEGORY_BLACKLIST.get();
         if (blacklist == null || blacklist.isEmpty()) {
             return false;
         }

@@ -67,7 +67,7 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
      *  流体/化学品/展开节点）画菱形外框，机器行恒矩形；配置关（默认）= 全部方形 */
     @Override
     public boolean diamondFrame(SmartNodeData data) {
-        return NodeGestures.diamondFrame(data, io.github.madoka520.ae2intelligence.ClientConfig.diamondItemFrames());
+        return NodeGestures.diamondFrame(data, io.github.madoka520.ae2intelligence.config.ClientConfig.diamondItemFrames());
     }
 
     /** 分支导航列表只对分支类子行弹：配方/机器行（label+machines）的子行全是材料，

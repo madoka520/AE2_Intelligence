@@ -6,7 +6,7 @@ import appeng.api.networking.IGrid;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.GenericStack;
 import appeng.helpers.patternprovider.PatternContainer;
-import io.github.madoka520.ae2intelligence.SmartTreeConfig;
+import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
 import io.github.madoka520.ae2intelligence.crafting.RecipeSource;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 import net.minecraft.ChatFormatting;

@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui;
 
-import io.github.madoka520.ae2intelligence.ClientConfig;
+import io.github.madoka520.ae2intelligence.config.ClientConfig;
 import io.github.madoka520.ae2intelligence.client.ui.CheckSlot;
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.github.madoka520.ae2intelligence.client.ui.UI;

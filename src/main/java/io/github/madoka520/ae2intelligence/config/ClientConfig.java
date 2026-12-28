@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence;
+package io.github.madoka520.ae2intelligence.config;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 

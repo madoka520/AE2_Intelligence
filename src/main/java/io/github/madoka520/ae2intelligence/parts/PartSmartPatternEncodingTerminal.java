@@ -31,7 +31,7 @@ import java.util.Set;
 import io.github.madoka520.ae2intelligence.network.records.OpenScreen;
 import io.github.madoka520.ae2intelligence.network.records.StorageItems;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
-import io.github.madoka520.ae2intelligence.SmartTreeConfig;
+import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
 /**
  * 智能样板编码终端的部件本体。
  * <p>

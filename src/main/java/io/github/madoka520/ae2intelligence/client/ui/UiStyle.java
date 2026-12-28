@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.ui;
 
-import io.github.madoka520.ae2intelligence.ClientConfig;
+import io.github.madoka520.ae2intelligence.config.ClientConfig;
 
 /**
  * 界面视觉常量（单一权威）：主题色板、树节点状态色、连线/悬停色。

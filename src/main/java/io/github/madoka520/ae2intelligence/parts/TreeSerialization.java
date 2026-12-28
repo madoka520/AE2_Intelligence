@@ -2,7 +2,7 @@ package io.github.madoka520.ae2intelligence.parts;
 
 import appeng.api.networking.IGrid;
 import appeng.api.stacks.AEItemKey;
-import io.github.madoka520.ae2intelligence.SmartTreeConfig;
+import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
 import io.github.madoka520.ae2intelligence.crafting.RecipeNode;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory;

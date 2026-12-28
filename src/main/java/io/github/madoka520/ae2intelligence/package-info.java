@@ -20,7 +20,7 @@
  *       〔两侧屏幕混排，逐类标注见该包导览〕</li>
  * </ol>
  * 其余：{@code command}（/ae2int 调试指令）、{@code mixin.client}（创造物品栏搜索框焦点行为）、
- * {@code SmartTreeConfig}（全局黑名单/模组屏蔽配置）、{@code menu}〔管理：缓存/就地编辑两个真实容器〕、
+ * {@code config}（全局黑名单/模组屏蔽配置 + 界面观感配置）、{@code menu}〔管理：缓存/就地编辑两个真实容器〕、
  * {@code item}〔两侧无线终端各一，条件注册〕、{@code compat}〔按桥各归其侧〕、
  * {@code api}〔对外：融合注册归管理、openSmartTree 归编码〕。
  */

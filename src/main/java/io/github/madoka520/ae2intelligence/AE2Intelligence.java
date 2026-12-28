@@ -2,6 +2,8 @@ package io.github.madoka520.ae2intelligence;
 
 import appeng.items.parts.PartItem;
 import com.mojang.logging.LogUtils;
+import io.github.madoka520.ae2intelligence.config.ClientConfig;
+import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
 import io.github.madoka520.ae2intelligence.menu.PatternCacheMenu;
 import io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal;

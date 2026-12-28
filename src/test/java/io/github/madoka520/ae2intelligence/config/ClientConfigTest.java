@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence;
+package io.github.madoka520.ae2intelligence.config;
 
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import org.junit.jupiter.api.Test;
