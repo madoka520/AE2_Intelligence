@@ -6,7 +6,6 @@ import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.github.madoka520.ae2intelligence.client.ui.LoadingBar;
 import io.github.madoka520.ae2intelligence.client.gui.browser.TreeHarvest;
 import io.github.madoka520.ae2intelligence.client.gui.tree.BatchEncodePlan;
-import io.github.madoka520.ae2intelligence.client.gui.tree.NodeClicks;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
 import io.github.madoka520.ae2intelligence.client.gui.tree.SmartTreePresenter;
 import io.github.madoka520.ae2intelligence.client.gui.tree.TreeEntries;

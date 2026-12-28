@@ -7,11 +7,11 @@ import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData
 
 /**
  * 节点手势资格的单一权威：哪个节点允许哪些手势（拉黑/双击/选分支），
- * 点击行为（{@link NodeClicks}）、双击资格（{@link SmartTreePresenter}）与
+ * 点击行为（{@code NodeClicks}）、双击资格（{@link SmartTreePresenter}）与
  * tooltip 操作提示（{@link NodeTooltip}）共同消费——防止两处各算一份漂移
  * （历史上 tooltip 的双击提示条件与实际可双击条件就不一致过）。
  */
-final class NodeGestures {
+public final class NodeGestures {
 
     /** 工具类只放静态成员，禁止实例化 */
     private NodeGestures() {
@@ -29,20 +29,20 @@ final class NodeGestures {
      * （用户实锤"对单机器的节点拉黑机器只会拉黑节点"）；拉黑后物品失去唯一候选
      * 塌缩为终端叶子属预期级联。物品黑名单通道保留：hub/叶子中键或 Shift+左键。
      */
-    static boolean singleRecipeMachineBlacklist(SmartNodeData data) {
+    public static boolean singleRecipeMachineBlacklist(SmartNodeData data) {
         return data.label().isEmpty() && data.kind() != NodeKind.FUNCTION
                 && data.recipeId() != null;
     }
 
     /** 中键/Shift+左键拉黑资格：仅物品节点（配方/材料叶子是展示层，不参与拉黑）；
      *  函数引用节点除外——它指向共享定义，在引用处拉黑语义混乱 */
-    static boolean blacklistable(SmartNodeData data) {
+    public static boolean blacklistable(SmartNodeData data) {
         return data.label().isEmpty() && data.kind() != NodeKind.FUNCTION;
     }
 
     /** 右键截断资格：物品节点（样板覆盖态除外——右键是展开/收起子树）与非物品材料
      *  节点（材料截断同一语义、同一记忆集合）；展开/函数引用节点各有专属右键语义。
-     *  与 {@link NodeClicks#onNodeRightClick} 的实际触达面一致（机器行/配方节点 label
+     *  与 {@code NodeClicks#onNodeRightClick} 的实际触达面一致（机器行/配方节点 label
      *  非空且无材料字段，天然排除） */
     static boolean truncatable(SmartNodeData data) {
         return (data.label().isEmpty() || !data.material().isEmpty())
@@ -74,7 +74,7 @@ final class NodeGestures {
     }
 
     /** 左键选用分支资格：分支节点（带配方标记、无机器行——机器行走图标点选） */
-    static boolean branchSelectable(SmartNodeData data) {
+    public static boolean branchSelectable(SmartNodeData data) {
         return data.pickParentItemId() != null && data.branchRecipe() != null
                 && data.machines().isEmpty();
     }
@@ -84,7 +84,7 @@ final class NodeGestures {
      * 它的子树。右键截断/中键拉黑照常（{@link #truncatable}/{@link #blacklistable}），
      * 那正是"移除没用的分支给预算腾地方"的手段
      */
-    static boolean expandable(SmartNodeData data) {
+    public static boolean expandable(SmartNodeData data) {
         return data.kind() == NodeKind.UNLOADED;
     }
 
@@ -114,9 +114,9 @@ final class NodeGestures {
      * 多分支 hub 下这种未选分支的行照样全亮；拿槽位选中态判，会把它放进机器级——
      * 点图标 = 本地翻机器高亮 + 服务端把分支和机器一起写进记忆并重发整棵树，而
      * 客户端按"纯本地不重发"处理，没有任何视口准备 → 视图错乱。
-     * 点击行为（{@link NodeClicks}）与 tooltip 提示共同消费，NEVER 漂移。
+     * 点击行为（{@code NodeClicks}）与 tooltip 提示共同消费，NEVER 漂移。
      */
-    static boolean machineSelectable(SmartNodeData data) {
+    public static boolean machineSelectable(SmartNodeData data) {
         return data.pickParentItemId() != null && data.singleRecipeGroup();
     }
 
@@ -137,7 +137,7 @@ final class NodeGestures {
      * 黑名单弹窗按物品渲染，配方 id 解析不出物品也显示不对）。无图标槽退回原键
      * （配方路径槽的配方 id）兜底。
      */
-    static String machineBlacklistKey(MachineSlot slot) {
+    public static String machineBlacklistKey(MachineSlot slot) {
         if (!slot.icon().isEmpty()) {
             var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(slot.icon().getItem());
             if (id != null) {

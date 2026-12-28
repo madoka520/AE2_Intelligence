@@ -13,11 +13,14 @@
  * 视觉常量 {@link io.github.madoka520.ae2intelligence.client.ui.UiStyle}〔共用〕、
  * 返回按钮注入 TerminalBackButtonHook〔跨侧——管理回总览/编码回树屏〕、
  * WUT 终端切换（按 ae2wtlib 版本号分流：新版开选择小窗、旧版循环切换）WutCycleUi / {@link io.github.madoka520.ae2intelligence.client.gui.WutSelectPanel}〔跨侧〕、单字槽位按钮 GlyphSlotButton〔共用〕、
- * S2C 载荷投递 {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreenHooks}〔编码〕。
+ * S2C 载荷投递 {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreenHooks}〔编码〕、
+ * 树的事件落点 {@link io.github.madoka520.ae2intelligence.client.gui.NodeClicks}〔编码〕
+ * （{@code TreeGraph.Listener}：四手势回调 → C2S 载荷；它要读写屏幕的十几个成员，所以和屏幕同包）。
  * 构件类<b>同包直写屏幕字段</b>是刻意惯例（屏幕字段保持包私有，勿改成 public）。
  * <p>
- * 子包分层（依赖单向向左）：{@code tree}（树业务语义：节点模型/身份键/手势资格/事件/呈现分派）→
- * {@code browser}（查看器抽象 + 收割 + 材料键空间描述符）→ {@code widget}（通用画布/树组件，零业务 import）；
- * {@code integration}（EMI/JEI 界面插件注册）只依赖本层与 browser。
+ * 子包的依赖方向（单向）：本层屏幕 → {@code tree}（树业务语义：节点模型 / 身份键 / 手势资格 / tooltip /
+ * 呈现 / 批量编码计划）→ {@code browser}（查看器抽象 + 收割 + 材料键空间描述符）→
+ * {@code client.ui.widget}（通用画布 / 树组件，零业务 import）；{@code integration}（EMI/JEI 界面插件注册）
+ * 依赖本层与 browser，不被它们反向依赖（JEI 的 runtime 由插件转交给 JeiBrowser 持有）。
  */
 package io.github.madoka520.ae2intelligence.client.gui;

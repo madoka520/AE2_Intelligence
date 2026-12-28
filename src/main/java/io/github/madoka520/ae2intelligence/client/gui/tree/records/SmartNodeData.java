@@ -12,7 +12,7 @@ import java.util.List;
  * 行数据 + 查看器增强 + 点选标记 + 组装时算好的节点种类。
  * <p>
  * 呈现与事件语义的分派在 {@link SmartTreePresenter}（怎么画/什么手势可用）与
- * {@link NodeClicks}（点击发什么载荷）。
+ * {@code NodeClicks}（点击发什么载荷）。
  */
 public record SmartNodeData(int depth, ItemStack stack,
                             @Nullable ResourceLocation branchRecipe, @Nullable ResourceLocation recipeId,

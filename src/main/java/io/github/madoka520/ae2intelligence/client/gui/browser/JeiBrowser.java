@@ -1,6 +1,5 @@
 package io.github.madoka520.ae2intelligence.client.gui.browser;
 
-import io.github.madoka520.ae2intelligence.client.gui.integration.SmartTreeJeiPlugin;
 import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.records.ExternalRecipeDef;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
@@ -36,14 +35,29 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
  * 从槽位视图反推输入/输出——大整合包一次全扫可能数百毫秒。因此与 EMI 的烘焙索引
  * 对齐：<b>首次收割一次性全扫建"产出物品 → 配方列表"全量缓存</b>，此后收割（含
  * 同目标的后续收敛轮次）都是查表；缓存按 runtime 实例失效（/reload 后 JEI 重新
- * 初始化、{@link SmartTreeJeiPlugin#runtime()} 换新引用时自动重建）。
+ * 初始化、{@link #setRuntime} 换新引用时自动重建）。
  */
 public class JeiBrowser implements RecipeBrowser {
+
+    /** JEI runtime（SmartTreeJeiPlugin 在 JEI 就绪回调里经 {@link #setRuntime} 装入；未就绪 = null） */
+    @Nullable
+    private static IJeiRuntime runtime;
+
+    /** JEI runtime 就绪回调的落点。由 integration 包的 SmartTreeJeiPlugin 转交——本包不反向依赖那个包 */
+    public static void setRuntime(@Nullable IJeiRuntime jeiRuntime) {
+        runtime = jeiRuntime;
+    }
+
+    /** JEI runtime（未就绪 = null） */
+    @Nullable
+    public static IJeiRuntime runtime() {
+        return runtime;
+    }
 
     /** JEI runtime 是否就绪（收割/查询/流体渲染的统一前置检查） */
     @Override
     public boolean available() {
-        return SmartTreeJeiPlugin.available();
+        return runtime() != null;
     }
 
     /**
@@ -53,7 +67,7 @@ public class JeiBrowser implements RecipeBrowser {
     @Override
     public boolean renderFluid(net.minecraft.client.gui.GuiGraphics context, int x, int y,
                                net.minecraft.world.level.material.Fluid fluid, int amountMb) {
-        IJeiRuntime runtime = SmartTreeJeiPlugin.runtime();
+        IJeiRuntime runtime = runtime();
         if (runtime == null) {
             return false;
         }
@@ -99,7 +113,7 @@ public class JeiBrowser implements RecipeBrowser {
     /** 查表产出指定物品集合的全部配方（缓存未构建时先触发全量扫描，见类注释） */
     @Override
     public List<ExternalRecipeDef> harvest(Set<Item> targets) {
-        IJeiRuntime runtime = SmartTreeJeiPlugin.runtime();
+        IJeiRuntime runtime = runtime();
         if (runtime == null || targets.isEmpty()) {
             return List.of();
         }
@@ -119,7 +133,7 @@ public class JeiBrowser implements RecipeBrowser {
     @Override
     public List<io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef> harvestChemicals(
             Set<String> chemicalKeys) {
-        IJeiRuntime runtime = SmartTreeJeiPlugin.runtime();
+        IJeiRuntime runtime = runtime();
         if (runtime == null || chemicalKeys.isEmpty()) {
             return List.of();
         }
@@ -241,8 +255,8 @@ public class JeiBrowser implements RecipeBrowser {
         List<MaterialOutput> materialOutputs = new ArrayList<>();
         @Nullable
         ItemStack output = null;
-        var ingredientManager = SmartTreeJeiPlugin.runtime() == null
-                ? null : SmartTreeJeiPlugin.runtime().getIngredientManager();
+        var ingredientManager = runtime() == null
+                ? null : runtime().getIngredientManager();
         for (IRecipeSlotView slot : slots) {
             if (slot.getRole() == RecipeIngredientRole.INPUT) {
                 // 流体输入（AE2 样板可直接编码）与气体等化学品（树上标注用）：
@@ -449,7 +463,7 @@ public class JeiBrowser implements RecipeBrowser {
     /** 实际查询 JEI：分类标题（本地化机器名）+ 首个物品催化剂图标；异常时放弃增强走静态兜底 */
     @Nullable
     private MethodInfo lookupMethod(ResourceLocation categoryId) {
-        var runtime = SmartTreeJeiPlugin.runtime();
+        var runtime = runtime();
         if (runtime == null) {
             return null;
         }
@@ -503,7 +517,7 @@ public class JeiBrowser implements RecipeBrowser {
     /** 分类的全部物品催化剂（"什么机器能做这类配方"）；runtime 未就绪时不缓存（就绪后可重查） */
     @Override
     public List<ItemStack> workstationIcons(ResourceLocation categoryId) {
-        IJeiRuntime runtime = SmartTreeJeiPlugin.runtime();
+        IJeiRuntime runtime = runtime();
         if (runtime == null) {
             return List.of();
         }

@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.integration;
 
 import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
+import io.github.madoka520.ae2intelligence.client.gui.browser.JeiBrowser;
 import io.github.madoka520.ae2intelligence.compat.AmCompatibility;
 import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
@@ -41,30 +42,16 @@ import java.util.List;
 @JeiPlugin
 public class SmartTreeJeiPlugin implements IModPlugin {
 
-    @Nullable
-    private static IJeiRuntime runtime;
-
     /** 本插件的唯一 id（JEI 区分各模组插件用） */
     @Override
     public ResourceLocation getPluginUid() {
         return ModIds.id("jei");
     }
 
-    /** JEI runtime 就绪回调：持有引用供 JeiBrowser 使用（JEI 卸载重载时也会刷新，收割缓存按实例失效） */
+    /** JEI runtime 就绪回调：转交给 JeiBrowser 持有（收割 / 查询都从那里取；JEI 卸载重载时会换新引用，收割缓存按实例失效） */
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
-        runtime = jeiRuntime;
-    }
-
-    /** JEI 未加载或未就绪时返回 null */
-    @Nullable
-    public static IJeiRuntime runtime() {
-        return runtime;
-    }
-
-    /** JEI runtime 是否就绪（收割/查询等所有 JEI 协作的统一入口检查） */
-    public static boolean available() {
-        return runtime != null;
+        JeiBrowser.setRuntime(jeiRuntime);
     }
 
     /** 注册界面处理器：面板边界（JEI 物品书定位/避让）+ 目标格的 ghost ingredient 投放 */

@@ -5,7 +5,7 @@ import io.github.madoka520.ae2intelligence.crafting.TreeData;
 
 /**
  * 树节点种类：判定顺序与状态色的单一权威。
- * 判定在 {@link io.github.madoka520.ae2intelligence.client.gui.tree.TreeEntries} 组装时完成（行数据 + 选择记忆 + 子行结构），
+ * 判定在 {@code TreeEntries} 组装时完成（行数据 + 选择记忆 + 子行结构），
  * 结果随 {@link SmartNodeData#kind()} 供绘制取色与悬停提示共用同一份。
  */
 public enum NodeKind {
