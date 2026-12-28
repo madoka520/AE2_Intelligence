@@ -49,7 +49,7 @@ Applied Energistics 2 附属模组（Minecraft **1.21.1** · **NeoForge 21.1** �
   - 放入高优先级驱动器自动按规则分流：保护已编码样板原料不被吸走（压印模板等非消耗模具仍可收纳）、低于 Limit 的零散杂物整批吸入、大宗物品流向主存储；配合 ME IO 端口双向整理，并兼容 **MEGA Cells 大宗压缩链**。
 - **游戏内完整指南**：内置中英文 **AE2 指南（GuideME）** 文档页，游戏内按 `G` 即可随时翻阅。
 
-交互行为规范见 [`TREE_SPEC.md`](TREE_SPEC.md)。
+交互行为规范见 [`TREE_SPEC.md`](TREE_SPEC.md)；引擎的实现说明（涉及的类与做法）见 [`docs/合成树引擎.md`](docs/合成树引擎.md)。
 
 ---
 
