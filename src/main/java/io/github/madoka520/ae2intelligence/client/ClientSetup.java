@@ -1,12 +1,12 @@
 package io.github.madoka520.ae2intelligence.client;
 
 import appeng.api.util.AEColor;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.client.gui.PatternCacheScreen;
 import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
 import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.menu.PatternCacheMenu;
 import io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu;
+import io.github.madoka520.ae2intelligence.registry.ModItems;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -31,8 +31,8 @@ public final class ClientSetup {
     // AEColor 色阶变体保证明暗分层，补不透明 alpha（AE2 侧等价 makeOpaque）。
     @SubscribeEvent
     public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
-        event.register(tinted(AEColor.PURPLE), AE2Intelligence.SMART_PATTERN_ENCODING_TERMINAL.get());
-        event.register(tinted(AEColor.GREEN), AE2Intelligence.SMART_PATTERN_ACCESS_TERMINAL.get());
+        event.register(tinted(AEColor.PURPLE), ModItems.SMART_PATTERN_ENCODING_TERMINAL.get());
+        event.register(tinted(AEColor.GREEN), ModItems.SMART_PATTERN_ACCESS_TERMINAL.get());
     }
 
     /** AEColor 色阶 → 不透明 ItemColor（tintIndex 无对应层返回 -1 = 不染） */

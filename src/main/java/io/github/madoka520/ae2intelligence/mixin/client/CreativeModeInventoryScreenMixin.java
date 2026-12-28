@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.mixin.client;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.registry.ModCreativeTabs;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.world.item.CreativeModeTab;
@@ -25,7 +25,7 @@ public abstract class CreativeModeInventoryScreenMixin {
     // 其他模组的标签页（含 AE2 自己的）不受影响。
     @Inject(method = "selectTab", at = @At("TAIL"))
     private void ae2intelligence$noAutoFocusSearch(CreativeModeTab tab, CallbackInfo ci) {
-        if (selectedTab == AE2Intelligence.MAIN_TAB.get()) {
+        if (selectedTab == ModCreativeTabs.MAIN_TAB.get()) {
             this.searchBox.setCanLoseFocus(true);
             this.searchBox.setFocused(false);
         }
@@ -35,7 +35,7 @@ public abstract class CreativeModeInventoryScreenMixin {
     // 没人调用 setFocused(false)）。这里补上：点击搜索框以外的任意位置即释放焦点。
     @Inject(method = "mouseClicked", at = @At("HEAD"))
     private void ae2intelligence$releaseSearchFocusOnClick(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
-        if (selectedTab != AE2Intelligence.MAIN_TAB.get() || this.searchBox == null || !this.searchBox.isFocused()) {
+        if (selectedTab != ModCreativeTabs.MAIN_TAB.get() || this.searchBox == null || !this.searchBox.isFocused()) {
             return;
         }
         boolean inside = mouseX >= this.searchBox.getX() && mouseX < this.searchBox.getX() + this.searchBox.getWidth()

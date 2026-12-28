@@ -1,8 +1,8 @@
 package io.github.madoka520.ae2intelligence.crafting;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
 import io.github.madoka520.ae2intelligence.core.ModIds;
+import io.github.madoka520.ae2intelligence.registry.ModItems;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.ItemStack;
@@ -72,7 +72,7 @@ public class SmartTerminalFusionRecipe extends CustomRecipe {
     /** 配方书展示用产物：智能样板管理终端 */
     @Override
     public ItemStack getResultItem(HolderLookup.Provider registries) {
-        return new ItemStack(AE2Intelligence.SMART_PATTERN_ACCESS_TERMINAL.get());
+        return new ItemStack(ModItems.SMART_PATTERN_ACCESS_TERMINAL.get());
     }
 
     /** 序列器（{@link #register} 登记的就是它） */
@@ -91,7 +91,7 @@ public class SmartTerminalFusionRecipe extends CustomRecipe {
             if (stack.isEmpty()) {
                 continue;
             }
-            if (stack.is(AE2Intelligence.SMART_PATTERN_ACCESS_TERMINAL)
+            if (stack.is(ModItems.SMART_PATTERN_ACCESS_TERMINAL)
                     || io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminals
                             .isWirelessSmartAccess(stack)) {
                 if (smart != null) {

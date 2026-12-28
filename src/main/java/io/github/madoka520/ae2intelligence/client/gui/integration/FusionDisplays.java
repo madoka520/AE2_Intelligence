@@ -1,9 +1,9 @@
 package io.github.madoka520.ae2intelligence.client.gui.integration;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
 import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminals;
+import io.github.madoka520.ae2intelligence.registry.ModItems;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
@@ -39,7 +39,7 @@ public final class FusionDisplays {
 
     /** 有线智能样板管理终端物品（主输入与产物——融合吸收对方能力，物品本身不变） */
     public static ItemStack smartTerminal() {
-        return new ItemStack(AE2Intelligence.SMART_PATTERN_ACCESS_TERMINAL.get());
+        return new ItemStack(ModItems.SMART_PATTERN_ACCESS_TERMINAL.get());
     }
 
     /** 当前在场可融合终端 → 展示配方清单（空清单 = 无可融合模组，查看器侧自然无事可注册）；
