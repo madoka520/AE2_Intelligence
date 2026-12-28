@@ -3,7 +3,7 @@ package io.github.madoka520.ae2intelligence.client.gui;
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.HoloPanelDecor;
 import io.github.madoka520.ae2intelligence.client.ui.PixelShapes;
-import io.github.madoka520.ae2intelligence.menu.PatternCacheMenu;
+import io.github.madoka520.ae2intelligence.block.PatternCacheMenu;
 import io.github.madoka520.ae2intelligence.network.records.ReturnToManager;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;

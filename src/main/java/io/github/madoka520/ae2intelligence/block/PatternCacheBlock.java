@@ -68,7 +68,7 @@ public class PatternCacheBlock extends AEBaseEntityBlock<PatternCacheBlockEntity
                             int id, net.minecraft.world.entity.player.Inventory inv,
                             net.minecraft.world.entity.player.Player p) {
                         // 直开无终端锚：占位锚=本方块位（fromTerminal=false 返回按钮不显示）
-                        return new io.github.madoka520.ae2intelligence.menu.PatternCacheMenu(
+                        return new io.github.madoka520.ae2intelligence.block.PatternCacheMenu(
                                 id, inv, io.github.madoka520.ae2intelligence.network.records.TerminalAnchor.of(
                                         pos, net.minecraft.core.Direction.NORTH), pos, false);
                     }

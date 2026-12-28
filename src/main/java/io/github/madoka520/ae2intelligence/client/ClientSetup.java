@@ -4,7 +4,7 @@ import appeng.api.util.AEColor;
 import io.github.madoka520.ae2intelligence.client.gui.PatternCacheScreen;
 import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.menu.PatternCacheMenu;
+import io.github.madoka520.ae2intelligence.block.PatternCacheMenu;
 import io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu;
 import io.github.madoka520.ae2intelligence.registry.ModItems;
 import net.neoforged.api.distmarker.Dist;

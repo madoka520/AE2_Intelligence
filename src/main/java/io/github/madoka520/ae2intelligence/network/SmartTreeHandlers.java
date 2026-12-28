@@ -176,7 +176,7 @@ public final class SmartTreeHandlers {
                 @Override
                 public net.minecraft.world.inventory.AbstractContainerMenu createMenu(
                         int id, net.minecraft.world.entity.player.Inventory inv, net.minecraft.world.entity.player.Player p) {
-                    return new io.github.madoka520.ae2intelligence.menu.PatternCacheMenu(
+                    return new io.github.madoka520.ae2intelligence.block.PatternCacheMenu(
                             id, inv, payload.anchor(), machinePos, true, machineDim);
                 }
 
@@ -505,7 +505,7 @@ public final class SmartTreeHandlers {
 
     /** C2S 样板缓存滚动同步：改服务端菜单视图偏移并立即推送可见内容（双端一致，点击索引才对得上） */
     public static void handleSetCacheScroll(ServerPlayer player, SetCacheScroll payload) {
-        if (player != null && player.containerMenu instanceof io.github.madoka520.ae2intelligence.menu.PatternCacheMenu menu) {
+        if (player != null && player.containerMenu instanceof io.github.madoka520.ae2intelligence.block.PatternCacheMenu menu) {
             menu.serverScrollTo(payload.scrollRows());
         }
     }

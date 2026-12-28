@@ -1,7 +1,7 @@
 package io.github.madoka520.ae2intelligence.registry;
 
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.menu.PatternCacheMenu;
+import io.github.madoka520.ae2intelligence.block.PatternCacheMenu;
 import io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;

@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.menu;
+package io.github.madoka520.ae2intelligence.block;
 
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.AEItemKey;
