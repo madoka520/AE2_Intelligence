@@ -104,33 +104,9 @@ public final class AmCompatibility {
         }
     }
 
-    /**
-     * AE2 键 → 化学品注册 id：键是 appmek 的 MekanismKey 时给出它的注册 id，否则（含联动不可用）
-     * 返回 null。树 / 收割侧要把 AE2 键翻译成材料键时用它：流体键不需要联动，化学品键经这里取 id
-     * 后由调用方构造材料键（本桥只向上提供 id，不依赖材料键的类型）。
-     * 当前无调用方——API 保留备树/收割侧将来用。
-     */
-    public static ResourceLocation chemicalIdOfKey(appeng.api.stacks.AEKey key) {
-        if (!ENABLED) {
-            return null;
-        }
-        try {
-            return Holder.chemicalIdOfKey(key);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
     /** AM/Mekanism 类的隔离加载点：只在两个模组都已加载时被触碰 */
     private static final class Holder {
         static final boolean PROBE = true;
-
-        static ResourceLocation chemicalIdOfKey(appeng.api.stacks.AEKey key) {
-            if (key instanceof me.ramidzkh.mekae2.ae2.MekanismKey chemical) {
-                return chemical.getId();
-            }
-            return null;
-        }
 
         static ResourceLocation chemicalIdOf(Object value) {
             // Mekanism 10.5+ 化学品类已去泛型（ChemicalStack 不再带类型参数）；
