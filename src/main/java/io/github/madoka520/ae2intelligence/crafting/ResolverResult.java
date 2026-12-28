@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.crafting.records;
+package io.github.madoka520.ae2intelligence.crafting;
 
 import java.util.List;
 

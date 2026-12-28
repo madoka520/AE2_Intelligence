@@ -7,7 +7,7 @@ import io.github.madoka520.ae2intelligence.crafting.RecipeNode;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
-import io.github.madoka520.ae2intelligence.crafting.records.ResolverResult;
+import io.github.madoka520.ae2intelligence.crafting.ResolverResult;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;

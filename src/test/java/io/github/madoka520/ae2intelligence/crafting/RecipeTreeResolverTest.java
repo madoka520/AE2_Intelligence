@@ -3,7 +3,6 @@ package io.github.madoka520.ae2intelligence.crafting;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver.ExternalRecipe;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver.PatternState;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
-import io.github.madoka520.ae2intelligence.crafting.records.ResolverResult;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;

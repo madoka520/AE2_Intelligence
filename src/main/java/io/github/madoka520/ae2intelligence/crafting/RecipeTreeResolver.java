@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import io.github.madoka520.ae2intelligence.core.ModLog;
-import io.github.madoka520.ae2intelligence.crafting.records.ResolverResult;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 
