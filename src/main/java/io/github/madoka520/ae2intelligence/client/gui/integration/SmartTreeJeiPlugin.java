@@ -2,6 +2,8 @@ package io.github.madoka520.ae2intelligence.client.gui.integration;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
+import io.github.madoka520.ae2intelligence.compat.AmCompatibility;
+import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
@@ -12,6 +14,7 @@ import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
@@ -26,7 +29,8 @@ import java.util.List;
 
 /**
  * JEI 集成入口（查看器二选一的 JEI 侧，见 client/gui/browser）：
- * 让 JEI 物品面板在界面右侧显示，支持从 JEI 拖拽物品设为合成树目标。
+ * 让 JEI 物品面板在界面右侧显示，支持从 JEI 拖拽物品/流体/化学品设为合成树目标
+ * （三类成分与 EMI 侧 {@link SmartTreeEmiPlugin} 的拖放逐条对应）。
  * <p>
  * 同时捕获 {@link IJeiRuntime} 供 {@link io.github.madoka520.ae2intelligence.client.gui.browser.JeiBrowser}
  * 使用（收割/查询/流体渲染）。终端融合配方（特殊配方）的展示数据在
@@ -115,7 +119,7 @@ public class SmartTreeJeiPlugin implements IModPlugin {
                 io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.class,
                 screen -> guiProperties(screen, screen.getGuiBounds()));
 
-        // 从 JEI 拖拽物品到目标格 → 设为合成树目标
+        // 从 JEI 拖拽物品/流体/化学品到目标格 → 设为合成树目标
         registration.addGhostIngredientHandler(SmartTreeScreen.class, new GhostHandler());
     }
 
@@ -183,35 +187,61 @@ public class SmartTreeJeiPlugin implements IModPlugin {
                 displays);
     }
 
-    /** Ghost ingredient 处理器：从 JEI 拖拽物品到界面的目标格（与 EMI 版拖放等价） */
+    /**
+     * Ghost ingredient 处理器：从 JEI 拖拽物品/流体/化学品到界面的目标格（与 EMI 版拖放等价）。
+     * <p>
+     * 成分按类型分流，照 AE2 的拖放做法（AE2 JEI Integration 的 GhostIngredientHandler：
+     * 每种成分类型各有一个转换器，转换后才进统一的投放流程）——此前只认物品一种类型，
+     * JEI 的流体原料类型（{@code NeoForgeTypes.FLUID_STACK}）拖过来直接没有投放目标
+     * （2026-12-28 用户实锤"末影接口的液态阳光/液态黑暗无法从 JEI 拖拽到终端里"）。
+     */
     private static class GhostHandler implements IGhostIngredientHandler<SmartTreeScreen> {
-        /** JEI 拖拽目标：只注册目标格一个投放区（且仅接受物品类型成分） */
+        /** JEI 拖拽目标：只注册目标格一个投放区，物品/流体/化学品三类成分都收 */
         @Override
         public <I> List<Target<I>> getTargetsTyped(SmartTreeScreen screen, ITypedIngredient<I> ingredient, boolean doStart) {
             Rect2i targetSlot = screen.getTargetSlotBounds();
             if (targetSlot == null) {
                 return List.of();
             }
-            // 只接受 ItemStack 类型的 ingredient
+            // 物品：物品 id 作目标键
             var itemStack = ingredient.getIngredient(mezz.jei.api.constants.VanillaTypes.ITEM_STACK);
-            if (itemStack.isPresent()) {
-                return List.of(new Target<>() {
-                    /** 投放区 = 界面上的目标格矩形 */
-                    @Override
-                    public Rect2i getArea() {
-                        return targetSlot;
-                    }
-
-                    /** 松手：把拖入的物品设为合成树目标 */
-                    @Override
-                    public void accept(I item) {
-                        if (item instanceof ItemStack stack) {
-                            screen.setTargetFromBrowser(stack);
-                        }
-                    }
-                });
+            if (itemStack.isPresent() && !itemStack.get().isEmpty()) {
+                return List.of(dropTarget(targetSlot, ignored -> screen.setTargetFromBrowser(itemStack.get())));
+            }
+            // 流体堆：转自描述材料键（fluid:<id>）作顶级目标，与 EMI 版 dropStack 的流体分支等价
+            var fluidStack = ingredient.getIngredient(mezz.jei.api.neoforge.NeoForgeTypes.FLUID_STACK);
+            if (fluidStack.isPresent() && !fluidStack.get().isEmpty()) {
+                var fluidId = BuiltInRegistries.FLUID.getKey(fluidStack.get().getFluid()).toString();
+                return List.of(dropTarget(targetSlot,
+                        ignored -> screen.setTargetFromMaterialKey(MaterialSpec.FLUID + ":" + fluidId)));
+            }
+            // 化学品（JEI 无公开的化学品原料类型：非物品非流体的成分经联动反查注册 id，
+            // 与 JeiBrowser 收割侧同口径；缺联动时查不到 id，不投放）
+            Object value = ingredient.getIngredient();
+            if (value != null && !(value instanceof ItemStack)
+                    && !(value instanceof net.neoforged.neoforge.fluids.FluidStack)) {
+                var chemicalId = AmCompatibility.chemicalIdOf(value);
+                if (chemicalId != null) {
+                    return List.of(dropTarget(targetSlot,
+                            ignored -> screen.setTargetFromMaterialKey(MaterialSpec.CHEMICAL + ":" + chemicalId)));
+                }
             }
             return List.of();
+        }
+
+        /** 目标格的投放目标：投放区 = 目标格矩形，松手执行 action（三类成分共用） */
+        private static <I> Target<I> dropTarget(Rect2i area, java.util.function.Consumer<I> action) {
+            return new Target<>() {
+                @Override
+                public Rect2i getArea() {
+                    return area;
+                }
+
+                @Override
+                public void accept(I dragged) {
+                    action.accept(dragged);
+                }
+            };
         }
 
         /** JEI 拖拽结束回调（目标已在 accept 里处理，无需额外动作） */
