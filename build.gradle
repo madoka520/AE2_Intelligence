@@ -1,6 +1,7 @@
 plugins {
     id 'java-library'
     id 'net.neoforged.moddev' version '2.0.146'
+    id 'jvm-test-suite'
     id 'idea'
 }
 
@@ -69,6 +70,13 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    // 单元测试走 FML 的 JUnit 启动器：由它引导注册表、加载被测模组——测试里可以构造带注册表
+    // 物品的栈、跑树的解析（纯 JVM 引导不了 MC：Bootstrap 在 NeoForge 的 FeatureFlags 处 NPE）
+    unitTest {
+        enable()
+        testedMod = mods."${mod_id}"
+    }
 }
 
 // localRuntime：只在开发运行时出现的依赖（比如拿来联调的 AE2 完整包），
@@ -77,8 +85,7 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
 }
 
-// 单元测试类路径接入 MC/NeoForge 编译产物（moddev 提供的聚合配置——
-// 测试代码能引用 SavedData 等原版类，但运行时仍是纯 JVM 不引导游戏）
+// 单元测试类路径接入 MC/NeoForge 编译产物（moddev 提供的聚合配置）
 configurations {
     testImplementation.extendsFrom(modDevCompileDependencies)
 }
@@ -88,6 +95,14 @@ dependencies {
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // 单元测试运行时（FML 启动器会按类路径发现并加载这些模组）：被测模组的必需依赖 +
+    // 主类构造期前置检查要求的查看器（EMI 或 JEI 其一）。测试代码要直接引用 AE2 的 API
+    //（元件引擎 / 动作源），所以 AE2 在测试编译期也要在场
+    testCompileOnly "org.appliedenergistics:appliedenergistics2:${ae2_version}"
+    testRuntimeOnly "org.appliedenergistics:appliedenergistics2:${ae2_version}"
+    testRuntimeOnly "org.appliedenergistics:guideme:${guideme_version}"
+    testRuntimeOnly "maven.modrinth:owo-lib:${owo_version}"
+    testRuntimeOnly "maven.modrinth:emi:${emi_version}"
 
     // AE2 完整包（仅编译期）：PartItem、PatternEncodingTerminalPart 等部件基础设施
     // 在内部包（appeng.parts.*），:api 里只有 org.appliedenergistics.api.*，
