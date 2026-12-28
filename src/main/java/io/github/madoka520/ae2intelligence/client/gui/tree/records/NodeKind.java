@@ -1,11 +1,11 @@
-package io.github.madoka520.ae2intelligence.client.gui.tree;
+package io.github.madoka520.ae2intelligence.client.gui.tree.records;
 
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
 
 /**
  * 树节点种类：判定顺序与状态色的单一权威。
- * 判定在 {@link TreeEntries} 组装时完成（行数据 + 选择记忆 + 子行结构），
+ * 判定在 {@link io.github.madoka520.ae2intelligence.client.gui.tree.TreeEntries} 组装时完成（行数据 + 选择记忆 + 子行结构），
  * 结果随 {@link SmartNodeData#kind()} 供绘制取色与悬停提示共用同一份。
  */
 public enum NodeKind {
@@ -54,7 +54,7 @@ public enum NodeKind {
      * @param selectionLocked 本行物品/材料已锁定配方（选择记忆命中，组装时判定）
      * @param hasChildren     本行是否有子行（DFS 序下一行深度 +1 即有子行 → 多配方展开中 = hub）
      */
-    static NodeKind of(TreeData.Row e, boolean selectionLocked, boolean hasChildren) {
+    public static NodeKind of(TreeData.Row e, boolean selectionLocked, boolean hasChildren) {
         if (e.truncated()) {
             return TRUNCATED;
         }

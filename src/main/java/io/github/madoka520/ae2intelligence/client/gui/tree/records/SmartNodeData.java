@@ -1,6 +1,5 @@
 package io.github.madoka520.ae2intelligence.client.gui.tree.records;
 
-import io.github.madoka520.ae2intelligence.client.gui.tree.NodeKind;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;

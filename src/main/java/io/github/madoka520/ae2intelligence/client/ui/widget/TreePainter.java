@@ -2,6 +2,7 @@ package io.github.madoka520.ae2intelligence.client.ui.widget;
 
 import io.github.madoka520.ae2intelligence.client.ui.DiamondSpan;
 import io.github.madoka520.ae2intelligence.client.ui.PixelShapes;
+import io.github.madoka520.ae2intelligence.client.ui.StackSizeRenderer;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;

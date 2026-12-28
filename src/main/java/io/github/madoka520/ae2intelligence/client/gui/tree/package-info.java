@@ -6,7 +6,7 @@
  * {@link io.github.madoka520.ae2intelligence.client.gui.tree.TreeEntries} 组装视图模型
  * {@link io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData}（含身份键 key——
  * 截断/选择/解锁/拉黑/双击身份统一消费，禁止在事件代码里重推）与节点种类
- * {@link io.github.madoka520.ae2intelligence.client.gui.tree.NodeKind}；
+ * {@link io.github.madoka520.ae2intelligence.client.gui.tree.records.NodeKind}；
  * {@link io.github.madoka520.ae2intelligence.client.gui.tree.SmartTreePresenter} 实现
  * {@code TreeGraph.Presenter}（图标/文字/颜色/选项/tooltip/材料自绘/双击资格），
  * {@link io.github.madoka520.ae2intelligence.client.gui.tree.NodeClicks} 实现

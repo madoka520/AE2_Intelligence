@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.NodeKind;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
 import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
 import net.minecraft.core.registries.BuiltInRegistries;

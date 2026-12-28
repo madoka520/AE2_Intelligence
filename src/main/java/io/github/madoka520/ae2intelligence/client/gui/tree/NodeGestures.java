@@ -1,5 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui.tree;
 
+import io.github.madoka520.ae2intelligence.client.gui.tree.records.NodeKind;
 import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;

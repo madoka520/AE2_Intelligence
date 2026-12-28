@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.client.ui.widget;
+package io.github.madoka520.ae2intelligence.client.ui;
 
 import appeng.util.ReadableNumberConverter;
 import net.minecraft.client.gui.Font;
