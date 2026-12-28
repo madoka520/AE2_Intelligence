@@ -4,6 +4,7 @@ import appeng.items.parts.PartItem;
 import io.github.madoka520.ae2intelligence.block.PatternCacheBlocks;
 import io.github.madoka520.ae2intelligence.config.ClientConfig;
 import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
+import io.github.madoka520.ae2intelligence.crafting.SmartTerminalFusionRecipe;
 import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.core.ModLog;
@@ -31,15 +32,6 @@ public class AE2Intelligence {
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> PATTERN_CACHE_ITEM =
             ITEMS.registerSimpleBlockItem(PatternCacheBlocks.PATTERN_CACHE_BLOCK);
-
-    /** 配方序列化器（终端融合特殊配方） */
-    public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
-            DeferredRegister.create(Registries.RECIPE_SERIALIZER, ModIds.MOD_ID);
-
-    public static final DeferredHolder<net.minecraft.world.item.crafting.RecipeSerializer<?>,
-            net.minecraft.world.item.crafting.RecipeSerializer<io.github.madoka520.ae2intelligence.crafting.SmartTerminalFusionRecipe>>
-            SMART_TERMINAL_FUSION = RECIPE_SERIALIZERS.register("smart_terminal_fusion",
-            () -> io.github.madoka520.ae2intelligence.crafting.SmartTerminalFusionRecipe.SERIALIZER);
 
     // 智能处理器：智能样板编码终端的升级材料。处理器家族正统压印链（2026-10-13 用户定稿
     // "处理器都应该用压印器做，加新的印刷板"）——智能电路板（工程压印板+紫水晶，
@@ -167,7 +159,7 @@ public class AE2Intelligence {
         ITEMS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
         ModMenus.register(modEventBus);
-        RECIPE_SERIALIZERS.register(modEventBus);
+        SmartTerminalFusionRecipe.register(modEventBus);
         PatternCacheBlocks.register(modEventBus);
         ModDataComponents.register(modEventBus);
         // AE2 基类方块接线：Properties 构造器不设 blockEntityClass（AE2 自家经注册管线

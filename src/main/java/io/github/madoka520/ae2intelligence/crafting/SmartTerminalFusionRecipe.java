@@ -2,7 +2,9 @@ package io.github.madoka520.ae2intelligence.crafting;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -10,6 +12,8 @@ import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.Level;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 import javax.annotation.Nullable;
 
@@ -21,11 +25,24 @@ import javax.annotation.Nullable;
  * 已融合过的终端不可重复融合（清单内含其 id 则不匹配）；智能终端的全部既有组件
  * （自定义名/已有融合清单/无线对接状态）原样保留。同格放两台智能终端（含一有线一
  * 无线）/两个终端/多余物品不匹配。
+ * <p>
+ * 本类的序列器由本类自己登记（{@link #register}）：配方要读智能样板管理终端物品（在 registry 包），
+ * 序列器若也放在 registry 包登记，crafting 与 registry 就互相依赖。
  */
 public class SmartTerminalFusionRecipe extends CustomRecipe {
 
     public static final SimpleCraftingRecipeSerializer<SmartTerminalFusionRecipe> SERIALIZER =
             new SimpleCraftingRecipeSerializer<>(SmartTerminalFusionRecipe::new);
+
+    /** 序列器注册表（配方类自己登记——见类注释末尾） */
+    private static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
+            DeferredRegister.create(Registries.RECIPE_SERIALIZER, ModIds.MOD_ID);
+
+    /** 登记本配方的序列器并挂到模组总线（主类构造器调用） */
+    public static void register(IEventBus modEventBus) {
+        RECIPE_SERIALIZERS.register("smart_terminal_fusion", () -> SmartTerminalFusionRecipe.SERIALIZER);
+        RECIPE_SERIALIZERS.register(modEventBus);
+    }
 
     /** 简单序列器工厂构造（SimpleCraftingRecipeSerializer 反射调用） */
     public SmartTerminalFusionRecipe(CraftingBookCategory category) {
@@ -58,7 +75,7 @@ public class SmartTerminalFusionRecipe extends CustomRecipe {
         return new ItemStack(AE2Intelligence.SMART_PATTERN_ACCESS_TERMINAL.get());
     }
 
-    /** 序列器（模组 RECIPE_SERIALIZERS 注册处引用） */
+    /** 序列器（{@link #register} 登记的就是它） */
     @Override
     public RecipeSerializer<?> getSerializer() {
         return SERIALIZER;
