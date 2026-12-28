@@ -1,7 +1,6 @@
 package io.github.madoka520.ae2intelligence.block;
 
 import appeng.blockentity.grid.AENetworkedBlockEntity;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -44,7 +43,7 @@ public class PatternCacheBlockEntity extends AENetworkedBlockEntity {
 
     /** 世界生成/注册表工厂：绑定本模组的 BE 类型（holder 届时已绑） */
     public static PatternCacheBlockEntity create(BlockPos pos, BlockState state) {
-        return new PatternCacheBlockEntity(AE2Intelligence.PATTERN_CACHE_BE.get(), pos, state);
+        return new PatternCacheBlockEntity(PatternCacheBlocks.PATTERN_CACHE_BE.get(), pos, state);
     }
 
     /** 底层库存（菜单/批量编码读写都走它；只读场景直接遍历） */

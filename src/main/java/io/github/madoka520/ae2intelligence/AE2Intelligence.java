@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence;
 
 import appeng.items.parts.PartItem;
+import io.github.madoka520.ae2intelligence.block.PatternCacheBlocks;
 import io.github.madoka520.ae2intelligence.config.ClientConfig;
 import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
 import io.github.madoka520.ae2intelligence.core.ModDataComponents;
@@ -33,28 +34,8 @@ public class AE2Intelligence {
     public static final DeferredRegister<MenuType<?>> MENUS =
             DeferredRegister.create(Registries.MENU, ModIds.MOD_ID);
 
-    /** 方块注册表（样板缓存器） */
-    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ModIds.MOD_ID);
-
-    /** 方块实体注册表（样板缓存器） */
-    public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITY_TYPES =
-            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ModIds.MOD_ID);
-
-    /** 样板缓存器方块：样板缓存的实体化载体（缓存内容=方块自身库存），右键打开缓存界面 */
-    public static final DeferredHolder<net.minecraft.world.level.block.Block,
-            io.github.madoka520.ae2intelligence.block.PatternCacheBlock> PATTERN_CACHE_BLOCK =
-            BLOCKS.register("pattern_cache",
-                    io.github.madoka520.ae2intelligence.block.PatternCacheBlock::new);
-
     public static final DeferredItem<net.minecraft.world.item.BlockItem> PATTERN_CACHE_ITEM =
-            ITEMS.registerSimpleBlockItem(PATTERN_CACHE_BLOCK);
-
-    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
-            net.minecraft.world.level.block.entity.BlockEntityType<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity>> PATTERN_CACHE_BE =
-            BLOCK_ENTITY_TYPES.register("pattern_cache",
-                    () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
-                            io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity::create,
-                            PATTERN_CACHE_BLOCK.get()).build(null));
+            ITEMS.registerSimpleBlockItem(PatternCacheBlocks.PATTERN_CACHE_BLOCK);
 
     /** 配方序列化器（终端融合特殊配方） */
     public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
@@ -205,8 +186,7 @@ public class AE2Intelligence {
         CREATIVE_MODE_TABS.register(modEventBus);
         MENUS.register(modEventBus);
         RECIPE_SERIALIZERS.register(modEventBus);
-        BLOCKS.register(modEventBus);
-        BLOCK_ENTITY_TYPES.register(modEventBus);
+        PatternCacheBlocks.register(modEventBus);
         ModDataComponents.register(modEventBus);
         // AE2 基类方块接线：Properties 构造器不设 blockEntityClass（AE2 自家经注册管线
         // 回填），第三方必须自己调 setBlockEntity——缺了会在 AENetworkedBlockEntity.onReady
@@ -214,9 +194,9 @@ public class AE2Intelligence {
         // （2026-10-14 用户实锤）。挂在 BE 类型注册事件后：此时方块与 BE 类型都已绑定
         modEventBus.addListener((net.neoforged.neoforge.registries.RegisterEvent event) -> {
             if (event.getRegistryKey().equals(Registries.BLOCK_ENTITY_TYPE)) {
-                PATTERN_CACHE_BLOCK.get().setBlockEntity(
+                PatternCacheBlocks.PATTERN_CACHE_BLOCK.get().setBlockEntity(
                         io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity.class,
-                        PATTERN_CACHE_BE.get(), null, null);
+                        PatternCacheBlocks.PATTERN_CACHE_BE.get(), null, null);
             }
         });
         // AE2 的节点发现走 NeoForge 能力：GridHelper.getNodeHost 读 AECapabilities.IN_WORLD_GRID_NODE_HOST，
@@ -225,7 +205,7 @@ public class AE2Intelligence {
         // "缓存器不与线缆连接"）。RegisterCapabilitiesEvent 在注册表事件之后，holder 均已绑定
         modEventBus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) -> {
             event.registerBlockEntity(appeng.api.AECapabilities.IN_WORLD_GRID_NODE_HOST,
-                    PATTERN_CACHE_BE.get(), (be, ctx) -> be);
+                    PatternCacheBlocks.PATTERN_CACHE_BE.get(), (be, ctx) -> be);
         });
         // AE2WirelessTerminalLibrary 可选联动：库在场才引导无线终端（物品注册/WUT 对接/可链接注册），
         // 缺库整体缺席。守卫必须在调用方——WirelessTerminalHooks 的字节码引用 ItemWT/无线物品类，
