@@ -21,7 +21,7 @@ public final class SmartTreeScreenHooks {
         SmartTreeScreen.ifOpen(screen -> screen.onStorageItems(payload));
     }
 
-    // ---------- 树数据分块组装（超长树单包会超 32767 字符上限炸连接） ----------
+    // 树数据分块组装：超长树单包会超 32767 字符上限炸连接
 
     private static String[] treeParts = null;
     private static int treePartsReceived = 0;

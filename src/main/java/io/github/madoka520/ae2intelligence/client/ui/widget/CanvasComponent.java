@@ -9,17 +9,14 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * 可平移/缩放的画布组件（通用，与业务无关）：持有一份视口状态（平移/缩放），
- * 把挂载的 {@link Content} 绘制在视口坐标系里，并统一接管
- * 拖拽平移 / 滚轮缩放 / 点击仲裁 三类输入。
- * <p>
+ * 可平移/缩放的画布组件（通用，与业务无关）：持有一份视口状态（平移/缩放），把挂载的
+ * {@link Content} 绘制在视口坐标系里，统一接管拖拽平移 / 滚轮缩放 / 点击仲裁三类输入。
  * 输入由所属屏幕以全屏坐标直接路由到本组件的公共方法（不依赖框架事件派发）：
  * 视口内的点击先交给内容（{@link Content#onMouseClicked}，命中节点等内容元素时消费），
- * 未命中则进入拖拽平移——<b>平移增量完全不钳制</b>，内容可以拖出到视口外的任意位置。
- * 缩放以视口中心为锚点（0.5~2.5 倍）。
- * <p>
- * 坐标服务：内容坐标（逻辑像素）与全屏坐标的换算字段（zoom/panX/origin），
- * origin/pan/zoom 访问器；纵向几何（如树的层级级距）由内容自持，不强制线性映射。
+ * 未命中则进入拖拽平移。不变量：平移增量完全不钳制，内容可以拖出到视口外的任意位置；
+ * 缩放以视口中心为锚点（0.5~2.5 倍）。坐标服务：内容坐标（逻辑像素）与全屏坐标的
+ * 换算字段（zoom/panX/origin）与访问器；纵向几何（如树的层级级距）由内容自持，
+ * 不强制线性映射。
  */
 public class CanvasComponent extends BaseComponent {
 
@@ -103,8 +100,6 @@ public class CanvasComponent extends BaseComponent {
         return this.y;
     }
 
-    // ---------- 输入（屏幕以全屏坐标调用） ----------
-
     /** 全屏坐标是否落在本组件视口内 */
     public boolean isInsideView(double gx, double gy) {
         return gx >= this.x && gx < this.x + this.viewWidth
@@ -144,7 +139,6 @@ public class CanvasComponent extends BaseComponent {
         this.dragging = false;
     }
 
-    /** 拖拽平移进行中 */
     public boolean isDragging() {
         return this.dragging;
     }
@@ -157,8 +151,6 @@ public class CanvasComponent extends BaseComponent {
         this.zoomBy(scrollDelta);
         return true;
     }
-
-    // ---------- 视口操作 ----------
 
     /** 平移（增量），不限边界，可自由拖动到任意位置（内容的一部分拖出画面是允许的） */
     public void panBy(double deltaX, double deltaY) {

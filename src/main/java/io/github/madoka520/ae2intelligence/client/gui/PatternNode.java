@@ -16,7 +16,7 @@ record PatternNode(ItemStack icon, int index, String modId, PatternDef def, int 
         return of(def, index, ordinal, "");
     }
 
-    /** fn = 函数折叠标记（S-42 同语义，2026-09-19 补）："" 普通节点 / "r" 引用
+    /** fn = 函数折叠标记（S-42 同语义）："" 普通节点 / "r" 引用
      *  （多位置出现之一的替身，左键跳转定义，品红）/ "d" 定义（独立定义框根） */
     static PatternNode of(PatternDef def, int index, int ordinal, String fn) {
         var id = ResourceLocation.tryParse(def.outputItemId());
@@ -25,7 +25,6 @@ record PatternNode(ItemStack icon, int index, String modId, PatternDef def, int 
                 id != null ? id.getNamespace() : "unknown", def, ordinal, fn);
     }
 
-    /** 引用/定义标记（树屏的 fn 列同语义；普通节点空串） */
     boolean isReference() {
         return "r".equals(this.fn);
     }

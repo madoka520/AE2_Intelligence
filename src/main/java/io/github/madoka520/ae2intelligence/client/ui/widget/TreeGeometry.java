@@ -32,9 +32,9 @@ final class TreeGeometry<T> {
 
     /** 指定缩放下的内容屏幕高（{@link #contentHeight} 的显式缩放版，"收"的整树适配
      *  逐档试算用）：与 screenY 的屏幕级距保持一致（低倍率下比 graphHeight*zoom 更高）；
-     *  maxRow 含最深行占用的整行（普通树 == 最大深度 + 1，与旧公式等价） */
+     *  maxRow 含最深行占用的整行（普通树 == 最大深度 + 1） */
     int contentHeightAt(double zoom) {
-        // 最深一行的底缘：矩形图沿用原式（4 + NODE + 6 个逻辑像素）；菱形图的外接框
+        // 最深一行的底缘：矩形图 = 4 + NODE + 6 个逻辑像素；菱形图的外接框
         // 比逻辑行高大得多，按真实外框算（SPEC S-55）
         double below = this.graph.anyDiamond
                 ? Math.round(4 * zoom) + this.nodeOuterAt(zoom)
@@ -53,12 +53,12 @@ final class TreeGeometry<T> {
     }
 
     /** 横向屏幕间距：max(zoom, (外框+间隙)/LEAF_W) —— 帧在低倍率下长大/钳制时
-     *  横向跟着展开，并保证相邻帧之间恒有间隙（曾只有帧宽下限 → 贴在一起） */
+     *  横向跟着展开，并保证相邻帧之间恒有间隙（只钳帧宽会让帧贴在一起） */
     double pitchX() {
         return this.pitchXAt(this.graph.canvas.zoom());
     }
 
-    /** 指定缩放下的横向屏幕间距（根节点居中按 100% 换算时用）：相邻<b>外框</b>的间隙
+    /** 指定缩放下的横向屏幕间距（根节点居中按 100% 换算时用）：相邻外框的间隙
      *  下限 = 矩形 2px / 菱形 4px（顶点对顶点，尖角之间看着本来就稀） */
     double pitchXAt(double zoom) {
         int outer = this.nodeOuterAt(zoom);
@@ -85,14 +85,13 @@ final class TreeGeometry<T> {
     }
 
     /** 节点方框外沿的屏幕尺寸：统一 = 图标整像素尺寸 + 3（图标整数居中，两侧各 1px
-     *  余量——方块 3D 模型的 GUI 渲染可超出自身四边形 1~2px；材料自绘经 iconPad
-     *  同样整数居中，所有类型节点外框同尺寸，NEVER 再分紧/宽两档——曾致流体节点
-     *  比物品"小一圈"，用户实锤） */
+     *  余量——方块 3D 模型的 GUI 渲染可超出自身四边形 1~2px）。所有类型节点外框
+     *  同尺寸，NEVER 再分紧/宽两档（分档会让某类节点比别的"小一圈"） */
     int frameSize() {
         return this.iconPx() + 3;
     }
 
-    /** 节点<b>外框</b>边长（含 1px 描边）在指定缩放下的值：矩形 = 图标 + 4（内容框
+    /** 节点外框边长（含 1px 描边）在指定缩放下的值：矩形 = 图标 + 4（内容框
      *  自己）；图里有菱形节点时按菱形外接框 2r 算——间距下限要让最大的那种节点也放得下
      *  （SPEC S-55） */
     int nodeOuterAt(double zoom) {
@@ -122,8 +121,8 @@ final class TreeGeometry<T> {
     /** 方框外沿的屏幕宽度：常规节点 = 方形尺寸；机器框 = 收起宽与展开网格宽按
      *  {@link TreeGraph#expandProgressOf} 插值（与位移场同一进度——空间腾多少框长多少，
      *  过渡任意瞬间不压邻居）；文字回退节点 = 内容缩放宽（不小于方形尺寸）。
-     *  机器框内容按 iconZoom（带下限）缩放——图标网格用同一缩放，框用原始 zoom 会在
-     *  低于下限时继续变小、图标停住 → 图标溢出框（用户实锤：缩放过程中机器溢出） */
+     *  机器框内容按 iconZoom（带下限）缩放——图标网格用同一缩放，框若用原始 zoom
+     *  会在低于下限时继续变小、图标停住 → 图标溢出框 */
     int boxWidth(TreeNode<T> node) {
         if (!node.options.isEmpty()) {
             double p = this.graph.expandProgressOf(node);
@@ -177,7 +176,7 @@ final class TreeGeometry<T> {
     }
 
     /** 节点命中（点击与悬停共用，SPEC S-55）：矩形节点 = 方框外沿；菱形节点 = 外接框里
-     *  居中的<b>内容框</b>（图标那一圈矩形——与画矩形框时完全相同的区域）。菱形的四个
+     *  居中的内容框（图标那一圈矩形——与画矩形框时完全相同的区域）。菱形的四个
      *  尖角只是装饰、不参与命中：NEVER 改用外接框，四个空角会把空白处的拖拽变成节点
      *  手势（误触截断/选分支） */
     boolean inNodeFrame(TreeNode<T> node, double gx, double gy) {
@@ -238,8 +237,7 @@ final class TreeGeometry<T> {
     }
 
     /** 定义框顶部 header 带高度（屏幕像素）：住"::定义"标签 + 返回按钮；空间取自
-     *  组件间隙行（COMPONENT_GAP_ROWS=1 行 ≥26px），框内节点不为其让位。
-     *  2026-09-18 用户定稿"函数块里要有 header 块，返回按钮放在里面" */
+     *  组件间隙行（COMPONENT_GAP_ROWS=1 行 ≥26px），框内节点不为其让位 */
     int functionHeaderH() {
         return Math.max(12, (int) Math.round(10 * this.graph.canvas.zoom()));
     }
@@ -247,8 +245,7 @@ final class TreeGeometry<T> {
     /**
      * 定义框的屏幕外沿矩形 {x0, y0, x1, y1}：子树包围盒外扩 pad + 顶部 header 带
      * （{@link #functionHeaderH}）。绘制（drawFunctionBox）/返回按钮锚定/落地高亮
-     * 三方共用——曾三处各算各的几何致高亮框与实际框错位（2026-09-18 用户实锤），
-     * 几何收敛单一权威
+     * 三方共用的单一权威——各算各的会让高亮框与实际框错位
      */
     int[] functionBoxScreenBounds(TreeNode<T> node) {
         int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
@@ -275,8 +272,7 @@ final class TreeGeometry<T> {
     }
 
     /** 贴图缩停下限：zoom 低于此值时物品/机器/流体图标与方框不再缩小（间距继续缩，
-     *  横纵级距的下限公式自适应放大的帧）。暂定 0.6——UI 右下角有缩放读数，
-     *  用户实测后报值定档 */
+     *  横纵级距的下限公式自适应放大的帧）。0.6 为暂定档 */
     static final double MIN_ICON_ZOOM = 0.6;
 
     /** 图标/方框的实际渲染缩放（带下限） */
@@ -284,9 +280,9 @@ final class TreeGeometry<T> {
         return Math.max(this.graph.canvas.zoom(), MIN_ICON_ZOOM);
     }
 
-    /** 图标的屏幕像素尺寸：round(16×zoom)——贴图四边形恒为整像素；
-     *  <b>整数倍缩放（16 的倍数档）+ 半像素原点会让 NEAREST 采样恰好丢掉
-     *  最右/最下一排像素（用户实锤：整倍档必有右下缝），所以原点也必须整像素对齐 */
+    /** 图标的屏幕像素尺寸：round(16×zoom)——贴图四边形恒为整像素。
+     *  不变量：整倍缩放（16 的倍数档）+ 半像素原点会让 NEAREST 采样恰好丢掉
+     *  最右/最下一排像素，所以尺寸与原点都必须整像素对齐 */
     int iconPx() {
         return this.iconPxAt(this.graph.canvas.zoom());
     }

@@ -21,7 +21,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public class MiscCellConfigScreen extends Screen {
 
-    /** 面板尺寸 */
     private static final int PANEL_W = 176;
     private static final int PANEL_H = 140;
     /** 配置区坐标（面板内） */
@@ -79,9 +78,8 @@ public class MiscCellConfigScreen extends Screen {
     }
 
     /** 当前手持元件的钳幅上限（与服务端 maxLimitOf 同口径；不再手持智能元件时退十亿硬顶）。
-     *  2026-12-01 用户实锤：本地钳幅此前写死十亿硬顶，超过 maxLimit 的值界面照常往上加、
-     *  服务端静默钳回且无回显——既看不到上限又会被误导。现在本地直接钳到 maxLimit（数字
-     *  到顶即停），用量区同步显示上限数据行。 */
+     *  本地必须钳到 maxLimit 而不是写死十亿硬顶：超出的值界面照常往上加、服务端静默钳回
+     *  且无回显——既看不到上限又会被误导（数字到顶即停）。 */
     private long currentMaxLimit() {
         var player = this.minecraft != null ? this.minecraft.player : null;
         if (player != null

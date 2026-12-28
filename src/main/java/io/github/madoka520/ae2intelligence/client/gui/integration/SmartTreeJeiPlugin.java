@@ -32,7 +32,7 @@ import java.util.List;
  * JEI 集成入口（查看器二选一的 JEI 侧，见 client/gui/browser）：
  * 让 JEI 物品面板在界面右侧显示，支持从 JEI 拖拽物品/流体/化学品设为合成树目标
  * （三类成分与 EMI 侧 {@link SmartTreeEmiPlugin} 的拖放逐条对应）。
- * <p>
+ *
  * 同时捕获 {@link IJeiRuntime} 供 {@link io.github.madoka520.ae2intelligence.client.gui.browser.JeiBrowser}
  * 使用（收割/查询/流体渲染）。终端融合配方（特殊配方）的展示数据在
  * {@link FusionDisplays}——JEI 不自动收集 CustomRecipe，这里喂合成版无序配方
@@ -100,8 +100,8 @@ public class SmartTreeJeiPlugin implements IModPlugin {
                 }
             };
         });
-        // 样板管理总览同款注册（曾漏——JEI 按空壳菜单的假想 176×166 盒子定位，
-        // 物品栏直接叠进大面板，2026-09-14 用户实锤"JEI 界面侵入"）
+        // 样板管理总览同款注册（缺了 JEI 会按空壳菜单的假想 176×166 盒子定位，
+        // 物品栏直接叠进大面板）
         registration.addGuiScreenHandler(
                 io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.class,
                 screen -> guiProperties(screen, screen.getGuiBounds()));
@@ -176,11 +176,10 @@ public class SmartTreeJeiPlugin implements IModPlugin {
 
     /**
      * Ghost ingredient 处理器：从 JEI 拖拽物品/流体/化学品到界面的目标格（与 EMI 版拖放等价）。
-     * <p>
+     *
      * 成分按类型分流，照 AE2 的拖放做法（AE2 JEI Integration 的 GhostIngredientHandler：
-     * 每种成分类型各有一个转换器，转换后才进统一的投放流程）——此前只认物品一种类型，
-     * JEI 的流体原料类型（{@code NeoForgeTypes.FLUID_STACK}）拖过来直接没有投放目标
-     * （2026-12-28 用户实锤"末影接口的液态阳光/液态黑暗无法从 JEI 拖拽到终端里"）。
+     * 每种成分类型各有一个转换器，转换后才进统一的投放流程）——只认物品一种类型时，
+     * JEI 的流体原料类型（{@code NeoForgeTypes.FLUID_STACK}）拖过来直接没有投放目标。
      */
     private static class GhostHandler implements IGhostIngredientHandler<SmartTreeScreen> {
         /** JEI 拖拽目标：只注册目标格一个投放区，物品/流体/化学品三类成分都收 */

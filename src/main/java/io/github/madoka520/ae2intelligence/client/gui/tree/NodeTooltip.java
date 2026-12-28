@@ -37,9 +37,8 @@ final class NodeTooltip {
                     .withStyle(ChatFormatting.GRAY));
         }
         // 多配方计数行（取景刻线的悬停注解）；豁免——hub 有自己的 [多配方] 状态行、
-        // 样板覆盖（绿）/手动截断（金）配方已定、选择已落地（紫 LOCKED 与品红函数
-        // 引用，2026-10-19/20 定稿；2026-12-11 补漏：引用节点 kind 恒 FUNCTION 按 kind
-        // 豁免漏掉，改看 selectionLocked 与刻线同口径）
+        // 样板覆盖（绿）/手动截断（金）配方已定、选择已落地（紫 LOCKED 与品红函数引用；
+        // 引用节点 kind 恒 FUNCTION，按 kind 豁免会漏掉它，改看 selectionLocked 与刻线同口径）
         if (hovered.branchGroups() > 1 && hovered.kind() != NodeKind.HUB
                 && hovered.kind() != NodeKind.PATTERN && hovered.kind() != NodeKind.TRUNCATED
                 && !hovered.selectionLocked()) {
@@ -102,9 +101,8 @@ final class NodeTooltip {
     }
 
     /** 机器行标题：展开态悬停具体图标 → 该机器名 + 选用提示；否则 → 全部机器名
-     *  （✔ = 已选用）+ 选用配方/机器提示。未选定的分支整行盖着<b>无色透明</b>的遮罩
-     *  （图标不可点选），两种悬停都照常报出机器——玩家据此判断这个分支合不合适
-     *  （2026-12-13 用户定稿"鼠标悬浮在机器上应该可以看到机器的名字"） */
+     *  （✔ = 已选用）+ 选用配方/机器提示。未选定的分支整行盖着无色透明的遮罩
+     *  （图标不可点选），两种悬停都照常报出机器——玩家据此判断这个分支合不合适 */
     private static void appendMachineTitle(List<Component> lines, SmartNodeData hovered,
                                            @Nullable MachineSlot hoveredMachine) {
         // 机器级交互资格（S-43 单一权威）：未选定的分支盖着遮罩，图标不可点选
@@ -184,7 +182,7 @@ final class NodeTooltip {
                     lines.add(Component.translatable("tooltip.ae2intelligence.tree.expand_five", BRANCH_PAGE)
                             .withStyle(ChatFormatting.YELLOW));
                     // 收起提示只在真可收时出现：可见分支已到首页下限 5 时右键无效，
-                    // 承诺了做不到的动作是错误提示（2026-09-18 用户实锤）
+                    // 承诺了做不到的动作是错误提示
                     if (hovered.expandShown() > BRANCH_PAGE) {
                         lines.add(Component.translatable("tooltip.ae2intelligence.tree.collapse_five", BRANCH_PAGE)
                                 .withStyle(ChatFormatting.GRAY));

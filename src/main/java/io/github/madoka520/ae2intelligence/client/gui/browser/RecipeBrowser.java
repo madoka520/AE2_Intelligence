@@ -13,12 +13,12 @@ import java.util.Set;
 /**
  * 配方查看器集成接口：统一 EMI / JEI 两套实现的能力
  * （就绪检查、按产出收割外部配方、分类查询、工作台位图标）。
- * <p>
+ *
  * 实现选择见 {@link RecipeBrowsers}（EMI 优先，其次 JEI）；
  * 屏幕集成（面板避让、拖拽设目标）不走本接口——各查看器用自己的插件入口注册
  * （{@code SmartTreeEmiPlugin} / {@code SmartTreeJeiPlugin}），回调都汇到
  * {@code SmartTreeScreen} 的同三个方法（只含 MC 类型，无查看器类型）。
- * <p>
+ *
  * 返回的 {@link ExternalRecipeDef} 与分类 uid（typeUid）是客户端-服务端
  * 协议契约：服务端只把 category 当不透明字符串原样传回，由客户端实现负责解释。
  */
@@ -59,7 +59,7 @@ public interface RecipeBrowser {
 
     /**
      * 收集查看器中"产出指定化学品"的机器配方（化学品链上溯：溶解室 矿石→脏浆液、
-     * 洗矿机 脏浆液+水→纯净浆液…）。跳过 minecraft 命名空间；JEI 侧暂未实现（返回空）。
+     * 洗矿机 脏浆液+水→纯净浆液…）。跳过 minecraft 命名空间；默认返回空。
      */
     default List<MaterialRecipeDef> harvestChemicals(Set<String> chemicalKeys) {
         return List.of();

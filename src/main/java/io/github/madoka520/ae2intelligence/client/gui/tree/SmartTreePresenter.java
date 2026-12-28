@@ -30,8 +30,6 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
     private SmartTreePresenter() {
     }
 
-    // ---------- 快照类回调（节点构建时一次取值） ----------
-
     @Override
     public ItemStack icon(SmartNodeData data) {
         return data.stack();
@@ -44,8 +42,8 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
     }
 
     /** 材料叶子（流体/化学品）与展开节点走自绘路径，物品走通用图标。
-     *  展开节点（S-52）自绘的原因：stack 恒空，文字回退版是宽矩形——用户定稿
-     *  要"和其他节点一样的形状"（方框 + 像素角标，2026-09-18），详情在 tooltip */
+     *  展开节点（S-52）自绘的原因：stack 恒空，文字回退版是宽矩形——要和其他
+     *  节点一样的形状（方框 + 像素角标），详情在 tooltip */
     @Override
     public boolean customPaint(SmartNodeData data) {
         return !data.material().isEmpty() || data.kind() == NodeKind.EXPAND;
@@ -54,7 +52,6 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
     /** 数量角标：仅物品节点显示（配方/伪材料行不显示） */
     @Override
     public int badge(SmartNodeData data) {
-        // 配方/伪材料节点不显示数量（原判定：label 空 = 物品节点才画角标）
         return data.label().isEmpty() ? data.amount() : 0;
     }
 
@@ -72,18 +69,17 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
     }
 
     /** 分支导航列表只对分支类子行弹：配方/机器行（label+machines）的子行全是材料，
-     *  悬停弹出"材料→材料"的无意义列表（2026-10-22 用户实锤）——排除之 */
+     *  悬停弹出"材料→材料"的无意义列表——排除之 */
     @Override
     public boolean childrenAreBranches(SmartNodeData data) {
         return data.label().isEmpty() || data.machines().isEmpty();
     }
 
     /** 多配方取景刻线：物品/材料节点的配方组数 > 1（hub/函数引用/材料多分支）。
-     *  配方已定的形态全部豁免——样板覆盖（绿）、手动截断（金）、<b>选择已落地</b>（紫
-     *  LOCKED 与品红函数引用，2026-10-20 用户定稿"已经指定了配方的节点不需要标识"，
-     *  2026-12-11 补漏：函数引用节点 kind 先判 fn="r" 永远是 FUNCTION，按 kind 豁免
-     *  漏掉它——选择落地后引用节点刻线残留，改为直接看 selectionLocked，天然涵盖
-     *  LOCKED（其 kind 本就由 selectionLocked 推出））：多配方标记是噪音 */
+     *  配方已定的形态全部豁免——样板覆盖（绿）、手动截断（金）、选择已落地（紫
+     *  LOCKED 与品红函数引用）：多配方标记是噪音。函数引用节点 kind 恒 FUNCTION
+     *  （kind 先判 fn="r"），按 kind 豁免会漏掉它（选择落地后引用节点刻线残留），
+     *  改为直接看 selectionLocked，天然涵盖 LOCKED（其 kind 本就由 selectionLocked 推出） */
     @Override
     public boolean bookmark(SmartNodeData data) {
         return data.branchGroups() > 1 && !data.selectionLocked()
@@ -102,11 +98,10 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
 
     /**
      * 机器行的行内图标是否可点选 = 机器级交互资格（{@link NodeGestures#machineSelectable}，S-43）：
-     * <b>未选定的分支整行盖遮罩</b>（无色透明、不绘制，只拦点击）——机器照常悬浮展开、
+     * 未选定的分支整行盖遮罩（无色透明、不绘制，只拦点击）——机器照常悬浮展开、
      * tooltip 照常报出悬停的机器名，让人看清这个分支有哪些机器；但图标不可点、不可
      * 中键、无图标级悬停高亮；点击遮罩任意位置 = 选用此分支。分支选定后遮罩撤走，图标
-     * 才是机器级入口（2026-12-13 用户定稿"未选择之前应该给节点区域加一层遮罩 点击遮罩
-     * 就不会有任何问题了"）。
+     * 才是机器级入口。
      */
     @Override
     public boolean optionsInteractive(SmartNodeData data) {
@@ -118,8 +113,6 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
     public Object branchGroup(SmartNodeData data) {
         return data.branchRecipe();
     }
-
-    // ---------- 实时回调（每次交互调用） ----------
 
     /** 材料自绘：键空间分派到 MaterialKinds 描述符（解析失败按物品图标兜底） */
     @Override
@@ -186,11 +179,7 @@ public final class SmartTreePresenter implements TreeGraph.Presenter<SmartNodeDa
         return "d".equals(data.fn());
     }
 
-    // S-51 折叠机制已撤销并整删（2026-09-18，历史见 AGENTS"多分支收纳"条）：
-    // 材料恒随分支显示，多分支收纳由 S-52 分页接管（服务端 MAX_BRANCHES=5）
-
-
-    // ---------- 辅助 ----------
+    // S-51 折叠机制已撤销：材料恒随分支显示，多分支收纳由 S-52 分页接管（服务端 MAX_BRANCHES=5）
 
     /** 图标在方框内沿的居中内边距（16px 图标 × zoom，内沿宽 = size-1）。
      *  floor 取整：zoom 已量化（16×zoom = 整数像素），原点也落整数像素，

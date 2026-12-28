@@ -17,7 +17,7 @@ import java.util.List;
 /**
  * EMI 集成入口（查看器二选一的 EMI 侧，见 client/gui/browser）：
  * 让 EMI 物品面板避让本界面、支持从 EMI 拖拽物品设为合成树目标。
- * <p>
+ *
  * 收割/分类查询/流体渲染在 {@link EmiBrowser}（就绪检查也在那）。
  * 终端融合配方（特殊配方）的展示在 {@link FusionDisplays}——以原版无序合成形态
  * 进「合成」类别（EmiCraftingRecipe，ae2wtlib 同款）。EMI 通过
@@ -64,8 +64,7 @@ public class SmartTreeEmiPlugin implements EmiPlugin {
     }
 
     /** 从 EMI 拖拽到目标格：物品/流体/化学品都可设为合成树目标（流体/化学品 = 材料键
-     *  顶级目标，2026-10-23/25 用户定稿"液体、化学品可作顶级合成物品"；JEI 版的
-     *  ghost ingredient 同样三类成分都收，见 SmartTreeJeiPlugin） */
+     *  顶级目标；JEI 版的 ghost ingredient 同样三类成分都收，见 SmartTreeJeiPlugin） */
     private static boolean dropStack(SmartTreeScreen screen, EmiIngredient ingredient, int x, int y) {
         Rect2i slot = screen.getTargetSlotBounds();
         if (slot == null || ingredient.getEmiStacks().isEmpty()) {

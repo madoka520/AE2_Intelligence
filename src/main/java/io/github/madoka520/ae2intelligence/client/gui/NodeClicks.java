@@ -18,9 +18,8 @@ import io.github.madoka520.ae2intelligence.network.records.ExpandNode;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
 /**
- * 树节点的事件语义（从 SmartTreeScreen 抽出）：实现通用树组件的
+ * 树节点的事件语义：实现通用树组件的
  * {@link TreeGraph.Listener}，把手势回调翻译成 C2S 载荷。
- * <p>
  * 身份键（截断/选择/解锁/拉黑）统一用 {@link SmartNodeData}（组装时算好）；
  * 手势资格（哪个节点允许哪个手势）统一经 {@link NodeGestures}；
  * 化学品配方 id 判定统一经 {@link ChemRecipeIds}。
@@ -57,12 +56,10 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
                 && this.screen.canvas.mouseClicked(mouseX, mouseY, button);
     }
 
-    /** 拖拽平移进行中（画布持有状态）；未在拖拽时返回 false 交回屏幕 */
     public boolean mouseDragged(double mouseX, double mouseY) {
         return this.screen.canvas != null && this.screen.canvas.mouseDragged(mouseX, mouseY);
     }
 
-    /** 松开鼠标：结束拖拽平移（无论落点在哪都复位标记） */
     public void mouseReleased() {
         if (this.screen.canvas != null) {
             this.screen.canvas.mouseReleased();
@@ -71,7 +68,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
 
     /** 树视口内的滚轮 = 缩放（画布以视口中心为锚点）；弹窗打开时不抢；悬浮件上
      *  （含展开的检查卡区域）不缩放——卡底下的树不可见，缩了也是瞎缩；
-     *  分支导航列表内 = 滚列表并拦截（不透传给画布缩放，2026-09-14 用户定稿） */
+     *  分支导航列表内 = 滚列表并拦截（不透传给画布缩放） */
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (this.popupOpen()) {
             return false;
@@ -116,7 +113,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             this.screen.focusFunctionDefinition(hit.key());
             return true;
         }
-        // 展开节点（S-52 分页，纯客户端视图态 2026-09-19）：左键 = 再放 5 条，本地
+        // 展开节点（S-52 分页，纯客户端视图态）：左键 = 再放 5 条，本地
         // 重建瞬时生效（不发包不落盘——行数据本来就在本地，只是行级过滤显隐）。
         // 全显收起态（amount=0）左键无操作（tooltip 未承诺左键动作）
         if (hit.kind() == NodeKind.EXPAND) {
@@ -126,15 +123,14 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             return true;
         }
         if (option != null) {
-            // 机器图标点选（S-43）：图标是<b>纯机器级入口，且只在分支已选定后可达</b>——
+            // 机器图标点选（S-43）：图标是纯机器级入口，且只在分支已选定后可达——
             // 未选分支的机器行整行盖着遮罩（TreeGraph：图标不参与命中、无图标级悬停
             // 高亮），点击遮罩任意位置走下方节点手势=选用此分支，根本到不了这里。
             // 资格仍过 NodeGestures.machineSelectable 单一权威兜底（两端口径永不漂移）
             var slot = (MachineSlot) option.tag();
             if (NodeGestures.machineSelectable(hit)) {
-                // 机器级选择 = 纯选择（2026-10-18 用户定稿"选择机器仅仅只是选择机器"）：
-                // 本地翻高亮 + 服务端只写记忆不重发树——重发会整树重建，悬浮展开框
-                // 闪烁、视口被拖动，高亮变化也被闪烁吞掉（用户实锤"没反应/跳动/闪烁"三连）
+                // 机器级选择 = 纯选择：本地翻高亮，服务端只写记忆不重发树——重发会
+                // 整树重建，悬浮展开框和视口一起跳，高亮变化看不出来
                 this.screen.applyMachineChoiceLocal(hit.pickParentItemId(), slot.key());
                 PacketDistributor.sendToServer(new SelectRecipe(
                         this.screen.anchor, hit.pickParentItemId(),
@@ -163,7 +159,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             }
             if (hit.branchRecipe() != null) {
                 // 点在机器框空白处 = 选用该配方（配方级选择，机器选择随之清空）；
-                // 居中当前分支（2026-12-13 定稿，同上）
+                // 居中当前分支
                 this.screen.centerOnNode(SmartTreePresenter.INSTANCE.nodeId(hit));
                 PacketDistributor.sendToServer(new SelectRecipe(
                         this.screen.anchor, hit.pickParentItemId(),
@@ -173,7 +169,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
         if (NodeGestures.branchSelectable(hit)) {
             // 分支选用会切换配方 → 机器选择随之清除（服务端按空 machineId 处理）；
-            // 居中当前分支（2026-12-13 定稿，同上）
+            // 居中当前分支
             this.screen.centerOnNode(SmartTreePresenter.INSTANCE.nodeId(hit));
             PacketDistributor.sendToServer(new SelectRecipe(
                     this.screen.anchor, hit.pickParentItemId(),
@@ -203,9 +199,9 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
         // 非物品材料节点：与物品材料同语义的手动截断（金色叶子，可再右键取消）——
         // 身份键直接用 key（材料键，与物品截断同一记忆集合）。
-        // markUserAction(false) 纯携带视口：截断/样板收起只删本节点<b>下方</b>的子树，
-        // 节点自身不动，锚定把节点拉回点击位反而整屏平移像"视图重置"（2026-10-22 用户
-        // 实锤）；选配方首击/解锁/拉黑仍是结构性锚定（分支收拢节点位移大，裸携带指空白）
+        // markUserAction(false) 纯携带视口：截断/样板收起只删本节点下方的子树，
+        // 节点自身不动，锚定把节点拉回点击位反而整屏平移像"视图重置"；
+        // 选配方首击/解锁/拉黑仍是结构性锚定（分支收拢节点位移大，裸携带指空白）
         if (!hit.material().isEmpty()) {
             this.screen.markUserAction(false);
             PacketDistributor.sendToServer(new ToggleTruncation(
@@ -223,12 +219,11 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
     }
 
-    /** 中键：机器图标/机器行 = 拉黑<b>那台机器</b>（TREE_SPEC S-20 2026-12-13 改版：
-     *  键 = 槽图标的机器物品 id——拉黑熔炉后熔炼分支保留高炉等其它机器，旧配方 id 键
-     *  会连分支一起拉黑，用户实锤"拉黑的实际上是当前分支而机器没被拉黑"）；单配方组
-     *  物品节点 = 拉黑其机器行首选机器；物品节点 = 拉黑物品（配方/材料叶子不参与）。
-     *  未选定分支的机器窗口<b>禁止一切交互</b>（左/中键同，S-43 两层入口）——只有
-     *  "点击遮罩（整行任意位置）选分支"一个入口，先选分支才能拉黑/选用机器 */
+    /** 中键：机器图标/机器行 = 拉黑那台机器（TREE_SPEC S-20：键 = 槽图标的机器物品
+     *  id——拉黑熔炉后熔炼分支保留高炉等其它机器；旧配方 id 键会连分支一起拉黑）；
+     *  单配方组物品节点 = 拉黑其机器行首选机器；物品节点 = 拉黑物品（配方/材料叶子
+     *  不参与）。未选定分支的机器窗口禁止一切交互（左/中键同，S-43 两层入口）——
+     *  只有"点击遮罩（整行任意位置）选分支"一个入口，先选分支才能拉黑/选用机器 */
     @Override
     public void onNodeMiddleClick(SmartNodeData hit, @Nullable TreeGraph.NodeOption option) {
         if (option != null) {
@@ -241,7 +236,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
         // 机器行整体中键 = 拉黑该行当前机器（选中者优先，否则首台）：单机器行永远不进
         // 展开态（无选择余地不展开），图标级命中只在展开态生效——不补这条单机器就
-        // 无法拉黑（2026-09-14 实锤）
+        // 无法拉黑
         if (!hit.label().isEmpty() && !hit.machines().isEmpty()) {
             if (!NodeGestures.machineSelectable(hit)) {
                 return;   // 分支未选定：窗口只允许"点击遮罩选分支"（整行任意位置左键）
@@ -262,8 +257,7 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
         }
         // 单配方组物品节点（自带 recipeId）：中键 = 拉黑其子机器行首选机器（槽图标
         // 物品 id；机器行缺失/全部无图标退回配方 id 兜底）——必须在物品黑名单分支
-        // 之前（2026-12-11 用户实锤"对单机器的节点拉黑机器只会拉黑节点"；物品黑名单
-        // 通道 = hub/叶子中键或 Shift+左键）
+        // 之前，否则会被当成物品黑名单（物品黑名单通道 = hub/叶子中键或 Shift+左键）
         if (NodeGestures.singleRecipeMachineBlacklist(hit)) {
             String key = this.screen.firstMachineKeyOf(hit.key(), hit.recipeId().toString());
             this.screen.markUserAction();
@@ -279,9 +273,8 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
     }
 
     /**
-     * 拉黑一台机器（中键统一路径）：预判<b>当前分支是否随之消失</b>（2026-12-13 用户
-     * 定稿"拉黑机器之后如果当前分支消失，则应该把视图中心锁定为上级节点"）——消失
-     * 则居中上级物品节点，分支保留则维持点击锚定（行还在原地展开）。
+     * 拉黑一台机器（中键统一路径）：预判当前分支是否随之消失——消失则居中上级
+     * 物品节点（视图中心锁定上级），分支保留则维持点击锚定（行还在原地展开）。
      */
     private void blacklistMachine(SmartNodeData hit, MachineSlot target) {
         if (this.machineBlacklistKillsBranch(hit, target)) {

@@ -36,13 +36,13 @@ import javax.annotation.Nullable;
  * AE2→JEI 桥接补丁：AE2 在 1.21.1 只内置 EMI/REI 集成，纯 JEI 环境下其机器配方
  * （压印/充电/水晶转化）在 JEI 里完全不可见。本插件把这三个分类注册进 JEI，
  * 使 JEI 侧的收割、机器名/工作台位查询与 EMI 侧等价，玩家也能在 JEI 里浏览 AE2 配方。
- * <p>
- * 让位门槛（{@link #shouldBridge}）：装了 <b>AE2 JEI Integration</b>
+ *
+ * 让位门槛（{@link #shouldBridge}）：装了 AE2 JEI Integration
  * （modid {@code ae2jeiintegration}，JEI 作者 mezz 参与维护的第三方 AE2↔JEI 桥）
  * 或 EMI 时由它们接管，本桥不注册分类，只补它们管不到的部分——
  * ExtendedAE 的扩展压印器/充能器在工作台位上的并列（ExtendedAE 只带 EMI 插件）。
- * <p>
- * 分类 uid 必须用 AE2 的<b>配方类型</b> id（ae2:inscriber/charger/transform）：
+ *
+ * 分类 uid 必须用 AE2 的配方类型 id（ae2:inscriber/charger/transform）：
  * 树数据的 typeUid 按原版 RECIPE_TYPE 映射（见 JeiBrowser.categoryIdOf），且
  * JEI {@code RecipeType.equals} 比较 uid+recipeClass——统一走 {@code createFromVanilla}
  * 才能与 AE2 JEI Integration 的分类值相等（催化剂才能跨插件挂到它的分类上）。
@@ -115,7 +115,7 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
     }
 
     /**
-     * 手动喂配方（JEI 19 对 Recipe 子类分类<b>不会</b>自动从配方管理器收集）。
+     * 手动喂配方（JEI 19 对 Recipe 子类分类不会自动从配方管理器收集）。
      * 主菜单阶段客户端配方管理器尚未同步（Connection 为空）直接跳过——
      * 进世界后配方同步会触发 JEI 重新加载、再次回调本方法拿到数据。
      */

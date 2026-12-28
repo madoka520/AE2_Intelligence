@@ -54,7 +54,7 @@ final class ExpandAnim<T> {
 
     /**
      * DFS 标记：返回子树是否包含目标节点；flank 子树整体入右翼集。
-     * 目标唯一 → 分叉层目标分支<b>左侧</b>的子树不可能包含目标，直接跳过（零位移）
+     * 目标唯一 → 分叉层目标分支左侧的子树不可能包含目标，直接跳过（零位移）
      */
     private boolean mark(TreeNode<T> node, boolean flank) {
         if (flank) {

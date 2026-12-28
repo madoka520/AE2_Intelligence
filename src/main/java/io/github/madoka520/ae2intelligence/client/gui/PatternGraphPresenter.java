@@ -148,7 +148,7 @@ final class PatternGraphPresenter implements TreeGraph.Presenter<PatternNode> {
     @Override
     public boolean doubleClickCapable(PatternNode data) {
         // 引用节点不参与编辑（树屏 fn="r" 同语义）——要编辑跳到定义框再双击
-        return !data.isReference();   // 节点 = 网络里真实存在的样板，条条可编辑
+        return !data.isReference();
     }
 
     @Override

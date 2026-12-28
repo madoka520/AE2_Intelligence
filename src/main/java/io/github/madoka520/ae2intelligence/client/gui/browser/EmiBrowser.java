@@ -40,8 +40,8 @@ public class EmiBrowser implements RecipeBrowser {
     }
 
     /**
-     * EMI 的堆渲染器画流体（EmiStack 渲染路径，EMI 时代在本界面验证过观感正确：
-     * 静置贴图 + tint，与 EMI 配方界面完全一致）。16px 基准，缩放由调用方 pose 负责。
+     * EMI 的堆渲染器画流体（静置贴图 + tint，与 EMI 配方界面同一观感）。
+     * 16px 基准，缩放由调用方 pose 负责。
      */
     @Override
     public boolean renderFluid(net.minecraft.client.gui.GuiGraphics context, int x, int y,
@@ -56,7 +56,7 @@ public class EmiBrowser implements RecipeBrowser {
     // ---------- 化学品（气体等）：收割时索引，harvestChemicals 反查 ----------
 
     /** 化学品注册 id → EmiStack（收割时顺手建立，harvestChemicals 反查用；
-     *  键与 ExternalDef.chemicalInputs 的键一致。图标渲染已改走 AE2 键渲染注册表，见 MaterialKinds） */
+     *  键与 ExternalDef.chemicalInputs 的键一致。图标渲染在 MaterialKinds，走 AE2 键渲染注册表） */
     private final Map<String, EmiStack> chemicalIndex = new ConcurrentHashMap<>();
 
     /** 化学品 EmiStack 反查（harvestChemicals 反查专用）：收割索引优先，未命中回退
@@ -123,7 +123,7 @@ public class EmiBrowser implements RecipeBrowser {
      * 供树上挂流体叶子与样板编码；输出取匹配目标的数量。
      * 模组声明不参与合成树（supportsRecipeTree = false）的配方跳过。
      */
-    /** 收割判定的返回码：0=收录 / 1=类别黑名单 / 2=无产物 / 3=无输入 */
+    /** 收割判定的返回码：0=收录 / 1=类别黑名单 / 2=无产物 / 3=无输入 / 4=emi: 伪配方或类别黑名单跳过 */
     private static final int VERDICT_ADDED = 0;
     private static final int VERDICT_BLACKLISTED = 1;
     private static final int VERDICT_NO_OUTPUT = 2;
@@ -152,12 +152,11 @@ public class EmiBrowser implements RecipeBrowser {
         if ("emi".equals(recipe.getCategory().id.getNamespace())) {
             // EMI 自家的合成伪配方（世界交互/燃料/堆肥/标签解析/材料页等，id 全在 emi:
             // 命名空间）：没有真实机器、无法编码样板——收割成假分支纯污染
-            // （2026-09-14 实锤：花复制/锄地/流体交互混进树，"emi:empty"空栈漏成假化学品键）
             return 4;
         }
         if (isBlacklistedCategory(recipe.getCategory().id.toString(),
                 recipe.getCategory().getName().getString())) {
-            return 4;   // 类别黑名单：任务奖励等伪配方整类跳过（2026-09-14 生产实锤）
+            return 4;   // 类别黑名单：任务奖励等伪配方整类跳过
         }
         out.add(new ExternalRecipeDef(
                 target.builtInRegistryHolder().key().location().toString(),
@@ -179,7 +178,7 @@ public class EmiBrowser implements RecipeBrowser {
             }
             EmiStack first = representativeStack(ingredient);
             if (first == null) {
-                continue;   // 全空（id=emi:empty）：曾漏进化学品清单成假键"emi:empty"（2026-09-14 实锤 83 条）
+                continue;   // 全空（id=emi:empty）：漏进化学品清单会成假键"emi:empty"
             }
             // 流体材料：AE2 样板可直接编码（GenericStack(AEFluidKey, mB)），树上挂流体叶子
             var fluid = first.getKeyOfType(net.minecraft.world.level.material.Fluid.class);
@@ -208,8 +207,8 @@ public class EmiBrowser implements RecipeBrowser {
 
     /**
      * 标签成分的代表栈：原版（minecraft）成员优先，否则首个非空栈——标签成员序随
-     * 模组加载序漂移，机械取首个会随机选中冷门模组变体（2026-10-18 用户实锤
-     * "石英玻璃材料只有天境速沙玻璃没有普通玻璃"，同修 RecipeSource.bestTagRepresentative）。
+     * 模组加载序漂移，机械取首个会随机选中冷门模组变体
+     * （与 RecipeSource.bestTagRepresentative 同口径）。
      */
     @Nullable
     private static EmiStack representativeStack(EmiIngredient ingredient) {
@@ -254,11 +253,10 @@ public class EmiBrowser implements RecipeBrowser {
             if (target == null) {
                 continue;   // 既不在化学品索引也不是注册流体：没有可反查的 EmiStack
             }
-            // 键空间按<b>解析到的栈类型</b>定，不看哪条查找路径命中（2026-10-25 用户实锤
-            // "盐水没有合成表配方"）：索引回退会从 EMI 全量索引表里捞到【流体】栈——盐水
-            // 在 EMI 索引里在场，经该路径命中时此前保持默认 kind=化学品，产出配方被存进
-            // chem 键空间，而流体根/流体叶子在解析器里按 fluid 键空间查——错位查无、
-            // 机器行全部消失（气态盐水是真化学品不受影响）
+            // 键空间按解析到的栈类型定，不看哪条查找路径命中：索引回退会从 EMI 全量
+            // 索引表里捞到【流体】栈——盐水这类"有流体栈"的材料若按默认 kind=化学品收，
+            // 产出配方被存进 chem 键空间，而流体根/流体叶子在解析器里按 fluid 键空间查
+            // ——错位查无、机器行全部消失（真化学品不受影响）
             String kind = target.getKeyOfType(net.minecraft.world.level.material.Fluid.class) != null
                     ? io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.FLUID
                     : io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.CHEMICAL;
@@ -321,9 +319,8 @@ public class EmiBrowser implements RecipeBrowser {
         return typeUid != null && !typeUid.isEmpty() ? ResourceLocation.tryParse(typeUid) : null;
     }
 
-    /** 分类 id → 分类信息（带缓存；空结果同样缓存，避免反复遍历） */
-    @Nullable
     /** 类别是否命中收割黑名单：id 前缀 或 本地化标题包含（大小写不敏感；配置项可扩展） */
+    @Nullable
     static boolean isBlacklistedCategory(String categoryId, String categoryTitle) {
         var blacklist = io.github.madoka520.ae2intelligence.config.SmartTreeConfig.HARVEST_CATEGORY_BLACKLIST.get();
         if (blacklist == null || blacklist.isEmpty()) {

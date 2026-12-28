@@ -28,10 +28,9 @@ final class BranchNav<T> {
     private static final int BRANCH_NAV_MAX_ROWS = 10;
 
     /**
-     * 分支导航列表的关闭延时（毫秒，2026-09-20 用户定稿"移出之后加个关闭延时，
-     * 移入列表就取消关闭"）：鼠标离开节点/列表后排定关闭，延时窗口内移入列表
-     * 本体即取消。节点与列表之间有空隙、路径可能绕行——几何桥接带只覆盖直线，
-     * 延时对任意路径鲁棒（桥接带方案已废）
+     * 分支导航列表的关闭延时（毫秒）：鼠标离开节点/列表后排定关闭，延时窗口内
+     * 移入列表本体即取消——节点与列表之间有空隙、鼠标可能绕行，几何桥接只能
+     * 覆盖直线路径，延时对任意路径鲁棒
      */
     private static final long BRANCH_NAV_CLOSE_DELAY_MS = 300;
     /** 分支导航的滚动偏移（像素，向下为正）；列表换目标节点时复位 */
@@ -61,8 +60,8 @@ final class BranchNav<T> {
     }
 
     /**
-     * 滚轮：指针在分支导航列表内 = 滚动列表（<b>拦截</b>，不透传给画布缩放——
-     * 悬着列表想翻页却把整棵树缩放了是事故，2026-09-14 用户定稿）；返回是否消费
+     * 滚轮：指针在分支导航列表内 = 滚动列表（拦截，不透传给画布缩放——
+     * 悬着列表想翻页却把整棵树缩放了是事故）；返回是否消费
      */
     boolean onMouseScrolled(double gx, double gy, double delta) {
         if (!this.insideBranchNav(gx, gy)) {
@@ -87,12 +86,7 @@ final class BranchNav<T> {
         return Math.max(0, Math.min(max, value));
     }
 
-    /**
-     * 分支导航列表（2026-09-14 用户新增）：悬停"子分支 > {@link #BRANCH_NAV_THRESHOLD}"的
-     * 节点时，在其右侧弹出全部分支列表（图标 + 名称）；点击条目 = 视口飞到该分支子树中心。
-     * 关闭延时（2026-09-20 用户定稿）：鼠标离开节点/列表后排定关闭（300ms），
-     * 延时内移入列表本体即取消——列表绘制在节点之上、tooltip 之下
-     */
+    /** 画分支导航列表，并推进其显示状态机（悬停判定 / 延时关闭 / 换目标复位滚动） */
     void drawBranchNav(OwoUIDrawContext context, int mouseX, int mouseY) {
         TreeNode<T> navNode = null;
         if (this.graph.hoveredNode != null
@@ -185,9 +179,9 @@ final class BranchNav<T> {
     }
 
     /**
-     * 分支导航行 = <b>JEI 风格迷你合成表</b>（2026-09-14 用户定稿"显示 jei 的那种合成表"）：
-     * [机器图标] [材料图标…] → [产物图标]——机器取分支首个机器选项，材料取分支子节点物品，
-     * 产物取悬停 hub 的物品；无机器选项/无材料的分支回退文字行（图标信息不足时名称更有用）
+     * 分支导航行 = JEI 风格迷你合成表：[机器图标] [材料图标…] → [产物图标]——
+     * 机器取分支首个机器选项，材料取分支子节点物品，产物取悬停 hub 的物品；
+     * 无机器选项/无材料的分支回退文字行（图标信息不足时名称更有用）
      */
     private void drawNavRecipeRow(OwoUIDrawContext context, TreeNode<T> child, TreeNode<T> hub,
                                   int x, int iy, int w, int itemH) {
@@ -210,7 +204,7 @@ final class BranchNav<T> {
             return;
         }
         int cx = x + 2;
-        // 机器图标（16px，悬停高亮行内以状态色描 1px 底）
+        // 机器图标（16px，垫机器位底色）
         if (hasMachine) {
             context.fill(cx - 1, iy + 1, cx + 16, iy + 17, NAV_MACHINE_BG);
             pose.pushPose();
@@ -263,7 +257,7 @@ final class BranchNav<T> {
                     this.branchNavRect = null;
                     this.branchNavCloseAt = 0;
                 }
-                return true;   // 面板内任意点击都消费（含空白与滚动条），不穿透
+                return true;
             }
         }
         return false;

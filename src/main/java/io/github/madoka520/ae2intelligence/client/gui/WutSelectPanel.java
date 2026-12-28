@@ -19,23 +19,21 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * 无线通用终端的<b>终端选择小窗</b>：点树屏/管理总览的切换按钮打开，紧贴切换按钮一侧
+ * 无线通用终端的终端选择小窗：点树屏/管理总览的切换按钮打开，紧贴切换按钮一侧
  * 展开紧凑的终端图标网格（最多 {@value Layout#MAX_ROWS} 行、超出向右折列、末列纵向居中，
  * 对齐 ae2wtlib 新版 {@code TerminalSelectionButton} 面板；无全屏压暗、无标题栏），
  * 当前终端用主题青描边标出，悬停报终端名，点一台 = 切过去，再点按钮/点窗外/ESC 关闭。
- * 只在 ae2wtlib <b>≥19.5.0（带终端选择）</b>时使用——更早版本的切换按钮按之前的代码
- * 直接循环切换，不开本窗（{@code WutCycling.hasTerminalSelection} 分流）。
- * <p>
- * <b>深度层（{@value Layout#POPUP_Z}）为何不能用 300</b>（2026-12-14 实锤"提示词被终端图标遮挡"）：
- * 树画布里最高元素是数量角标（z≈204）；而 {@link ItemSlot} 继承的 owo {@code ItemComponent}
- * 会把物品模型额外抬升 {@code +100}（深度落到 {@code POPUP_Z + 104 ± 16}）。同时 owo 的
- * {@code ParentComponent.drawTooltip} 在根容器去掉自身后、沿着 {@code hoveredDescendants}
- * 向上累加 {@code zIndex} 时遇到前方有其它悬停兄弟（主面板）会提前终止，导致弹层的
- * {@code zIndex} 漏加、原版 tooltip 固定画在 {@code z=400}。旧版套用 {@code UI.Modal}
- * 的 {@code zIndex=300} 时图标深度落到 {@code 404..420 > 400}，GPU 深度测试把 tooltip
- * 剔除掉了。改用 {@code zIndex=240}：弹层底框 {@code z=242} 严格高于树画布所有元素（204），
- * 终端图标最高 {@code z≈360} 严格低于 tooltip（400），无论是否累加 {@code zIndex} 都永不遮挡。
- * <p>
+ * 只在 ae2wtlib ≥19.5.0（带终端选择）时使用——更早版本的切换按钮直接循环切换，
+ * 不开本窗（{@code WutCycling.hasTerminalSelection} 分流）。
+ * 深度层（{@value Layout#POPUP_Z}）不能用 300：树画布里最高元素是数量角标（z≈204），
+ * 而 {@link ItemSlot} 继承的 owo {@code ItemComponent} 会把物品模型额外抬升 {@code +100}
+ * （深度落到 {@code POPUP_Z + 104 ± 16}）。同时 owo 的 {@code ParentComponent.drawTooltip}
+ * 在根容器去掉自身后、沿着 {@code hoveredDescendants} 向上累加 {@code zIndex} 时遇到前方
+ * 有其它悬停兄弟（主面板）会提前终止，导致弹层的 {@code zIndex} 漏加、原版 tooltip 固定画在
+ * {@code z=400}。套用 {@code UI.Modal} 的 {@code zIndex=300} 时图标深度落到
+ * {@code 404..420 > 400}，GPU 深度测试把 tooltip 剔除掉。改用 {@code zIndex=240}：
+ * 弹层底框 {@code z=242} 严格高于树画布所有元素（204），终端图标最高 {@code z≈360}
+ * 严格低于 tooltip（400），无论是否累加 {@code zIndex} 都永不遮挡。
  * open/close 显式维护 {@link #open} 标记——屏幕层的输入让位与悬停阻断守卫依赖它与实际状态同步。
  */
 public final class WutSelectPanel {
@@ -57,10 +55,8 @@ public final class WutSelectPanel {
      * （点按钮自身也在卡片外 → 直接关窗，实现点一次开、再点一次关的切换手感），
      * 面板卡片按切换按钮的实际屏幕坐标绝对定位到按钮右侧、顶边对齐。
      *
-     * @param root      宿主屏幕的 uiRoot（根组件，避免被树视口 scissor 裁剪）
-     * @param anchor    切换按钮容器（提供屏幕坐标与宽高）
-     * @param terminals 这台无线通用终端装了的终端（含当前）
-     * @param manager   宿主是样板管理总览 = true、合成树 = false（服务端据此取对应会话的 WUT）
+     * @param root    宿主屏幕的 uiRoot（根组件，避免被树视口 scissor 裁剪）
+     * @param manager 宿主是样板管理总览 = true、合成树 = false（服务端据此取对应会话的 WUT）
      */
     public void open(FlowLayout root, @Nullable Component anchor, List<Terminal> terminals, boolean manager) {
         if (this.open || anchor == null || terminals.isEmpty()) {
@@ -180,7 +176,7 @@ public final class WutSelectPanel {
             return new int[]{rows, cols};
         }
 
-        /** 面板卡片像素宽高 {@code {width, height}}（与 {@link #buildCard} 的实际布局严格一致） */
+        /** 面板卡片像素宽高 {@code {width, height}}（与 {@code WutSelectPanel#buildCard} 的实际布局严格一致） */
         static int[] panelSize(int count) {
             int[] grid = gridSize(count);
             int rows = grid[0];
@@ -194,7 +190,7 @@ public final class WutSelectPanel {
         }
 
         /**
-         * 计算弹层左上角屏幕坐标 {@code {x, y}}：首选贴切换按钮<b>右侧</b>（顶边对齐——按钮在
+         * 计算弹层左上角屏幕坐标 {@code {x, y}}：首选贴切换按钮右侧（顶边对齐——按钮在
          * 面板树区左缘内侧，右侧正对大片画布、不跨面板左边框也不撞 EMI/JEI 左侧书签栏）；
          * 右侧空间不足时若左侧放得下则翻到按钮左侧，最终按屏幕边界钳制保底可见。
          */

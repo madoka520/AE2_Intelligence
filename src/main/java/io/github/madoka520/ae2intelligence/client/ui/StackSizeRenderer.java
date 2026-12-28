@@ -8,12 +8,9 @@ import net.minecraft.client.gui.GuiGraphics;
  * 数量标签（通用）：右下角绝对定位（菱形节点贴斜边外侧、左上角定位，见
  * {@link #renderAt}），字号/间距随方框尺寸等比缩放。文字色由调用方给
  * （深色面板 = 白字，浅色面板 = 深字——配色主题切换，NEVER 写死白色）。
- * <p>
  * 数字超宽走 AE2 终端同款缩写（{@link ReadableNumberConverter#format(long, int)}
  * 宽度 4，与 AE2 槽位口径一致：装得下显原数，装不下缩写为 "12.3K"/"123K"/"10M"）——
- * 原先直印整数的版本在 5 位数以上会向左溢出格子、被右邻格的底色盖住，看起来像
- * "只能看到 9999"（2026-10-23 用户实锤）。
- * <p>
+ * 直印整数在 5 位数以上会向左溢出格子、被右邻格的底色盖住。
  * 不画阴影层（干净的字，MC 原版物品栏数量就是无阴影观感）。
  */
 public final class StackSizeRenderer {
@@ -29,17 +26,12 @@ public final class StackSizeRenderer {
     private StackSizeRenderer() {
     }
 
-    /**
-     * 在方框右下角画数量（字号和间距随方框尺寸等比缩放）。
-     *
-     * @param textColor 文字色（ARGB）
-     */
+    /** 在方框右下角画数量（字号和间距随方框尺寸等比缩放） */
     public static void renderAtFrame(GuiGraphics g, Font font,
                                       int frameX, int frameY, int frameW, int frameH, int count, int textColor) {
         if (count <= 1) {
             return;
         }
-        // 等比：字号和间距都按 frameW/18 缩放
         float scale = BASE_SCALE * (float) frameW / BASE_FRAME;
         Label label = Label.of(font, scale, count);
 
@@ -50,7 +42,7 @@ public final class StackSizeRenderer {
     }
 
     /**
-     * 在给定<b>左上角</b>画数量，字号随 unit 等比缩放（口径同 {@link #renderAtFrame}）。
+     * 在给定左上角画数量，字号随 unit 等比缩放（口径同 {@link #renderAtFrame}）。
      * 菱形节点的角标用：右下角是斜边，角标贴在斜边外侧，位置由调用方按几何给出
      * （SPEC S-55）。
      */
@@ -81,7 +73,6 @@ public final class StackSizeRenderer {
         }
     }
 
-    /** 标准格子（18px） */
     public static void render(GuiGraphics g, Font font, int x, int y, int count, int textColor) {
         renderAtFrame(g, font, x, y, SLOT, SLOT, count, textColor);
     }

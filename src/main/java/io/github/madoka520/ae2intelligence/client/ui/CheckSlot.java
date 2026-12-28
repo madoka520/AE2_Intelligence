@@ -9,11 +9,9 @@ import java.util.function.Consumer;
 
 /**
  * 勾选格（界面设置弹窗的开关项）：18×18 槽位观感，选中时槽内画勾，左键切换。
- * <p>
  * 自绘无子件，范式同 {@link GlyphSlotButton}——owo 的悬停判定只认 childAt 命中的
  * 最深层组件，容器装子件会把悬停整个吃掉。取色全部实时取自 {@link UiStyle}
  * （不缓存成字段），配色主题切换后无需重建组件。
- * <p>
  * 本格只管自己那 18px 的点击；"点选项文字也算点这一行"由行容器路由到
  * {@link #toggle()}（owo 派发先子后父：点到本格时本格已消费，行容器不会再收到）。
  */
@@ -45,7 +43,6 @@ public class CheckSlot extends BaseComponent {
         return this;
     }
 
-    /** 是否选中 */
     public boolean checked() {
         return this.checked;
     }

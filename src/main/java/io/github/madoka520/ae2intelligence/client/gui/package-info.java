@@ -9,15 +9,21 @@
  * 黑名单弹窗 {@link io.github.madoka520.ae2intelligence.client.gui.BlacklistPanel}〔编码〕、
  * 网格铺格 {@link io.github.madoka520.ae2intelligence.client.gui.InventorySections}〔编码〕、
  * 空容器菜单 {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeDummyMenu}〔编码〕（EMI 只认容器屏）、
- * 通用格子 {@link io.github.madoka520.ae2intelligence.client.ui.ItemSlot}〔共用〕、
- * 视觉常量 {@link io.github.madoka520.ae2intelligence.client.ui.UiStyle}〔共用〕、
- * 返回按钮注入 TerminalBackButtonHook〔跨侧——管理回总览/编码回树屏〕、
- * WUT 终端切换（按 ae2wtlib 版本号分流：新版开选择小窗、旧版循环切换）WutCycleUi / {@link io.github.madoka520.ae2intelligence.client.gui.WutSelectPanel}〔跨侧〕、单字槽位按钮 GlyphSlotButton〔共用〕、
+ * 检查卡 {@link io.github.madoka520.ae2intelligence.client.gui.InspectorCard}〔编码〕、
+ * 界面设置 {@link io.github.madoka520.ae2intelligence.client.gui.UiSettingsPanel}、
+ * 元件 Limit 配置屏 {@link io.github.madoka520.ae2intelligence.client.gui.MiscCellConfigScreen}、
+ * 总览呈现 {@link io.github.madoka520.ae2intelligence.client.gui.PatternGraphPresenter} /
+ * {@link io.github.madoka520.ae2intelligence.client.gui.PatternNode}、模组图标缓存
+ * {@link io.github.madoka520.ae2intelligence.client.gui.ModLogos}〔管理〕、
+ * 返回按钮注入 {@link io.github.madoka520.ae2intelligence.client.gui.TerminalBackButtonHook}〔跨侧——管理回总览 / 编码回树屏〕、
+ * WUT 终端切换（按 ae2wtlib 版本号分流：新版开选择小窗、旧版循环切换）WutCycleUi /
+ * {@link io.github.madoka520.ae2intelligence.client.gui.WutSelectPanel}〔跨侧〕、
  * S2C 载荷投递 {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreenHooks}〔编码〕、
  * 树的事件落点 {@link io.github.madoka520.ae2intelligence.client.gui.NodeClicks}〔编码〕
  * （{@code TreeGraph.Listener}：四手势回调 → C2S 载荷；它要读写屏幕的十几个成员，所以和屏幕同包）。
- * 构件类<b>同包直写屏幕字段</b>是刻意惯例（屏幕字段保持包私有，勿改成 public）。
- * <p>
+ * 构件类同包直写屏幕字段是刻意惯例（屏幕字段保持包私有，勿改成 public）。
+ * 屏幕直接用到的通用控件（格子 {@link io.github.madoka520.ae2intelligence.client.ui.ItemSlot}、色板与取色
+ * {@link io.github.madoka520.ae2intelligence.client.ui.UiStyle}、单字槽位按钮 GlyphSlotButton）在上一层包 client.ui。
  * 子包的依赖方向（单向）：本层屏幕 → {@code tree}（树业务语义：节点模型 / 身份键 / 手势资格 / tooltip /
  * 呈现 / 批量编码计划）→ {@code browser}（查看器抽象 + 收割 + 材料键空间描述符）→
  * {@code client.ui.widget}（通用画布 / 树组件，零业务 import）；{@code integration}（EMI/JEI 界面插件注册）

@@ -24,9 +24,9 @@ import org.lwjgl.glfw.GLFW;
 
 
 /**
- * 界面固定控件的构建（从 SmartTreeScreen 抽出）：搜索行（搜索框/目标格/样板格/黑名单按钮）、
+ * 界面固定控件的构建：搜索行（搜索框/样板格/黑名单按钮）、
  * 树视口左上角的"依次截断"悬浮按钮、常驻图例行。屏幕的 build() 只保留编排顺序，
- * 控件细节在这里；对屏幕字段的赋值（搜索框、目标格等）沿用同包直写的既有惯例。
+ * 控件细节在这里；对屏幕字段的赋值（搜索框、样板格等）沿用同包直写的既有惯例。
  */
 final class ScreenWidgets {
 
@@ -45,35 +45,32 @@ final class ScreenWidgets {
     }
 
     /**
-     * 查看器底部预留（两个终端界面共用，2026-09-12 响应式定稿）：EMI 的搜索条贴
-     * 屏幕底部渲染，面板做满窗口高会把底部内容（背包/图例）顶进它的区域（实锤
-     * "底部UI错乱"）——EMI 在场时面板给底部让出 24px；JEI 的搜索在自家右侧栏、
-     * 不占共享空间，无查看器同理，两者不预留（UI 与此前完全一致）。树视口/画布
-     * 高度从面板高推导，预留自动由树区吸收
+     * 查看器底部预留（两个终端界面共用）：EMI 的搜索条贴屏幕底部渲染，面板做满
+     * 窗口高会把底部内容（背包/图例）顶进它的区域——EMI 在场时面板给底部让出
+     * 24px；JEI 的搜索在自家右侧栏、不占共享空间，无查看器同理，两者不预留。
+     * 树视口/画布高度从面板高推导，预留自动由树区吸收
      */
     static int viewerBottomReserve() {
         return net.neoforged.fml.ModList.get().isLoaded("emi") ? 24 : 0;
     }
 
     /**
-     * 工具行（2026-09-13 布局重排，取代旧"搜索行"）：搜索框占满左侧余量 +
-     * 操作按钮组贴右缘，全宽一行——旧版是 162px 窄列居中（搜索框仅 65px 宽，
-     * 宽面板两侧大片留白）。构建时赋值到 screen 字段。
+     * 工具行：搜索框占满左侧余量 + 操作按钮组贴右缘，全宽一行。
+     * 构建时赋值到 screen 字段。
      */
     static FlowLayout searchRow(SmartTreeScreen screen, int innerW) {
         var toolbar = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18)).gap(4);
         toolbar.verticalAlignment(VerticalAlignment.CENTER);
         // 搜索框：3 枚按钮（各 18px + 前置间隙 4px）让位后的全部余量，65px 保底。
-        // 目标格已并入检查卡（2026-09-13 用户定稿"合并掉"——两者都展示当前目标，
-        // 重复；检查卡收起态接管目标格职能：显示目标缩略图 + EMI/JEI 拖放投放区）
+        // 目标格已并入检查卡（两者都展示当前目标，重复；检查卡收起态接管目标格
+        // 职能：显示目标缩略图 + EMI/JEI 拖放投放区）
         int searchW = Math.max(65, innerW - 3 * (ItemSlot.SIZE + 4));
         screen.searchBox = searchBox(searchW - 2, screen::onSearchChanged);
         toolbar.child(clipSearch(screen.searchBox, searchW));
         screen.blankPatternSlot = screen.slotItem(net.minecraft.world.item.ItemStack.EMPTY, null);
         screen.blankPatternSlot.frameColor(UiStyle.flux());
         toolbar.child(screen.blankPatternSlot);
-        // 黑名单按钮：槽位图标按钮（2026-09-13 文字"禁"换矢量禁示图标 🚫——用户定稿）；
-        // 悬停保持红色系身份（红图标+红描边提亮）
+        // 黑名单按钮：槽位图标按钮；悬停保持红色系身份（红图标+红描边提亮）
         var blButton = new GlyphSlotButton(GlyphSlotButton.PROHIBIT,
                 PROHIBIT_RED, PROHIBIT_RED_HOVER,
                 (UiStyle.hub() & 0x00FFFFFF) | UiStyle.statusAlpha(), UiStyle.hub(),
@@ -94,7 +91,7 @@ final class ScreenWidgets {
         // 批量编码按钮（阶段 C）：为树上还没有样板的物品节点批量生成样板
         //（合成样板 → 分子装配室；处理样板 → 贴着对应机器的供应器）。
         // ItemSlot 与标题行其它按钮同款样式（18px 槽位+描边+图标内缩）——无子件遮挡，
-        // 悬停天然工作（旧"容器装图案"结构的双侧订阅换肤已随之删除）
+        // 悬停天然工作
         var batchButton = new ItemSlot(new ItemStack(
                 BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:processing_pattern"))), UiStyle.pattern());
         batchButton.tooltip(java.util.List.of(
@@ -158,11 +155,11 @@ final class ScreenWidgets {
     }
 
     /**
-     * 底部作业坞（2026-09-13 布局重排）：网络存储网格 + 玩家背包网格从顶部窄列
-     * 移到底部并排成对——宽度放得下两列 162px 就水平并排（树画布换来约 50px
-     * 高度，顶部只剩工具行），窄窗回退上下堆叠（与旧布局同序）。构建时赋值
-     * screen 的 storageFlow / playerInvFlow。并排判定 = SmartTreeScreen.wideBottom
-     * （与 build 的 fixedBudget 同一权威，勿在此重复写谓词）。
+     * 底部作业坞：网络存储网格 + 玩家背包网格底部并排成对——宽度放得下两列
+     * 162px 就水平并排（树画布换来约 50px 高度，顶部只剩工具行），窄窗回退
+     * 上下堆叠。构建时赋值 screen 的 storageFlow / playerInvFlow。
+     * 并排判定 = SmartTreeScreen.wideBottom（与 build 的 fixedBudget 同一权威，
+     * 勿在此重复写谓词）。
      */
     static io.wispforest.owo.ui.core.Component bottomDock(SmartTreeScreen screen, int innerW) {
         // 网络存储列：:: 区块标签 + 3 行可视滚动网格（9 列 162px）
@@ -218,8 +215,7 @@ final class ScreenWidgets {
      * 右键 = 展开一层；纯客户端视图折叠（foldTree），不影响数据与截断标记。
      */
     static io.wispforest.owo.ui.core.Component collapseButton(SmartTreeScreen screen) {
-        // 18×18 槽位图标按钮（2026-09-13 文字"收"换矢量折叠三角 ▲——用户定稿）：
-        // 悬停换肤亮底+青描边+图标提亮白，移开还原 HUB 槽位底
+        // 18×18 槽位图标按钮：悬停换肤亮底+青描边+图标提亮白，移开还原 HUB 槽位底
         var collapseBtn = new GlyphSlotButton(GlyphSlotButton.CHEVRON_UP,
                 UiStyle.flux(), CHEVRON_HOVER,
                 (UiStyle.hub() & 0x00FFFFFF) | UiStyle.statusAlpha(), UiStyle.hub(),
@@ -242,9 +238,8 @@ final class ScreenWidgets {
     /**
      * 常驻图例（一排小色块+说明）：只列需要解释的特殊状态——
      * 青(普通配方)/蓝灰(配方节点)一眼可辨，深红(黑名单)在树上根本不会出现，均不列。
-     * 行宽定死 = innerW：原 content 自适应在状态文本从占位 {@code ::BOOT} 换成真实
-     * 数据（{@code ::NODES:n BLANK:n} 长约 3 倍）后横向溢出面板右缘（2026-09-18
-     * 用户实锤）——状态标签吃掉余量并按 maxWidth 截断带省略号，行恒不溢出
+     * 行宽定死 = innerW：content 自适应会在状态文本换成真实数据后横向溢出面板
+     * 右缘——状态标签吃掉余量并按 maxWidth 截断带省略号，行恒不溢出
      */
     static FlowLayout legendRow(SmartTreeScreen screen, int innerW) {
         var legendRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.content()).gap(7);
@@ -258,11 +253,10 @@ final class ScreenWidgets {
         legendW += 7 + legendPair(legendRow, UiStyle.cycle(), Component.translatable("gui.ae2intelligence.legend.cycle"));
         legendW += 7 + legendPair(legendRow, UiStyle.function(), Component.translatable("gui.ae2intelligence.legend.function"));
         legendW += 7 + legendPair(legendRow, UiStyle.raw(), Component.translatable("gui.ae2intelligence.legend.raw"));
-        // 系统状态行（图例尾端，:: 终端风）：真实数据（树行数/空白样板）——叙事内一致，
-        // cosmicbroth 式监控数据流；屏幕在树数据到达时刷新。宽度 = 行内余量（全定宽
-        // 模式，同标题行"定宽占满左侧余量"，NEVER fill 弹簧——实锤翻车在案）；
-        // ScaledLabel 溢出时等比缩小字号完整显示一行（NEVER 截断省略号——数据不能丢，
-        // 2026-09-18 用户定稿"必须在一行内"）
+        // 系统状态行（图例尾端，:: 终端风）：真实数据（树行数/空白样板）；
+        // 屏幕在树数据到达时刷新。宽度 = 行内余量（全定宽模式，同标题行
+        // "定宽占满左侧余量"，NEVER fill 弹簧）；ScaledLabel 溢出时等比缩小字号
+        // 完整显示一行（NEVER 截断省略号——数据不能丢，必须在一行内）
         int statusW = Math.max(40, innerW - legendW - 7);
         screen.statusLabel = new ScaledLabel()
                 .text(Component.literal("::BOOT"))
@@ -273,7 +267,7 @@ final class ScreenWidgets {
     }
 
     /** 图例单元：6×6 色块 + 说明文字；返回单元宽（色块 6 + 对内 gap 3 + 字宽），供状态标签算余量。
-     *  宽度按<b>翻译后</b>的实际文案测量（font.width(解析串)），NEVER 按键名或中文常量估算 */
+     *  宽度按翻译后的实际文案测量（font.width(解析串)），NEVER 按键名或中文常量估算 */
     private static int legendPair(FlowLayout parent, int color, Component text) {
         var pair = Containers.horizontalFlow(Sizing.content(), Sizing.content()).gap(3);
         pair.verticalAlignment(VerticalAlignment.CENTER);
@@ -286,7 +280,7 @@ final class ScreenWidgets {
     }
 
     /**
-     * "界面设置"按钮（两个终端标题行右缘的齿轮槽位按钮，2026-12-19）：开/关弹窗由
+     * "界面设置"按钮（两个终端标题行右缘的齿轮槽位按钮）：开/关弹窗由
      *  调用方决定。图标 = AE2 自带的齿轮（{@link Icon#COG}，与 AE2 终端自己的设置按钮
      *  同一枚图，见 {@link #paintAe2Cog}）。槽位底/描边/悬停换肤与"收起"按钮同一套
      *  （HUB 槽位底 + 主题色描边）
@@ -321,8 +315,8 @@ final class ScreenWidgets {
     /**
      * 网络存储网格的滚动容器：暴露偏移读写——存储清单 2s 轮询/搜索过滤都会整体
      * 重建 storageFlow 子件，重建瞬间内容高度塌 0，owo 的钳位
-     * （{@code scrollOffset = clamp(scrollOffset, 0, maxScroll)}）会把偏移拽回 0
-     * 表现为"滚不动，总自己跳回顶部"（2026-10-23 用户实锤）。修法 = 重建前捕获、
+     * （{@code scrollOffset = clamp(scrollOffset, 0, maxScroll)}）会把偏移拽回 0，
+     * 表现为"滚不动，总自己跳回顶部"。修法 = 重建前捕获、
      * 重建后恢复（{@code SmartTreeScreen#rebuildGrid}），恢复时把动画位置一并钉住
      * 防回弹。owo 未提供公开偏移访问器，子类化透出 protected 字段。
      */

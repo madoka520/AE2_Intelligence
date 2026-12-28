@@ -21,8 +21,8 @@ import javax.annotation.Nullable;
 import io.github.madoka520.ae2intelligence.network.records.ToggleBlacklist;
 import io.github.madoka520.ae2intelligence.network.records.ToggleMachineBlacklist;
 /**
- * 黑名单管理弹窗（从 SmartTreeScreen 抽出）：owo 原生 OverlayContainer 全屏遮罩 +
- * 居中内容；点条目移除、点外部关闭、ESC 由屏幕层拦截关闭。
+ * 黑名单管理弹窗：owo 原生 OverlayContainer 全屏遮罩 + 居中内容；点条目移除、
+ * 点外部关闭、ESC 由屏幕层拦截关闭。
  * open/close 显式维护 {@link #open} 标记——屏幕的输入守卫依赖它与实际状态严格同步。
  */
 public final class BlacklistPanel {
@@ -36,12 +36,12 @@ public final class BlacklistPanel {
     private String searchQuery = "";
     private boolean open;
 
-    /** @param screen 宿主屏幕（读黑名单数据、借 uiRoot 挂载 overlay） */
+    /** 宿主屏幕：读黑名单数据、借 uiRoot 挂载 overlay */
     BlacklistPanel(SmartTreeScreen screen) {
         this.screen = screen;
     }
 
-    /** 弹窗是否处于打开状态（屏幕层输入让位的守卫依据） */
+    /** 屏幕层输入让位的守卫依据 */
     public boolean isOpen() {
         return this.open;
     }
@@ -62,12 +62,10 @@ public final class BlacklistPanel {
     /** 弹窗内容（UI.Modal 的 slot）：标题行 + 可滚动条目列表 + 底部提示 */
     private void buildContent(io.wispforest.owo.ui.container.FlowLayout content) {
 
-        // 标题行（全定宽）：标题定宽占满左侧余量 + X 贴右缘——与 PatternManageScreen
-        // 标题行同款方案（fill 弹簧在常规面板行内实锤翻车，勿再引入）
-        // 标题行只有标题——关闭走 ESC（SmartTreeScreen.keyPressed 弹窗打开时消费）。
-        // 曾经的"14×14 容器 + 居中红字 X"关闭热区从未可见（容器装居中 label 的
-        // 渲染偏移实锤，GlyphSlotButton 教训同源），2026-09-14 用户实锤"根本没有
-        // X 按钮"后整段删除
+        // 标题行（全定宽）：标题定宽占满左侧余量——fill 弹簧在常规面板行内翻车，勿再引入
+        // （与 PatternManageScreen 标题行同款方案）。标题行只有标题，关闭走 ESC
+        // （SmartTreeScreen.keyPressed 弹窗打开时消费）；不做 X 关闭热区——容器装居中
+        // label 有渲染偏移，热区对不上（GlyphSlotButton 教训同源）
         var titleRow = Containers.horizontalFlow(Sizing.fixed(208), Sizing.fixed(18));
         titleRow.verticalAlignment(VerticalAlignment.CENTER);
         titleRow.child(Components.label(

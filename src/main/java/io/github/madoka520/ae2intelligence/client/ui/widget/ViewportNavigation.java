@@ -21,13 +21,12 @@ final class ViewportNavigation<T> {
         this.graph = graph;
     }
 
-    /** 跳转定义后的落地增辉时长（毫秒）：前 80% 恒亮 + 末 20% 淡出（2026-09-18
-     *  用户定稿"持续 5 秒"——此前的短衰减版实锤"和没有一样根本看不出来"） */
+    /** 跳转定义后的落地增辉时长（毫秒）：前 80% 恒亮 + 末 20% 淡出 */
     static final long HIGHLIGHT_MS = 5000;
     /** 跳转平移动画时长（毫秒，ease-out cubic） */
     private static final long PAN_ANIM_MS = 300;
-    /** 待起飞的跳转（S-42 两段式，2026-09-14 用户定稿"等函数生成了再跳转"）：
-     *  点击引用只做 揭示+重排+记后退栈，布局动画落定后由 draw 起飞+落地高亮 */
+    /** 待起飞的跳转（S-42 两段式）：点击引用只做 揭示+重排+记后退栈，
+     *  布局动画落定后由 draw 起飞+落地高亮 */
     @Nullable
     String pendingFlyNodeId;
     @Nullable
@@ -66,7 +65,7 @@ final class ViewportNavigation<T> {
      *  真实 origin），与 pendingCenterRoot 同理 */
     @Nullable
     private TreeGraph.ClickAnchor pendingAnchor;
-    /** 待居中节点 id（选分支=当前分支 / 拉黑致分支消失=上级，2026-12-13）——见
+    /** 待居中节点 id（选分支=当前分支 / 拉黑致分支消失=上级）——见
      *  {@link #requestCenterNode} 与 applyViewportUpdates 的居中结算 */
     private String pendingCenterNode;
 
@@ -119,7 +118,7 @@ final class ViewportNavigation<T> {
                 }
             }
         }
-        // 节点居中（选分支=当前分支 / 拉黑致分支消失=上级节点，2026-12-13）：
+        // 节点居中（选分支=当前分支 / 拉黑致分支消失=上级节点）：
         // 目标屏幕位置是画布视口中心（此时组件已布局，x/y/width/height 就绪）
         if (this.pendingCenterNode != null) {
             String wanted = this.pendingCenterNode;
@@ -215,16 +214,11 @@ final class ViewportNavigation<T> {
                 this.graph.canvas.panY() - (bcy - vcy), PAN_ANIM_MS);
     }
 
-    /** 请求顶级节点居中（首载/换目标/收割级联期间，SPEC S-30）；实际定位在下一帧渲染后执行 */
     void requestCenterRoot() {
         this.pendingCenterRoot = true;
     }
 
-    /**
-     * 请求视口锚定（用户动作触发的树重发）：下一帧 draw 把节点中心对齐到目标屏幕
-     * 位置（平移补偿布局漂移——选配方收拢分支后节点坐标大幅移动，裸携带旧 pan
-     * 会指向空白）。返回节点是否在树中（不在 = 不挂起，调用方保底用携带 pan）
-     */
+    /** 下一帧 draw 把节点中心对齐到目标屏幕位置；返回节点是否在树中（完整语义见 TreeGraph） */
     boolean requestAnchorViewport(String nodeId, int x, int y) {
         for (TreeNode<T> node : this.graph.flat) {
             if (nodeId.equals(this.graph.presenter.nodeId(node.data))) {
@@ -235,12 +229,8 @@ final class ViewportNavigation<T> {
         return false;
     }
 
-    /**
-     * 请求节点<b>居中</b>于视口（2026-12-13：选中分支=当前分支、拉黑机器致分支
-     * 消失=上级节点——与 {@link #requestAnchorViewport} 的"拉回点击位"并存，
-     * 目标恒为画布视口中心，坐标在 draw 施放时按实际布局计算）。返回节点是否
-     * 在树中（不在 = 不挂起，调用方保底用携带 pan）
-     */
+    /** 下一帧 draw 把节点居中于画布视口中心（与 requestAnchorViewport 的"拉回点击位"并存）；
+     *  返回节点是否在树中（完整语义见 TreeGraph） */
     boolean requestCenterNode(String nodeId) {
         for (TreeNode<T> node : this.graph.flat) {
             if (nodeId.equals(this.graph.presenter.nodeId(node.data))) {
@@ -254,7 +244,7 @@ final class ViewportNavigation<T> {
     /**
      * 纵向适配：缩放至整棵树高度恰好放进视口（上限 100%、下限 50%），内容居中。
      * "收"按钮的重置专用——深树的底层收起发生在视野外，不缩放到全貌的话
-     * 每次点击的变化根本看不见（"点了没反应"的真正原因）
+     * 每次点击的变化根本看不见
      */
     void fitVertically() {
         this.pendingCenterRoot = false;   // 整树适配与顶级居中互斥：fit 即最终视口
@@ -275,7 +265,7 @@ final class ViewportNavigation<T> {
      */
     boolean focusDefinition(String key) {
         // 定义组默认不渲染：该组还没被点击过（不在渲染中）时，先放行 + 重排再找——
-        // 首次点击引用 = 渲染它并跳过去（2026-09-14 用户定稿）
+        // 首次点击引用 = 渲染它并跳过去
         boolean rendering = false;
         for (TreeNode<T> node : this.graph.flat) {
             if (node.boxed && key.equals(this.graph.presenter.nodeId(node.data))) {
@@ -297,24 +287,21 @@ final class ViewportNavigation<T> {
             }
             this.graph.session.revealedDefs.add(key);
             // 场景变化：整段落位不播推让动画（揭示的定义组在下方定义带，重排多半在
-            // 视口外；播变形动画只会让起飞无谓推迟，还与位移场/推让动画互相拖扯——
-            // 2026-09-18 用户实锤"首次点击函数节点画面乱跳"）——下一帧直接起飞
+            // 视口外；播变形动画只会让起飞无谓推迟，还与位移场/推让动画互相拖扯）
+            // ——下一帧直接起飞
             this.graph.relayout(false);
         }
         for (TreeNode<T> node : this.graph.flat) {
             if (node.boxed && key.equals(this.graph.presenter.nodeId(node.data))) {
-                // 跳转 = 场景切换：清掉双击窗口——引用与定义共享点击身份，
-                // "点引用 → 落地后紧接着点定义"不该被误判成定义节点的双击
                 this.graph.clicks.clear();
-                // 后退栈：记起飞前的视口与当时所在的定义框（后退重锚按钮用）；
-                // 2026-09-14 用户实锤"跳过去之后没法回原来的地方"
+                // 后退栈：记起飞前的视口与当时所在的定义框（后退重锚按钮用）
                 if (this.graph.session.jumpBack.size() >= 16) {
                     this.graph.session.jumpBack.removeLast();
                 }
                 this.graph.session.jumpBack.push(new TreeGraph.JumpBackEntry(this.graph.canvas.zoom(), this.graph.canvas.panX(),
                         this.graph.canvas.panY(), this.graph.session.jumpTargetNodeId));
-                // 两段式（用户定稿"等函数生成了再跳转"）：此刻只挂起目标，
-                // 布局动画落定后由 draw 起飞 + 落地高亮（launchPendingFly）
+                // 两段式：此刻只挂起目标，布局动画落定后由 draw 起飞 +
+                // 落地高亮（launchPendingFly）
                 this.graph.session.jumpTargetNodeId = key;
                 this.pendingFlyNodeId = key;
                 return true;
@@ -327,11 +314,10 @@ final class ViewportNavigation<T> {
      *  返回按钮随落点重锚——退到哪个定义框就锚到哪个框（多级跳转 A→B 后退一步，
      *  按钮出现在一级框 A 上；退回主树则清锚不画）。
      *  入口 = HUD 返回按钮 / Alt+←（SmartTreeScreen.keyPressed）。
-     *  <p>退回定义框时按该框<b>当前</b>包围盒重新定心而非恢复原始 pan 快照——
-     *  二级跳转（在函数里再跳函数）会首次揭示新定义组，定义带按种子序垂直堆叠，
-     *  新组排在当前框之前时会把当前框整体推移，快照 pan 指向旧布局位置、恢复即错位
-     *  （2026-10-19 用户实锤"函数里再次跳转函数后点返回定位不对"）。主树恒在
-     *  定义带最前不被移动，fromBoxId=null 的快照仍然精确 */
+     *  退回定义框时按该框当前包围盒重新定心而非恢复原始 pan 快照——二级跳转
+     *  （在函数里再跳函数）会首次揭示新定义组，定义带按种子序垂直堆叠，新组排在
+     *  当前框之前时会把当前框整体推移，快照 pan 指向旧布局位置、恢复即错位。
+     *  主树恒在定义带最前不被移动，fromBoxId=null 的快照仍然精确 */
     void goBack() {
         if (this.graph.session.jumpBack.isEmpty()) {
             return;

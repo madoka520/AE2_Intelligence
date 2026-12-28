@@ -33,7 +33,6 @@ public class HoloButton extends AbstractButton {
     protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         var font = Minecraft.getInstance().font;
         boolean hover = this.isHovered();
-        // 底色 = 面板底 + 悬停青色浮层
         guiGraphics.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height,
                 UiStyle.panelBg());
         if (hover) {

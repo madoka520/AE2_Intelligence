@@ -36,8 +36,7 @@ public record BatchEncodePlan(List<String> unselected, List<BatchEncodePatterns.
         var seen = new java.util.HashSet<String>();
         var unselected = new ArrayList<String>();
         // 遍历展示条目（seeds）而非原始行（rows）：条目表经 S-52 分页过滤后与行表**不同长**，
-        // 用行下标去取条目必错位——要么越界崩溃、要么静默读错行的数据（2026-10-12 用户实锤
-        // "没有样板时点生成样板崩溃"：无样板大树分支多、分页生效，778 长条目表取下标 788 越界）。
+        // 用行下标去取条目必错位——要么越界崩溃、要么静默读错行的数据。
         // 条目即玩家当前所见（分页收起的分支本就不在计划里），机器槽/样板覆盖等增强数据齐备
         for (int i = 0; i < seeds.size(); i++) {
             var data = seeds.get(i).data();
@@ -55,7 +54,7 @@ public record BatchEncodePlan(List<String> unselected, List<BatchEncodePatterns.
             }
             // 绿节点（已有样板，含缓存器口径）不在此预筛——服务端是唯一裁决方
             // （covered 供应器口径跳过 / 缓存命中走部署链），客户端筛会把缓存部署饿死
-            // （2026-10-18 缓存样板也变绿后两口径在客户端不可分，统一交服务端报告跳过原因）
+            // （两口径在客户端不可分，统一交服务端报告跳过原因）
             // 未指定的配方（多配方物品/材料未选分支）：拒绝整个批量——数 depth+1 机器行的分支数
             if (data.recipeId() == null) {
                 // 扫完整棵子树数 depth+1 的机器行（分支 DFS 交错——分支1→材料→分支2→材料…，
@@ -85,8 +84,7 @@ public record BatchEncodePlan(List<String> unselected, List<BatchEncodePatterns.
             }
             String recipeId = data.recipeId() == null ? null : data.recipeId().toString();
             // 机器清单 = 子机器行（depth+1）携带的全部机器槽图标（选中/首选排首位——
-            // 服务端按序匹配贴机器供应器；2026-10-18 用户定稿"没有首选机器时自动放入
-            // 列表里其它机器"，同一条配方这些机器都能执行）
+            // 服务端按序匹配贴机器供应器；其余机器也列入，同一条配方这些机器都能执行）
             var machineItems = new ArrayList<String>();
             if (i + 1 < seeds.size() && seeds.get(i + 1).depth() == seeds.get(i).depth() + 1
                     && !seeds.get(i + 1).data().machines().isEmpty()) {

@@ -12,20 +12,20 @@ import java.util.List;
 
 /**
  * 终端融合配方的查看器展示数据（EMI/JEI 共用，零查看器类型引用——两边插件各自渲染）：
- * 每个在场可融合终端一条「智能终端 + 对方终端 → 智能终端」。展示配方以<b>原版无序
- * 合成</b>的形态进「合成」类别（ae2wtlib 升级配方的同款做法，2026-09-12 用户定稿
- * "改一下吧"）——EMI 用 {@code EmiCraftingRecipe(shapeless=true)}，JEI 喂合成版
+ * 每个在场可融合终端一条「智能终端 + 对方终端 → 智能终端」。展示配方以原版无序
+ * 合成的形态进「合成」类别（ae2wtlib 升级配方的同款做法）——EMI 用
+ * {@code EmiCraftingRecipe(shapeless=true)}，JEI 喂合成版
  * {@code ShapelessRecipe}；真实合成格匹配仍是 crafting/SmartTerminalFusionRecipe
  * 特殊配方（CustomRecipe 两查看器都不自动渲染，展示必须自带）。
- * <p>
+ *
  * 展示 id 与真实配方 JSON id（单个 {@code ae2intelligence:smart_terminal_fusion}）
- * 不同形，且路径按 EMI 的合成 id 惯例<b>以 {@code /} 开头</b>（{@code /smart_terminal_fusion/
+ * 不同形，且路径按 EMI 的合成 id 惯例以 {@code /} 开头（{@code /smart_terminal_fusion/
  * <终端id>}）——EMI 开发模式会校验：既不在配方管理器、路径又不带前导斜杠的 id 判
- * "not synthetic"，配方页画红边框警告（2026-09-12 实锤，EmiRecipes$Manager 的
- * devMode 分支就是查 {@code path.startsWith("/") && recipeIds.containsValue(id)}）；
+ * "not synthetic"，配方页画红边框警告（EmiRecipes$Manager 的 devMode 分支查
+ * {@code path.startsWith("/") && recipeIds.containsValue(id)}）；
  * JEI 侧无此校验，沿用同一 id 保持两查看器一致。不会判重冲突。内置原版终端
- * 免费可切、不参与融合，跳过。ae2wtlib 在场时每个对方终端额外展示一条<b>无线
- * 智能端</b>变体（无线终端同样可融合，id 加 {@code wireless/} 段区分）。
+ * 免费可切、不参与融合，跳过。ae2wtlib 在场时每个对方终端额外展示一条无线
+ * 智能端变体（无线终端同样可融合，id 加 {@code wireless/} 段区分）。
  */
 public final class FusionDisplays {
 

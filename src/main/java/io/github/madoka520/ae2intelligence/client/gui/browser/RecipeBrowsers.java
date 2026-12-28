@@ -13,10 +13,10 @@ import java.util.Set;
 
 /**
  * 配方查看器门面：按玩家安装的查看器选定实现并转发调用（调用方保持静态风格）。
- * <p>
- * 优先级 <b>EMI &gt; JEI</b>（都装用 EMI——AE2 只内置 EMI/REI 集成，且 EMI 官方
+ *
+ * 优先级 EMI &gt; JEI（都装用 EMI——AE2 只内置 EMI/REI 集成，且 EMI 官方
  * 在与 JEI 同装时会自动协同并隐藏 JEI 面板，与生态行为一致）。
- * <p>
+ *
  * 类加载隔离：{@link EmiBrowser}/{@link JeiBrowser} 只在对应模组已加载后才经
  * holder 内部类触碰（缺谁不加载谁的类，防 NoClassDefFoundError——NEI/EMI 混装
  * 集成崩模组的前车之鉴）。前置二选一的强制检查在模组构造器

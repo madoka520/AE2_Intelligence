@@ -31,7 +31,7 @@ final class TreePainter<T> {
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
                     "ae2intelligence", "textures/gui/locate.png");
 
-    // ---------- 自绘 HUD/浮层配色（具名常量——魔法数字防漂移，2026-09-18 定稿） ----------
+    // ---------- 自绘 HUD/浮层配色（具名常量，魔法数字防漂移） ----------
     /** HUD 按钮常态底色（深空灰蓝） */
     private static final int HUD_BG = 0xFF262B36;
     /** HUD 按钮悬停底色 */
@@ -73,8 +73,7 @@ final class TreePainter<T> {
         }
     }
 
-    /** 返回按钮 = 10px 小角标，住定义框 header 带右端（2026-09-18 用户定稿
-     *  "函数块里要有 header 块，返回按钮放在里面"）：深空底 + 1px 描边
+    /** 返回按钮 = 10px 小角标，住定义框 header 带右端：深空底 + 1px 描边
      *  （常态暗青/悬停亮青）+ ← 人字箭头；更新 this.graph.backBtn 命中矩形 */
     private void drawBackButton(OwoUIDrawContext context, TreeNode<T> node, int mouseX, int mouseY) {
         int[] box = this.geometry.functionBoxScreenBounds(node);
@@ -108,8 +107,7 @@ final class TreePainter<T> {
         }
     }
 
-    /** 右下角 HUD：定位按钮（顶级节点居中 + 缩放回 100%，图标=脚本生成的像素画
-     *  14×14 圆环+四向刻度+中心点——字体烘焙在 16~20px 观感不稳，自绘一步到位）+
+    /** 右下角 HUD：定位按钮（顶级节点居中 + 缩放回 100%，图标见 LOCATE_ICON）+
      *  缩放百分比读数；更新 this.graph.locateBtn 命中矩形 */
     void drawHud(OwoUIDrawContext context, int mouseX, int mouseY) {
         var font = Minecraft.getInstance().font;
@@ -150,9 +148,9 @@ final class TreePainter<T> {
         int cy = sy - 1 + r;
         int inset = this.geometry.diamondInset(node);
 
-        // 视口剔除（懒渲染，2026-09-14 用户定稿"屏幕外面的先不渲染"）：屏幕外的节点
-        // 不画本体（物品 3D 渲染是最大开销）、不参与悬停；子树恒在本节点<b>下方</b>——
-        // 底部出界可整枝剪掉递归，上/左/右出界仍递归（子节点可能进屏）
+        // 视口剔除（懒渲染）：屏幕外的节点不画本体（物品 3D 渲染是最大开销）、
+        // 不参与悬停；子树恒在本节点下方——底部出界可整枝剪掉递归，
+        // 上/左/右出界仍递归（子节点可能进屏）
         int vx = this.graph.canvas.x(), vy = this.graph.canvas.y();
         int vr = vx + this.graph.canvas.width(), vb = vy + this.graph.canvas.height();
         final int margin = 40;
@@ -165,8 +163,7 @@ final class TreePainter<T> {
         boolean onlyChild = node.children.size() == 1;
         for (TreeNode<T> child : node.children) {
             // 连线自剔除（drawConnector 内按整条线的包围范围判屏外）：父节点滚出屏时
-            // 屏内子节点的入线可见段照画——不在此处按父可见性误杀（2026-09-14 用户实锤
-            // "节点移动到屏幕外连线就不渲染了"）
+            // 屏内子节点的入线可见段照画——不在此处按父可见性误杀
             this.drawConnector(context, sx, sy, bw, size, child, onlyChild);
             this.drawNode(context, child, mouseX, mouseY);
         }
@@ -174,11 +171,9 @@ final class TreePainter<T> {
             return;
         }
 
-        // 状态色框（半透明底贴满内沿 + 1px 描边——最初的无缝观感，
-        // 底色与描边之间不留空隙，用户要求恢复）。
-        // 先画框再画内容（画架算法）：内容里的查看器贴图（JEI 化学品/流体）是平面
-        // blit，被后画的框直接盖住——历史上物品图标靠 3D 深度幸存，平面图标全部
-        // 被盖成"空白框"（2026-09-13 JEI 模式实锤）
+        // 状态色框：半透明底贴满内沿 + 1px 描边（无缝观感，底色与描边之间不留空隙）。
+        // 必须先画框再画内容：内容里的查看器贴图（JEI 化学品/流体）是平面 blit，
+        // 后画的框会直接盖住平面图标（物品 3D 渲染靠深度幸免）→ 空白框
         int status = node.color;
         int statusFill = (status & 0x00FFFFFF) | this.graph.style.statusAlpha();
         if (diamond) {
@@ -192,9 +187,9 @@ final class TreePainter<T> {
             context.fill(sx + bw - 1, sy, sx + bw, sy + size - 1, status);
         }
 
-        // 多配方四角取景刻线（2026-10-20 用户定稿，书签竖条废弃"太丑"）：框外四角
-        // 各一段 L 形短刻线（取景框语感，与框线留 1px 空隙）——状态色不变并行，
-        // 具体几条配方靠悬停 tooltip。豁免形态见 Presenter.bookmark（样板绿/截断金）
+        // 多配方四角取景刻线：框外四角各一段 L 形短刻线（取景框语感，与框线留
+        // 1px 空隙）——状态色不变并行，具体几条配方靠悬停 tooltip。
+        // 豁免形态见 Presenter.bookmark（样板绿/截断金）
         if (node.bookmark) {
             if (diamond) {
                 this.drawDiamondTicks(context, cx, cy, r, this.graph.style.bookmark());
@@ -246,10 +241,8 @@ final class TreePainter<T> {
     }
 
     /**
-     * 分组定义框：header 带（本色稍浓底，住返回按钮——无文字标签、无底缘分隔线，
-     * 2026-09-18 用户定稿）+ 框体（本色半透明底）+ 1px 外描边，颜色由
-     * Style.functionBox 注入。返回按钮由 draw 主循环锚进 header 右端。
-     * 在所有节点/连线之前绘制
+     * 分组定义框：header 带 + 框体 + 1px 外描边，颜色由 Style.functionBox 注入；
+     * 返回按钮由 draw 主循环锚进 header 右端。在所有节点/连线之前绘制
      */
     private void drawFunctionBox(OwoUIDrawContext context, TreeNode<T> node) {
         int[] b = this.geometry.functionBoxScreenBounds(node);
@@ -272,7 +265,7 @@ final class TreePainter<T> {
     }
 
     /**
-     * 组块框：种子序里同组<b>连续根</b>的并集包围盒画半透明底 + 1px 描边 + 顶题条
+     * 组块框：种子序里同组连续根的并集包围盒画半透明底 + 1px 描边 + 顶题条
      * （框内上缘，题文随缩放但设下限，与图标缩放下限同思想）。无组根跳过；
      * 纯装饰层——画在节点之下、不参与命中/悬停。布局侧（分组模式）已按
      * BOX_RESERVE 预留侧边与 GROUP_GAP_ROWS 预留块间空隙，任意缩放不重叠
@@ -362,10 +355,9 @@ final class TreePainter<T> {
     }
 
     /**
-     * 跳转落地高亮 = <b>框体自增辉</b>（GitHub 锚点闪高形态：不加任何新形状/动效，
-     * 框自己变亮）：框底叠一层本色增辉 + 描边叠一层白，<b>前 4 秒恒亮、最后 1 秒
-     * 淡出归零</b>（2026-09-18 用户定稿"持续 5 秒"——短衰减版实锤"和没有一样"）。
-     * 粗矩形脉动/光环呼吸/角标扫描线均被否——高亮只改已有元素的亮度，勿再加戏
+     * 跳转落地高亮 = 框体自增辉：框底叠一层本色增辉 + 描边叠一层白，
+     * 前 4 秒恒亮、最后 1 秒淡出归零。高亮只改已有元素的亮度，不加任何新形状/
+     * 动效（粗矩形脉动/光环呼吸/角标扫描线均被否——勿再加戏）
      */
     private void drawHighlightFlash(OwoUIDrawContext context, TreeNode<T> node, long now) {
         long start = this.graph.session.highlightUntil - ViewportNavigation.HIGHLIGHT_MS;
@@ -390,7 +382,6 @@ final class TreePainter<T> {
 
     /**
      * 连线：父底边中点 → 子顶边中点。
-     * <p>
      * 单子节点（或中心对齐 ±1px）画整段竖直直线——布局上单链本来就是中心对齐，
      * 实际偏差只来自缩放取整（1~2px），画肘形会留一个几乎不可见却破坏笔直感的小折角；
      * 多子节点且中心错开时画肘形三段（1px 细线，段间重叠 1px 保证连续）。
@@ -406,13 +397,13 @@ final class TreePainter<T> {
         int childTopY = csy - 1;                // 子方框顶边（外沿行）
         if (childTopY <= parentBottomY) {
             // 推让动画期间父子竖向次序会短暂倒挂（子节点还在下滑半路、暂时高于父底边）：
-            // 肘线的 midY 会落到错误位置、横段横穿整片树（2026-09-14 用户实锤"线条乱飞"）。
+            // 肘线的 midY 会落到错误位置、横段横穿整片树。
             // 倒挂帧不画这条连线——节点各自归位后线自然接上，比乱线干净
             return;
         }
         // 视口剔除（连线自剔除）：整条线的包围范围（含肘线横段）都在屏外才跳过——
-        // 父节点滚出屏而子节点还在屏内时，入线的可见段必须照画（此前在调用侧按
-        // "父出屏就跳"误杀，屏内子节点的连线凭空消失，2026-09-14 用户实锤）
+        // 父节点滚出屏而子节点还在屏内时，入线的可见段必须照画（按"父出屏就跳"
+        // 在调用侧误杀会让屏内子节点的连线凭空消失）
         int lvx = this.graph.canvas.x();
         int lvy = this.graph.canvas.y();
         int lvr = lvx + this.graph.canvas.width();
@@ -463,7 +454,7 @@ final class TreePainter<T> {
 
     /** 画一个选项：slotIndex 决定图标与选中态，rectIndex 决定几何位置（收起态两者可不同）。
      *  收起态（只显示选中/首台）不画图标的选中描边与悬停环——节点外框已有状态色
-     *  与悬停底色，内环+外框双层边框观感差（用户要求：收起时只用外层节点框） */
+     *  与悬停底色，内环+外框双层边框观感差 */
     private void drawOptionSlot(OwoUIDrawContext context, TreeNode<T> node, int slotIndex, int rectIndex,
                                 int mouseX, int mouseY) {
         TreeGraph.NodeOption slot = node.options.get(slotIndex);
@@ -489,8 +480,7 @@ final class TreePainter<T> {
         }
         // 悬停的选项高亮（仅展开态——收起态悬停由节点级悬停底色承担，tooltip 走机器列表）。
         // 被遮罩盖住的行（图标不可点选）不给图标级高亮，但照常记下悬停目标——tooltip
-        // 要报出悬停的是哪台机器（2026-12-13 用户定稿"鼠标悬浮在机器上应该可以看到
-        // 机器的名字"）
+        // 要报出悬停的是哪台机器
         if (expanded && icon.contains(mouseX, mouseY)) {
             if (this.graph.presenter.optionsInteractive(node.data)) {
                 context.fill(x0 - 1, y0 - 1, x0 + iw, y0 + iw, this.graph.style.hoverTint());
@@ -511,8 +501,8 @@ final class TreePainter<T> {
     }
 
     /** 物品图标：整数像素原点 + 量化尺寸渲染——在宽松帧（图标+3）内整数居中
-     *  （两侧各 1px 余量容纳方块 3D 模型的四边形外溢；紧框方案实测会让物品/机器溢出）。
-     *  (sx, sy) = <b>内容框</b>左上（矩形节点即节点框；菱形节点由 drawNode 先减掉外扩量） */
+     *  （两侧各 1px 余量容纳方块 3D 模型的四边形外溢；紧框会让物品/机器溢出）。
+     *  (sx, sy) = 内容框左上（矩形节点即节点框；菱形节点由 drawNode 先减掉外扩量） */
     private void drawItem(OwoUIDrawContext context, TreeNode<T> node, int sx, int sy) {
         int pad = Math.max(0, (this.geometry.frameSize() - this.geometry.iconPx()) / 2);
         var pose = context.pose();

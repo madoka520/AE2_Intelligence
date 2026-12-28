@@ -22,8 +22,7 @@ import java.util.function.Consumer;
  * 内容卡，两行开关——菱形物品框 / 白色仿 AE 风格背景。范式同 {@link BlacklistPanel}：
  * open/close 显式维护 {@link #open} 标记，点遮罩外部或 ESC 关闭，弹窗打开期间宿主
  * 屏幕的画布输入让位（守卫读 {@link #isOpen()}）。
- * <p>
- * <b>开关在关闭时生效</b>：弹窗开着期间只改暂存值（界面不变色、布局不动），关闭时
+ * 开关在关闭时生效：弹窗开着期间只改暂存值（界面不变色、布局不动），关闭时
  * 写回客户端配置并请宿主重建界面——颜色/外框是 build 时定进组件的，重建才换肤。
  * 重建必须推迟到下一帧 render（关闭动作发生在 owo 的事件派发里，当场拆整棵组件树
  * 不安全），宿主用待办标记接手。
@@ -40,7 +39,6 @@ public final class UiSettingsPanel {
         void requestUiRebuild();
     }
 
-    /** 内容卡宽度 */
     private static final int WIDTH = 180;
     /** 内容卡内的行宽（卡宽扣 UI.Modal 两侧 6px 内边距） */
     private static final int ROW_W = WIDTH - 12;
@@ -57,7 +55,7 @@ public final class UiSettingsPanel {
         this.host = host;
     }
 
-    /** 弹窗是否处于打开状态（屏幕层输入让位的守卫依据） */
+    /** 屏幕层输入让位的守卫依据 */
     public boolean isOpen() {
         return this.open;
     }

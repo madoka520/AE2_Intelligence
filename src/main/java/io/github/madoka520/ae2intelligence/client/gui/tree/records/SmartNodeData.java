@@ -8,9 +8,8 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * 树节点的业务视图模型（原 TreeGraphComponent.Entry 抽出，通用树组件只把它当不透明数据）：
+ * 树节点的业务视图模型（通用树组件只把它当不透明数据）：
  * 行数据 + 查看器增强 + 点选标记 + 组装时算好的节点种类。
- * <p>
  * 呈现与事件语义的分派在 {@link SmartTreePresenter}（怎么画/什么手势可用）与
  * {@code NodeClicks}（点击发什么载荷）。
  */

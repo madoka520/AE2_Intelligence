@@ -10,10 +10,9 @@ import javax.annotation.Nullable;
 import java.util.function.BooleanSupplier;
 
 /**
- * 通用物品格子：继承 owo 原生 {@link ItemComponent}（官方测试代码验证过的
- * 渲染路径——自带独立 BufferSource + 光照管理，不走 vanilla GuiGraphics#renderItem，
- * 网格物品曾因走 vanilla 路径呈阶梯状错位），叠加格子底色/状态色描边与 AE2 风格数量角标。
- * <p>
+ * 通用物品格子：继承 owo 原生 {@link ItemComponent}（自带独立 BufferSource + 光照管理，
+ * 不走 vanilla GuiGraphics#renderItem——网格物品走 vanilla 路径曾呈阶梯状错位），
+ * 叠加格子底色/状态色描边与 AE2 风格数量角标。
  * 拖拽期间（鼠标左键按住时）物品图标暂时不渲染，
  * 让 EMI 拖放的悬浮物品可见，不被格子内容遮盖。
  */
@@ -52,16 +51,14 @@ public class ItemSlot extends ItemComponent {
         });
     }
 
-    /** 设置状态色描边（流式设值） */
     public ItemSlot frameColor(int frameColor) {
         this.frameColor = frameColor;
         return this;
     }
 
-    /** 物品 tooltip 组装（覆写 owo 默认通道）：走完整物品 tooltip，但<b>过滤掉
-     *  按键提示行</b>——AE2 指南"按住 [G] 打开物品介绍"、AE2"按住 [Shift] 完整列表"、
-     *  Mekanism"按住 %s 查看描述"等都是跟随各自界面的功能提示，在本模组界面里
-     *  按键全部无效（用户实锤"按 G 没有反应"），显示出来只会误导（2026-09-13） */
+    /** 物品 tooltip 组装（覆写 owo 默认通道）：走完整物品 tooltip，但过滤掉按键提示行——
+     *  AE2 指南"按住 [G] 打开物品介绍"、AE2"按住 [Shift] 完整列表"、Mekanism"按住 %s 查看描述"
+     *  等都是跟随各自界面的功能提示，在本模组界面里按键全部无效，显示出来只会误导 */
     @Override
     protected void updateTooltipForStack() {
         if (!this.setTooltipFromStack) {
@@ -108,7 +105,6 @@ public class ItemSlot extends ItemComponent {
         return this;
     }
 
-    /** 设置左键回调（流式设值） */
     public ItemSlot onLeftClick(Runnable action) {
         this.onLeftClick = action;
         return this;
@@ -126,7 +122,6 @@ public class ItemSlot extends ItemComponent {
         int x = this.x;
         int y = this.y;
 
-        // 格子底色 + 描边
         int bgColor = (this.frameColor & 0x00FFFFFF) | UiStyle.statusAlpha();
         context.fill(x, y, x + SIZE, y + SIZE, bgColor);
         PixelShapes.outline(context, x, y, SIZE, SIZE, this.frameColor);
@@ -136,7 +131,7 @@ public class ItemSlot extends ItemComponent {
         }
 
         // EMI 拖拽期间（左键按住且不是树画布平移）不渲染物品图标，让 EMI 悬浮物可见；
-        // 树画布平移时物品正常显示，不受影响
+        // 树画布平移是画布平移而非拖放，物品正常显示
         boolean panning = this.treePanning != null && this.treePanning.getAsBoolean();
         boolean viewerDragging = Minecraft.getInstance().mouseHandler.isLeftPressed()
                 && !panning;
@@ -156,7 +151,7 @@ public class ItemSlot extends ItemComponent {
             this.height = oldH;
         }
 
-        // 数量（右下角；文字色随配色主题）
+        // 数量角标（文字色随配色主题）
         var font = Minecraft.getInstance().font;
         StackSizeRenderer.render(context, font, x, y, this.stack.getCount(), UiStyle.text());
 
@@ -171,8 +166,7 @@ public class ItemSlot extends ItemComponent {
                     0xFFFFFFFF, true);
         }
 
-        // 悬停高亮：半透明覆盖整格（全息 = 白、仿 AE = AE2 选中色；AE2 槽位观感，画在
-        // 图标之后不遮数量角标可读性）
+        // 悬停高亮：半透明覆盖整格，画在图标之后不遮数量角标
         if (this.hovering) {
             context.fill(x, y, x + SIZE, y + SIZE, UiStyle.slotHoverTint());
         }

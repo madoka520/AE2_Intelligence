@@ -4,10 +4,8 @@ import io.wispforest.owo.ui.core.OwoUIDrawContext;
 
 /**
  * 像素图元（Bresenham 线/圆/描圈、矩形与菱形描边）单一权威：{@code fill} 步进逐像素画。
- * 曾经 LoadingIndicator / InspectorCard / GlyphSlotButton 各持一份私有副本
- * （"同源勿合并"的旧顾虑是防 widget→业务反向依赖；本类只依赖 MC/owo，
- * 各方共用无此问题——2026-09-18 收敛）。像素画法的修正
- * （如半透明角部双重混合）只改这一处。
+ * 各组件共用这一份不违反"同源勿合并"——它只依赖 MC/owo，不存在 widget→业务反向依赖；
+ * 像素画法的修正（如半透明角部双重混合）只改这一处。
  */
 public final class PixelShapes {
 

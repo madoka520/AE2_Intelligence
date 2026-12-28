@@ -23,23 +23,18 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 
 /**
- * 目标检查格（2026-09-13 定稿拆分：检查卡与小框<b>不是</b>同一个组件——
- * 双态大组件是此前连续翻车的结构性根源：168px 宽的身体里画 26px 小框，
- * 不可见区域压着画布、命中区要覆写、小框画在组件哪个角决定它离右边多远，
- * "怎么改都不动"的教训见 AGENTS.md）。
- * <p>
- * 本组件本体<b>就是小方框</b>（{@link #COLLAPSED} = 18px，与工具行按钮同尺寸；
- * 真实边界 = 可见边界，与普通按钮无异）：
- * 显示当前目标物品缩略图，兼 EMI/JEI 拖放投放区（targetDropBounds = 自身边界），
- * 悬停展开的检查卡是<b>纯绘制层</b>——悬停时向左下画出来（168×112，只画不收输入），
- * 不存在第二个组件、不存在命中区/挂载定位问题。
+ * 目标检查格：组件本体就是小方框（{@link #COLLAPSED} = 18px，与工具行按钮同尺寸；
+ * 真实边界 = 可见边界，与普通按钮无异）——检查卡与小框是同一个组件，不做双态
+ * 大组件（168px 宽的身体里画 26px 小框会带出一串问题：不可见区域压着画布、
+ * 命中区要覆写、挂载定位随小框位置漂）。显示当前目标物品缩略图，
+ * 兼 EMI/JEI 拖放投放区（targetDropBounds = 自身边界），悬停展开的检查卡是
+ * 纯绘制层——悬停时向左下画出来（168×112，只画不收输入）。
  * 卡片内容：目标物品旋转 3D 模型（转台自转；扁平物品静置）+ 取景环/刻度/扫描线
  * + leader line 参数标注列 + 页眉页脚数据条——参数全为真实数据
  * （SmartTreeScreen.refreshInspectorData）。
- * <p>
  * 3D 渲染走 owo ItemComponent 同款管线（{@code renderBuffers().bufferSource()} +
- * 立即 {@code endBatch()}）。平移点语义 = 物品 16px 空间的<b>左上角</b>（居中于
- * 传入中心须减 sizePx/2——首版当中心传过，模型整体偏移压住参数行，实锤）；
+ * 立即 {@code endBatch()}）。平移点语义 = 物品 16px 空间的左上角（居中于
+ * 传入中心须减 sizePx/2，否则模型整体偏移压住参数行）；
  * 旋转矩阵插在 translate(8,8) 之后恰好绕物品中心自转。
  */
 public class InspectorCard extends BaseComponent {
@@ -47,8 +42,7 @@ public class InspectorCard extends BaseComponent {
     /** 展开检查卡的绘制尺寸（宽×高：页眉14 + 左侧取景环模型区 + 右侧参数标注列 + 页脚状态条） */
     public static final int WIDTH = 168;
     public static final int HEIGHT = 112;
-    /** 小方框边长 = 与工具行按钮同尺寸（ItemSlot.SIZE 18px——用户实锤"框比按钮大一圈
-     *  还放同样位置肯定出去了"：26px 独大是越界观感的根源，2026-09-13 定稿改成同尺寸） */
+    /** 小方框边长 = 与工具行按钮同尺寸（ItemSlot.SIZE 18px；更大的框放在同位置会越界） */
     public static final int COLLAPSED = ItemSlot.SIZE;
     /** 模型视口边长（卡内左侧取景环中心） */
     private static final int MODEL_PX = 56;
@@ -67,8 +61,7 @@ public class InspectorCard extends BaseComponent {
     private static final int FOOTER_DIV_Y = 96;
     /** 自转角速度（度/毫秒；25°/s，14.4s 一圈） */
     private static final float SPIN_DEG_PER_MS = 0.025f;
-    // ---------- 取色：随主题变的自有色（三档文字）住 UiStyle 色板的 Widget 组，这里只留
-    //            从主题色/面板描边色推透明度的几个变体（全息档 = 原常量值原样） ----------
+    // ---------- 取色（随主题变的自有色住 UiStyle 色板；这里只留推透明度的变体） ----------
 
     /** 引线（主题色 ~72% 透明度）；锚点 = 实心主题色 + 白心 */
     private static int leaderColor() {
@@ -105,7 +98,7 @@ public class InspectorCard extends BaseComponent {
      *  卡收起时其区域不可见，若"路过卡区域也触发"会在树画布上凭空弹卡 */
     private boolean cardShown;
 
-    /** @param screen 数据源（inspectorStack/Stored/RowCount/RecipeLocked 四字段） */
+    /** 数据源 = 屏幕的 inspectorStack/Stored/RowCount/RecipeLocked 四字段 */
     InspectorCard(SmartTreeScreen screen) {
         this.screen = screen;
         this.sizing(Sizing.fixed(COLLAPSED), Sizing.fixed(COLLAPSED));
@@ -123,8 +116,7 @@ public class InspectorCard extends BaseComponent {
 
     /** 当前交互占据区（屏幕层点击/滚轮让位守卫 + 树悬停阻断共用）：展开 = 卡矩形，
      *  收起 = 小框（= 组件自身边界）。纯绘制层的卡没有组件边界，实际占位由本方法
-     *  对外声明——展开期间底下的画布不可点/不可滚/不可悬停（2026-09-18 用户实锤
-     *  "展开卡底下的组件还能交互"；此前 AGENTS 评审遗留的已知穿透项，此番补上） */
+     *  对外声明——展开期间底下的画布不可点/不可滚/不可悬停 */
     public net.minecraft.client.renderer.Rect2i interactBounds() {
         return this.cardShown
                 ? new net.minecraft.client.renderer.Rect2i(this.x - (WIDTH - COLLAPSED), this.y, WIDTH, HEIGHT)
@@ -134,22 +126,22 @@ public class InspectorCard extends BaseComponent {
     @Override
     public void draw(OwoUIDrawContext context, int mouseX, int mouseY, float partialTick, float delta) {
         ItemStack stack = this.screen.inspectorStack;
-        // 流体/化学品顶级目标（2026-10-23）：树根为材料行时按键空间描述符渲染，
+        // 流体/化学品顶级目标：树根为材料行时按键空间描述符渲染，
         // 与物品目标共用同一张卡（图标 paint / 名称 title 都来自 MaterialKinds）
         var material = this.screen.inspectorMaterial;
         boolean hasTarget = !stack.isEmpty() || material != null;
-        // 绘制层整体抬升（z=300）：树画布的物品 3D 模型<b>写深度</b>（前向面 z>0）、
+        // 绘制层整体抬升（z=300）：树画布的物品 3D 模型写深度（前向面 z>0）、
         // 数量角标固定画在 z=200（StackSizeRenderer，沿袭原版/AE2"装饰文字在物品
         // 上方 200"惯例）——本组件的 2D 填充/文字若留在 z≈0 会被底下重叠的节点图标
-        // 压住，抬 200 又与角标撞层（同深下文字后落盘，角标浮在卡上，2026-09-18
-        // 用户实锤"材料数量显示在展开卡上面"）。GuiGraphics.fill/drawText 都吃 pose
+        // 压住，抬 200 又与角标撞层（同深下后画者胜，角标会浮在卡上）。
+        // GuiGraphics.fill/drawText 都吃 pose
         // 矩阵（含 z 平移），抬 300 全组件生效且严格高于角标；自带模型 +100 → 400
         // 与原版 tooltip 同层但先画（后画者胜，提示仍盖模型——正确语义）。
         // 层表：0=2D 树内容 / ±30=物品模型 / 200=数量角标 / 300=树区悬浮件 / 400=tooltip
         var pose = context.pose();
         pose.pushPose();
         pose.translate(0, 0, 300);
-        // 小方框（本体）：展开时隐藏（卡接管该区域，2026-09-13 用户定稿）
+        // 小方框（本体）：展开时隐藏（卡接管该区域）
         if (!this.cardShown) {
             this.drawFrame(context, this.x, this.y, COLLAPSED, COLLAPSED);
             if (material != null) {
@@ -383,7 +375,7 @@ public class InspectorCard extends BaseComponent {
     /**
      * 渲染物品模型（owo ItemComponent 同款管线）。baseX/baseY 为绘制基点（小方框
      * 或卡片左上角），cx/cy 为基点坐标系内的模型视口中心——平移链的平移点语义是
-     * 左上角，这里换算成 cx-sizePx/2（见类注释的偏移实锤）。
+     * 左上角，这里换算成 cx-sizePx/2（见类注释的平移点语义）。
      */
     private void renderModel(OwoUIDrawContext context, ItemStack stack,
                              int baseX, int baseY, int cx, int cy, int sizePx, float yRot) {

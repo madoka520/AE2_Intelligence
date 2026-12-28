@@ -14,10 +14,8 @@ import java.util.List;
 import java.util.function.BiFunction;
 
 /**
- * 界面里的两个物品网格区（从 SmartTreeScreen 抽出）：
- * 网络存储网格（带搜索过滤）与玩家背包网格。
- * GridLayout（owo 官方网格容器）按 (row, column) 严格矩形排布，
- * 注意参数顺序是行在前；不足 9 的倍数时补空白格保持矩形。
+ * 界面里的两个物品网格区：网络存储网格（带搜索过滤）与玩家背包网格。
+ * GridLayout（owo 官方网格容器）按 (row, column) 严格矩形排布，注意参数顺序是行在前。
  */
 final class InventorySections {
 

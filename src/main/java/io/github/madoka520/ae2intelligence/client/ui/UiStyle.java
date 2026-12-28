@@ -4,17 +4,12 @@ import io.github.madoka520.ae2intelligence.config.ClientConfig;
 
 /**
  * 界面视觉常量（单一权威）：主题色板、树节点状态色、连线/悬停色。
- * 此前这些值散落在树组件的取色表、SmartTreeScreen 的图例、
- * BlacklistPanel/按钮样式等处各写一遍，改主题要满文件追。
- * <p>
- * <b>一套主题 = 一份不可变的色板对象</b>（{@link Palette}）：默认 = 全息青（深色底，
- * 2026-09-13 科幻化改版，{@link #HOLO}）；客户端配置 {@code aeStyleBackground} 打开 =
- * 白色仿 AE 风格（{@link #AE_STYLE}，色值直接取 AE2 终端的调色板：底色 #CBCCD4 /
- * 文字 #413F54 / 弱化 #878FA5 / 选中 #ACE9FF，来自 AE2 的 palette.json 与
- * terminal.png，不自创颜色）。
- * <p>
- * 对外的取色方法（{@link #flux()} 等）全部<b>实时</b>从当前色板取——配置一变下一帧就
- * 换色；方法名就是颜色名，调用方不感知主题。<b>随主题变的颜色只许住在色板里</b>：
+ * 一套主题 = 一份不可变的色板对象（{@link Palette}）：默认 = 全息青（深色底，
+ * {@link #HOLO}）；客户端配置 {@code aeStyleBackground} 打开 = 白色仿 AE 风格
+ * （{@link #AE_STYLE}，色值直接取 AE2 终端的调色板：底色 #CBCCD4 / 文字 #413F54 /
+ * 弱化 #878FA5 / 选中 #ACE9FF，来自 AE2 的 palette.json 与 terminal.png，不自创颜色）。
+ * 对外的取色方法（{@link #flux()} 等）全部实时从当前色板取——配置一变下一帧就换色；
+ * 方法名就是颜色名，调用方不感知主题。随主题变的颜色只许住在色板里：
  * 组件 NEVER 自己写 {@code aeStyle() ? A : B} 的分叉或塞色值字面量（同一个值在几个
  * 文件里各写一遍，改主题必漏）——record 的字段表就是一套主题必须交齐的颜色清单，
  * 新增主题少写任何一个字段都编译不过。NEVER 把取色结果缓存成 static final
@@ -159,9 +154,6 @@ public final class UiStyle {
         return ClientConfig.aeStyleBackground();
     }
 
-    // ---------- 以下取色方法名 = 颜色名，实时取自当前色板；新增随主题变的颜色 =
-    //            先给 Palette 的对应分组加字段（两套色板都会被编译器逼着交齐）再在这里加取色方法 ----------
-
     // ---------- Chrome：底色 / 文字 / 树线 ----------
 
     /** 主色/强调色：已锁定配方 / 已选用机器 / 标题强调 / 悬停描边 */
@@ -169,7 +161,7 @@ public final class UiStyle {
         return palette().chrome().flux();
     }
 
-    /** 面板底色（全息 = 深空近实底——半透明底在全息风里可读性差） */
+    /** 面板底色（近实底——半透明底在全息风里可读性差） */
     public static int panelBg() {
         return palette().chrome().panelBg();
     }
@@ -184,7 +176,7 @@ public final class UiStyle {
         return palette().chrome().popupBg();
     }
 
-    /** 屏幕背景纵向渐变（上/下——终端屏幕共用；仿 AE = 原版容器屏同款暗化） */
+    /** 屏幕背景纵向渐变（上/下——终端屏幕共用） */
     public static int screenBgTop() {
         return palette().chrome().screenBgTop();
     }
@@ -193,17 +185,17 @@ public final class UiStyle {
         return palette().chrome().screenBgBottom();
     }
 
-    /** 正文文字色（全息 = 白；仿 AE = AE2 的 DEFAULT_TEXT_COLOR）——面板内文字、数量角标 */
+    /** 正文文字色——面板内文字、数量角标 */
     public static int text() {
         return palette().chrome().text();
     }
 
-    /** 弱化文字（全息 = 青灰；仿 AE = AE2 的 MUTED_TEXT_COLOR） */
+    /** 弱化文字 */
     public static int dimText() {
         return palette().chrome().dimText();
     }
 
-    /** 物品格悬停高亮（全息 = 半透明白；仿 AE = AE2 选中色） */
+    /** 物品格悬停高亮 */
     public static int slotHoverTint() {
         return palette().chrome().slotHoverTint();
     }
@@ -287,22 +279,22 @@ public final class UiStyle {
 
     // ---------- Widget：自绘控件的自有色 ----------
 
-    /** 滚动条轨道（全息 = 白 31% 透明；仿 AE = 正文色 31% 透明——浅底上白轨道看不见） */
+    /** 滚动条轨道（浅底主题用深色轨——白轨道看不见） */
     public static int scrollTrack() {
         return palette().widget().scrollTrack();
     }
 
-    /** 检查卡参数标注的暗标签（仿 AE 深一档，浅底上才读得出） */
+    /** 检查卡参数标注的暗标签（浅底主题加深才读得出） */
     public static int inspectorLabel() {
         return palette().widget().inspectorLabel();
     }
 
-    /** 检查卡参数值的亮色（全息 = 近白；仿 AE = 正文色） */
+    /** 检查卡参数值的亮色 */
     public static int inspectorValue() {
         return palette().widget().inspectorValue();
     }
 
-    /** 检查卡参数值的次级色（灰蓝；仿 AE = 深灰蓝） */
+    /** 检查卡参数值的次级色 */
     public static int inspectorValueMuted() {
         return palette().widget().inspectorValueMuted();
     }

@@ -5,18 +5,12 @@ import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import io.wispforest.owo.ui.core.Sizing;
 
 /**
- * 加载进度条（合成树首开空窗的过渡指示器，2026-12-21 取代旧的彗尾点环——点环从开屏到
- * 树数据到齐常常只有两三帧，每次露头都是同一个起始姿势，看上去就是一张不动的图）。
- * <p>
- * 两种状态：
- * <ul>
- * <li><b>进度未知</b>（等服务端算树）：轨道里一道流光自左向右循环，表示"还活着"；</li>
- * <li><b>进度已知</b>（数据到齐后的分帧处理）：按 {@link #setProgress} 填充——尾部淡、
- * 头段实，前沿一道亮边。</li>
- * </ul>
- * {@link #finish()} 之后轨道以满格<b>淡出</b>（{@link #FADE_MS}）：不拖慢树出现，又让
- * "走完"看得见。轨道外四角是角标（只画四角的 L 形短线），与面板的细线几何同一语言。
- * <p>
+ * 加载进度条（合成树首开空窗的过渡指示器；不用旋转点环——它从开屏到树数据到齐
+ * 常常只有两三帧，每次露头都是同一个起始姿势，看上去像一张不动的图，流光一直在动）。
+ * 两种状态：进度未知（等服务端算树）时轨道里一道流光自左向右循环，表示"还活着"；
+ * 进度已知（数据到齐后的分帧处理）按 {@link #setProgress} 填充——尾部淡、头段实，前沿一道亮边。
+ * {@link #finish()} 之后轨道以满格淡出（{@link #FADE_MS}）：不拖慢树出现，又让"走完"看得见。
+ * 轨道外四角是角标（只画四角的 L 形短线），与面板的细线几何同一语言。
  * 范式同 {@link GlyphSlotButton}：自绘无子件，System.currentTimeMillis() 驱动，挂载常驻
  * （树画布中央），显隐经 {@link #setLoading(boolean)} 组件自管。取色实时取自 {@link UiStyle}
  * （配色主题切换后不用重建）。
@@ -123,7 +117,6 @@ public class LoadingBar extends BaseComponent {
         int tx = this.x + (WIDTH - TRACK_W) / 2;
         int ty = this.y + (HEIGHT - TRACK_H) / 2;
 
-        // 四角角标：只画四角的 L 形短线（左上角向右下伸，其余镜像）
         int bracket = Argb.alpha(UiStyle.flux(), 0.9f * alpha);
         int left = tx - GAP - 1;
         int right = tx + TRACK_W + GAP;
@@ -138,7 +131,6 @@ public class LoadingBar extends BaseComponent {
         context.fill(right + 1 - ARM, bottom, right + 1, bottom + 1, bracket);
         context.fill(right, bottom + 1 - ARM, right + 1, bottom + 1, bracket);
 
-        // 轨道：暗底 + 1px 描边
         int edge = Argb.alpha(UiStyle.panelBorder(), 0.9f * alpha);
         context.fill(tx, ty, tx + TRACK_W, ty + TRACK_H,
                 Argb.alpha(UiStyle.panelBorder(), 0.25f * alpha));
@@ -149,7 +141,6 @@ public class LoadingBar extends BaseComponent {
         int fillTop = ty + 1;
         int fillBottom = ty + TRACK_H - 1;
         if (this.progress >= 0f) {
-            // 已知进度：整段淡填 + 头段实填 + 前沿亮边
             int fillW = Math.round(innerW * Math.min(1f, this.progress));
             if (fillW > 0) {
                 int headW = Math.min(fillW, HEAD_PX);
@@ -161,7 +152,6 @@ public class LoadingBar extends BaseComponent {
                         Argb.alpha(UiStyle.text(), 0.9f * alpha));
             }
         } else {
-            // 进度未知：一道流光从左外进、右外出，循环
             float phase = (System.currentTimeMillis() - this.bornAt) % SWEEP_MS / (float) SWEEP_MS;
             float center = phase * (innerW + 2 * BAND_HALF) - BAND_HALF;
             for (int i = 0; i < innerW; i++) {

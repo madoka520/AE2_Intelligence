@@ -29,11 +29,11 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 
 /**
- * JEI 实现（从分支 backup/pre-emi-jei 复活 + 收割缓存升级）。
- * <p>
+ * JEI 实现。
+ *
  * JEI 没有公开的 byOutput 索引，收割只能全类目扫描并为每条配方构建渲染布局、
  * 从槽位视图反推输入/输出——大整合包一次全扫可能数百毫秒。因此与 EMI 的烘焙索引
- * 对齐：<b>首次收割一次性全扫建"产出物品 → 配方列表"全量缓存</b>，此后收割（含
+ * 对齐：首次收割一次性全扫建"产出物品 → 配方列表"全量缓存，此后收割（含
  * 同目标的后续收敛轮次）都是查表；缓存按 runtime 实例失效（/reload 后 JEI 重新
  * 初始化、{@link #setRuntime} 换新引用时自动重建）。
  */
@@ -72,8 +72,7 @@ public class JeiBrowser implements RecipeBrowser {
             return false;
         }
         // 渲染用满量（1 桶 = 满格视觉）：流体渲染器按数量画液位，材料叶子的数量是
-        // 未知省略态（0/演示量），按真实量渲染只剩一线（2026-09-13 实锤"液体没填满"）；
-        // 真实需求量由 tooltip 展示
+        // 未知省略态（0/演示量），按真实量渲染只剩一线；真实需求量由 tooltip 展示
         var stack = new net.neoforged.neoforge.fluids.FluidStack(
                 fluid, Math.max(amountMb, net.neoforged.neoforge.fluids.FluidType.BUCKET_VOLUME));
         runtime.getIngredientManager().getIngredientRenderer(stack).render(context, stack);
@@ -81,12 +80,12 @@ public class JeiBrowser implements RecipeBrowser {
     }
 
     /**
-     * 泛型桥：同上，tooltip 首行（化学品键 = 显示名）。
+     * 泛型桥：tooltip 首行（化学品键 = 显示名）。
      * JEI 19.52 起两参/收集式的 getTooltip 均已弃用待移除，走四参重载
      * （Item.TooltipContext + Player；其默认实现仅委托旧路径，行为一致）。
      * 按类型取、传底层成分值——渲染/tooltip 一律如此：JEI 的 getIngredientRenderer/
      * getTooltip 认的是成分类型，传 ITypedIngredient 包装对象会 Unknown ingredient
-     * class 直接抛（2026-09-13 JEI 模式实锤：含化学品输入的类目整类目收割归零的根因）。
+     * class 直接抛（含化学品输入的类目整类目收割归零）。
      */
     private static <T> java.util.List<net.minecraft.network.chat.Component> tooltipTyped(
             mezz.jei.api.runtime.IIngredientManager manager, ITypedIngredient<T> ingredient) {
@@ -205,7 +204,7 @@ public class JeiBrowser implements RecipeBrowser {
     private <R> void harvestCategory(IRecipeManager recipeManager, IRecipeCategory<R> category,
                                      IFocusGroup focus, Map<Item, List<ExternalRecipeDef>> out,
                                      Map<String, List<io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef>> chemOut) {
-        // 类别黑名单：任务奖励等伪配方整类跳过（与 EMI 侧同款，2026-09-14 生产实锤）
+        // 类别黑名单：任务奖励等伪配方整类跳过（与 EMI 侧同款）
         if (EmiBrowser.isBlacklistedCategory(
                 category.getRecipeType().getUid().toString(), category.getTitle().getString())) {
             return;
@@ -215,8 +214,7 @@ public class JeiBrowser implements RecipeBrowser {
             return;
         }
         // 逐配方隔离（与 EMI 侧 harvest 的逐条 catch 对等）：单条配方建不出布局/提取失败
-        // 只丢它自己。异常冒到类目级会让整个类目的配方一起消失（2026-12-27 生产实锤：一个
-        // 空指针连累 16 个类目整体失收，日志里只剩一行"整类目跳过"）
+        // 只丢它自己。异常冒到类目级会让整个类目的配方一起消失（日志里只剩一行"整类目跳过"）
         var failures = new int[1];
         var firstFailure = new Throwable[1];
         recipeManager.createRecipeLookup(type).get().forEach(recipe -> {
@@ -263,8 +261,7 @@ public class JeiBrowser implements RecipeBrowser {
                 // 按材料类型分流——JEI 无化学品 id 公开 API，化学品以显示名为键
                 // 成分列表可能含 null：JEI 对建不出有效成分的条目（空物品栈 / Optional.empty）
                 // 用 null 占位以保持与配方成分的下标对齐，它自家的流式接口 getAllIngredients()
-                // 也是先 Objects::nonNull 过滤——遍历前必须跳过（2026-12-27 生产实锤：末影接口
-                // 酿酒桶的试剂槽触发空指针，整个类目失收）
+                // 也是先 Objects::nonNull 过滤——遍历前必须跳过（否则空指针、整个类目失收）
                 for (ITypedIngredient<?> ingredient : slot.getAllIngredientsList()) {
                     if (ingredient == null) {
                         continue;
@@ -337,9 +334,8 @@ public class JeiBrowser implements RecipeBrowser {
 
     /**
      * 槽位代表物品：原版（minecraft）成员优先，否则首个——标签成员序随模组加载序
-     * 漂移，机械取首个会随机选中冷门模组变体（2026-10-18 用户实锤"石英玻璃材料
-     * 只有天境速沙玻璃没有普通玻璃"，同 EmiBrowser.representativeStack /
-     * RecipeSource.bestTagRepresentative 一并修）。
+     * 漂移，机械取首个会随机选中冷门模组变体
+     * （与 EmiBrowser.representativeStack / RecipeSource.bestTagRepresentative 同口径）。
      */
     private static ItemStack representativeStack(List<ItemStack> stacks) {
         for (ItemStack stack : stacks) {
@@ -503,7 +499,7 @@ public class JeiBrowser implements RecipeBrowser {
         }
     }
 
-    /** 分类的分类查询兜底图标（见 {@link #CATEGORY_ICON_FALLBACK}）；物品未注册返回 null */
+    /** 分类 uid → 兜底图标物品（见 {@link #CATEGORY_ICON_FALLBACK}）；物品未注册返回 null */
     @Nullable
     private static ItemStack categoryIconFallback(ResourceLocation categoryId) {
         var iconId = CATEGORY_ICON_FALLBACK.get(categoryId);

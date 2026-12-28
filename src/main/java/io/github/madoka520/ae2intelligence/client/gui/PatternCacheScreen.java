@@ -15,12 +15,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * 样板缓存空间的容器屏幕（真实物品栏操作：光标拿放/Shift 快移/拖拽分组都是原版行为）。
- * <p>
- * 缓存<b>无固定上限</b>（满页 54 格自动扩页）。界面是固定 6 行的可视窗口 +
- * <b>右侧滚动条</b>（拖拽滑块或滚轮滚动整行）；滚动状态在菜单层
- * （{@link PatternCacheMenu} 的 CacheView 视图按滚动行映射底层库存，
- * 偏移双端一致——点击索引才对得上），屏幕只画滚动条并把滚轮/拖拽转成滚动请求。
- * 样板物品的输入/输出 tooltip 由 AE2 样板物品自带（悬停即见）。
+ * 缓存无固定上限（满页 54 格自动扩页），界面是固定 6 行的可视窗口 + 右侧滚动条
+ * （拖拽滑块或滚轮滚动整行）；滚动状态在菜单层（{@link PatternCacheMenu} 的 CacheView
+ * 视图按滚动行映射底层库存，偏移双端一致——点击索引才对得上），屏幕只画滚动条
+ * 并把滚轮/拖拽转成滚动请求。样板物品的输入/输出 tooltip 由 AE2 样板物品自带（悬停即见）。
  */
 public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu> {
 
@@ -32,17 +30,16 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
     /** 滚动条滑块常态色（悬停走面板描边色） */
     private static final int SCROLL_THUMB = 0xFF8A8FA3;
 
-    /** 正在拖拽滚动条滑块 */
     private boolean draggingBar;
     /** 本屏专属的全息装饰实例（vanilla 屏无 owo Surface 通道，renderBg 直调实例 paint；
      *  点亮状态按实例隔离，勿改静态共享——弹窗共绘会互相清空，见 HoloPanelDecor 类注释） */
     private final HoloPanelDecor holoDecor = HoloPanelDecor.holo();
 
-    /** 构造：原版 6 行箱子同规格窗口（176×222），标签位对齐缓存区/玩家背包区 */
+    /** 原版 6 行箱子同规格窗口（176×222），标签位对齐缓存区/玩家背包区 */
     public PatternCacheScreen(PatternCacheMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 222;   // 缓存 6 行 + 玩家背包，与原版 6 行箱子同规格
+        this.imageHeight = 222;
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelX = 8;
@@ -57,17 +54,14 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         if (!this.menu.fromTerminal()) {
             return;
         }
-        // 返回按钮（AE2 图标风格 Icon.BACK，与切换终端界面的注入按钮同观感）：
-        // 右上角半格压进面板上缘（骑在边线上，与 TerminalBackButtonHook 同款定位，
-        // 2026-09-12 用户定稿"太上面了"——原先整个悬在面板外；窗口极小时夹到 2 防出屏）
+        // 返回按钮（Icon.BACK，与 TerminalBackButtonHook 注入按钮同观感）：右上角骑在
+        // 面板上缘线上，窗口极小时夹到 2 防出屏
         var button = TerminalBackButtonHook.backButton(() -> PacketDistributor.sendToServer(
                 new ReturnToManager(this.menu.anchor())));
         button.setX(this.leftPos + this.imageWidth - 19);
         button.setY(Math.max(2, this.topPos - 9));
         this.addRenderableWidget(button);
     }
-
-    // ---------- 滚动条几何与交互 ----------
 
     private int barTrackY() {
         return this.topPos + 18;
@@ -120,7 +114,6 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
-    /** 释放：结束拖拽 */
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         this.draggingBar = false;
@@ -148,12 +141,9 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    // ---------- 渲染 ----------
-
     /** 全屏暗化渐变打底（不用原版 panorama），其余交超类并补 tooltip */
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        // 与样板管理界面同款的全屏暗化背景（不用原版 panorama/blur）
         guiGraphics.fillGradient(0, 0, this.width, this.height, UiStyle.screenBgTop(), UiStyle.screenBgBottom());
         // 面板棋盘格鼠标点亮特效：坐标每帧喂入装饰层（树屏同款）
         HoloPanelDecor.mouse(mouseX, mouseY);
@@ -161,7 +151,7 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
         this.renderTooltip(guiGraphics, mouseX, mouseY);
     }
 
-    /** 缓存槽上的样板显示为<b>产物</b>图标（样板纸千篇一律看不出是什么配方）——
+    /** 缓存槽上的样板显示为产物图标（样板纸千篇一律看不出是什么配方）——
      *  消费槽位自己的显示替身（{@link PatternCacheMenu.CacheSlot#getDisplayStack()}，
      *  AE2 PatternSlot 同款语义）；非物品产物（化学品/流体）经 AE2 键渲染注册表
      *  （AEKeyRendering）原样绘制；悬停 tooltip 仍是样板本体（输入/输出清单） */
@@ -179,10 +169,8 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
             }
             var displayKey = cache.getDisplayKey();
             if (displayKey != null) {
-                // 非物品产物直接走 AE2 的键渲染注册表（AEKeyRendering.drawInGui）——
-                // AM 给化学品注册的渲染器 = AE2 终端显示化学品的同一条路，任何已注册
-                // 键空间天然可用，不再依赖查看器收割索引（用户实锤浆液无贴图后点破
-                // "shift 都能看到，直接调那个方法"；2026-09-19）
+                // 非物品产物走 AE2 的键渲染注册表：AM 给化学品注册的渲染器 = AE2 终端
+                // 显示化学品的同一条路，任何已注册键空间天然可用，不依赖查看器收割索引
                 try {
                     appeng.api.client.AEKeyRendering.drawInGui(
                             net.minecraft.client.Minecraft.getInstance(), guiGraphics, slot.x, slot.y, displayKey);
@@ -201,15 +189,13 @@ public class PatternCacheScreen extends AbstractContainerScreen<PatternCacheMenu
     protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
         int x = this.leftPos;
         int y = this.topPos;
-        // 深色面板底 + 主题紫描边
         guiGraphics.fill(x, y, x + this.imageWidth, y + this.imageHeight, UiStyle.panelBg());
         PixelShapes.outline(guiGraphics, x, y, this.imageWidth, this.imageHeight, UiStyle.panelBorder());
         // 全息棋盘装饰（实例 paint 直调——vanilla 容器屏没有 owo Surface 通道；
         // 画在槽位框之下，网格不盖物品图标）
         this.holoDecor.paint(guiGraphics, x, y, this.imageWidth, this.imageHeight);
-        // 槽位底色 + 状态色描边（缓存格 = 样板绿 / 玩家格 = 原料灰）——坐标固定（滚动在菜单视图层）。
-        // 框从 slot 坐标左上 -1 起画 18×18：物品 16×16 由原版画在 slot 坐标上，
-        // 这样物品在框内居中留 1px 边（原版纹理格子同几何；曾画在同坐标导致物品贴左上角，用户实锤）
+        // 槽位底色 + 状态色描边（缓存格 = 样板绿 / 玩家格 = 原料灰），坐标固定（滚动在菜单视图层）。
+        // 框从 slot 坐标左上 -1 起画 18×18：物品 16×16 画在 slot 坐标上，物品在框内居中留 1px 边
         for (Slot slot : this.menu.slots) {
             drawSlotFrame(guiGraphics, x + slot.x - 1, y + slot.y - 1,
                     slot.index < PatternCacheMenu.VISIBLE_SLOTS ? UiStyle.pattern() : UiStyle.raw());

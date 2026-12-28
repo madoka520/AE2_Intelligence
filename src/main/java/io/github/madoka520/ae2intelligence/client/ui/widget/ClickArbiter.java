@@ -30,7 +30,7 @@ final class ClickArbiter<T> {
     /** 命中节点后的手势路由（调用前已确认落在视口内且未命中选项） */
     void onNodeClicked(TreeNode<T> node, int button) {
         long now = System.currentTimeMillis();
-        // 双击：同身份 + 窗口内（与历史实现一致，不限定按键；命中即取消挂起的单击）
+        // 双击：同身份 + 窗口内（不限定按键；命中即取消挂起的单击）
         if (this.tryDoubleClick(node, now)) {
             return;
         }

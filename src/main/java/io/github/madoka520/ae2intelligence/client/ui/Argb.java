@@ -1,9 +1,8 @@
 package io.github.madoka520.ae2intelligence.client.ui;
 
 /**
- * ARGB 颜色合成小工具：alpha 钳制合成的单一权威——曾经 LoadingIndicator 私持
- * 两个重载、其余十几处手写 {@code (a << 24) | (c & 0x00FFFFFF)}（写漏钳制/掩码
- * 就是隐蔽的视觉 bug），2026-09-18 收敛。
+ * ARGB 颜色合成小工具：alpha 钳制合成的单一权威——手写
+ * {@code (a << 24) | (c & 0x00FFFFFF)} 容易写漏钳制 / 掩码，是隐蔽的视觉 bug。
  */
 public final class Argb {
 

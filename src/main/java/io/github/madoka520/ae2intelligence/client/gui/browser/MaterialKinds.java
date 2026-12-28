@@ -20,9 +20,9 @@ import java.util.Map;
  * 材料键空间的客户端描述符注册表：每种键空间（{@link MaterialSpec#FLUID} 流体 /
  * {@link MaterialSpec#CHEMICAL} 化学品）在此声明自己的
  * 标题 / 图标绘制（查看器渲染 + 手绘兜底）/ tooltip 附加行 / 是否有可上溯收割的生产配方源。
- * <p>
- * 图标渲染、悬停提示、收割判定全部经 {@link #of} 分派——<b>新增键空间 = 注册一个
- * 描述符 + {@link MaterialSpec#toGenericStack} 加一支编码逻辑</b>，事件路由/布局/命中零改动。
+ *
+ * 图标渲染、悬停提示、收割判定全部经 {@link #of} 分派——新增键空间 = 注册一个
+ * 描述符 + {@link MaterialSpec#toGenericStack} 加一支编码逻辑，事件路由/布局/命中零改动。
  */
 public final class MaterialKinds {
 
@@ -38,7 +38,7 @@ public final class MaterialKinds {
         /**
          * 悬停附加行（数量等，跟在标题后）。
          *
-         * @param patternEditable 该节点<b>当前</b>双击是否能进样板编码（NodeGestures
+         * @param patternEditable 该节点当前双击是否能进样板编码（NodeGestures
          *                        双击资格，由调用方传入）——材料类型若需随双击资格
          *                        出现/隐藏动作提示，必须以此标记为准（防 tooltip 承诺
          *                        做不到的动作）。当前流/化学品的双击提示统一走
@@ -70,8 +70,6 @@ public final class MaterialKinds {
         return REGISTRY.getOrDefault(kind, UNKNOWN);
     }
 
-    // ---------- 流体 ----------
-
     /** AE2 一等流体：标题 = 流体名，渲染走查看器流体渲染器，手绘兜底 = tint 色块 + 静置贴图 */
     private static final class FluidKind implements Descriptor {
 
@@ -96,7 +94,7 @@ public final class MaterialKinds {
                         .withStyle(ChatFormatting.GRAY));
             }
             // 双击动作提示由 NodeTooltip 的 [双击] 行统一给（随 patternEditable 出现），
-            // 此处不再重复机制说明文案（2026-09-18 用户定稿：废话全删，最简语言）
+            // 此处只给数量事实，不重复动作提示
             return lines;
         }
 
@@ -142,13 +140,11 @@ public final class MaterialKinds {
         }
     }
 
-    // ---------- 化学品 ----------
-
     /**
-     * Mekanism 化学品：<b>图标走 AE2 键渲染注册表，取名走 AEKey 实例方法</b>（2026-09-19 用户
-     * 定稿"只要是化学品就应该能看到"——经 AmCompatibility.chemicalKey 从注册表全量
-     * 还原 AEKey，任何已注册化学品天然可用，与查看器收割索引无关；缺 AM 时注册表
-     * 反查不可用，回退注册 id 文字 + 紫块兜底）；有上溯配方源
+     * Mekanism 化学品：图标走 AE2 键渲染注册表，取名走 AEKey 实例方法——经
+     * AmCompatibility.chemicalKey 从注册表全量还原 AEKey，任何已注册化学品天然可用，
+     * 与查看器收割索引无关；缺 AM 时注册表反查不可用，回退注册 id 文字 + 紫块兜底。
+     * 有上溯配方源
      */
     private static final class ChemicalKind implements Descriptor {
 
@@ -184,8 +180,8 @@ public final class MaterialKinds {
                         .withStyle(ChatFormatting.GRAY));
             }
             if (!io.github.madoka520.ae2intelligence.compat.AmCompatibility.enabled()) {
-                // 状态事实一行说清（最简语言，2026-09-18 用户定稿）；可编码时不再
-                // 重复动作提示——NodeTooltip 的 [双击] 行统一给（随 patternEditable）
+                // 状态事实一行说清；可编码时不再重复动作提示——
+                // NodeTooltip 的 [双击] 行统一给（随 patternEditable）
                 lines.add(Component.translatable("tooltip.ae2intelligence.material.chem_not_encodable")
                         .withStyle(ChatFormatting.DARK_GRAY));
             }
@@ -221,8 +217,6 @@ public final class MaterialKinds {
         }
     }
 
-    // ---------- 未知键空间兜底 ----------
-
     private static final Descriptor UNKNOWN = new Descriptor() {
         @Override
         public String kind() {
@@ -254,8 +248,6 @@ public final class MaterialKinds {
             return false;
         }
     };
-
-    // ---------- 共享辅助 ----------
 
     /** 未注册/缺失的流体解析（null = 查不到） */
     private static net.minecraft.world.level.material.Fluid fluidOf(String id) {

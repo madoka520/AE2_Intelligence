@@ -9,9 +9,8 @@ import java.util.List;
 /**
  * 树布局引擎（通用，与业务无关）：深度栈把 (深度, 数据) 序列还原为父子树，
  * 两遍法布局——自底向上算子树保留带宽（宽节点如选项行不越带），再按带摆放、
- * 父子中心对齐。布局只产<b>收起态</b>规范几何——机器框悬浮展开由组件侧
+ * 父子中心对齐。不变量：布局只产收起态规范几何——机器框悬浮展开由组件侧
  * （TreeGraph 位移覆盖）叠加，不参与布局，避免任何展开/收起引发全局重排。
- * <p>
  * 节点的展示属性（图标/文字/选项行等）在 {@link TreeNode} 构建时经
  * {@link TreeGraph.Presenter} 快照一次，布局只读快照，不回调业务。
  */
@@ -38,7 +37,7 @@ final class TreeLayout<T> {
     static final double COMPONENT_GAP_ROWS = 1.0;
     /** 定义带行宽下限（逻辑像素）：主树很窄时也按此宽度折行，避免定义挤成一条长线 */
     static final double DEF_STRIP_MIN_WIDTH = 240;
-    /** 组块框内边距（逻辑像素，绘制换算基准）：比定义框宽一档，框住整块更舒展（用户要求"框做大"） */
+    /** 组块框内边距（逻辑像素，绘制换算基准）：比定义框宽一档，框住整块更舒展 */
     static final int GROUP_PAD = 9;
     /** 布局侧实际预留的组框内边距 = 绘制 pad + 2（覆盖 1px 框线与低倍率取整噪声，与 BOX_RESERVE 同思想） */
     static final int GROUP_RESERVE = GROUP_PAD + 2;
@@ -52,7 +51,7 @@ final class TreeLayout<T> {
 
     final List<TreeNode<T>> roots = new ArrayList<>();
     final List<TreeNode<T>> flat = new ArrayList<>();
-    /** 最深内容行（行单位，小数——机器框多行占高会让子树行偏移非整数）；普通树 = 最大深度 + 1 */
+    /** 最深内容行（行单位，小数——分组模式的组间空行使行偏移非整数）；普通树 = 最大深度 + 1 */
     double maxRow = 0;
     int graphWidth = 60;
     private final int viewWidth;
@@ -96,7 +95,7 @@ final class TreeLayout<T> {
     /** 布局主体：分组模式走 {@link #layoutGrouped}；否则首根（主树）在上，
      * 其余根（函数定义分量）在下方打包成脚注带
      * （graphviz packmode=array 式分量打包：各分量独立保留带，逐个装行，行宽对齐
-     * 主树宽、超宽折到下一行——不再与主树同排挤在一角）→ 归一化 + 内容整体居中 */
+     * 主树宽、超宽折到下一行）→ 归一化 + 内容整体居中 */
     private void layout() {
         this.maxRow = 0;
         double left = 8;
@@ -156,7 +155,7 @@ final class TreeLayout<T> {
             node.y -= minTop;
         }
         // 内容整体在画布逻辑宽内居中：主树在上、定义带在下，作为一块收尾对齐
-        //（取代旧"多根中心均值"——同排多根时它会把主树推离画布中心）
+        //（按多根中心均值会因同排多根把主树推离画布中心）
         double contentWidth = maxRight - minLeft;
         double totalWidth = Math.max(contentWidth + 20, viewWidth);
         double centerShift = (totalWidth - contentWidth) / 2;
@@ -183,7 +182,7 @@ final class TreeLayout<T> {
     }
 
     /**
-     * 分组模式布局：种子序里同组<b>连续根</b>并排为一个块（根与根之间按
+     * 分组模式布局：种子序里同组连续根并排为一个块（根与根之间按
      * {@link #GROUP_SIBLING_GAP} 推进，两侧各留 {@code BOX_RESERVE} 给组框），
      * 块与块垂直堆叠、间隔 {@link #GROUP_GAP_ROWS} 空行（上行框底 + 顶题条的空间）。
      * 无组根（混布图）自成一块：占位不画框（绘制侧跳过 null 组）
@@ -252,8 +251,7 @@ final class TreeLayout<T> {
         }
         double span = this.childrenSpan(node);
         double cx = x + pad + (total - 2 * pad - span) / 2.0;
-        // 子树行起点 = 本行 + 本节点占用行数：普通节点 1 行（与按深度等距的旧行为完全一致），
-        // 机器框按折行行数占高（多行框不再压住下排子节点）
+        // 子树行起点 = 本行 + 本节点占用行数（恒 1，见 occupiedRows——等价于按深度等距）
         double childRow = row + this.occupiedRows(node);
         TreeNode<T> prev = null;
         for (TreeNode<T> child : node.children) {
@@ -268,15 +266,14 @@ final class TreeLayout<T> {
         return x + total;
     }
 
-    /** 节点占用的行数：恒 1——布局只产<b>收起态</b>规范几何，机器框展开的多行占高
-     *  由组件侧位移覆盖叠加到展开节点的后代上（TreeGraph.expandAnims），
-     *  展开不再参与布局（不会引发重定心级联/定义带重排） */
+    /** 节点占用的行数：恒 1——布局只产收起态规范几何，机器框展开的多行占高
+     *  由组件侧位移场叠加（TreeGraph.expandAnims），展开/收起不参与布局 */
     private double occupiedRows(TreeNode<T> node) {
         return 1;
     }
 
     /**
-     * 节点内容宽（逻辑像素，<b>收起态</b>规范）：机器框 = 单图标宽；自绘/物品 = 16；
+     * 节点内容宽（逻辑像素，收起态规范）：机器框 = 单图标宽；自绘/物品 = 16；
      *  无图标文字回退节点 = 文字宽 + 内边距。机器框展开态宽另见 {@link #expandedOptionWidth}
      */
     static int nodeContentWidth(TreeNode<?> node, int optionWrap) {
@@ -293,14 +290,14 @@ final class TreeLayout<T> {
         return Minecraft.getInstance().font.width(node.text) + 8;
     }
 
-    /** 机器框<b>展开态</b>内容宽（逻辑像素）：每行 optionWrap 个图标折行后的最宽行
+    /** 机器框展开态内容宽（逻辑像素）：每行 optionWrap 个图标折行后的最宽行
      *  （末列不留间距 → 内边距左右对称）。供组件侧位移覆盖（ΔW）与框体插值共用 */
     static int expandedOptionWidth(int optionCount, int optionWrap) {
         int perLine = Math.min(optionCount, optionWrap);
         return perLine * (NODE + 2) - 2 + 2 * OPTION_INSET;
     }
 
-    /** 机器框<b>展开态</b>占用行数（行单位，>=1）：折行行高折算成行。展开多占的
+    /** 机器框展开态占用行数（行单位，>=1）：折行行高折算成行。展开多占的
      *  行数 = 本值 - 1，由组件侧叠加到展开节点后代的行偏移上 */
     static double expandedOptionRows(int optionCount, int optionWrap) {
         int lines = (optionCount + optionWrap - 1) / optionWrap;
@@ -352,13 +349,13 @@ final class TreeNode<T> {
     double x;
     double targetX;
     int y;
-    /** 布局行偏移（行单位，小数：机器框展开多行占高让子树行位下移；普通树 == depth） */
+    /** 布局行偏移（行单位；普通树 == depth，分组模式的块间空行使行偏移非整数） */
     double rowOffset;
     /** 行偏移的动画目标（推让动画：x 与行偏移都插值） */
     double targetRow;
     /** 本帧展开位移场叠加量（draw 头部每帧重算，0 = 无叠加）：位置合成 =
      *  规范布局 + 叠加；推让动画的收敛目标同样按"规范+叠加"算——否则动画与
-     *  位移场互相覆写、完成检测被叠加量糊住永不收敛（跳转起飞死等的根因） */
+     *  位移场互相覆写、完成检测永不收敛 */
     double overlayDx;
     double overlayRow;
 

@@ -18,7 +18,7 @@ import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
 
 /**
- * 行 → 展示条目 的组装（从 SmartTreeScreen 抽出）：
+ * 行 → 展示条目 的组装：
  * 深度栈找父行、点选标记、配方节点的查看器标题/图标增强、机器槽构建（含服务端兜底图标）、
  * 节点种类判定（{@link NodeKind}）。产出通用树组件的种子序列（深度 + 业务数据）。
  */
@@ -41,9 +41,9 @@ public final class TreeEntries {
 
     /**
      * 树行 → 展示条目：身份键推导、父行点选标记、配方节点查看器标题/图标增强、机器槽与
-     * 节点种类组装 + <b>S-52 行级分页</b>（2026-09-19 服务端分页拆除后客户端接管）：
-     * 服务端全量发（预算兜底），此处按 branchPages 对子分支超限的 hub 截断可见子树并
-     * 合成展开节点——显隐是纯视图态，本地重建瞬时生效
+     * 节点种类组装 + S-52 行级分页（客户端接管）：服务端全量发（预算兜底），此处按
+     * branchPages 对子分支超限的 hub 截断可见子树并合成展开节点——显隐是纯视图态，
+     * 本地重建瞬时生效
      *
      * @param branchPages hub 身份键 → 可见分支数（无条目 = 首页 BRANCH_PAGE；屏幕会话级）
      */
@@ -71,9 +71,8 @@ public final class TreeEntries {
         private final Map<String, Integer> branchPages;
 
         // 预一遍：按父键数直接子行数（分页的 count 判定源——发射遍历据此决定超页
-        // 分支跳过与展开节点发射；2026-09-19 重写：此前"事后拼接成品列表"两度
-        // 算错插入位/深度，发射式下两者都隐含在遍历顺序与当前行深度里，结构上
-        // 不可能错——用户定稿"根据 count 来判断是否显示分页节点"）
+        // 分支跳过与展开节点发射）。发射式遍历：插入位/深度隐含在遍历顺序与当前行
+        // 深度里，结构上不会错
         private final java.util.Map<String, Integer> branchTotal;
         private final List<TreeGraph.Seed<SmartNodeData>> entries = new ArrayList<>();
         // 深度栈找父行：行按 DFS 序排列，最近一条 depth-1 的行即父行（键栈并行携带父行身份键）
@@ -81,7 +80,7 @@ public final class TreeEntries {
         private final List<String> lastKeysAtDepth = new ArrayList<>();
         // 与深度栈同长的"各栈行已记录子行数"：本行的兄弟序号 = 父行已记录子行数 + 1
         // （行序 DFS，兄弟行之间隔着各自子树，只能按父计数不能数相邻行）——
-        // 供展开节点算"当前可见分支数"（tooltip 判定收起提示，2026-09-18）
+        // 供展开节点算"当前可见分支数"（tooltip 判定收起提示）
         private final List<Integer> childCountAtDepth = new ArrayList<>();
         // 跳过模式：正在跳过的超页分支子树深度界（行深度 > 界 → 跳过；回落到 ≤ 界结束）
         private int skipDeeperThan = -1;
@@ -150,7 +149,7 @@ public final class TreeEntries {
             return this.entries;
         }
 
-        /** 处理一行（= 原 for 循环的一轮）。行号先自增再处理：循环体里的 continue 对应
+        /** 处理一行。行号先自增再处理：循环体里的 continue 对应
          *  这里的提前返回，两者对"下一轮从下一条行继续"的语义一致 */
         private void step() {
             int index = this.index;
@@ -211,8 +210,8 @@ public final class TreeEntries {
                 }
             }
             // 通用机器行回退名"机器"的客户端本地化（服务端下发中文原文作回退；翻译键
-            // 缺失时保留原文——与"服务端 label 仅作无翻译时的兜底显示"的迁移约定一致）。
-            // 展开节点的本地化已随 S-52 客户端化移入 expandEntry（服务端不再下发 fn="x" 行）
+            // 缺失时保留原文——与"服务端 label 仅作无翻译时的兜底显示"的约定一致）。
+            // 展开节点的本地化在 expandEntry（服务端不再下发 fn="x" 行）
             if ("机器".equals(entryLabel)
                     && I18n.exists("gui.ae2intelligence.machine_generic")) {
                 entryLabel = I18n.get("gui.ae2intelligence.machine_generic");
@@ -235,9 +234,8 @@ public final class TreeEntries {
             // 发射；全显时 amount=0 收起态）；分支深度/身份/子树边界全部来自当前
             // 遍历上下文，无独立坐标可错
             // S-52 分页只作用于"分支"类父子关系（父=物品 hub/材料节点，子=分支配方/
-            // 机器行）；父=配方/机器行时子行全是<b>材料</b>——材料是配方的完整输入清单，
-            // 砍掉再挂"再展开"节点只会挡视线（2026-10-22 用户实锤"一个物品底下多个材料
-            // 为什么也分页？注意是材料不是分支配方"；材料还按格数展开，>5 格的配方
+            // 机器行）；父=配方/机器行时子行全是材料——材料是配方的完整输入清单，
+            // 砍掉再挂"再展开"节点只会挡视线（材料还按格数展开，>5 格的配方
             // 几乎必触发误伤）
             if (parentKey != null && !isMethodRow(parent)) {
                 int total = this.branchTotal.getOrDefault(parentKey, 0);
@@ -259,7 +257,7 @@ public final class TreeEntries {
             }
             var slots = machineSlots(row, pickParent, this.recipeSelections, this.machineChoices,
                     this.machineBlacklist);
-            // 机器行槽全被拉黑（S-20 2026-12-13：键=机器物品 id，配方槽+工作台位槽都
+            // 机器行槽全被拉黑（S-20：键=机器物品 id，配方槽+工作台位槽都
             // 按图标过滤）→ 该配方没有可用机器，整枝跳过（配方行+材料子树），复用
             // S-52 的跳行机制。父 hub 的分支计数是服务端算的（含被跳行），极端时计数
             // 虚高——可接受的近似
@@ -286,8 +284,8 @@ public final class TreeEntries {
     /**
      * 预遍历：按父键数直接子行数（主遍历的分页 count 判定源）。键计算与主遍历共用
      * {@link #rowKey}（同一权威——两遍对同一行必须得出同一身份键）。
-     * 父=配方/机器行（isMethodRow）时<b>不计数</b>——其子行全是材料，材料不参与
-     * S-52 分页（2026-10-22 定稿，见主循环同款守卫）
+     * 父=配方/机器行（isMethodRow）时不计数——其子行全是材料，材料不参与
+     * S-52 分页（见主循环同款守卫）
      */
     private static java.util.Map<String, Integer> countDirectChildren(List<TreeData.Row> rows) {
         var counts = new java.util.HashMap<String, Integer>();
@@ -337,7 +335,7 @@ public final class TreeEntries {
         return itemId;
     }
 
-    /** S-52 分页首页/步进（客户端视图态的单一权威；服务端分页拆除后自持，2026-09-19） */
+    /** S-52 分页首页/步进（客户端视图态的单一权威；服务端分页拆除后客户端自持） */
     public static final int BRANCH_PAGE = 5;
     public static final int BRANCH_STEP = 5;
 
@@ -410,7 +408,7 @@ public final class TreeEntries {
             if (name == null) {
                 name = machineId.getPath();
             }
-            // 机器黑名单（S-20 2026-12-13 改版：键=机器物品 id）：拉黑机器后它的配方槽
+            // 机器黑名单（S-20：键=机器物品 id）：拉黑机器后它的配方槽
             // 一起消失（查看器分类图标/类型同名物品即机器本体）；行内还有别的机器则
             // 分支保留——拉黑的是机器不是配方
             if (!icon.isEmpty() && machineBlacklist.contains(
@@ -481,11 +479,11 @@ public final class TreeEntries {
     }
 
     /**
-     * MEGA 大宗压缩联动（2026-10-22 用户定稿"兼容一下 mega"，见 MegaCompatibility）：
-     * 产物为压缩链非基础档变体（红石块这类）且材料摘要含低档位来源物品的配方行，并入
-     * "大宗存储元件"机器位——大宗压缩是 MEGA 的运行时服务（无配方无查看器条目），这是
-     * 同一 9x 转换的"无工作台自动执行方"的可见化。点击可选作机器（合成样板投放不看
-     * 机器清单，语义无害）；图标已出现（工作台位同图标等）不重复；机器黑名单照常过滤。
+     * MEGA 大宗压缩联动（见 MegaCompatibility）：产物为压缩链非基础档变体（红石块这类）
+     * 且材料摘要含低档位来源物品的配方行，并入"大宗存储元件"机器位——大宗压缩是 MEGA
+     * 的运行时服务（无配方无查看器条目），这是同一 9x 转换的"无工作台自动执行方"的可见化。
+     * 点击可选作机器（合成样板投放不看机器清单，语义无害）；图标已出现（工作台位同图标等）
+     * 不重复；机器黑名单照常过滤。
      */
     private static void appendMegaBulkMachine(List<MachineSlot> slots, TreeData.Row row,
                                               java.util.Set<String> machineBlacklist) {

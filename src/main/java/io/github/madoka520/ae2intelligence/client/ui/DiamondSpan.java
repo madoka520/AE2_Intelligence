@@ -5,8 +5,7 @@ import javax.annotation.Nullable;
 /**
  * 菱形的像素行跨度（纯计算，零 MC/owo 引用——绘制在 {@link PixelShapes#diamond}，
  * 单测直接锁不变量，见 {@code DiamondSpanTest}）。
- * <p>
- * 坐标约定：(cx, cy) 是菱形中心的<b>像素角点</b>——偶数边长的外接框，中心落在四个
+ * 坐标约定：(cx, cy) 是菱形中心的像素角点——偶数边长的外接框，中心落在四个
  * 像素的交界上。返回的区间都相对 cx、以像素列计的半开区间 [x0, x1)；dy = 行相对 cy
  * 的偏移（-r ≤ dy < r）。r = 中心到顶点的像素数，外接框恒 2r × 2r，四个顶点各 2px 宽。
  */

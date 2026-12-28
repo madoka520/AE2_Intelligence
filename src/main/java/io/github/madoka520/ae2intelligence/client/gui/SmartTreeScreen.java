@@ -51,7 +51,6 @@ import io.github.madoka520.ae2intelligence.network.records.SwitchEncodingTermina
 /**
  * 智能合成树界面（纯客户端视图，挂空容器菜单 {@link SmartTreeDummyMenu}——
  * EMI 在 NeoForge 上的侧边栏只认容器屏，见该类说明）。
- * <p>
  * 本类是界面的"壳"：数据回调（S2C 载荷到达）、owo 生命周期（build/resize/render）、
  * 各区块重建。具体职责已拆给同包协作类——
  * 输入语义见 {@link NodeClicks}，控件构建见 {@link ScreenWidgets}，黑名单弹窗见
@@ -66,8 +65,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     static final int GRID_W = 162;
 
     /** 底部作业坞并排判定（innerW 放得下两列网格 + 8px 间隙）：build 的 fixedBudget
-     *  与 ScreenWidgets.bottomDock 共用——此前两处谓词重复必须人工保持一致，
-     *  失谐是实锤过的回归类别（预算差导致内容溢出面板），收敛为单一权威 */
+     *  与 ScreenWidgets.bottomDock 共用，单一权威——两处各自判会失谐（预算差导致内容溢出面板） */
     static boolean wideBottom(int innerW) {
         return innerW >= GRID_W * 2 + 8;
     }
@@ -79,7 +77,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     private static final int MAX_TREE_ROWS = 10000;
     /** 通用树组件的视觉常量注入（连线/悬停/状态底/选中描边/定义框/组块框——组块框
      *  仅样板管理图使用，合成树无分组，色值仅占位），取自 UiStyle 色板。
-     *  <b>是方法不是常量</b>：连线/悬停/文字色随配色主题实时求值，static final 会在
+     *  是方法不是常量：连线/悬停/文字色随配色主题实时求值，static final 会在
      *  类加载期把当时那一套色板焊死（每次重建树组件时现取） */
     static TreeGraph.Style treeStyle() {
         return new TreeGraph.Style(
@@ -92,10 +90,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     int contentW = 280;
 
     public final TerminalAnchor anchor;
-    /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示，2026-09-12 用户定稿） */
+    /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示） */
     public final boolean viaWut;
     /** 打开本界面的那台无线通用终端在背包里的槽位（经 WUT 打开才有；-1 = 无）——切换按钮的
-     *  tooltip 与终端选择小窗都取<b>同一台</b> WUT（对齐 ae2wtlib 用菜单宿主堆；
+     *  tooltip 与终端选择小窗都取同一台 WUT（对齐 ae2wtlib 用菜单宿主堆；
      *  新版列出已装终端、旧版算下一/上一个终端名） */
     public final int wutSlot;
 
@@ -134,9 +132,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 万能终端切换悬浮按钮引用（仅 WUT 会话非空，画布左上"收"下方；输入让位守卫同"收"按钮） */
     @Nullable
     public io.wispforest.owo.ui.core.Component wutBtnRef;
-    /** 检查卡（inspector hover card）引用：树视口右上角悬浮，收起 18px/悬停展开；
-     *  输入让位守卫同"收"按钮（NodeClicks.insideCollapseButton） */
-    /** 检查卡（inspector hover card）引用：输入让位守卫/悬停阻断/拖放投放区经它取占据区 */
+    /** 检查卡引用：树视口右上角悬浮（收起 18px/悬停展开）；输入让位守卫同"收"按钮
+     *  （NodeClicks.insideCollapseButton），悬停阻断/拖放投放区经它取占据区 */
     @Nullable
     public InspectorCard inspectorRef;
     /** 加载进度条：开屏挂树画布中央常驻。等服务端算树期间流光循环；数据到齐后的分帧
@@ -144,10 +141,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     @Nullable
     private LoadingBar loadingBar;
     /** 首棵树已落屏（跨 resize 重建保留——重建会 new 新进度条且默认 loading=true，
-     *  不带此状态恢复的话加载条会在已渲染的树上复活，2026-09-18 用户实锤） */
+     *  不带此状态恢复的话加载条会在已渲染的树上复活） */
     private boolean treeLoaded;
 
-    // ---------- 首棵树的分帧组装（数据到达后不一口气处理完，进度条才有机会动） ----------
+    // ---------- 首棵树的分帧组装 ----------
 
     /** 首棵树的行组装游标（非空 = 分帧进行中；期间又到的树数据直接换新游标） */
     @Nullable
@@ -196,10 +193,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     final Map<String, String> machineChoices = new LinkedHashMap<>();
 
     /** 机器级选择的本地覆盖（服务端已写入记忆但尚未被任何树快照确认的条目）——
-     *  收割合并等在途树数据是点击<b>前</b>序列化的快照，machines 段没有刚写入记忆的
-     *  机器选择，直接整表覆盖会把本地高亮抹回旧状态定格（机器级选择又不重发树）；
-     *  2026-10-21 dev 日志实锤"灌注机器怎么选都没反应"的根因。树数据到达时：快照已含
-     *  该键 = 服务端确认，撤销覆盖；未含 = 快照更旧，保留本地值 */
+     *  收割合并等在途树数据是点击前序列化的快照，machines 段没有刚写入记忆的
+     *  机器选择，直接整表覆盖会把本地高亮抹回旧状态定格（机器级选择又不重发树）。
+     *  树数据到达时：快照已含该键 = 服务端确认，撤销覆盖；未含 = 快照更旧，保留本地值 */
     private final Map<String, String> localMachineChoices = new LinkedHashMap<>();
     /** 树画布（行数据到达后由 rebuildTree 重建；视口状态/拖拽/缩放归它） */
     @Nullable
@@ -211,12 +207,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 树视区的输入路由（点击语义/拖拽平移/双击判定） */
     private final NodeClicks nodeClicks = new NodeClicks(this);
     /** 树会话状态（跨重建存活，逐 TreeGraph 实例转交）：揭示的定义组/跳转后退栈/
-     *  落地高亮/展开目标/点击锚点——曾逐字段经 Carry 搬运漏一个字段就是一次状态
-     *  丢失 bug（三轮实锤），收敛后新增状态默认跟走（2026-09-19） */
+     *  落地高亮/展开目标/点击锚点——新增状态默认跟走，不做逐字段搬运
+     *  （逐字段搬运漏一个就是状态丢失 bug） */
     private final TreeGraph.Session treeSession = new TreeGraph.Session();
     /** S-52 分页视图态（会话级，不持久化不跨终端——显隐是瞬态）：hub 键 → 可见分支数，
-     *  无条目 = 首页 5。服务端分页记忆 2026-09-19 拆除后由客户端自持（用户定稿
-     *  "一般不会有太多分支，服务端分页属过度设计"），本地重建瞬时生效不发包 */
+     *  无条目 = 首页 5。客户端自持（服务端分页记忆已拆除），本地重建瞬时生效不发包 */
     private final java.util.Map<String, Integer> branchPages = new java.util.HashMap<>();
     private String lastInvSignature = "";
     private int treeViewportH = 100;
@@ -236,18 +231,18 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     private boolean harvestCascade = false;
     /** 用户动作（选配方/选机器/截断/拉黑…）触发的树更新在途：到达时不重定位视口。
      *  收割级联标记会在服务端"全部已知不重发"后滞留 true——若不区分动作来源，
-     *  之后每次点选机器/切换选择都会被误判成收割重发而拉回居中（视口重置回归的根因） */
+     *  之后每次点选机器/切换选择都会被误判成收割重发而拉回居中 */
     private boolean pendingUserUpdate = false;
     /** 本次用户动作是否需要视口锚定（结构变化类才有：布局坐标漂移须补偿；机器级
-     *  选择行集合不变，锚了反而把画面拽去点击位——2026-09-18 用户实锤后与
-     *  pendingUserUpdate 拆开单独管理）。rebuildTree 窥读，presentTree 消费 */
+     *  选择行集合不变，锚了反而把画面拽去点击位——故与 pendingUserUpdate 拆开
+     *  单独管理）。rebuildTree 窥读，presentTree 消费 */
     private boolean pendingUserAnchor = false;
-    /** 待居中节点 id（2026-12-13 用户定稿"选中分支后视图中心=当前分支；拉黑机器致
-     *  分支消失则中心锁定上级节点"——居中语义与点击锚定[拉回点击位]并存且优先）。
+    /** 待居中节点 id（选中分支后视图中心=当前分支；拉黑机器致分支消失=上级节点——
+     *  居中语义与点击锚定[拉回点击位]并存且优先）。
      *  rebuildTree 消费，presentTree 兜底清 */
     private String pendingCenterNode = null;
 
-    /** @param payload 服务端的打开指令（携带部件位置，后续 C2S 都定位回这个部件） */
+    /** 服务端的打开指令：携带部件位置，后续 C2S 都定位回这个部件 */
     public SmartTreeScreen(OpenScreen payload) {
         super(new SmartTreeDummyMenu(), Minecraft.getInstance().player.getInventory(),
                 Component.translatable("gui.ae2intelligence.smart_tree"));
@@ -320,7 +315,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         return 0;
     }
 
-    /** 空白样板格：从 ME 网络查 ae2:blank_pattern 的存量并显示 */
     private void updateBlankPatternSlot() {
         if (this.blankPatternSlot == null) {
             return;
@@ -342,7 +336,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      *  并按需触发 EMI 收割。首棵树的"行 → 展示条目"不在这里做（最重的一段，一口气做完
      *  进度条动不了）——建游标交给 render 逐帧推进，见 {@link #advanceFirstTree} */
     public void onTreeData(String data) {
-        // 保险丝（先解析后动状态）：服务端预算失效时树可能爆炸（实锤 11 万行，
+        // 保险丝（先解析后动状态）：服务端预算失效时树可能爆炸（10 万+ 行会把
         // 布局/绘制直接冻结客户端）——超限拒绝重建，保住当前画面并留下日志定位
         long parseStart = System.nanoTime();
         var parsed = TreeData.parse(data);
@@ -408,7 +402,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     }
 
     /** 树状态落定后的呈现：状态行、进度条、树组件重建、黑名单弹窗、视口语义、收割派发。
-     *  @param prebuiltSeeds 首棵树分帧组装好的展示条目（对应全量行）；null = 重建时现场组装 */
+     *  prebuiltSeeds = 首棵树分帧组装好的展示条目（对应全量行）；null = 重建时现场组装 */
     private void presentTree(@Nullable List<TreeGraph.Seed<SmartNodeData>> prebuiltSeeds) {
         // 系统状态行：真实数据流（树行数 / 空白样板存量）
         if (this.statusLabel != null) {
@@ -429,9 +423,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         }
         this.refreshInspectorData();
         // 换目标（根键变化）重置视口：旧树的缩放/平移对新树毫无意义，
-        // 携带过去只会把新树摇出视野（"切物品后树消失，右键收起才回来"的根因）。
+        // 携带过去只会把新树摇出视野。
         // 根键覆盖材料根（流体顶级目标 stack 恒空，按物品判会把不同流体判成同一
-        // "minecraft:air"——换流体目标不重置的实锤隐患）
+        // "minecraft:air"，换流体目标就不会重置）
         var row0 = this.rows.isEmpty() ? null : this.rows.get(0);
         String rootId;
         if (row0 == null) {
@@ -509,18 +503,17 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 面板高 = 窗口高 - 4 - 查看器底部预留（EMI 搜索条避让，见 ScreenWidgets.
         // viewerBottomReserve；JEI/无查看器不预留——UI 与此前一致）
         int panelH = Math.max(200, guiHeight - 4 - ScreenWidgets.viewerBottomReserve());
-        // 树视口以外的固定竖向开销（2026-09-13 布局重排：工具行全宽 + 存储网格移到
-        // 底部与背包并排，顶部不再有 162px 窄列）。明细：标题行18 + header分隔线1 +
+        // 树视口以外的固定竖向开销。明细：标题行18 + header分隔线1 +
         // 工具行18 + 工具行下边距4 + 图例9 + 页脚分隔线1 + 底部坞83（并排：
         // max(存储列65, 背包列83)）或152（窄窗堆叠）+ 面板内边距11 + 子块间隙12。
-        // 改布局必须同步此预算（曾漏加 9px 导致内容溢出面板底缘、背包撞进 EMI 底栏）；
+        // 改布局必须同步此预算（漏加会内容溢出面板底缘、背包撞进 EMI 底栏）；
         // 并排/堆叠判定与 ScreenWidgets.bottomDock 共用 wideBottom（单一权威）
         int fixedBudget = 18 + 1 + 18 + 4 + 9 + 1 + (wideBottom(this.contentW - 4) ? 83 : 152) + 11 + 12;
         int treeH = Math.max(36, panelH - fixedBudget);
         this.treeViewportH = treeH;
 
         // 面板经 UI 门面构造（主题底/描边/全息动效/间距收口在组件）；顶部内边距收窄
-        // 是本屏定稿的个性化覆盖（标题贴近视口顶，2026-09-13）
+        // 是本屏的个性化覆盖（标题贴近视口顶）
         FlowLayout panel = io.github.madoka520.ae2intelligence.client.ui.UI.Panel(
                 this.contentW + 12, panelH, Insets.of(3, 8, 8, 8),
                 body -> this.buildBody(body, treeH));
@@ -538,18 +531,16 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     private void buildBody(FlowLayout panel, int treeH) {
 
         // 标题行：标题定宽占满左侧余量 + "切换终端"/"界面设置"两枚按钮贴行右缘（与
-        // 管理终端标题行同款观感/布局，2026-09-12 用户定稿"参考管理终端的切换"）——
-        // 切换是固定单一目标：
-        // AE2 原版样板编码终端界面（本部件继承原版编码终端，代开即原生工作；手动
-        // 自由挑输入做自定义样板的缺口由原版界面补齐）。返回 = 原版界面里的返回
-        // 按钮（TerminalBackButtonHook 注入）或关掉重右键本部件
+        // 管理终端标题行同款）。切换是固定单一目标：AE2 原版样板编码终端界面
+        // （本部件继承原版编码终端，代开即原生工作；手动自由挑输入做自定义样板的
+        // 缺口由原版界面补齐）。返回 = 原版界面里的返回按钮（TerminalBackButtonHook
+        // 注入）或关掉重右键本部件
         int innerW = this.contentW - 4;
         {
             var titleRow = Containers.horizontalFlow(Sizing.fixed(innerW), Sizing.fixed(18));
             titleRow.gap(4);
             titleRow.verticalAlignment(VerticalAlignment.CENTER);
-            // 全息风标题：加粗 + 主题青（颜色随 UiStyle.flux()）
-            // 终端式标题：:: 前缀 + 加粗 + 主题青（cosmicbroth 式伪代码语言）
+            // 终端式标题：:: 前缀 + 加粗 + 主题青（颜色随 UiStyle.flux()）
             titleRow.child(Components.label(
                             Component.literal("::").append(this.title.copy()).withStyle(ChatFormatting.BOLD))
                     .color(Color.ofRgb(UiStyle.flux()))
@@ -573,34 +564,32 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
                 }
             }));
             panel.child(titleRow);
-            // header 分隔线（2026-09-13 用户定稿）：标题区与内容区的全息分区线
+            // header 分隔线：标题区与内容区的全息分区线
             panel.child(ScreenWidgets.holoDivider(innerW));
         }
 
-        // 工具行（2026-09-13 布局重排）：搜索框占满左侧余量 + 按钮组贴右缘（ScreenWidgets）
+        // 工具行：搜索框占满左侧余量 + 按钮组贴右缘（ScreenWidgets）
         var toolbar = ScreenWidgets.searchRow(this, innerW);
         toolbar.margins(Insets.bottom(4));
         panel.child(toolbar);
 
-        // 树视口 + 悬浮按钮：全部<b>绝对定位直接挂树区</b>，不套覆盖层——全尺寸
+        // 树视口 + 悬浮按钮：全部绝对定位直接挂树区，不套覆盖层——全尺寸
         // 容器层会被 owo 的 tooltip 候选链当作"最深的悬停目标"截断（候选遍历按
         // isInBoundingBox 而非 childAt，盖在画布上的层永远排在链末端），树节点的
-        // tooltip 全部渲染不到（2026-09-14 实锤两次：childAt 穿透无效）。悬浮件
-        // 各自 18px 小区域，天然不挡画布；树视口的点击/拖拽/滚轮走 NodeClicks
-        // 屏幕级直路由（mouseClicked 等覆写），不经 owo childAt 派发
+        // tooltip 全部渲染不到。悬浮件各自 18px 小区域，天然不挡画布；树视口的
+        // 点击/拖拽/滚轮走 NodeClicks 屏幕级直路由（mouseClicked 等覆写），
+        // 不经 owo childAt 派发
         var treeArea = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
         this.treeFlow = Containers.verticalFlow(Sizing.fixed(this.contentW + 2), Sizing.fixed(treeH));
-        // 双向居中：空目标占位提示画在树区中心（2026-09-18 用户定稿"未选择物品时
-        // 提示放中心"）——画布子件恒等于容器尺寸，对齐设置对其无影响
+        // 双向居中：空目标占位提示画在树区中心——画布子件恒等于容器尺寸，对齐设置对其无影响
         this.treeFlow.horizontalAlignment(HorizontalAlignment.CENTER);
         this.treeFlow.verticalAlignment(VerticalAlignment.CENTER);
         treeArea.child(this.treeFlow);
         treeArea.child(ScreenWidgets.collapseButton(this));
-        // 万能终端切换（仅经 WUT 会话）：悬浮在"收"按钮正下方——左侧一列，2026-09-12
-        // 用户定稿"和别的无线终端的按钮一样放左边"（早前误读截图挪过右侧，已否决）；
-        // 点击行为按 ae2wtlib 版本分流（2026-12-14）：新版（≥19.5.0）打开终端选择小窗、
-        // 旧版左键下一个 / 右键上一个（见 WutCycleUi）；
-        // 外包 tooltip 容器（画布悬浮位 ItemSlot 自带 tooltip 不显示，实锤），
+        // 万能终端切换（仅经 WUT 会话）：悬浮在"收"按钮正下方，左侧一列（与其他
+        // 无线终端按钮一致）；点击行为按 ae2wtlib 版本分流：新版（≥19.5.0）打开
+        // 终端选择小窗、旧版左键下一个 / 右键上一个（见 WutCycleUi）；
+        // 外包 tooltip 容器（画布悬浮位 ItemSlot 自带 tooltip 不显示），
         // 输入让位守卫见 NodeClicks.insideCollapseButton
         var wutButton = this.viaWut
                 ? WutCycleUi.button(this.wutSlot, false,
@@ -614,11 +603,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             this.wutBtnRef = wutHolder;
             treeArea.child(wutHolder);
         }
-        // 检查卡（inspector hover card，2026-09-13 用户构想）：18px 小方框（与工具行
-        // 按钮同尺寸），绝对定位贴树区右缘——x = 树区宽-右距6-框宽18，右缘与工具行
-        // 最右按钮右缘对齐。组件 = 可见框本体（展开卡是小框 draw 里的纯绘制层），
-        // 定位的就是看得见的东西。（曾在 overlay 里走流式右对齐，实锤未生效——框
-        // 被排到左上角压着"收"按钮，截图+日志双重确认，故回绝对定位；勿再试流式）
+        // 检查卡（inspector hover card）：18px 小方框（与工具行按钮同尺寸），绝对
+        // 定位贴树区右缘——x = 树区宽-右距6-框宽18，右缘与工具行最右按钮右缘对齐。
+        // 组件 = 可见框本体（展开卡是小框 draw 里的纯绘制层），定位的就是看得见的
+        // 东西。勿走流式右对齐（不生效，框会被排到左上角压住"收"按钮）
         var inspector = new InspectorCard(this);
         inspector.positioning(Positioning.absolute(
                 this.contentW + 2 - 6 - InspectorCard.COLLAPSED, 2));
@@ -638,8 +626,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
 
         panel.child(ScreenWidgets.legendRow(this, innerW));
 
-        // 底部作业坞（2026-09-13 布局重排）：页脚分隔线与 header 对称，框住底部；
-        // 网络存储 + 玩家背包并排成对（窄窗回退堆叠），树画布换来约 50px 高度
+        // 底部作业坞：页脚分隔线与 header 对称，框住底部；网络存储 + 玩家背包
+        // 并排成对（窄窗回退堆叠），树画布换来约 50px 高度
         panel.child(ScreenWidgets.holoDivider(innerW));
         panel.child(ScreenWidgets.bottomDock(this, innerW));
     }
@@ -659,7 +647,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     /** 造一个物品格子；itemId 非空时左键 = 把该物品设为合成树目标 */
     ItemSlot slotItem(ItemStack stack, @Nullable String itemId) {
         var comp = new ItemSlot(stack, UiStyle.raw());
-        // 树画布拖拽中格子物品照常显示（与查看器拖放区分，见 SlotComponent.draw）
+        // 树画布拖拽中格子物品照常显示（与查看器拖放区分，见 ItemSlot.draw）
         comp.treePanning(() -> this.canvas != null && this.canvas.isDragging());
         if (itemId != null) {
             comp.onLeftClick(() ->
@@ -695,7 +683,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         InventorySections.rebuildPlayerInventory(this.playerInvFlow, this::slotItem);
     }
 
-    /** 用户动作发包前调用：其触发的树重发到达时不重定位视口（SPEC S-30 携带旧视口） */
     /**
      * 批量编码样板（阶段 C）：按当前树行组计划——每个还没有样板的物品节点一条
      * （材料叶子/函数引用/截断/环跳过，函数定义组照收），配方取节点选定/首个分支，
@@ -752,8 +739,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             return;
         }
         // markUserAction(false)：批量按钮是工具栏按钮不是画布节点点击——锚定会用
-        // treeSession.lastClick 里的陈旧节点锚点把视口拽回旧位置（用户实锤"生成样板
-        // 按钮会重置视图"，2026-09-19）；批量编码不改行集合（节点只变绿），纯携带视口
+        // treeSession.lastClick 里的陈旧节点锚点把视口拽回旧位置；
+        // 批量编码不改行集合（节点只变绿），纯携带视口
         this.markUserAction(false);
         ModLog.LOGGER.debug(
                 "[批量编码] 客户端计划 {} 条: {}", entries.size(),
@@ -797,8 +784,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      *
      * @param anchorViewport 重发后是否把视口锚定到被操作节点——机器级选择不改
      *                      行集合、节点不动，锚定纯属多余的一次拖拽（把行中心拽去
-     *                      点击位，2026-09-18 用户实锤"选择机器不应触发重置视图"），
-     *                      此类动作用 false：纯携带旧视口，画面纹丝不动
+     *                      点击位），此类动作用 false：纯携带旧视口，画面纹丝不动
      */
     public void markUserAction(boolean anchorViewport) {
         this.pendingUserUpdate = true;
@@ -806,10 +792,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     }
 
     /**
-     * 标记用户动作并指定<b>居中目标</b>（2026-12-13 用户定稿）：重发到达后把该节点
-     * 对齐到视口中心——选中分支=当前分支（收拢后它就是视线的主体，锚回点击位会让
-     * 它偏在角落）；拉黑机器致当前分支消失=上级物品节点（分支没了视线不该跟着树洞
-     * 跑）。优先于点击锚定（两者语义互斥：一个对准中心一个对准点击位）。
+     * 标记用户动作并指定居中目标：重发到达后把该节点对齐到视口中心——
+     * 选中分支=当前分支（收拢后它就是视线的主体，锚回点击位会让它偏在角落）；
+     * 拉黑机器致当前分支消失=上级物品节点（分支没了视线不该跟着树洞跑）。
+     * 优先于点击锚定（两者语义互斥：一个对准中心一个对准点击位）。
      */
     public void centerOnNode(String nodeId) {
         this.markUserAction(false);
@@ -817,7 +803,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     }
 
     /** S-52 本地展开（+5 条）：纯视图态——行数据本来就在本地，改分页映射后本地重建
-     *  树视图，瞬时生效不发包（2026-09-19 服务端分页拆除） */
+     *  树视图，瞬时生效不发包 */
     public void expandBranchesLocal(String hubKey) {
         int page = Math.max(TreeEntries.BRANCH_PAGE, this.branchPages.getOrDefault(hubKey, TreeEntries.BRANCH_PAGE));
         this.branchPages.put(hubKey, page + TreeEntries.BRANCH_STEP);
@@ -825,11 +811,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     }
 
     /**
-     * 机器级选择本地落地（2026-10-18 用户定稿"选择机器仅仅只是选择机器，不应该对
-     * 视图有影响"）：更新选择表 + <b>就地</b>翻转该父节点全部机器行的槽位选中态——
-     * 不重发整树、不重建组件。此前机器选择也走 resendTree：整树重建导致悬浮展开框
-     * 收回再弹出（闪烁）、视口被携带/锚定拖动，高亮变化被闪烁吞掉像"点了没反应"
-     * （用户实锤三连）。服务端在同条件（配方未变只换机器）下跳过重发，与此配对。
+     * 机器级选择本地落地（选择机器仅仅只是选择机器，不影响视图）：更新选择表 +
+     * 就地翻转该父节点全部机器行的槽位选中态——不重发整树、不重建组件。重发会
+     * 整树重建：悬浮展开框收回再弹出（闪烁）、视口被携带/锚定拖动，高亮变化被
+     * 闪烁吞掉像"点了没反应"。服务端在同条件（配方未变只换机器）下跳过重发，
+     * 与此配对。
      */
     public void applyMachineChoiceLocal(String parentKey, String machineKey) {
         this.machineChoices.put(parentKey, machineKey);
@@ -869,8 +855,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     }
 
     /**
-     * 单配方组物品节点中键拉黑的键：其<b>子机器行首选机器</b>的图标物品 id
-     * （TREE_SPEC S-20 2026-12-13——拉黑机器而非配方）。行按 DFS 序：物品行下一条
+     * 单配方组物品节点中键拉黑的键：其子机器行首选机器的图标物品 id
+     * （TREE_SPEC S-20：拉黑机器而非配方）。行按 DFS 序：物品行下一条
      * depth+1 即机器行；machines 列槽格式 recipeId@typeUid@methodIcon，取首个非空
      * methodIcon。机器行缺失/全部无图标（原版熔炼类无类型同名物品）退回 fallback
      * （配方 id）——此时拉黑退化为拉黑配方，分支消失。
@@ -952,10 +938,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         CanvasComponent.ViewState prevView = rootReset || this.canvas == null
                 ? null : this.canvas.viewState();
         // 用户动作触发的重发：视口锚定到被操作节点（仅结构变化类——选配方收拢分支
-        // 后节点布局坐标大幅漂移，裸携带旧 pan 会把视口留在新布局的空白处，2026-09-18
-        // 用户实锤"视图不知道跑哪去了"；机器级选择行集合不变，经 pendingUserAnchor
-        // 关掉锚定纯携带视口）。换目标不锚定（走顶级居中语义）；两个标志在此只窥读，
-        // 仍由 presentTree 消费（收割级联的重定位判定不受影响）
+        // 后节点布局坐标大幅漂移，裸携带旧 pan 会把视口留在新布局的空白处；机器级
+        // 选择行集合不变，经 pendingUserAnchor 关掉锚定纯携带视口）。换目标不锚定
+        // （走顶级居中语义）；两个标志在此只窥读，仍由 presentTree 消费
+        // （收割级联的重定位判定不受影响）
         TreeGraph.ClickAnchor clickAnchor = !rootReset && this.pendingUserAnchor && this.tree != null
                 ? this.treeSession.lastClick : null;
         // 重建换的是全新树组件实例，但交互状态（揭示/高亮/展开目标/后退栈）住在
@@ -979,9 +965,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             this.tree.requestCenterRoot();
         }
         if (this.pendingCenterNode != null) {
-            // 居中语义（2026-12-13 定稿）：把目标节点对齐到视口中心——选分支=当前
-            // 分支、拉黑致分支消失=上级节点。节点不在新树（罕见：目标自身被拉黑）
-            // = 不挂起，保底携带 pan。用完即清
+            // 居中语义：把目标节点对齐到视口中心。节点不在新树（罕见：目标自身
+            // 被拉黑）= 不挂起，保底携带 pan。用完即清
             this.tree.requestCenterNode(this.pendingCenterNode);
             this.pendingCenterNode = null;
         } else if (clickAnchor != null) {
@@ -1000,16 +985,16 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     }
 
     /**
-     * 目标格的屏幕边界（查看器拖放的投放目标）。目标格已并入检查卡
-     * （2026-09-13 合并定稿）：投放区 = 检查卡收起态的 18px 小方框——
-     * 拖放期间卡片保持收起（InspectorCard 内抑制展开），投放目标稳定。
+     * 目标格的屏幕边界（查看器拖放的投放目标）。目标格已并入检查卡：投放区 =
+     * 检查卡收起态的 18px 小方框——拖放期间卡片保持收起（InspectorCard 内抑制展开），
+     * 投放目标稳定。
      */
     public net.minecraft.client.renderer.Rect2i getTargetSlotBounds() {
         if (this.inspectorRef == null) {
             return null;
         }
-        // 投放容差 ±8px：目标格只有 18px，拖放松手点极易脱靶（2026-10-25 用户拖盐水
-        // 实锤无任何反馈——日志零 SetTarget 记录），EMI/JEI 两个拖放入口共用本边界
+        // 投放容差 ±8px：目标格只有 18px，拖放松手点极易脱靶，
+        // EMI/JEI 两个拖放入口共用本边界
         var b = this.inspectorRef.targetDropBounds();
         int pad = 8;
         return new net.minecraft.client.renderer.Rect2i(
@@ -1037,8 +1022,8 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     }
 
     /**
-     * 查看器拖拽流体设为目标（2026-10-23 用户定稿"液体可作顶级合成目标"）：
-     * key 为自描述材料键（{@code fluid:<id>}），服务端按键形态路由材料主体。
+     * 查看器拖拽流体设为目标：key 为自描述材料键（{@code fluid:<id>}），
+     * 服务端按键形态路由材料主体。
      */
     public void setTargetFromMaterialKey(String key) {
         if (key == null || key.isBlank()) {
@@ -1053,8 +1038,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     private boolean initialDataRequested;
 
     /** 首帧 render 主动请求树数据（客户端驱动开屏）：面板+进度条已经上屏；请求在
-     *  render 里发保证至少一帧进度条可见后才可能有数据到达（2026-09-19 用户定稿
-     *  "先打开面板再去请求数据"） */
+     *  render 里发保证至少一帧进度条可见后才可能有数据到达 */
     private void requestInitialDataIfFirstFrame() {
         if (!this.initialDataRequested) {
             this.initialDataRequested = true;
@@ -1191,10 +1175,11 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    // ---------- 视图折叠（"收"按钮：纯视图控制，不发包、不持久化、不影响截断标记） ----------
+    // ---------- 视图折叠（"收"按钮） ----------
 
     /**
-     * 收起/展开一层"配方层"。树的层深有奇偶规律：物品恒在偶数层、机器行恒在奇数层，
+     * 收起/展开一层"配方层"（纯视图控制：不发包、不持久化、不影响截断标记）。
+     * 树的层深有奇偶规律：物品恒在偶数层、机器行恒在奇数层，
      * 收起就是把显示上限收到某个奇数层——机器行连同其下全部材料一起收进父物品
      * （下限 1 = 只剩根），展开反向 +2，不再隐藏任何行时恢复不限。
      */

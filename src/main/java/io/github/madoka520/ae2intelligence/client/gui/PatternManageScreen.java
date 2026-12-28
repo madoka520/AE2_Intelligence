@@ -48,19 +48,17 @@ import io.github.madoka520.ae2intelligence.network.records.OpenPatternCache;
 import io.github.madoka520.ae2intelligence.network.records.SwitchPatternTerminal;
 import io.github.madoka520.ae2intelligence.network.records.TakePattern;
 /**
- * 智能样板管理终端界面：<b>样板总览</b>——节点 = 网络里的每条样板（图标 = 产物），
- * 按<b>产物模组</b>分组框展示（每模组一框，框顶 = 模组图标 + 名字，无 logo 回退名字文字），
+ * 智能样板管理终端界面：样板总览——节点 = 网络里的每条样板（图标 = 产物），
+ * 按产物模组分组框展示（每模组一框，框顶 = 模组图标 + 名字，无 logo 回退名字文字），
  * 同模组样板间"产物 → 输入"的关系连线。数据是服务端发来的样板清单 + 下标对连线
  * （PatternGraph 分块），视图在客户端自建——不复用合成树的行协议/节点管线。
- * <p>
  * 悬停 tooltip 显示 类型（配方类型名，查看器分类查询）/ 输入清单 / 产物×N；
- * 画布拖拽缩放照常（通用树组件能力）。两个节点手势：<b>右键 = 取出该条样板</b>
+ * 画布拖拽缩放照常（通用树组件能力）。两个节点手势：右键 = 取出该条样板
  * （TakePattern：右键不参与双击判定、立即送达——供应器移除 → 入背包，服务端
- * 改完立即重发清单，节点滑移补位动画）；<b>双击 = 就地编辑</b>（EditExistingPattern：
+ * 改完立即重发清单，节点滑移补位动画）；双击 = 就地编辑（EditExistingPattern：
  * 服务端匹配真实样板堆 → 载入同网络编码终端，打开 SmartPatternEditMenu——编码保存
  * 写回供应器原槽位，不耗空白样板）。
- * 右上角"样板缓存"按钮打开<b>全局样板缓存容器</b>（PatternCacheMenu 真实物品栏操作）。
- * <p>
+ * 右上角"样板缓存"按钮打开全局样板缓存容器（PatternCacheMenu 真实物品栏操作）。
  * 活性刷新：界面开着每 2s 轮询（服务端按清单签名比对，未变不重发）；刷新携带视口。
  */
 public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeDummyMenu>
@@ -71,10 +69,10 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     /** 可切换终端清单（内置原版样板访问终端 + 融合所得；恒非空 → 切换按钮常驻）与轮换光标 */
     private final java.util.List<String> switchable;
     private int fusedCursor;
-    /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示，2026-09-12 用户定稿） */
+    /** 本次会话经万能终端打开（WUT 切换按钮只在此时显示） */
     private final boolean viaWut;
     /** 打开本界面的那台无线通用终端在背包里的槽位（经 WUT 打开才有；-1 = 无）——切换按钮的
-     *  tooltip 与终端选择小窗都取<b>同一台</b> WUT（对齐 ae2wtlib 用菜单宿主堆；
+     *  tooltip 与终端选择小窗都取同一台 WUT（对齐 ae2wtlib 用菜单宿主堆；
      *  新版列出已装终端、旧版算下一/上一个终端名） */
     private final int wutSlot;
     /** 无线通用终端的终端选择小窗（切换按钮打开；屏幕层输入让位与 ESC 关闭的依据） */
@@ -105,16 +103,15 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     /** 类型 id → 本地化类型名（节点 tooltip 用，懒解析缓存） */
     private final Map<String, String> typeTitles = new LinkedHashMap<>();
 
-    /** 是否已收到第一份清单（首次居中定位；之后轮询刷新<b>携带视口</b>，不再拉回中心） */
+    /** 是否已收到第一份清单（首次居中定位；之后轮询刷新携带视口，不再拉回中心） */
     private boolean firstData = true;
     /** 上次轮询时刻（毫秒）：AbstractContainerScreen.tick 是 final，改在 render 里按时间轮询 */
     private long lastPollMs;
-    /** 轮询间隔（毫秒）：2s——网络样板增删后最迟 2 秒反映到总览（用户定稿）；
+    /** 轮询间隔（毫秒）：2s——网络样板增删后最迟 2 秒反映到总览；
      *  内容未变化时服务端签名比对直接跳过，轮询本身只是一个小 C2S 包 */
     private static final long POLL_INTERVAL_MS = 2000;
 
-    // ---------- 样板总览的树样式：两套主题通用的几项是本屏自有色；随主题变的（悬停高亮/
-    // 状态色/文字）不在这里，建树时从 UiStyle 现取（见 graphStyle） ----------
+    // ---------- 样板总览的树样式 ----------
     /** 树线（蓝灰——总览重在陈列，比合成树的流程线更淡） */
     private static final int GRAPH_LINE = 0xFF6B7686;
     /** 状态色底的 alpha（总览节点比合成树略实一档） */
@@ -158,7 +155,6 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         }
     }
 
-    /** owo 布局适配器：纵向流根容器 */
     @Override
     protected OwoUIAdapter<FlowLayout> createAdapter() {
         return OwoUIAdapter.create(this, Containers::verticalFlow);
@@ -191,10 +187,10 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
      *  （contentW/panelH 是 build() 的局部量，经 lambda 传入） */
     private void buildBody(FlowLayout panel, int contentW, int panelH) {
 
-        // 标题行（三段式）：标题占左 + 搜索框<b>相对整个面板水平居中</b>（2026-09-12
-        // 用户定稿；起点 = (innerW-搜索宽)/2，标题定宽占其左）+ 按钮组贴行右缘——
-        // 搜索框与按钮组之间的余量用<b>定宽</b>空容器占位（fill 弹簧勿用，
-        // ScreenWidgets.spacer 实测教训；全定宽确定性布局）。切换按钮图标 = 下一个
+        // 标题行（三段式）：标题占左 + 搜索框相对整个面板水平居中
+        //（起点 = (innerW-搜索宽)/2，标题定宽占其左）+ 按钮组贴行右缘——
+        // 搜索框与按钮组之间的余量用定宽空容器占位（fill 弹簧勿用，
+        // 见 ScreenWidgets.spacer；全定宽确定性布局）。切换按钮图标 = 下一个
         // 切换目标的终端物品（清单恒含内置原版终端，按钮常驻）；缓存按钮 = 空白样板
         int innerW = contentW - 4;
         int searchW = 110;   // 搜索框本体，外层裁剪容器 +2（EditBox 边框各溢出 1px）
@@ -265,7 +261,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
 
         this.canvas = new CanvasComponent(contentW + 2, Math.max(36, panelH - 40));
         this.tree = new TreeGraph<>(this.canvas, new PatternGraphPresenter(this), graphStyle());
-        // 定义组常显（2026-09-20 用户定稿）：管理界面的职责是陈列全部样板——
+        // 定义组常显：管理界面的职责是陈列全部样板——
         // 函数定义组不做"点击引用才出现"的惰性揭示（那是树屏聚焦语义），
         // 引用节点左键跳转定义框仍然可用
         this.tree.setBoxedAlwaysVisible(true);
@@ -283,7 +279,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                                     + "#" + data.ordinal() + "d");
                 }
                 return false;   // 普通节点左键不动作（单击若动作须经 400ms 双击窗口挂起
-                // ——取出延迟的来源，2026-09-12 用户实锤"还是需要花点时间"；取出移到右键立即送达）
+                // ——取出延迟的来源；取出已移到右键立即送达）
             }
 
             @Override
@@ -313,15 +309,14 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
             }
         });
         // 画布外包一层（承载悬浮按钮）；WUT 切换按钮仅经 WUT 打开的会话显示，悬浮在
-        // 画布左上角——与树屏"收"按钮同列同侧（2026-09-12 用户定稿"和别的无线终端的
-        // 按钮一样放左边"；早前误读截图放过右侧，已否决）；外包 tooltip 容器
-        // （画布悬浮位 ItemSlot 自带 tooltip 不显示，实锤教训）
+        // 画布左上角，与树屏"收"按钮同列同侧（与其他无线终端按钮一致）；外包 tooltip
+        // 容器（画布悬浮位 ItemSlot 自带 tooltip 不显示）
         var treeArea = Containers.horizontalFlow(
                 Sizing.fixed(contentW + 2), Sizing.fixed(Math.max(36, panelH - 40)));
         treeArea.child(this.canvas);
         if (this.viaWut) {
             var wutHolder = Containers.horizontalFlow(Sizing.fixed(18), Sizing.fixed(18));
-            // 点击行为按 ae2wtlib 版本分流（2026-12-14）：新版打开终端选择小窗、旧版循环切换
+            // 点击行为按 ae2wtlib 版本分流：新版打开终端选择小窗、旧版循环切换
             wutHolder.child(WutCycleUi.button(this.wutSlot, true,
                     terminals -> this.wutSelectPanel.open(
                             this.uiAdapter.rootComponent, this.wutBtnRef, terminals, true)));
@@ -384,7 +379,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     }
 
 
-    // ---------- 渲染帧与输入路由（树视口：拖拽/缩放/悬停） ----------
+    // ---------- 渲染帧与输入路由 ----------
     @Override
     public void render(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         if (this.uiRebuildPending) {
@@ -408,10 +403,9 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         super.resize(minecraft, width, height);
     }
 
-    /** 关掉原版容器标签：面板内已有自己的标题行 */
+    /** 关掉原版容器标签（标题/物品栏）：面板内已有自己的标题行 */
     @Override
     protected void renderLabels(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        // 关掉原版容器标签（标题/物品栏）：面板内已有自己的标题行
     }
 
     /** 按键：终端选择小窗打开时 ESC 只关小窗；E 在非输入焦点时关界面（树屏同款） */
@@ -483,7 +477,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     }
 
 
-    // ---------- 视图构建（样板清单 + 连线 → 分类型树，纯客户端） ----------
+    // ---------- 视图构建 ----------
     /** 分块接收：末块触发重建 */
     private void acceptPayload(PatternGraph payload) {
         for (int i = 0; i < payload.defs().size(); i++) {
@@ -500,7 +494,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         this.rebuildFromStore();
     }
 
-    /** 按当前搜索词重筛重建（轮询刷新与文本变化共用入口）：过滤是<b>纯视图层</b>——
+    /** 按当前搜索词重筛重建（轮询刷新与文本变化共用入口）：过滤是纯视图层——
      *  defs 恒为全序列（样板下标/节点身份键不变，编辑/取出载荷与补位动画不受影响），
      *  连线只保留两端都可见的；空词 = 全量 */
     private void rebuildFromStore() {
@@ -613,7 +607,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
                 ordinals[i] = seen.merge(key, 1, Integer::sum) - 1;
             }
         }
-        // 函数折叠（S-42 同语义，2026-09-19 补）：DAG 展开成树时同一条样板会作为
+        // 函数折叠（S-42 同语义）：DAG 展开成树时同一条样板会作为
         // 多条链的输入重复出现——先数出现次数，多次出现的样板在原地全部换成引用节点
         //（品红、左键跳转），它的模组组内额外挂一条独立定义根（定义框 + 完整输入链）
         var occurrence = new int[defs.size()];
@@ -643,9 +637,9 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         }
     }
 
-    /** 模组的创造物品栏：命名空间匹配的栏里<b>注册序号最小</b>（=创造物品栏界面顺序的
+    /** 模组的创造物品栏：命名空间匹配的栏里注册序号最小（=创造物品栏界面顺序的
      *  首个，如 AE2 的 main 而非 facades）。注意不能用 Registry.entrySet 迭代取"首个"——
-     *  底层是 HashMap，迭代序是哈希序不是注册序（AE2 取到 facades 的根因）。
+     *  底层是 HashMap，迭代序是哈希序不是注册序（会取到 facades 这类非首选栏）。
      *  无自建物品栏的模组返回 null（走 logo/文字回退） */
     @Nullable
     private static net.minecraft.world.item.CreativeModeTab primaryCreativeTab(String modId) {

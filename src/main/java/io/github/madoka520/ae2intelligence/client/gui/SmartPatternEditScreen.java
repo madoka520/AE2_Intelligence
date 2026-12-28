@@ -16,15 +16,13 @@ import net.minecraft.world.inventory.Slot;
 import javax.annotation.Nullable;
 
 /**
- * 样板就地编辑屏幕：AE2 样板编码终端界面<b>原样</b>（样式/槽位/编码按钮全部原版；
+ * 样板就地编辑屏幕：AE2 样板编码终端界面原样（样式/槽位/编码按钮全部原版；
  * 样板槽的交互锁定在菜单服务端侧，见 SmartPatternEditMenu），两处差异：
- * <ul>
- * <li>把编码按钮的 tooltip 换成就地编辑语义——原版文案"编码为新样板"对本菜单是误导
- * （实际是写回供应器原样板、不耗空白样板）。</li>
- * <li><b>中键设数量</b>（2026-10-19 用户定稿"滚轮调数量是按下而不是滑动"）：中键点击
- * 处理输入/输出槽弹出数量输入框，回车确认/Esc 取消——AE2 原版编码终端没有这个交互
- * （滚轮只接滚动条），属本模组增补，方便直接敲定处理样板的物品数量。</li>
- * </ul>
+ * ① 把编码按钮的 tooltip 换成就地编辑语义——原版文案"编码为新样板"对本菜单是误导
+ * （实际是写回供应器原样板、不耗空白样板）；
+ * ② 中键设数量（按下而不是滚轮）：中键点击处理输入/输出槽弹出数量输入框，回车确认/Esc
+ * 取消——AE2 原版编码终端没有这个交互（滚轮只接滚动条），属本模组增补，方便直接敲定
+ * 处理样板的物品数量。
  */
 public class SmartPatternEditScreen extends PatternEncodingTermScreen<SmartPatternEditMenu> {
 
@@ -49,8 +47,8 @@ public class SmartPatternEditScreen extends PatternEncodingTermScreen<SmartPatte
         }
     }
 
-    // ---------- 中键设置数量（弹窗 = 自管 EditBox，不进屏幕子件树——AE2 的屏幕
-    // 体系有自己的焦点/渲染管线，vanilla 组件手工接管输入与绘制最省事） ----------
+    // 中键设置数量：弹窗 = 自管 EditBox，不进屏幕子件树——AE2 的屏幕体系有自己的
+    // 焦点/渲染管线，vanilla 组件手工接管输入与绘制最省事
 
     /** 数量输入框（null = 弹窗关闭） */
     @Nullable
