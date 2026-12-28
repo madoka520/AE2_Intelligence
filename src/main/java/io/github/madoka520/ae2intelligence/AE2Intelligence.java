@@ -3,6 +3,7 @@ package io.github.madoka520.ae2intelligence;
 import appeng.items.parts.PartItem;
 import io.github.madoka520.ae2intelligence.config.ClientConfig;
 import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
+import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.menu.PatternCacheMenu;
@@ -142,64 +143,6 @@ public class AE2Intelligence {
             ITEMS.registerItem("smart_storage_cell_256m",
                     props -> new io.github.madoka520.ae2intelligence.item.SmartStorageCellItem(props.stacksTo(1), 268435456L));
 
-    /** 数据组件注册表（杂物元件的页数据/阈值） */
-    public static final DeferredRegister<net.minecraft.core.component.DataComponentType<?>> DATA_COMPONENTS =
-            DeferredRegister.create(net.minecraft.core.registries.Registries.DATA_COMPONENT_TYPE, ModIds.MOD_ID);
-
-    /** 杂物元件页数据：每页 = 一个 1k 原生元件物品堆（自带 AE2 原生 STORAGE_CELL_INV 数据） */
-    public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
-            net.minecraft.core.component.DataComponentType<java.util.List<ItemStack>>> MISC_CELL_PAGES =
-            DATA_COMPONENTS.register("misc_cell_pages", () ->
-                    net.minecraft.core.component.DataComponentType
-                            .<java.util.List<ItemStack>>builder()
-                            .persistent(ItemStack.CODEC.listOf())
-                            .networkSynchronized(ItemStack.OPTIONAL_STREAM_CODEC.apply(
-                                    net.minecraft.network.codec.ByteBufCodecs.list()))
-                            .build());
-
-    /** 杂物元件数量阈值（物品网络总量 < 阈值 视为"杂物"；缺省取配置默认） */
-    public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
-            net.minecraft.core.component.DataComponentType<Integer>> MISC_CELL_THRESHOLD =
-            DATA_COMPONENTS.register("misc_cell_threshold", () ->
-                    net.minecraft.core.component.DataComponentType
-                            .<Integer>builder()
-                            .persistent(com.mojang.serialization.Codec.intRange(0, 1_000_000_000))
-                            .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT)
-                            .build());
-
-    // ---------- 无线智能终端的随身状态（2026-12-07 物品自持会话：对齐有线部件 NBT 语义） ----------
-
-    /** 无线智能样板编码终端的当前树目标键（物品 id / 自描述材料键；持久随身） */
-    public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
-            net.minecraft.core.component.DataComponentType<String>> SMART_TARGET =
-            DATA_COMPONENTS.register("smart_target", () ->
-                    net.minecraft.core.component.DataComponentType
-                            .<String>builder()
-                            .persistent(com.mojang.serialization.Codec.STRING)
-                            .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8)
-                            .build());
-
-    /** 无线智能样板编码终端的物品黑名单（物品 id 列表；与有线部件 NBT 同语义） */
-    public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
-            net.minecraft.core.component.DataComponentType<java.util.List<String>>> SMART_BLACKLIST =
-            DATA_COMPONENTS.register("smart_blacklist", () ->
-                    net.minecraft.core.component.DataComponentType
-                            .<java.util.List<String>>builder()
-                            .persistent(com.mojang.serialization.Codec.STRING.listOf())
-                            .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8
-                                    .apply(net.minecraft.network.codec.ByteBufCodecs.list(1024)))
-                            .build());
-
-    /** 无线终端编辑器的编码槽状态（PatternEncodingLogic 的 NBT 往返；ae2wtlib 范式） */
-    public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
-            net.minecraft.core.component.DataComponentType<net.minecraft.world.item.component.CustomData>> PATTERN_EDITOR_STATE =
-            DATA_COMPONENTS.register("pattern_editor_state", () ->
-                    net.minecraft.core.component.DataComponentType
-                            .<net.minecraft.world.item.component.CustomData>builder()
-                            .persistent(net.minecraft.world.item.component.CustomData.CODEC)
-                            .networkSynchronized(net.minecraft.world.item.component.CustomData.STREAM_CODEC)
-                            .build());
-
     // 本模组专属的创造物品栏：以后新增物品都在 displayItems 里登记一行
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN_TAB =
             CREATIVE_MODE_TABS.register("main", () -> CreativeModeTab.builder()
@@ -264,7 +207,7 @@ public class AE2Intelligence {
         RECIPE_SERIALIZERS.register(modEventBus);
         BLOCKS.register(modEventBus);
         BLOCK_ENTITY_TYPES.register(modEventBus);
-        DATA_COMPONENTS.register(modEventBus);
+        ModDataComponents.register(modEventBus);
         // AE2 基类方块接线：Properties 构造器不设 blockEntityClass（AE2 自家经注册管线
         // 回填），第三方必须自己调 setBlockEntity——缺了会在 AENetworkedBlockEntity.onReady
         // →getBlockEntityBlockState 处 NPE（blockEntityClass 为 null），放置即崩

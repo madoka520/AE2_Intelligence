@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.network;
 
 import appeng.blockentity.networking.CableBusBlockEntity;
+import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory;
 import io.github.madoka520.ae2intelligence.parts.ManagerTerminalSession;
@@ -523,7 +524,7 @@ public final class SmartTreeHandlers {
                 // 误设清空模式直接改回原值即可（原值恒 ≤ maxLimit），无需先清空
                 long max = io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.maxLimitOf(held);
                 int value = (int) Math.max(0, Math.min(payload.threshold(), max));
-                held.set(io.github.madoka520.ae2intelligence.AE2Intelligence.MISC_CELL_THRESHOLD.get(), value);
+                held.set(ModDataComponents.MISC_CELL_THRESHOLD.get(), value);
                 return;
             }
         }

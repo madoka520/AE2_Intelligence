@@ -1,7 +1,7 @@
 package io.github.madoka520.ae2intelligence.item;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
+import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -99,7 +99,7 @@ public class SmartStorageCellItem extends Item {
     public static int thresholdOf(ItemStack stack) {
         long bound = stack.getItem() instanceof SmartStorageCellItem cell
                 ? cell.totalBytes() : 1_000_000_000L;
-        Integer value = stack.get(AE2Intelligence.MISC_CELL_THRESHOLD.get());
+        Integer value = stack.get(ModDataComponents.MISC_CELL_THRESHOLD.get());
         long raw = value != null ? value : SmartTreeConfig.MISC_CELL_DEFAULT_THRESHOLD.get();
         return (int) Math.max(0, Math.min(raw, bound));
     }
@@ -112,7 +112,7 @@ public class SmartStorageCellItem extends Item {
             return flat.size();
         }
         int count = 0;
-        for (ItemStack page : stack.getOrDefault(AE2Intelligence.MISC_CELL_PAGES.get(),
+        for (ItemStack page : stack.getOrDefault(ModDataComponents.MISC_CELL_PAGES.get(),
                 java.util.List.<ItemStack>of())) {
             count += page.getOrDefault(appeng.api.ids.AEComponents.STORAGE_CELL_INV,
                     java.util.List.<appeng.api.stacks.GenericStack>of()).size();
@@ -132,7 +132,7 @@ public class SmartStorageCellItem extends Item {
             return flat.size() * 8L + (items + 7) / 8;
         }
         long bytes = 0;
-        for (ItemStack page : stack.getOrDefault(AE2Intelligence.MISC_CELL_PAGES.get(),
+        for (ItemStack page : stack.getOrDefault(ModDataComponents.MISC_CELL_PAGES.get(),
                 java.util.List.<ItemStack>of())) {
             var list = page.getOrDefault(appeng.api.ids.AEComponents.STORAGE_CELL_INV,
                     java.util.List.<appeng.api.stacks.GenericStack>of());

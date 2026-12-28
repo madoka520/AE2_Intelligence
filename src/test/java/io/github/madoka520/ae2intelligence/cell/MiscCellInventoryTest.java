@@ -1,12 +1,12 @@
 package io.github.madoka520.ae2intelligence.cell;
 
+import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.me.helpers.BaseActionSource;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -35,7 +35,7 @@ class MiscCellInventoryTest {
     private static ItemStack cellStack(int limit) {
         Item cell = BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2intelligence:smart_storage_cell_1k"));
         var stack = new ItemStack(cell);
-        stack.set(AE2Intelligence.MISC_CELL_THRESHOLD.get(), limit);
+        stack.set(ModDataComponents.MISC_CELL_THRESHOLD.get(), limit);
         return stack;
     }
 
@@ -79,7 +79,7 @@ class MiscCellInventoryTest {
         var cell = (MiscCellInventory) MiscCellHandler.INSTANCE.getCellInventory(stack, null);
         assertEquals(500, cell.insert(DIRT, 500, Actionable.MODULATE, NO_NETWORK));
 
-        stack.set(AE2Intelligence.MISC_CELL_THRESHOLD.get(), 0);   // Limit 活读组件，改了立刻生效
+        stack.set(ModDataComponents.MISC_CELL_THRESHOLD.get(), 0);   // Limit 活读组件，改了立刻生效
         assertEquals(0, cell.insert(COBBLE, 1, Actionable.MODULATE, NO_NETWORK));
         assertEquals(100, cell.extract(DIRT, 100, Actionable.MODULATE, NO_NETWORK));
         assertEquals(400, stored(cell, DIRT));

@@ -1,5 +1,6 @@
 package io.github.madoka520.ae2intelligence.cell;
 
+import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import appeng.api.config.Actionable;
 import com.google.common.collect.MapMaker;
 import appeng.api.networking.IGrid;
@@ -16,7 +17,6 @@ import appeng.api.storage.cells.CellState;
 import appeng.api.storage.cells.ISaveProvider;
 import appeng.api.storage.cells.StorageCell;
 import appeng.util.ReadableNumberConverter;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -199,7 +199,7 @@ public class MiscCellInventory implements StorageCell {
             return;
         }
         // 旧页格式：逐页摊平（persist 时写扁平并清掉旧组件）
-        var pages = this.stack.get(AE2Intelligence.MISC_CELL_PAGES.get());
+        var pages = this.stack.get(ModDataComponents.MISC_CELL_PAGES.get());
         if (pages != null) {
             for (ItemStack page : pages) {
                 var data = page.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
@@ -284,7 +284,7 @@ public class MiscCellInventory implements StorageCell {
             this.stack.set(appeng.api.ids.AEComponents.STORAGE_CELL_INV, list);
         }
         // 旧页格式组件清理（迁移完成/新元件天然无）
-        this.stack.remove(AE2Intelligence.MISC_CELL_PAGES.get());
+        this.stack.remove(ModDataComponents.MISC_CELL_PAGES.get());
         this.persisted = true;
     }
 
@@ -532,7 +532,7 @@ public class MiscCellInventory implements StorageCell {
             if (flat != null && !flat.isEmpty()) {
                 return true;
             }
-            var pages = stack.get(AE2Intelligence.MISC_CELL_PAGES.get());
+            var pages = stack.get(ModDataComponents.MISC_CELL_PAGES.get());
             return pages != null && !pages.isEmpty();
         }
         var stack = itemKey.toStack();

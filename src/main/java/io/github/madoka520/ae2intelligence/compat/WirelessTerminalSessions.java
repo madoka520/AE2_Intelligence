@@ -4,7 +4,7 @@ import appeng.api.networking.IGrid;
 import appeng.menu.locator.ItemMenuHostLocator;
 import de.mari_023.ae2wtlib.api.terminal.ItemWUT;
 import de.mari_023.ae2wtlib.api.terminal.ItemWT;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminalItem;
@@ -267,7 +267,7 @@ public final class WirelessTerminalSessions {
             this.blacklist = new HashSet<>();
             var located = locate(player, Kind.TREE);
             if (located != null) {
-                var ids = located.stack().get(AE2Intelligence.SMART_BLACKLIST.get());
+                var ids = located.stack().get(ModDataComponents.SMART_BLACKLIST.get());
                 if (ids != null) {
                     for (String id : ids) {
                         var rl = ResourceLocation.tryParse(id);
@@ -298,14 +298,14 @@ public final class WirelessTerminalSessions {
         public String targetKey() {
             var located = locate(this.player, Kind.TREE);
             return located == null ? null
-                    : located.stack().get(AE2Intelligence.SMART_TARGET.get());
+                    : located.stack().get(ModDataComponents.SMART_TARGET.get());
         }
 
         @Override
         public void setTargetKey(String targetKey) {
             var located = locate(this.player, Kind.TREE);
             if (located != null) {
-                located.stack().set(AE2Intelligence.SMART_TARGET.get(), targetKey);
+                located.stack().set(ModDataComponents.SMART_TARGET.get(), targetKey);
             }
         }
 
@@ -338,7 +338,7 @@ public final class WirelessTerminalSessions {
                 for (Item item : this.blacklist) {
                     ids.add(BuiltInRegistries.ITEM.getKey(item).toString());
                 }
-                located.stack().set(AE2Intelligence.SMART_BLACKLIST.get(), ids);
+                located.stack().set(ModDataComponents.SMART_BLACKLIST.get(), ids);
             }
         }
 

@@ -1,10 +1,10 @@
 package io.github.madoka520.ae2intelligence.compat;
 
+import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import appeng.helpers.IPatternTerminalLogicHost;
 import appeng.helpers.IPatternTerminalMenuHost;
 import appeng.parts.encoding.PatternEncodingLogic;
 import de.mari_023.ae2wtlib.api.terminal.ItemWT;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
@@ -53,7 +53,7 @@ public class WirelessEditorMenuHost extends SmartTerminalMenuHost
         // 从物品组件恢复上次编辑器状态（编码槽/模式/替换标志）
         ItemStack stack = locator.locateItem(player);
         if (stack != null && !stack.isEmpty()) {
-            var data = stack.get(AE2Intelligence.PATTERN_EDITOR_STATE.get());
+            var data = stack.get(ModDataComponents.PATTERN_EDITOR_STATE.get());
             if (data != null) {
                 this.logic.readFromNBT(data.copyTag(), player.registryAccess());
             }
@@ -108,7 +108,7 @@ public class WirelessEditorMenuHost extends SmartTerminalMenuHost
         HolderLookup.Provider registries = this.player.registryAccess();
         CompoundTag tag = new CompoundTag();
         this.logic.writeToNBT(tag, registries);
-        stack.set(AE2Intelligence.PATTERN_EDITOR_STATE.get(),
+        stack.set(ModDataComponents.PATTERN_EDITOR_STATE.get(),
                 net.minecraft.world.item.component.CustomData.of(tag));
     }
 }
