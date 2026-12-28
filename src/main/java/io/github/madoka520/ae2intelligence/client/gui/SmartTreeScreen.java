@@ -71,7 +71,10 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         return innerW >= GRID_W * 2 + 8;
     }
 
-    /** 客户端树行数保险丝：超过即拒绝重建（服务端节点预算失效时的最后防线，防布局冻结） */
+    /**
+     * 客户端树行数保险丝：超过即拒绝重建（防布局冻结）。正常情况轮不到它——服务端按行预算
+     * 截在它以下（TREE_SPEC S-57，RecipeTreeResolver.ROW_BUDGET），触发即服务端预算失效
+     */
     private static final int MAX_TREE_ROWS = 10000;
     /** 通用树组件的视觉常量注入（连线/悬停/状态底/选中描边/定义框/组块框——组块框
      *  仅样板管理图使用，合成树无分组，色值仅占位），取自 UiStyle 色板。
