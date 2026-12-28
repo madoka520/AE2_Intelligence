@@ -271,13 +271,13 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     private static final int HEADER_TINT_ALPHA = 0x50000000;
 
     final CanvasComponent canvas;
-    private final Presenter<T> presenter;
+    final Presenter<T> presenter;
     final Style style;
     /** 屏幕几何（布局坐标 → 屏幕坐标 / 方框尺寸 / 命中），只读本实例的状态 */
     private final TreeGeometry<T> geometry = new TreeGeometry<>(this);
 
     @Nullable
-    private Listener<T> listener;
+    Listener<T> listener;
     /** 构建时的原始种子（选项行展开/收起重布局用） */
     private final List<Seed<T>> seeds = new ArrayList<>();
 
@@ -343,14 +343,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.panAnimating = true;
     }
 
-    /** 双击检测：上次点击的节点身份与时间戳 */
-    @Nullable
-    private String lastClickId;
-    private long lastClickTime;
-    /** 挂起的单击动作（延迟到双击窗口结束再执行，双击时取消） */
-    @Nullable
-    private Runnable pendingClick;
-    private long pendingClickDeadline;
+    /** 点击判定（双击窗口 + 挂起的单击：有双击资格的节点，未修饰左键单击等窗口结束再执行） */
+    private final ClickArbiter<T> clicks = new ClickArbiter<>(this);
 
     /** 树绘制在 canvas 上；呈现与事件经 presenter/listener 注入，视觉常量经 style。
      *  Session 自建（无跨重建保持需求的图：管理总览等） */
@@ -957,77 +951,9 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             return false;
         }
         this.recordClick(node, gx, gy);
-        this.onNodeClicked(node, button);
+        this.clicks.onNodeClicked(node, button);
         return true;
     }
-
-    /** 命中节点后的手势路由（调用前已确认落在视口内且未命中选项） */
-    private void onNodeClicked(TreeNode<T> node, int button) {
-        long now = System.currentTimeMillis();
-        // 双击：同身份 + 窗口内（与历史实现一致，不限定按键；命中即取消挂起的单击）
-        if (this.tryDoubleClick(node, now)) {
-            return;
-        }
-        this.lastClickId = this.presenter.nodeId(node.data);
-        this.lastClickTime = now;
-        switch (button) {
-            case 1 -> {   // 右键
-                if (this.listener != null) {
-                    this.listener.onNodeRightClick(node.data);
-                }
-            }
-            case 2 -> {   // 中键
-                if (this.listener != null) {
-                    this.listener.onNodeMiddleClick(node.data, null);
-                }
-            }
-            case 0 -> {   // 左键
-                boolean shift = Screen.hasShiftDown();
-                if (this.listener == null) {
-                    return;
-                }
-                // 有双击资格且未修饰的左键 → 挂起到窗口结束（双击发生时被取消）；
-                // 修饰左键（shift）立即送达，不参与挂起
-                if (!shift && this.presenter.doubleClickCapable(node.data)) {
-                    this.deferClick(now, () -> this.listener.onNodeLeftClick(node.data, null, false));
-                } else {
-                    this.listener.onNodeLeftClick(node.data, null, shift);
-                }
-            }
-            default -> { }
-        }
-    }
-
-    /** 双击判定：双击资格 + 同身份 + 窗口内；命中则取消挂起单击并回调 */
-    private boolean tryDoubleClick(TreeNode<T> node, long now) {
-        String id = this.presenter.nodeId(node.data);
-        if (this.listener == null
-                || !this.presenter.doubleClickCapable(node.data)
-                || id == null || !id.equals(this.lastClickId)
-                || now - this.lastClickTime >= DOUBLE_CLICK_MS) {
-            return false;
-        }
-        this.pendingClick = null;
-        this.lastClickId = null;
-        this.listener.onNodeDoubleClick(node.data);
-        return true;
-    }
-
-    /** 把单击动作推迟到双击窗口结束后执行（双击发生时会被取消） */
-    private void deferClick(long now, Runnable action) {
-        this.pendingClick = action;
-        this.pendingClickDeadline = now + DOUBLE_CLICK_MS;
-    }
-
-    /** 双击窗口结束 → 执行挂起的单击动作（双击时已被取消；每帧 draw 调用） */
-    private void flushPendingClick() {
-        if (this.pendingClick != null && System.currentTimeMillis() >= this.pendingClickDeadline) {
-            Runnable action = this.pendingClick;
-            this.pendingClick = null;
-            action.run();
-        }
-    }
-
 
     // ---------- 绘制 ----------
     /**
@@ -1092,7 +1018,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 }
             }
         }
-        this.flushPendingClick();
+        this.clicks.flushPendingClick();
         // 跳转/定位飞行动画：平移与缩放同时 ease-out 插值；
         // 发现外部改了视口（拖拽/滚轮）立即中止，用户主导
         if (this.panAnimating) {
@@ -1549,8 +1475,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             if (node.boxed && key.equals(this.presenter.nodeId(node.data))) {
                 // 跳转 = 场景切换：清掉双击窗口——引用与定义共享点击身份，
                 // "点引用 → 落地后紧接着点定义"不该被误判成定义节点的双击
-                this.lastClickId = null;
-                this.pendingClick = null;
+                this.clicks.clear();
                 // 后退栈：记起飞前的视口与当时所在的定义框（后退重锚按钮用）；
                 // 2026-09-14 用户实锤"跳过去之后没法回原来的地方"
                 if (this.session.jumpBack.size() >= 16) {
