@@ -13,9 +13,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 树数据的行编解码器：服务端（{@code PartSmartPatternEncodingTerminal.serializeTree}）编码、
- * 客户端（{@code SmartTreeScreen.onTreeData}）解码共用这一份格式定义，
- * 避免列布局知识散落两端（加列时只改这里）。
+ * 树数据的行编解码器：服务端（{@code TreeSerialization}）编码、客户端（{@code SmartTreeScreen}）解码
+ * 共用这一份格式定义，避免列布局知识散落两端（加列时只改这里）。规范见 TREE_SPEC §3。
  * <p>
  * 行格式（17 列，分号分隔）：
  * {@code depth;item;branchRecipe;recipeId;truncated;cycle;inputsSummary;blacklisted;amount;processing;patternCovered;patternCollapsed;label;machines;material;fn;branchGroups}

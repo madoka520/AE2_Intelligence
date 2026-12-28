@@ -9,17 +9,15 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 
 /**
- * 非物品材料的统一表示（材料键）：<b>键空间 + id + 数量</b>。
+ * 非物品材料的统一表示（材料键）：键空间 + id + 数量。
  * <p>
- * 物品走原本的 ItemStack 路径；流体/化学品（以及未来的新键空间，如其它模组的
- * 自定义材料）一律用本类贯穿全链路——树上叶子、序列化列、渲染分派、tooltip、
- * 截断键、样板编码全部消费同一个规格字符串 {@code "键空间:id 数量"}，
- * 新增键空间只需：在 {@link #KINDS} 登记键空间 + 实现 {@link #toGenericStack} 的
- * 编码逻辑 + 客户端 MaterialKinds 注册一个描述符，事件路由/handler/记忆零改动。
+ * 物品走原本的 ItemStack 路径；流体 / 化学品（以及未来的新键空间）一律用本类贯穿全链路——树上叶子、
+ * 序列化列、渲染分派、tooltip、截断键、样板编码全部消费同一个规格字符串 {@code "键空间:id 数量"}。
+ * 新增键空间（TREE_SPEC S-50）：在 {@link #KINDS} 登记键空间 + 实现 {@link #toGenericStack} 的编码逻辑
+ * + 客户端 MaterialKinds 注册一个描述符 + 引擎各加一个 Subject / Branch 实现；事件路由 / handler / 记忆零改动。
  * <p>
- * 键空间：{@link #FLUID}（AE2 一等流体，AEFluidKey 可直接进样板）、
- * {@link #CHEMICAL}（Mekanism 化学品，装 Applied Mekanistics 时经
- * {@link AmCompatibility} 以 MekanismKey 进样板）。
+ * 键空间：{@link #FLUID}（AE2 一等流体，AEFluidKey 可直接进样板）、{@link #CHEMICAL}（Mekanism 化学品，
+ * 装 Applied Mekanistics 时经 {@link AmCompatibility} 以 MekanismKey 进样板）。
  */
 public record MaterialSpec(String kind, String id, long amount) {
 
@@ -61,7 +59,7 @@ public record MaterialSpec(String kind, String id, long amount) {
     }
 
     /**
-     * 截断/选择/记忆键：<b>自描述前缀形态 {@code "键空间:id"}</b>（如 "chem:mekanism:hydrogen"）。
+     * 截断/选择/记忆键：自描述前缀形态 {@code "键空间:id"}（如 "chem:mekanism:hydrogen"）。
      * 物品键恒为 "命名空间:路径"（单冒号），材料键至少两个冒号——服务端凭形态路由
      * 物品/材料通道（{@link #isMaterialKey}），不靠注册表嗅探（材料 id 撞物品 id 会误路由）。
      */
@@ -70,8 +68,8 @@ public record MaterialSpec(String kind, String id, long amount) {
     }
 
     /**
-     * 是否材料键（自描述形态：至少两个冒号且首段为已注册键空间）。
-     * 旧存档里未加前缀的化学品键（单冒号）不满足形态 → 按未注册物品丢弃，一次性作废。
+     * 是否材料键（自描述形态：至少两个冒号且首段为已注册键空间）。未加前缀的键（单冒号）不满足形态，
+     * 按未注册物品处理。
      */
     public static boolean isMaterialKey(String key) {
         if (key == null || key.isBlank()) {

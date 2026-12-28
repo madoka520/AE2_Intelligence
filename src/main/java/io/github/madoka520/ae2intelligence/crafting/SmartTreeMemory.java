@@ -33,10 +33,11 @@ public class SmartTreeMemory extends SavedData {
     private static final String TAG_ITEM = "item";
     private static final String TAG_RECIPE = "recipe";
 
-    /** itemId -> recipeId（均为完整字符串） */
+    /** 键（物品 id 或材料键）→ 配方 id（均为完整字符串） */
     private final Map<String, String> selections = new HashMap<>();
-    /** itemId -> 机器选择 key（配方 id 或机器物品 id；同配方下"用哪台机器"的记忆） */
+    /** 键 → 机器选择 key（配方 id 或机器物品 id；同配方下"用哪台机器"的记忆） */
     private final Map<String, String> machines = new HashMap<>();
+    /** 截断键（物品 id 或材料键，同一集合） */
     private final Set<String> truncations = new HashSet<>();
     /** 网络已有样板的物品中，被用户手动展开的（其余折叠为绿色节点） */
     private final Set<String> patternExpands = new HashSet<>();
@@ -48,8 +49,6 @@ public class SmartTreeMemory extends SavedData {
         return server.overworld().getDataStorage().computeIfAbsent(
                 new SavedData.Factory<>(SmartTreeMemory::new, SmartTreeMemory::load), DATA_NAME);
     }
-
-    // ---------- 配方选择 ----------
 
     /** 只读视图（解析树时读取） */
     public Map<String, String> selectionsView() {
@@ -87,8 +86,6 @@ public class SmartTreeMemory extends SavedData {
         this.setDirty();
     }
 
-    // ---------- 截断 ----------
-
     /** 只读视图（解析树时读取） */
     public Set<String> truncationsView() {
         return Set.copyOf(this.truncations);
@@ -114,8 +111,7 @@ public class SmartTreeMemory extends SavedData {
         }
     }
 
-    // ---------- 样板展开覆盖（网络已有样板的物品默认折叠为绿色节点） ----------
-
+    /** 网络已有样板的物品默认折叠为绿色节点；这里是被手动展开的 */
     public Set<String> patternExpandsView() {
         return Set.copyOf(this.patternExpands);
     }
@@ -128,12 +124,7 @@ public class SmartTreeMemory extends SavedData {
         this.setDirty();
     }
 
-    // S-52 分支展开量记忆已整删（2026-09-19 分页迁客户端，用户定稿"服务端分页属
-    //  过度设计"）：显隐是瞬态视图状态，与会话同生命周期；其服务端记忆状态机两日
-    //  养出三只 bug（首击基线/全显空涨/超额空点击），全部随之消灭。旧存档 NBT 里的
-    //  branch_expands 标签不再读取，留档无害
-
-    // ---------- 机器黑名单（TREE_SPEC S-20） ----------
+    // 分支展开量（S-52）不在这里记：显隐是客户端的瞬态视图状态；旧存档里的 branch_expands 标签不再读取，留档无害
 
     /** 只读视图（解析树过滤 + #mbl 头行编码用） */
     public Set<String> machineBlacklistView() {
@@ -152,8 +143,6 @@ public class SmartTreeMemory extends SavedData {
         this.setDirty();
         return blacklisted;
     }
-
-    // ---------- 序列化 ----------
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {

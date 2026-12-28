@@ -23,9 +23,8 @@ import java.util.Map;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 
 /**
- * 候选配方溯源：从原版配方索引 + JEI 收割的外部配方中取出某产物的全部候选，
- * 并决定标签成分的代表变体与机器/方式显示名。从 RecipeTreeResolver 抽出，
- * 解析器只负责树的展开与剪枝；候选的剔除/去重规则在 {@link CandidateFilters}。
+ * 候选配方溯源：从原版配方索引 + 查看器收割的外部配方中取出某产物的全部候选，
+ * 并决定标签成分的代表变体与机器 / 方式显示名。解析器只负责树的展开与剪枝；候选的剔除 / 去重规则在 {@link CandidateFilters}。
  */
 public final class RecipeSource {
 
@@ -85,7 +84,7 @@ public final class RecipeSource {
     /**
      * 某产物的全部候选（原版 + 外部）——只管收集（含标签代表选择）；收集后的剔除与去重
      * （倒空容器 / 空候选 / 外部同源）一律在 {@link CandidateFilters#apply}，顺序即规范。
-     * 不做全局去重：同材料的多机器候选由 doResolve 分组为一个配方节点（机器并列、玩家点选）
+     * 不做全局去重：同材料的多机器候选由解析器分组为一个配方节点（机器并列、玩家点选）
      */
     List<Candidate> candidates(Item target) {
         List<Candidate> candidates = new ArrayList<>();
@@ -111,9 +110,8 @@ public final class RecipeSource {
     }
 
     /**
-     * 某产物的候选<b>配方组数</b>（同材料多机器合为一组）。≤1 = 无分支可选——
-     * 选择记忆对它是空语义（单配方物品点机器只应记机器选择，写选择会让节点
-     * 误挂"左键恢复全部配方"的锁定提示，用户实锤）
+     * 某产物的候选配方组数（同材料多机器合为一组）。≤1 = 无分支可选——选择记忆对它是空语义
+     * （单配方物品点机器只应记机器选择；写选择会让节点误挂"左键恢复全部配方"的锁定提示）
      */
     public static int groupCount(RecipeManager recipes, RegistryAccess registryAccess,
                                  Map<Item, List<ExternalRecipe>> externalRecipes, Item target) {
@@ -164,10 +162,9 @@ public final class RecipeSource {
      */
     private Candidate toCandidate(IndexedRecipe recipe) {
         List<ItemStack> inputs = new ArrayList<>();
-        // 锻造台转化配方特判（2026-12-11 用户实锤"锻造台配方没有被识别到"）：
-        // Recipe.getIngredients() 是 default 空表，原版大类里只有锻造不覆写它
-        // （切石的 SingleItemRecipe/熔炼系都覆写）——template/base/addition 三字段包私有
-        // 无 getter，反射取槽；不补这段，锻造配方会因"提不出材料"被空候选过滤整类丢弃。
+        // 锻造台转化配方特判：Recipe.getIngredients() 是 default 空表，原版大类里只有锻造不覆写它
+        // （切石的 SingleItemRecipe / 熔炼系都覆写）——template / base / addition 三字段包私有无 getter，反射取槽；
+        // 不补这段，锻造配方会因"提不出材料"被空候选过滤整类丢弃。
         // SmithingTrimRecipe（模板复制）无固定产物，在索引层已被空产物过滤自然缺席。
         if (recipe.holder().value() instanceof net.minecraft.world.item.crafting.SmithingTransformRecipe smithing) {
             for (var field : SMITHING_SLOTS) {
@@ -211,17 +208,11 @@ public final class RecipeSource {
     }
 
     /**
-     * 标签成分（可替代材料组）的代表作选择：按"原版优先 + 源头变体"双准则——
-     * <ul>
-     * <li>最优 = 原版（minecraft）成员且是"源头"（存在一条配方，其输入不全是同标签
-     *     成员——不是组内纯转换）。例：{@code c:glass_blocks/cheap} 里原版玻璃
-     *     （沙子烧成）与天境速沙玻璃（流沙烧成）都是源头，但标签成员序随模组加载序
-     *     漂移，机械取首个会随机选中速沙玻璃（2026-10-18 用户实锤"石英玻璃材料只有
-     *     速沙玻璃没有普通玻璃"）——原版成员对玩家永远是更标准的那块玻璃；</li>
-     * <li>其次 = 标签序里第一个源头变体（避开组内纯转换垫层，照明面板标签
-     *     [亮色,半暗,暗色]——半暗由基础材料直接合成，亮/暗只是组内互相转换）；</li>
-     * <li>再次 = 首个原版成员；找不到任何判定时回退第一个成员（标签通常原版在前）。</li>
-     * </ul>
+     * 标签成分（可替代材料组）的代表作选择，按"原版优先 + 源头变体"双准则：
+     * 最优 = 原版成员且是源头（标签成员序随模组加载序漂移，机械取首个会随机选到别的模组的玻璃——
+     * 原版成员对玩家永远是更标准的那一个）；其次 = 标签序里第一个源头变体（避开组内纯转换垫层：
+     * 照明面板标签 [亮色, 半暗, 暗色] 里半暗由基础材料直接合成，亮 / 暗只是组内互相转换）；
+     * 再次 = 首个原版成员；都找不到回退第一个成员。
      */
     private Item bestTagRepresentative(ItemStack[] stacks) {
         if (stacks.length <= 1) {
@@ -298,18 +289,11 @@ public final class RecipeSource {
     }
 
     /**
-     * 候选排序综合分（TREE_SPEC S-54，2026-12-11 用户定稿"原版与模组自身的合成表排序优先"）：
-     * <b>层级（千位）+ 模组亲和（个位）</b>，{@code eligibleCandidates} 按其降序稳定排序。
-     * <ul>
-     * <li><b>2000 原版</b>：配方 id 命名空间 = {@code minecraft}（工作台/熔炉等本家配方）；
-     * 收割候选的合成 id 命名空间恒为本模组，不会误入此层。</li>
-     * <li><b>1000 本家</b>（满足其一）：判据 a——机器是本模组的：配方类型 id（vanilla 候选）
-     * / 查看器分类 id（收割候选）的命名空间 == 产物命名空间（模组自家机器的分类普遍是
-     * 自家命名空间）；判据 b——参与物品全为本模组或原版：全部输入的命名空间
-     * ∈ {minecraft, 产物命名空间}。</li>
-     * <li><b>0 桥接</b>：其余（第三方机器 + 第三方材料参与的跨模组桥接）。</li>
-     * </ul>
-     * 次级键沿用模组亲和（同分稳定保序）；产物为原版物品时判据 b 退化为"材料全原版"。
+     * 候选排序综合分（TREE_SPEC S-54：原版与本家配方优先）：层级（千位）+ 模组亲和（个位），
+     * {@code eligibleCandidates} 按其降序稳定排序。
+     * 2000 原版：配方 id 命名空间 = minecraft（收割候选的合成 id 命名空间恒为本模组，不会误入此层）；
+     * 1000 本家（满足其一）：机器是本模组的（配方类型 id / 查看器分类 id 的命名空间 == 产物命名空间），
+     * 或参与物品全为本模组或原版；0 桥接：其余。次级键沿用模组亲和；产物为原版物品时"本家材料"退化为"材料全原版"。
      */
     private static int candidateScore(ResourceLocation recipeId, ItemStack output,
                                        List<ItemStack> inputs, String typeUid) {

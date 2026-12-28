@@ -8,12 +8,10 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 /**
- * 一条材料配方的<b>传输定义</b>（查看器收割的"产出材料"的机器配方，如 溶解室：矿石→脏浆液、
- * 洗矿机：脏浆液+水→纯净浆液）：键空间（{@link MaterialSpec#KINDS}）+ 材料键 + 产出量 +
- * 输入（物品/流体/化学品，格式同 {@link ExternalRecipeDef}）。
- * <p>
- * 域记录（crafting 包，含编解码）；树上的材料叶子据此上溯展开成完整材料链，
- * 服务端按 {@code part.materialRecipes}（键空间 → 材料键）分组暂存。
+ * 一条材料配方的传输定义（查看器收割的"产出材料"的机器配方，如 溶解室：矿石 → 脏浆液、
+ * 洗矿机：脏浆液 + 水 → 纯净浆液）：键空间（{@link MaterialSpec#KINDS}）+ 材料键 + 产出量 +
+ * 输入（物品 / 流体 / 化学品，格式同 {@link ExternalRecipeDef}）。
+ * 树上的材料叶子据此上溯展开成完整材料链，服务端按会话的 materialRecipes（键空间 → 材料键）分组暂存。
  * 7 个字段超出 StreamCodec.composite 的 6 参数上限，手写编解码。
  */
 public record MaterialRecipeDef(String kind, String chemicalKey, int outputAmount, List<ItemStack> inputs,
@@ -48,10 +46,9 @@ public record MaterialRecipeDef(String kind, String chemicalKey, int outputAmoun
             };
 
     /**
-     * 内容稳定键（跨实例/跨会话恒等）：与 ExternalRecipeDef 的收割去重键同理——
-     * 含 ItemStack 的 record <b>禁止</b>用 equals/hashCode（ItemStack 不覆写实例
-     * hashCode，身份哈希参与 record 哈希，部件 NBT 重载/重启后实例全换）。
-     * 化学品配方的合成 id（{@link ChemRecipeIds}）与服务端收割去重都以本键为源。
+     * 内容稳定键（跨实例 / 跨会话恒等）：含 ItemStack 的 record 禁止用 equals / hashCode（ItemStack 不覆写实例
+     * hashCode，身份哈希参与 record 哈希，部件 NBT 重载 / 重启后实例全换）。化学品配方的合成 id
+     * （{@link ChemRecipeIds}）与服务端收割去重都以本键为源。
      */
     public String stableKey() {
         var inputs = new java.util.ArrayList<String>();
