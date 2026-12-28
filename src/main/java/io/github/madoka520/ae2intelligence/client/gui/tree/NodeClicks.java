@@ -12,6 +12,7 @@ import io.github.madoka520.ae2intelligence.network.records.ToggleMachineBlacklis
 import io.github.madoka520.ae2intelligence.network.records.SelectRecipe;
 import io.github.madoka520.ae2intelligence.network.records.OpenPatternEditor;
 import io.github.madoka520.ae2intelligence.network.records.TogglePatternExpand;
+import io.github.madoka520.ae2intelligence.network.records.ExpandNode;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
 /**
@@ -143,6 +144,15 @@ public final class NodeClicks implements TreeGraph.Listener<SmartNodeData> {
             // Shift+左键：拉黑（与中键同语义）
             this.screen.markUserAction();
             PacketDistributor.sendToServer(new ToggleBlacklist(this.screen.anchor, hit.key()));
+            return true;
+        }
+        // 未加载节点（S-58）：左键 = 请求服务端加载它的子树（C2S ExpandNode，整树重发）。
+        // 必须排在"恢复全展开"之前——节点带着旧的配方选择记忆时，左键的意图仍是加载。
+        // 只长出本节点下方的子树、节点自身不动：纯携带视口（同截断的反向操作——
+        // 锚定会把节点拉回点击位反而整屏平移）
+        if (NodeGestures.expandable(hit)) {
+            this.screen.markUserAction(false);
+            PacketDistributor.sendToServer(new ExpandNode(this.screen.anchor, hit.key()));
             return true;
         }
         if (!hit.label().isEmpty() && !hit.machines().isEmpty() && hit.pickParentItemId() != null) {

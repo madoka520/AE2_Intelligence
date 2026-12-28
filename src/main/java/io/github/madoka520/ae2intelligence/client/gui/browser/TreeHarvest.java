@@ -297,8 +297,10 @@ public final class TreeHarvest {
                 continue;
             }
             // 物品节点：stack 非空 = 物品行（机器行/文字行 stack 为空自然跳过）。
-            // 截断/环/黑名单/引用行也一并收割——内容先暂存，状态放开时即刻可用
-            if (!row.stack().isEmpty()) {
+            // 截断/环/黑名单/引用行也一并收割——内容先暂存，状态放开时即刻可用。
+            // 未加载节点（S-58，fn="f"）不收：它的子树没算，收割它的配方等于把懒加载
+            // 省下的那部分索引又整个拉回来（用户加载它之后，新树里它已是普通节点，自然进种子）
+            if (!row.stack().isEmpty() && !"f".equals(row.fn())) {
                 unresolved.add(row.stack().getItem());
             }
         }

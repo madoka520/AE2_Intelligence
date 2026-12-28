@@ -102,6 +102,27 @@ class NodeGesturesTest {
         assertFalse(NodeGestures.diamondFrame(item, false), "显式关：方形");
     }
 
+    @Test
+    void 未加载节点_左键加载且不进双击窗口_截断拉黑照常() {
+        // TREE_SPEC S-58：未加载节点（子树没算）左键 = C2S ExpandNode——立即送达，不挂起等
+        // 双击窗口（同函数引用）；右键截断 / Shift+左键拉黑照常可用，那正是"移除没用的分支
+        // 给预算腾地方"的手段。物品与材料同构
+        var item = squareNode("", "", NodeKind.UNLOADED);
+        assertTrue(NodeGestures.expandable(item), "未加载物品：左键加载");
+        assertFalse(NodeGestures.doubleClickCapable(item), "未加载物品：不进双击窗口");
+        assertTrue(NodeGestures.truncatable(item), "未加载物品：右键截断照常");
+        assertTrue(NodeGestures.blacklistable(item), "未加载物品：拉黑照常");
+
+        var material = squareNode("enderio:fluid_liquid_darkness_still",
+                "fluid:enderio:fluid_liquid_darkness_still 1000", NodeKind.UNLOADED);
+        assertTrue(NodeGestures.expandable(material), "未加载材料：左键加载");
+        assertFalse(NodeGestures.doubleClickCapable(material), "未加载材料：不进双击窗口");
+        assertTrue(NodeGestures.truncatable(material), "未加载材料：右键截断照常");
+
+        // 无配方原料不是未加载：左键没有加载动作（两者 NEVER 同貌）
+        assertFalse(NodeGestures.expandable(squareNode("", "", NodeKind.RAW)));
+    }
+
     /** 无机器列表的方形节点（物品/材料叶子/展开节点）：label 与 material/fn 按需给 */
     private static SmartNodeData squareNode(String label, String materialOrFn, NodeKind kind) {
         boolean expand = kind == NodeKind.EXPAND;

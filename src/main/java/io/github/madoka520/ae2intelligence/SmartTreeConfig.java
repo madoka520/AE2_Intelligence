@@ -89,6 +89,20 @@ public final class SmartTreeConfig {
                     java.util.List.of("ftbquests", "heracles", "betterquesting", "quest", "任务"),
                     o -> o instanceof String);
 
+    /**
+     * 合成树的自动展开层数（TREE_SPEC S-58 未加载节点）：换目标后，目标往下这么多层自动算出来
+     * （一层 = 一个物品/材料节点连同它的配方行）；更深的节点先显示成"未加载"（橙色），左键再
+     * 加载。这不是上限——只是"先看这么多"，节点/行预算耗尽的节点同样是未加载、同样可加载。
+     * 上限 8 层 = 引擎的深度硬上限（物品层每级占 2 深度），再大没有意义
+     */
+    public static final ModConfigSpec.IntValue AUTO_EXPAND_LAYERS = BUILDER
+            .comment("Crafting tree auto-expand layers (unloaded nodes, S-58):",
+                    "after the target changes, this many layers below it are resolved up front",
+                    "(one layer = an item/material node together with its recipe rows);",
+                    "deeper nodes show as 'unloaded' and load on left-click.",
+                    "Not a cap: nodes that hit the node/row budget are 'unloaded' too and load the same way.")
+            .defineInRange("autoExpandLayers", 3, 1, 8);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     /** 工具类只放静态成员，禁止实例化 */

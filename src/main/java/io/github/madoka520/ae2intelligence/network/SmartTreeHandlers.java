@@ -24,6 +24,7 @@ import io.github.madoka520.ae2intelligence.network.records.SwitchPatternTerminal
 import io.github.madoka520.ae2intelligence.network.records.SwitchEncodingTerminal;
 import io.github.madoka520.ae2intelligence.network.records.StorageItems;
 import io.github.madoka520.ae2intelligence.network.records.SetTarget;
+import io.github.madoka520.ae2intelligence.network.records.ExpandNode;
 import io.github.madoka520.ae2intelligence.network.records.SetCacheScroll;
 import io.github.madoka520.ae2intelligence.network.records.SelectRecipe;
 import io.github.madoka520.ae2intelligence.network.records.ReturnToTree;
@@ -225,7 +226,30 @@ public final class SmartTreeHandlers {
             }
             io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[目标] 设置: {}", key);
             session.setTargetKey(key);
-            // 换目标不清空截断：截断/选择是全局缓存记忆，跨目标、跨终端保留
+            // 换目标不清空截断：截断/选择是全局缓存记忆，跨目标、跨终端保留；
+            // 手动加载名单是会话级的，换目标清空（S-58：新目标按自动深度从头来）
+            session.expansions().clear();
+            resendTree(player, session);
+        });
+    }
+
+    /**
+     * C2S 加载一个未加载节点（TREE_SPEC S-58）：键记入会话展开名单 → 整树重解析重发。
+     * 名单内的键不受自动深度与深度硬上限约束；预算若仍不足它照旧是未加载节点
+     * （用户截断/拉黑腾出预算后自动展开），所以这里不做"一定展开得了"的假设
+     */
+    public static void handleExpandNode(ServerPlayer player, ExpandNode payload) {
+        withTree(payload.anchor(), player, session -> {
+            // 键形态校验（客户端载荷不可信，与设目标同口径）：物品 id 须为合法资源地址，
+            // 材料键按自描述形态放行。畸形输入忽略
+            String key = payload.key();
+            if (!io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(key)
+                    && ResourceLocation.tryParse(key) == null) {
+                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[未加载] 拒绝畸形键: {}", key);
+                return;
+            }
+            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[未加载] 加载: {}", key);
+            session.expansions().add(key);
             resendTree(player, session);
         });
     }

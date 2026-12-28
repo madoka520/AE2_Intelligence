@@ -49,6 +49,7 @@ class UiStylePaletteTest {
         assertEquals(node.cycle(), UiStyle.cycle());
         assertEquals(node.blacklisted(), UiStyle.blacklisted());
         assertEquals(node.function(), UiStyle.function());
+        assertEquals(node.unloaded(), UiStyle.unloaded());
         assertEquals(node.patternHoverTint(), UiStyle.patternHoverTint());
         assertEquals(widget.scrollTrack(), UiStyle.scrollTrack());
         assertEquals(widget.inspectorLabel(), UiStyle.inspectorLabel());

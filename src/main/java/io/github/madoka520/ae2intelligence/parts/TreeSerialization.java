@@ -85,7 +85,10 @@ public final class TreeSerialization {
                 effectiveMachineBlacklist, effectiveMods,
                 effectiveSelections, effectiveMaterialSelections,
                 session.externalRecipes(), session.materialRecipes(),
-                patternState(session.grid(), level, true));
+                patternState(session.grid(), level, true),
+                // 自动深度（S-58）：到线的节点落未加载节点，左键加载过的键（会话展开名单）豁免
+                RecipeTreeResolver.autoDepthOf(SmartTreeConfig.AUTO_EXPAND_LAYERS.get()),
+                session.expansions());
         return new ResolvedTree(resolved.root(), resolved.definitions(),
                 effectiveSelections, effectiveMaterialSelections);
     }

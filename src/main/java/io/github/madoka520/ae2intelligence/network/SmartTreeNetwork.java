@@ -20,6 +20,7 @@ import io.github.madoka520.ae2intelligence.network.records.SwitchPatternTerminal
 import io.github.madoka520.ae2intelligence.network.records.SwitchEncodingTerminal;
 import io.github.madoka520.ae2intelligence.network.records.StorageItems;
 import io.github.madoka520.ae2intelligence.network.records.SetTarget;
+import io.github.madoka520.ae2intelligence.network.records.ExpandNode;
 import io.github.madoka520.ae2intelligence.network.records.SetCacheScroll;
 import io.github.madoka520.ae2intelligence.network.records.SelectRecipe;
 import io.github.madoka520.ae2intelligence.network.records.ReturnToTree;
@@ -78,18 +79,19 @@ public final class SmartTreeNetwork {
     }
 
     /**
-     * 注册全部载荷与处理器（协议版本 "12"：WUT 切换按 ae2wtlib 版本号分流——v11 删掉的循环
-     * 切换载荷 {@code CycleWutTerminal} 加回来给旧版 ae2wtlib（&lt;19.5.0）用，新版（带终端
-     * 选择）走 {@code SelectWutTerminal}，两个都注册、客户端按版本二选一地发；v11 = 载荷改为
-     * SelectWutTerminal（终端注册名 + 发起侧）；v10 = OpenScreen / OpenPatternManager 增 wutSlot
-     * （经 WUT 打开时那台无线通用终端的背包槽位，选择小窗/循环 tooltip 据此取同一台 WUT）；
+     * 注册全部载荷与处理器（协议版本 "13"：树新增未加载节点——fn 列取值 "f" + C2S
+     * {@code ExpandNode}（TREE_SPEC S-58），两端必须同版；v12 = WUT 切换按 ae2wtlib 版本号分流——
+     * v11 删掉的循环切换载荷 {@code CycleWutTerminal} 加回来给旧版 ae2wtlib（&lt;19.5.0）用，
+     * 新版（带终端选择）走 {@code SelectWutTerminal}，两个都注册、客户端按版本二选一地发；
+     * v11 = 载荷改为 SelectWutTerminal（终端注册名 + 发起侧）；v10 = OpenScreen / OpenPatternManager
+     * 增 wutSlot（经 WUT 打开时那台无线通用终端的背包槽位，选择小窗/循环 tooltip 据此取同一台 WUT）；
      * v9 = 锚点对象化——全部载荷的 pos+side 并成 {@link TerminalAnchor}（null 坐标 = 无线会话
      * 哨兵，无线终端物品自持会话不再依赖网络里的有线部件）；v8 曾新增 ToggleMachineBlacklist +
      * #mbl 头行；C2S 侧统一经 serverPlayer 解包出服务端玩家）
      */
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("12");
+        PayloadRegistrar registrar = event.registrar("13");
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeScreen.open(payload)));
         registrar.playToClient(StorageItems.TYPE, StorageItems.CODEC, (payload, ctx) ->
@@ -100,9 +102,11 @@ public final class SmartTreeNetwork {
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestStorage(serverPlayer(ctx), payload)));
         registrar.playToServer(io.github.madoka520.ae2intelligence.network.records.RequestTree.TYPE,
                 io.github.madoka520.ae2intelligence.network.records.RequestTree.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestTree(serverPlayer(ctx), payload)));
+                        ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestTree(serverPlayer(ctx), payload)));
         registrar.playToServer(SetTarget.TYPE, SetTarget.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleSetTarget(serverPlayer(ctx), payload)));
+        registrar.playToServer(ExpandNode.TYPE, ExpandNode.CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> SmartTreeHandlers.handleExpandNode(serverPlayer(ctx), payload)));
         registrar.playToServer(ToggleTruncation.TYPE, ToggleTruncation.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleToggleTruncation(serverPlayer(ctx), payload)));
         registrar.playToServer(ToggleBlacklist.TYPE, ToggleBlacklist.CODEC, (payload, ctx) ->

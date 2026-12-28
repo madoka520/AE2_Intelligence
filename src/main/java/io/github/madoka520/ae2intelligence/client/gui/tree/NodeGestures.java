@@ -61,6 +61,9 @@ final class NodeGestures {
         if (data.kind() == NodeKind.FUNCTION) {
             return false;   // 引用节点左键 = 跳转定义，不进双击窗口（挂起会拖慢跳转 400ms）
         }
+        if (data.kind() == NodeKind.UNLOADED) {
+            return false;   // 未加载节点左键 = 加载，立即送达（S-58）；子树没算，无可编码的配方
+        }
         boolean labelNode = !data.label().isEmpty();
         if (!labelNode) {
             return data.recipeId() == null || data.processingRecipe();
@@ -73,6 +76,15 @@ final class NodeGestures {
     static boolean branchSelectable(SmartNodeData data) {
         return data.pickParentItemId() != null && data.branchRecipe() != null
                 && data.machines().isEmpty();
+    }
+
+    /**
+     * 左键加载资格（TREE_SPEC S-58）：未加载节点——左键 = C2S ExpandNode 请求服务端算出
+     * 它的子树。右键截断/中键拉黑照常（{@link #truncatable}/{@link #blacklistable}），
+     * 那正是"移除没用的分支给预算腾地方"的手段
+     */
+    static boolean expandable(SmartNodeData data) {
+        return data.kind() == NodeKind.UNLOADED;
     }
 
     /**

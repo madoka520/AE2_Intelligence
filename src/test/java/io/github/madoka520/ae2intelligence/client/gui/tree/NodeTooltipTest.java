@@ -52,6 +52,23 @@ class NodeTooltipTest {
                 lines(row, blast), "分支已选定：不给选用配方提示（没有配方可选）");
     }
 
+    @Test
+    void 未加载节点_状态写未加载并给加载提示_不给无配方与恢复全展开() {
+        // TREE_SPEC S-58：未加载 NEVER 与"无配方"同貌——状态行写"未加载" + [左键] 加载，
+        // 不给 (原料) 无配方、不给 [双击] 编辑（子树没算）；带着旧的配方选择记忆时也不给
+        // "恢复全展开"（左键的实际动作是加载，提示 NEVER 承诺无效动作）。
+        // 纯 JVM 建不出物品栈：标题走文字回退，这里只验状态与操作行
+        var unloaded = new SmartNodeData(2, null, null, null, false, false, false, "", 1,
+                null, true, false, false, false, "标题占位",
+                List.of(), "", "f",
+                false, 0, ITEM, NodeKind.UNLOADED, 0);
+
+        assertEquals(List.of("标题占位",
+                        "tooltip.ae2intelligence.tree.unloaded",
+                        "tooltip.ae2intelligence.tree.load"),
+                lines(unloaded, null));
+    }
+
     /** 提示行 → 可比较文本：翻译组件取键，字面组件取原文 */
     private static List<String> lines(SmartNodeData row, MachineSlot hoveredMachine) {
         return NodeTooltip.build(row, hoveredMachine).stream()

@@ -21,6 +21,8 @@ public enum NodeKind {
     FUNCTION(UiStyle::function),
     /** 展开更多配方（S-52 分页：分支超上限时挂载，左键再放 5 条）：深青 */
     EXPAND(UiStyle::line),
+    /** 未加载节点（S-58：自动深度/预算到线，子树没算，左键加载）：橙——与"无配方"的灰分开 */
+    UNLOADED(UiStyle::unloaded),
     /** 配方/方式节点（机器行）：蓝灰 */
     MACHINE(UiStyle::machine),
     /** 已锁定配方：紫（主题色） */
@@ -46,7 +48,8 @@ public enum NodeKind {
     }
 
     /**
-     * 判定节点种类（顺序即优先级：截断 > 黑名单 > 样板 > 环 > 机器 > 锁定 > hub > 配方/原料）。
+     * 判定节点种类（顺序即优先级：截断 > 黑名单 > 样板 > 环 > 函数引用 > 展开节点 >
+     * 未加载 > 机器 > 锁定 > hub > 配方/原料）。
      *
      * @param selectionLocked 本行物品/材料已锁定配方（选择记忆命中，组装时判定）
      * @param hasChildren     本行是否有子行（DFS 序下一行深度 +1 即有子行 → 多配方展开中 = hub）
@@ -69,6 +72,9 @@ public enum NodeKind {
         }
         if ("x".equals(e.fn())) {
             return EXPAND;
+        }
+        if ("f".equals(e.fn())) {
+            return UNLOADED;
         }
         if (!e.label().isEmpty() && e.recipeId() != null) {
             return MACHINE;

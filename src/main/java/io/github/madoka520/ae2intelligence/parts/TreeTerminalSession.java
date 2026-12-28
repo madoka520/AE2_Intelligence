@@ -51,6 +51,13 @@ public interface TreeTerminalSession extends SmartTreeHost {
     /** 配方选择镜像（同 {@link #truncations}，权威在全局记忆） */
     LinkedHashMap<Item, ResourceLocation> recipeSelections();
 
+    /**
+     * 手动加载的节点键（TREE_SPEC S-58 未加载节点）：左键未加载节点时处理器写入，
+     * 解析时名单内的键不受自动深度与深度硬上限约束。会话级不落盘（内存集合），
+     * 换目标清空
+     */
+    Set<String> expansions();
+
     /** 状态持久化（部件 = markForSave；无线 = 写定位堆物品组件） */
     void persist();
 

@@ -27,8 +27,8 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
  * 合成树引擎：多配方展开 + 可选的配方手动指定。
  * <p>
  * <b>统一遍历引擎</b>（2026-09-19 重构）：节点不论键空间（物品 / 材料 = 流体与化学品）
- * 都走同一条解析路径 {@link #resolveSubject}——六套策略（截断 / 环检测 / 配方选择 /
- * 函数折叠 / 节点预算 / 分支分页）各只实现一份，只消费统一节点键；键空间差异
+ * 都走同一条解析路径 {@link #resolveSubject}——各套策略（截断 / 环检测 / 配方选择 /
+ * 函数折叠 / 预算与自动深度 / 分支分页）各只实现一份，只消费统一节点键；键空间差异
  * （叶子与节点形态、候选来源、分支发射）收敛在 {@link Subject}（主体适配器）与
  * {@link Branch}（分支适配器）两个注入点。历史上物品路径（doResolve）与材料路径
  * （materialNode）是两份平行递归，"同构靠纪律维持"出过实锤 bug（分页只加在物品路径、
@@ -37,7 +37,9 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
  * <p>
  * 物品有多条可用配方时，每条配方各成一条分支同时出现在树上
  * （子节点携带 branchRecipe 标记其所属分支）。环剪枝、黑名单、
- * 模组屏蔽、模组亲和排序与截断逻辑不变。带节点总量预算防止组合爆炸。
+ * 模组屏蔽、模组亲和排序与截断逻辑不变。带节点/行预算与自动深度防止组合爆炸——
+ * 到线的节点落成未加载节点（TREE_SPEC S-58：先不算，左键再加载；
+ * <b>所有配方都必须能显示，不能因为超预算就不显示</b>）。
  * <p>
  * {@code selections} 指定了某节点的配方时，该节点只按指定配方展开（单分支）。
  */
@@ -52,10 +54,12 @@ public final class RecipeTreeResolver {
      * 节点预算不数物品的机器行（口径有意保留，见设计决定 21），在配方密集的整合包里一个
      * 常见物品底下几十上百条机器配方全部照发，2000 个节点能摊成 12000+ 行——超过客户端
      * 上限后整棵被拒，之后每次拖拽/截断/点选都重发同样超限的树，画面停在旧树上像没反应
-     * （2026-12-28 用户实锤"截断一个节点之后就没法识别液态黑暗了"）
+     * （2026-12-28 用户实锤"截断一个节点之后就没法识别液态黑暗了"）。
+     * 预算耗尽<b>不是"这些配方没有了"</b>：到线的节点落成未加载节点（S-58，fn="f"，可点开
+     * 继续加载），NEVER 落成与"无配方"无法区分的普通叶子
      */
     private static final int ROW_BUDGET = 9000;
-    /** 递归深度硬上限（也是"依次截断"的满展开值） */
+    /** 递归深度硬上限（也是"依次截断"的满展开值）。会话展开名单里的键不受它约束（S-58） */
     public static final int MAX_DEPTH = 16;
 
     /**
@@ -115,7 +119,7 @@ public final class RecipeTreeResolver {
                 true, true, "", "");
     }
 
-    /** 终止叶子：截断 / 环 / 黑名单 / 无配方原料 */
+    /** 终止叶子：截断 / 环 / 黑名单 / 无配方原料 / 未加载（fn="f" 由引擎补，S-58） */
     private RecipeNode leaf(ItemStack stack, ResourceLocation branchRecipe, int amount,
                             boolean truncated, boolean cycle, boolean blacklisted) {
         this.rowCount++;
@@ -180,13 +184,26 @@ public final class RecipeTreeResolver {
     /** 行预算计数（S-57）：本棵树经节点工厂创建过的节点数 = 序列化行数，见 {@link #ROW_BUDGET} */
     private int rowCount = 0;
     /**
+     * 自动深度（TREE_SPEC S-58）：深度到线的节点不展开、落成未加载节点——"打开终端时先看
+     * 这么多"，不是上限（会话展开名单里的键豁免）。取值见 {@link #autoDepthOf}；
+     * {@link #MAX_DEPTH} = 不自动折叠（指令打印树用）
+     */
+    private int autoDepth = MAX_DEPTH;
+    /** 会话展开名单（S-58）：用户左键加载过的节点键（统一键空间），到线也照常展开 */
+    private final Set<String> expansions = new HashSet<>();
+    /**
      * 函数折叠（S-42）：本棵树已完整展开过的节点键（第二次及以后的出现 → 引用节点）、
      * 出现过引用的键（收尾回填定义框标记）、键 → 定义节点（回填用）。
-     * 键 = 统一节点键（物品 id / 材料自描述键）——物品/材料各两张的平行表已并入一张
+     * 键 = 统一节点键（物品 id / 材料自描述键）——物品/材料各两张的平行表已并入一张。
+     * 两张登记顺序表是它的撤销点（S-58）：节点发射中途预算耗尽要整体降级为未加载节点时，
+     * 它发射期间登记过的首展/引用一并撤销（见 {@link #rollbackFolding}）——否则被丢弃的
+     * 子树里的键会让之后同键的出现落成"指向不存在定义"的引用节点
      */
     private final Set<String> expandedKeys = new HashSet<>();
     private final Set<String> refKeys = new HashSet<>();
     private final Map<String, RecipeNode> defNodes = new HashMap<>();
+    private final List<String> expandedOrder = new ArrayList<>();
+    private final List<String> refOrder = new ArrayList<>();
     /** 候选配方溯源（原版索引 + EMI 外部配方 + 机器/标签代表选择） */
     private RecipeSource source;
     /** 材料配方（客户端收割的"产出材料"的机器配方），键空间 → 材料键 → 配方列表；材料叶子上溯展开用 */
@@ -213,7 +230,7 @@ public final class RecipeTreeResolver {
         }
     }
 
-    /** 便捷重载：满深度展开、不考虑网络样板状态（/ae2int tree 指令打印树用） */
+    /** 便捷重载：满深度展开、不自动折叠、不考虑网络样板状态（/ae2int tree 指令打印树用） */
     public static ResolverResult resolve(RecipeManager recipes, RegistryAccess registryAccess, Item target,
                                  Set<Item> truncations, Set<Item> blacklist, Set<String> bannedMods,
                                  Map<Item, ResourceLocation> selections,
@@ -221,7 +238,17 @@ public final class RecipeTreeResolver {
         return resolve(recipes, registryAccess, BuiltInRegistries.ITEM.getKey(target).toString(),
                 truncations, Set.of(), blacklist, Set.of(),
                 bannedMods, selections, Map.of(), externalRecipes, Map.of(),
-                PatternState.EMPTY);
+                PatternState.EMPTY, MAX_DEPTH, Set.of());
+    }
+
+    /**
+     * 自动深度换算（TREE_SPEC S-58）：配置的"自动展开层数"→ 引擎的深度口径。一层 = 一个
+     * 物品/材料节点连同它的配方行；物品层每级消耗 2 深度（主体一层 + 配方行一层，见
+     * {@link Branch#emit}），所以 N 层 = 2N 深度。材料层每级只消耗 1 深度，同一到线下
+     * 纯材料链能多走几级——与 MAX_DEPTH 的既有口径一致
+     */
+    public static int autoDepthOf(int layers) {
+        return layers * 2;
     }
 
     /**
@@ -245,6 +272,10 @@ public final class RecipeTreeResolver {
      * @param externalRecipes      客户端经查看器收割的外部机器配方（按产出物品分组）
      * @param materialRecipes      客户端收割的材料配方（键空间 → 材料键分组，材料叶子上溯展开用）
      * @param patterns             网络样板状态（covered 折叠为绿色节点 / expanded 手动展开）
+     * @param autoDepth            自动深度（S-58）：深度到线的节点不展开、落成未加载节点；
+     *                             取值经 {@link #autoDepthOf}；{@link #MAX_DEPTH} = 不自动折叠
+     * @param expansions           会话展开名单（S-58）：用户左键加载过的节点键——名单内的键
+     *                             不受自动深度与深度硬上限约束，预算仍然有效
      */
     public static ResolverResult resolve(RecipeManager recipes, RegistryAccess registryAccess, String targetKey,
                                Set<Item> truncations, Set<String> materialTruncations,
@@ -254,11 +285,13 @@ public final class RecipeTreeResolver {
                                Map<String, ResourceLocation> materialSelections,
                                Map<Item, List<ExternalRecipe>> externalRecipes,
                                Map<String, Map<String, List<MaterialRecipeDef>>> materialRecipes,
-                               PatternState patterns) {
+                               PatternState patterns, int autoDepth, Set<String> expansions) {
         var resolver = new RecipeTreeResolver();
         resolver.source = new RecipeSource(recipes, registryAccess, externalRecipes);
         resolver.materialRecipes = materialRecipes;
         resolver.patterns = patterns;
+        resolver.autoDepth = autoDepth;
+        resolver.expansions.addAll(expansions);
         var params = new Params(truncations, materialTruncations, blacklist, machineBlacklist,
                 bannedMods, selections, materialSelections);
         RecipeNode root;
@@ -328,8 +361,8 @@ public final class RecipeTreeResolver {
         /** 环叶子：物品 = 蓝色环标记；材料 = 朴素叶子（材料通道历史形态无环标记） */
         abstract RecipeNode cycleLeaf(ResourceLocation branchRecipe, int amount);
 
-        /** 深度/节点预算耗尽叶子 */
-        abstract RecipeNode limitLeaf(ResourceLocation branchRecipe, int amount);
+        /** 未加载叶子（S-58：自动深度/预算到线，子树没算；fn="f" 由引擎补） */
+        abstract RecipeNode unloadedLeaf(ResourceLocation branchRecipe, int amount);
 
         /** 无可用配方（全部被过滤/尚未收割到）的终端叶子 */
         abstract RecipeNode emptyLeaf(Params p, ResourceLocation branchRecipe, int amount);
@@ -387,7 +420,7 @@ public final class RecipeTreeResolver {
         }
 
         @Override
-        RecipeNode limitLeaf(ResourceLocation branchRecipe, int amount) {
+        RecipeNode unloadedLeaf(ResourceLocation branchRecipe, int amount) {
             return leaf(new ItemStack(this.item), branchRecipe, amount, false, false, false);
         }
 
@@ -476,7 +509,7 @@ public final class RecipeTreeResolver {
         }
 
         @Override
-        RecipeNode limitLeaf(ResourceLocation branchRecipe, int amount) {
+        RecipeNode unloadedLeaf(ResourceLocation branchRecipe, int amount) {
             return this.plainLeaf();
         }
 
@@ -531,7 +564,7 @@ public final class RecipeTreeResolver {
                     this.key(), stored);
         }
 
-        /** 朴素材料叶子（环/限额/未收割终端/hub 共用形态：material + label=材料 id） */
+        /** 朴素材料叶子（环/未加载/未收割终端/hub 共用形态：material + label=材料 id） */
         private RecipeNode plainLeaf() {
             RecipeNode node = labelled(ItemStack.EMPTY, null, null, this.spec.id(), "");
             node.material = this.spec;
@@ -557,7 +590,8 @@ public final class RecipeTreeResolver {
 
         /**
          * 发射分支子树（配方节点/机器行 + 其下输入递归）；行预算（S-57）耗尽返回 null
-         * （材料侧另含节点预算耗尽；分页发射器与单分支路径都会跳过 null 条目）。depth = 父主体所在深度，
+         * （材料侧另含节点预算耗尽）——调用方把整个节点降级为未加载节点（S-58）。
+         * depth = 父主体所在深度，
          * 各键空间按自家历史口径换算：物品配方层在父下一层（depth+1，物品层每级
          * 消耗 2 深度）；材料机器行与材料节点同层（depth，材料层每级只消耗 1 深度——
          * MAX_DEPTH 对纯化学品链相应更长，历史行为保持）。
@@ -640,10 +674,13 @@ public final class RecipeTreeResolver {
 
     /**
      * 统一遍历引擎：一个节点（物品或材料）的完整策略链，按优先级依次为
-     * 手动截断 → 样板折叠（物品专属）→ 环 → 深度/节点预算 → 候选源（空 = 终端叶子）→
-     * 函数折叠引用（S-42）→ 选择收拢（失配自愈）→ 计数/visiting/首展登记 →
+     * 手动截断 → 样板折叠（物品专属）→ 环 → 候选源（空 = 终端叶子）→
+     * 函数折叠引用（S-42）→ 未加载（S-58：自动深度/预算到线）→
+     * 选择收拢（失配自愈）→ 计数/visiting/首展登记 →
      * 单分支快捷节点或 hub + 分支分页（S-52）。
      * <p>
+     * 无配方与函数引用排在未加载之前（S-58）：未加载只表示"其实有配方只是没算"——
+     * 真没配方的节点照常是无配方叶子，别处已展开的键照常是引用节点。
      * 策略本体与键空间无关（只消费 {@link Subject#key()}）；键空间差异全部经 Subject
      * （形态/候选源）与 Branch（分支发射）注入——曾有的物品/材料两份平行递归
      * （doResolve/materialNode）由此收敛为一条代码路径，"同构靠纪律"的实锤 bug
@@ -673,10 +710,7 @@ public final class RecipeTreeResolver {
         if (p.visiting.contains(s.key())) {
             return marked(s.cycleLeaf(branchRecipe, amount), branchGroups);
         }
-        // 深度 / 节点预算 / 行预算（S-57）：任一耗尽即限额叶子，不再展开
-        if (depth >= MAX_DEPTH || this.nodeCount >= NODE_BUDGET || this.rowCount >= ROW_BUDGET) {
-            return marked(s.limitLeaf(branchRecipe, amount), branchGroups);
-        }
+        // 无配方 / 函数引用优先于未加载（S-58）：未加载只表示"其实有配方只是没算"
         if (branches.isEmpty()) {
             return marked(s.emptyLeaf(p, branchRecipe, amount), branchGroups);
         }
@@ -687,11 +721,16 @@ public final class RecipeTreeResolver {
             RecipeNode ref = s.refLeaf(branchRecipe, amount);
             ref.fn = "r";
             if (this.refKeys.add(s.key())) {
+                this.refOrder.add(s.key());
                 // 这个键首次被引用：收尾时它的定义节点会被摘成独立定义组、原位换上一个
                 // 新的引用节点——那一行现在就计入行预算，计数才等于最终序列化的行数
                 this.rowCount++;
             }
             return marked(ref, branchGroups);
+        }
+        // 未加载（S-58）：自动深度到线 / 节点预算 / 行预算 / 深度硬上限——四个出口同一形态
+        if (this.isUnloaded(s.key(), depth)) {
+            return marked(this.unloadedNode(s, branchRecipe, amount), branchGroups);
         }
         // 手动指定的配方优先：收拢到所选配方所在分支（分支内机器仍全部显示，
         // 由客户端按选择记忆高亮被选中的那台机器）。失配自愈：选择的 id 在当前
@@ -720,21 +759,24 @@ public final class RecipeTreeResolver {
         // 各自发射器里计数——纯化学品链（材料→机器行→材料…不含物品节点）不数材料侧曾把递归
         // 分支爆炸到 11 万行、客户端布局冻结
         this.nodeCount++;
+        FoldingMark mark = new FoldingMark(this.expandedOrder.size(), this.refOrder.size());
         this.expandedKeys.add(s.key());
+        this.expandedOrder.add(s.key());
         try {
             if (visible.size() == 1) {
                 // 单分支快捷：节点直接携带配方 id（客户端单配方组点机器 = 机器级选择、
                 // 双击可进处理样板编辑）；物品的 processing 标志随首选候选
                 BranchHead head = visible.get(0).head(selected);
                 RecipeNode single = s.singleNode(head.recipeId(), head.processing(), branchRecipe, amount);
-                this.defNodes.put(s.key(), single);
                 RecipeNode child = visible.get(0).emit(p, selected, depth);
                 if (child == null) {
-                    // 行预算恰在发射机器行前耗尽（S-57）：整个节点降级为限额叶子，
-                    // 不留下"配方已定却没有配方行"的空壳。上面的 single 不在树上：预算已耗尽，
-                    // 同键的后续出现在入口就落限额叶子，不会再有指向它的引用节点
-                    return marked(s.limitLeaf(branchRecipe, amount), branchGroups);
+                    // 行预算恰在发射机器行前耗尽（S-57）：整个节点降级为未加载节点（S-58），
+                    // 不留下"配方已定却没有配方行"的空壳。首展登记一并撤销：同键的后续
+                    // 出现在入口照旧落未加载节点，不会变成指向不存在定义的引用节点
+                    this.rollbackFolding(mark);
+                    return marked(this.unloadedNode(s, branchRecipe, amount), branchGroups);
                 }
+                this.defNodes.put(s.key(), single);
                 single.children.add(child);
                 return marked(single, branchGroups);
             }
@@ -742,16 +784,65 @@ public final class RecipeTreeResolver {
             // （不同材料组允许同名材料重复出现——每组材料归属一目了然），
             // 点击配方节点/机器图标可为该物品选用配方（锁定后 hub 收拢为该组）
             RecipeNode hub = s.hubNode(branchRecipe, amount);
-            this.defNodes.put(s.key(), hub);
+            boolean complete = true;
             for (Branch branch : visible) {
                 RecipeNode emitted = branch.emit(p, selected, depth);
-                if (emitted != null) {
-                    hub.children.add(emitted);
+                if (emitted == null) {
+                    // 分支发到一半预算耗尽：hub 不留缺了几条配方的半截（那几条配方会像是
+                    // 没有了一样）——连同已发出的分支整体降级为未加载节点（S-58）
+                    complete = false;
+                    break;
                 }
+                hub.children.add(emitted);
             }
+            if (!complete) {
+                this.rollbackFolding(mark);
+                return marked(this.unloadedNode(s, branchRecipe, amount), branchGroups);
+            }
+            this.defNodes.put(s.key(), hub);
             return marked(hub, branchGroups);
         } finally {
             p.visiting.remove(s.key());
+        }
+    }
+
+    /**
+     * 未加载判定（TREE_SPEC S-58）——四个出口同一形态：节点预算 / 行预算 / 自动深度到线 /
+     * 深度硬上限。会话展开名单里的键豁免两个深度出口（用户点了就给它算，它下面的子节点
+     * 各自照常判定），预算不豁免——预算耗尽时它照旧是未加载节点，截断/拉黑腾出预算后
+     * 自动展开
+     */
+    private boolean isUnloaded(String key, int depth) {
+        if (this.nodeCount >= NODE_BUDGET || this.rowCount >= ROW_BUDGET) {
+            return true;
+        }
+        return !this.expansions.contains(key) && (depth >= this.autoDepth || depth >= MAX_DEPTH);
+    }
+
+    /** 未加载节点（S-58）：主体的未加载形态 + fn="f"（客户端据此给独立状态色与"左键加载"） */
+    private RecipeNode unloadedNode(Subject s, ResourceLocation branchRecipe, int amount) {
+        RecipeNode node = s.unloadedLeaf(branchRecipe, amount);
+        node.fn = "f";
+        return node;
+    }
+
+    /** 函数折叠登记的撤销点（见 {@link #rollbackFolding}） */
+    private record FoldingMark(int expanded, int refs) {
+    }
+
+    /**
+     * 撤销某个节点发射期间登记过的首展与引用（S-58）：节点因预算耗尽整体降级为未加载节点
+     * 时，它刚发射出去的那部分子树连同 hub 一起丢弃——里面的键若还留在首展/引用表里，
+     * 之后同键的出现会落成引用节点，而它的定义已不在树上（左键跳转落空）
+     */
+    private void rollbackFolding(FoldingMark mark) {
+        while (this.expandedOrder.size() > mark.expanded()) {
+            String key = this.expandedOrder.remove(this.expandedOrder.size() - 1);
+            this.expandedKeys.remove(key);
+            this.defNodes.remove(key);
+        }
+        while (this.refOrder.size() > mark.refs()) {
+            this.refKeys.remove(this.refOrder.remove(this.refOrder.size() - 1));
         }
     }
 
@@ -769,7 +860,8 @@ public final class RecipeTreeResolver {
      * 记入 {@link RecipeNode#machines}，由客户端并列渲染、玩家点选，不再拆成多条重复分支。
      * 节点图标/标签取 primary（首选机器，客户端会按 machines 逐个解析图标），
      * 该组的全部材料挂在它下面；转化配方的流体环境作为 AE2 一等材料（流体本体叶子）列出。
-     * 行预算耗尽时返回 null（S-57，与 {@link #chemicalMethodRow} 同一契约：调用方跳过该条）。
+     * 行预算耗尽时返回 null（S-57，与 {@link #chemicalMethodRow} 同一契约：
+     * 调用方把整个节点降级为未加载节点，S-58）。
      */
     @Nullable
     private RecipeNode methodNode(Params p, List<Candidate> group, Candidate primary, int depth) {
@@ -819,7 +911,8 @@ public final class RecipeTreeResolver {
 
     /**
      * 化学品机器行（材料分支的发射体）：行节点 + 物品输入递归 + 材料/流体输入递归
-     * （物品/材料主体都进统一引擎，策略语义一致）。预算耗尽返回 null（调用方跳过该条）。
+     * （物品/材料主体都进统一引擎，策略语义一致）。预算耗尽返回 null（调用方把整个节点
+     * 降级为未加载节点，S-58）。
      */
     private RecipeNode chemicalMethodRow(Params p, MaterialRecipeDef recipe, int depth) {
         if (this.nodeCount >= NODE_BUDGET || this.rowCount >= ROW_BUDGET) {

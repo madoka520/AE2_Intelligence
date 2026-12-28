@@ -50,7 +50,9 @@ final class NodeTooltip {
             lines.add(Component.translatable("tooltip.ae2intelligence.tree.select_recipe")
                     .withStyle(ChatFormatting.YELLOW));
         }
-        if (hovered.selectionLocked()) {
+        // 未加载节点的左键是"加载"（S-58）——它带着旧的配方选择记忆时也不给"恢复全展开"
+        //（提示 NEVER 承诺无效动作；加载之后选择照常生效）
+        if (hovered.selectionLocked() && hovered.kind() != NodeKind.UNLOADED) {
             lines.add(Component.translatable("tooltip.ae2intelligence.tree.restore_recipes")
                     .withStyle(ChatFormatting.LIGHT_PURPLE));
         }
@@ -199,6 +201,13 @@ final class NodeTooltip {
                         .withStyle(ChatFormatting.LIGHT_PURPLE));
                 lines.add(Component.translatable("tooltip.ae2intelligence.tree.jump_definition")
                         .withStyle(ChatFormatting.GRAY));
+            }
+            case UNLOADED -> {
+                // 未加载（S-58）：状态与"无配方"严格分开——这是"有配方只是还没算"
+                lines.add(Component.translatable("tooltip.ae2intelligence.tree.unloaded")
+                        .withStyle(ChatFormatting.GOLD));
+                lines.add(Component.translatable("tooltip.ae2intelligence.tree.load")
+                        .withStyle(ChatFormatting.YELLOW));
             }
             case HUB -> {
                 lines.add(Component.translatable("tooltip.ae2intelligence.tree.hub_expanded")

@@ -23,7 +23,8 @@ import java.util.Map;
  * machines 为 "配方id@类型uid@兜底图标id" 引用的逗号列表；
  * material 非空 = 非物品材料叶子（"键空间:id 数量"，见 {@link MaterialSpec}——
  * 流体/化学品/未来键空间统一表示；截断键 = id，与物品截断同一记忆集合）；
- * fn = 函数折叠标记（S-42："r" 引用节点 / "d" 定义框 / "-" 无）。
+ * fn = 折叠类标记（S-42："r" 引用节点 / "d" 定义框；S-58："f" 未加载节点——子树没算，
+ * 左键加载；"-" 无）。
  * 头部行：{@code #bl;itemId}（物品黑名单）、{@code #mbl;machineKey}（机器黑名单，TREE_SPEC S-20）、
  * {@code #sel;itemId;recipeId;machine}（生效的配方选择 + 机器选择，machine "-" = 未选）。
  */

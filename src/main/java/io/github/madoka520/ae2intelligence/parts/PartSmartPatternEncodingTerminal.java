@@ -63,6 +63,8 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     public final Set<Item> blacklist = new HashSet<>();
     /** 多配方物品的手动配方选择（物品 → 配方 id），序列化为 #sel 行 */
     public final LinkedHashMap<Item, ResourceLocation> recipeSelections = new LinkedHashMap<>();
+    /** 手动加载的节点键（S-58 未加载节点）：会话级不落盘，换目标清空 */
+    public final Set<String> expansions = new HashSet<>();
     /**
      * 外部配方（客户端经 JEI 收割的任意模组机器配方），按产出物品分组。
      * 会话级暂存不落盘：客户端每次打开/换目标时重新收割，JEI 缺席则自动退回原版数据。
@@ -122,6 +124,11 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     @Override
     public LinkedHashMap<Item, ResourceLocation> recipeSelections() {
         return this.recipeSelections;
+    }
+
+    @Override
+    public Set<String> expansions() {
+        return this.expansions;
     }
 
     /** 部件状态持久化 = 标记宿主方块实体待存档 */

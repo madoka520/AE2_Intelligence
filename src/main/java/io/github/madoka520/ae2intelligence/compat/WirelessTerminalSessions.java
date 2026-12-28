@@ -256,6 +256,8 @@ public final class WirelessTerminalSessions {
         /** 截断/配方选择镜像（无线没有"旧部件数据"，恒空、不参与解析——权威在全局记忆） */
         private final Set<Item> truncations = new HashSet<>();
         private final LinkedHashMap<Item, ResourceLocation> recipeSelections = new LinkedHashMap<>();
+        /** 手动加载的节点键（S-58 未加载节点）：会话级不落盘，换目标清空 */
+        private final Set<String> expansions = new HashSet<>();
 
         TreeSession(ServerPlayer player, boolean viaWut, @Nullable ItemMenuHostLocator wutLocator) {
             this.player = player;
@@ -319,6 +321,11 @@ public final class WirelessTerminalSessions {
         @Override
         public LinkedHashMap<Item, ResourceLocation> recipeSelections() {
             return this.recipeSelections;
+        }
+
+        @Override
+        public Set<String> expansions() {
+            return this.expansions;
         }
 
         /** 无线持久化 = 黑名单副本写回定位堆组件 */

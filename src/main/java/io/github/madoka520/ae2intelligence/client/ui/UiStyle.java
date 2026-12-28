@@ -59,6 +59,8 @@ public final class UiStyle {
             int cycle,
             int blacklisted,
             int function,
+            /** 未加载节点（S-58：子树没算，左键加载）：橙——偏红一档，与 hub 黄/截断金/多配方琥珀分开 */
+            int unloaded,
             /** 样板管理总览的节点悬停高亮（与合成树的 hoverTint 不同值） */
             int patternHoverTint) {
     }
@@ -99,6 +101,7 @@ public final class UiStyle {
                     0xFF8282D9,   // cycle
                     0xFFAA0000,   // blacklisted
                     0xFFE058C8,   // function
+                    0xFFFF6E40,   // unloaded
                     0x30FFFFFF),  // patternHoverTint
             new Widget(
                     0x50FFFFFF,   // scrollTrack
@@ -133,6 +136,7 @@ public final class UiStyle {
                     0xFF5A5AC2,   // cycle
                     0xFFAA0000,   // blacklisted
                     0xFFB5329C,   // function
+                    0xFFDF5520,   // unloaded
                     0x60ACE9FF),  // patternHoverTint
             new Widget(
                     0x50413F54,   // scrollTrack
@@ -269,6 +273,11 @@ public final class UiStyle {
     /** 函数引用（同类型物品折叠为函数，指向首次出现处的定义框）：品红 */
     public static int function() {
         return palette().node().function();
+    }
+
+    /** 未加载节点（S-58：子树没算，左键加载）：橙——NEVER 与"无配方"的灰同貌 */
+    public static int unloaded() {
+        return palette().node().unloaded();
     }
 
     /** 样板管理总览的节点悬停高亮 */
