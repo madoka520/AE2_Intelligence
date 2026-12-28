@@ -85,8 +85,8 @@ public class MiscCellConfigScreen extends Screen {
     private long currentMaxLimit() {
         var player = this.minecraft != null ? this.minecraft.player : null;
         if (player != null
-                && player.getMainHandItem().getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem) {
-            return io.github.madoka520.ae2intelligence.item.SmartStorageCellItem
+                && player.getMainHandItem().getItem() instanceof io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem) {
+            return io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem
                     .maxLimitOf(player.getMainHandItem());
         }
         return 1_000_000_000L;
@@ -151,16 +151,16 @@ public class MiscCellConfigScreen extends Screen {
         var player = this.minecraft != null ? this.minecraft.player : null;
         if (player != null) {
             var held = player.getMainHandItem();
-            if (held.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem cell) {
+            if (held.getItem() instanceof io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem cell) {
                 guiGraphics.drawString(this.font,
                         appeng.core.localization.Tooltips.bytesUsed(
-                                io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.usedBytesOf(held),
+                                io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem.usedBytesOf(held),
                                 cell.totalBytes()),
                         x + 8, y + STATS_Y, UiStyle.dimText(), false);
                 guiGraphics.drawString(this.font,
                         appeng.core.localization.Tooltips.typesUsed(
-                                io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.typeCountOf(held),
-                                io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.typeCapOf(held)),
+                                io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem.typeCountOf(held),
+                                io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem.typeCapOf(held)),
                         x + 8, y + STATS_Y + 11, UiStyle.dimText(), false);
                 // 钳幅上限数据行（与服务端 maxLimitOf 同口径——步进/输入的数字就钳在这）
                 guiGraphics.drawString(this.font,

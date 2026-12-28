@@ -518,12 +518,12 @@ public final class SmartTreeHandlers {
         }
         for (var hand : net.minecraft.world.InteractionHand.values()) {
             var held = player.getItemInHand(hand);
-            if (held.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem) {
+            if (held.getItem() instanceof io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem) {
                 // 动态钳幅 [0, maxLimitOf]（2026-10-27 用户实锤"误设清空模式没法恢复，必须先清空？"
                 // ——空置门禁+拒改被精确约束取代）：maxLimit=物品位÷已存类型数，保证新 Limit 的
                 // 类型上限不低于已存类型数（存量永不被设置失效）；下调与设 0 恒在范围内——
                 // 误设清空模式直接改回原值即可（原值恒 ≤ maxLimit），无需先清空
-                long max = io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.maxLimitOf(held);
+                long max = io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem.maxLimitOf(held);
                 int value = (int) Math.max(0, Math.min(payload.threshold(), max));
                 held.set(ModDataComponents.MISC_CELL_THRESHOLD.get(), value);
                 return;

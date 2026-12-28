@@ -3,7 +3,7 @@ package io.github.madoka520.ae2intelligence.registry;
 import appeng.items.parts.PartItem;
 import io.github.madoka520.ae2intelligence.block.PatternCacheBlocks;
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.item.SmartStorageCellItem;
+import io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal;
 import net.minecraft.world.item.BlockItem;

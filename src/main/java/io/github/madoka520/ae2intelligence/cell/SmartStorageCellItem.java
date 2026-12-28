@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.item;
+package io.github.madoka520.ae2intelligence.cell;
 
 import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
 import io.github.madoka520.ae2intelligence.core.ModDataComponents;

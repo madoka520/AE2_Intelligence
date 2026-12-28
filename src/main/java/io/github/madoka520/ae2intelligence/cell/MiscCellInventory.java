@@ -138,7 +138,7 @@ public class MiscCellInventory implements StorageCell {
         this.stack = stack;
         this.saveProvider = saveProvider;
         this.mountedNodeRef = resolveMountedNode(saveProvider);
-        var cellItem = stack.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem smart
+        var cellItem = stack.getItem() instanceof io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem smart
                 ? smart
                 : null;
         this.totalBytes = cellItem != null ? cellItem.totalBytes() : 4_194_304L;
@@ -239,7 +239,7 @@ public class MiscCellInventory implements StorageCell {
 
     /** 当前 Limit（活读组件——右键改 Limit 立即生效，无需重建库存；单一实现在物品侧） */
     long threshold() {
-        return io.github.madoka520.ae2intelligence.item.SmartStorageCellItem.thresholdOf(this.stack);
+        return io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem.thresholdOf(this.stack);
     }
 
     // ---------- Limit 驱动的容量模型 ----------
@@ -526,7 +526,7 @@ public class MiscCellInventory implements StorageCell {
         // 走通用路径则是 toStack 整体拷贝组件 + StorageCells.getCellInventory 为临时堆全量装载
         // amounts——满元件 = O(类型数)，网络里流动的元件物品每判定一次就全量装载一次（2026-11-30
         // 复盘顺手加固：守卫语义不变，只消判定成本）。判空方向偏保守（误判非空=拒收嵌套，安全侧）。
-        if (itemKey.getItem() instanceof io.github.madoka520.ae2intelligence.item.SmartStorageCellItem) {
+        if (itemKey.getItem() instanceof io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem) {
             var stack = itemKey.getReadOnlyStack();
             var flat = stack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
             if (flat != null && !flat.isEmpty()) {
