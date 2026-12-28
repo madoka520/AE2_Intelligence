@@ -139,10 +139,10 @@ final class BranchNav<T> {
         this.branchNavRect = new int[]{x, y, w, h};
         // 面板：半透明底 + 1px 描边（与 HUD 按钮同族配色）
         context.fill(x, y, x + w, y + h, NAV_BG);
-        context.fill(x, y, x + w, y + 1, TreeGraph.HUD_EDGE);
-        context.fill(x, y + h - 1, x + w, y + h, TreeGraph.HUD_EDGE);
-        context.fill(x, y, x + 1, y + h, TreeGraph.HUD_EDGE);
-        context.fill(x + w - 1, y, x + w, y + h, TreeGraph.HUD_EDGE);
+        context.fill(x, y, x + w, y + 1, TreePainter.HUD_EDGE);
+        context.fill(x, y + h - 1, x + w, y + h, TreePainter.HUD_EDGE);
+        context.fill(x, y, x + 1, y + h, TreePainter.HUD_EDGE);
+        context.fill(x + w - 1, y, x + w, y + h, TreePainter.HUD_EDGE);
         for (int i = 0; i < rows; i++) {
             int iy = y + 2 + i * itemH - this.branchNavScroll;
             // 滚动窗口外的行不画（不裁剪的部分行会溢出面板边框）
@@ -236,10 +236,10 @@ final class BranchNav<T> {
         // 箭头 →（尾杆 + 三角头，右对齐到产物前）
         int ax = x + w - 18 - 11;
         int mid = iy + itemH / 2;
-        context.fill(ax, mid - 1, ax + 6, mid + 1, TreeGraph.HUD_TEXT);
-        context.fill(ax + 6, mid - 3, ax + 7, mid + 3, TreeGraph.HUD_TEXT);
-        context.fill(ax + 7, mid - 2, ax + 8, mid + 2, TreeGraph.HUD_TEXT);
-        context.fill(ax + 8, mid - 1, ax + 9, mid + 1, TreeGraph.HUD_TEXT);
+        context.fill(ax, mid - 1, ax + 6, mid + 1, TreePainter.HUD_TEXT);
+        context.fill(ax + 6, mid - 3, ax + 7, mid + 3, TreePainter.HUD_TEXT);
+        context.fill(ax + 7, mid - 2, ax + 8, mid + 2, TreePainter.HUD_TEXT);
+        context.fill(ax + 8, mid - 1, ax + 9, mid + 1, TreePainter.HUD_TEXT);
         // 产物图标（= 悬停 hub 的物品，JEI 合成表的输出位）
         if (!hub.icon.isEmpty()) {
             pose.pushPose();
