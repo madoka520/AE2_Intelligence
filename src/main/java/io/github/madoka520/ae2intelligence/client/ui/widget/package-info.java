@@ -12,5 +12,14 @@
  * {@link io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph.Listener}
  * 由业务侧注入；视觉常量（连线/悬停/描边色）经
  * {@link io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph.Style} 传入。
+ * <p>
+ * 树组件的内部分工（都是包内可见的类，业务侧不直接用）：{@link io.github.madoka520.ae2intelligence.client.ui.widget.TreeLayout}
+ * 布局引擎；{@link io.github.madoka520.ae2intelligence.client.ui.widget.TreeGeometry} 屏幕几何与命中矩形；
+ * {@link io.github.madoka520.ae2intelligence.client.ui.widget.TreePainter} 绘制；
+ * {@link io.github.madoka520.ae2intelligence.client.ui.widget.ViewportNavigation} 视口导航；
+ * {@link io.github.madoka520.ae2intelligence.client.ui.widget.ClickArbiter} 双击判定；
+ * {@link io.github.madoka520.ae2intelligence.client.ui.widget.ExpandAnim} 机器框展开的位移场；
+ * {@link io.github.madoka520.ae2intelligence.client.ui.widget.BranchNav} 分支导航列表。
+ * 业务侧只碰 TreeGraph 的公开契约（Presenter / Listener / Style / Session）和它的公开方法。
  */
 package io.github.madoka520.ae2intelligence.client.ui.widget;

@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
-
 /**
  * 通用树组件（与业务无关）：族谱式布局 + 多分支展开，绘制在
  * {@link CanvasComponent} 画布上（视口状态/拖拽/缩放由画布持有）。
@@ -18,6 +17,14 @@ import java.util.List;
  * 节点的呈现（图标/文字/颜色/行内选项/提示）与事件语义全部经
  * {@link Presenter} / {@link Listener} 由业务注入——本类只认识
  * "深度序列 → 父子树 → 布局 → 绘制/命中/悬停/行内选项展开动画/双击窗口"。
+ * <p>
+ * 内部分工（都是本包内的类，只读 TreeGraph 的状态）：{@link TreeLayout} 布局；
+ * {@link TreeGeometry} 屏幕几何与命中矩形；{@link TreePainter} 绘制；
+ * {@link ViewportNavigation} 视口导航（居中/锚定/飞行/跳转后退）；
+ * {@link ClickArbiter} 双击判定；{@link ExpandAnim} 机器框展开的位移场；
+ * {@link BranchNav} 分支导航列表。本类自己留着：对外契约、数据管线
+ * （{@link #setData} 与重排）、点击路由、每帧编排（{@link #draw}），
+ * 以及跨重建存活的 {@link Session}。
  * <p>
  * 交互约定：
  * <ul>
@@ -180,114 +187,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                         int groupBox, int optionWrap, int bookmark, int text) {
     }
 
-    /** 双击判定窗口（毫秒）：同身份连点间隔小于此值视为双击 */
-    public static final long DOUBLE_CLICK_MS = 400;
-    /** 离开展开行的收起宽限（毫秒）：立即缩回太突兀，稍作停留再收 */
-    private static final long EXPAND_GRACE_MS = 500;
-    /**
-     * 函数跳转的后退栈条目（浏览器后退语义，上限 16）：跳转<b>前</b>的视口快照
-     * {zoom, panX, panY} + 跳转<b>前</b>所在的定义框（null = 主树）。带框 id 是为
-     * 后退后重锚返回按钮——二级跳转 A→B 后退一步，按钮要出现在一级框 A 上而非
-     * 留在 B（2026-09-18 用户实锤）
-     */
-    record JumpBackEntry(double zoom, int panX, int panY, @Nullable String fromBoxId) {
+    /** 最近一次节点/选项点击锚点（点击身份 + 全屏坐标）：用户动作触发的树重发
+     *  经它锚定视口——选配方收拢分支后节点布局坐标大幅漂移，裸携带旧 pan 会把
+     *  视口留在新布局的空白处（2026-09-18 用户实锤"视图不知道跑哪去了"） */
+    public record ClickAnchor(String nodeId, int x, int y) {
     }
-
-
-
-    /** 右下角"返回"按钮的屏幕矩形（draw 时更新；栈空 = null 不画） */
-    @Nullable
-    int[] backBtn;
-    final CanvasComponent canvas;
-    final Presenter<T> presenter;
-    final Style style;
-    /** 屏幕几何（布局坐标 → 屏幕坐标 / 方框尺寸 / 命中），只读本实例的状态 */
-    final TreeGeometry<T> geometry = new TreeGeometry<>(this);
-
-    @Nullable
-    Listener<T> listener;
-    /** 构建时的原始种子（选项行展开/收起重布局用） */
-    final List<Seed<T>> seeds = new ArrayList<>();
-
-    final List<TreeNode<T>> roots = new ArrayList<>();
-    final List<TreeNode<T>> flat = new ArrayList<>();
-    int graphWidth = 60;
-    /** 最深内容行（行单位，小数）；普通树 == 最大深度 + 1 */
-    double maxRow = 0;
-    /** 当前可见节点里有菱形外框的（relayout 时判定）：间距下限改按菱形外接框算 */
-    boolean anyDiamond;
-
-    /** 悬停中的节点本体（null = 未悬停在节点上） */
-    @Nullable
-    TreeNode<T> hoveredNode;
-    /** 悬停中的行内选项（null = 未悬停在选项图标上） */
-    @Nullable
-    NodeOption hoveredOption;
-    /** 展开中的机器框节点（跨帧保留：默认收起只显示选中/首个，悬浮展开全部；
-     *  每帧无任何悬停时按宽限收起，见 draw 尾部）。展开几何由 {@link #expandAnims}
-     *  位移场叠加，本字段只管"目标是谁"（悬停/宽限状态机） */
-    @Nullable
-    TreeNode<T> expandedOptionNode;
-    /** 机器框展开位移场（2026-09-18 定稿"只把边上的推开"）：布局只产<b>收起态</b>
-     *  规范几何，展开不再是"重排"而是叠加一个由单一进度驱动的位移场——右翼邻居
-     *  平移 ΔW·p、展开节点后代行偏移 +ΔRows·p、其余节点零位移；框体宽高与格位
-     *  可见性用同一 p 插值，空间腾出多少框就长多少——过渡任意瞬间几何自洽：
-     *  不压邻居、框底与子行永不倒挂（连线无闪烁）、左翼与上方纹丝不动。
-     *  悬停换行时旧场回收 + 新场铺开同帧纯函数求和，一次平滑过渡 */
-    private final java.util.ArrayList<ExpandAnim> expandAnims = new java.util.ArrayList<>();
-    /** 展开位移过渡时长（毫秒，ease-out cubic） */
-    private static final long EXPAND_ANIM_MS = 160;
-    /** 布局推让动画进行中（x/行偏移向目标插值，见 draw 头部） */
-    private boolean layoutAnimating;
-    /** 机器框失去悬停的时刻（0 = 悬停中；宽限期内移回不收起） */
-    private long expandLostSince;
-    /** 落地高亮的定义框节点（截止时刻在 {@link Session#highlightUntil}） */
-    @Nullable
-    TreeNode<T> highlightNode;
-    /** 点击判定（双击窗口 + 挂起的单击：有双击资格的节点，未修饰左键单击等窗口结束再执行） */
-    final ClickArbiter<T> clicks = new ClickArbiter<>(this);
-
-    /** 视口导航（顶级居中 / 点击锚定 / 节点居中 / 整树适配 / 飞行动画 / 函数跳转与后退） */
-    final ViewportNavigation<T> viewport = new ViewportNavigation<>(this);
-
-    /** 分支导航列表（悬停多分支节点时在右侧弹出的迷你合成表列表） */
-    final BranchNav<T> branchNav = new BranchNav<>(this);
-
-    /** 绘制（定义框/组块框/节点与连线/机器框/落地增辉/HUD 按钮），画的过程中记下悬停目标与按钮的命中矩形 */
-    private final TreePainter<T> painter = new TreePainter<>(this);
-
-    /** 树绘制在 canvas 上；呈现与事件经 presenter/listener 注入，视觉常量经 style。
-     *  Session 自建（无跨重建保持需求的图：管理总览等） */
-    public TreeGraph(CanvasComponent canvas, Presenter<T> presenter, Style style) {
-        this(canvas, presenter, style, new Session());
-    }
-
-    /**
-     * 树绘制在 canvas 上，交互状态装在<b>共享会话</b>里。屏幕层的重建会换组件实例
-     * （携带视口）——曾经逐字段经 Carry 记录搬运，漏一个字段就是一次状态丢失 bug
-     * （expandedHubs/revealedDefs/视口锚定三轮实锤，2026-09-18）；收敛成会话对象后
-     * <b>新增状态默认跟走</b>，Carry 机制整体废除（2026-09-19）。实例内只留帧级
-     * 瞬态（悬停/位移场/布局动画），重建语义上应复位的也自然复位
-     */
-    public TreeGraph(CanvasComponent canvas, Presenter<T> presenter, Style style, Session session) {
-        this.canvas = canvas;
-        this.presenter = presenter;
-        this.style = style;
-        this.session = session;
-        canvas.setContent(this);
-    }
-
-    /** 跨重建存活的交互状态（屏幕持有一个 Session 逐实例转交；见四参构造器） */
-    final Session session;
-
-    /**
-     * 定义组（boxed 根）常显模式：开启时全部定义组直接参与布局/绘制/命中，
-     * 不做"点击引用才揭示"的惰性过滤。默认关闭（树屏语义——定义组占画面，
-     * 惰性揭示 2026-09-14 用户定稿）；管理总览开启（2026-09-20 用户定稿"管理
-     * 样板用的界面，所有样板都该显示出来，函数定义组不该点击才出现"）。
-     * 引用节点的左键跳转/落地增辉/后退栈在两种模式下照常工作
-     */
-    private boolean boxedAlwaysVisible = false;
 
     /**
      * 树会话状态（跨重建存活）：揭示的定义组 / 跳转后退栈与落点 / 落地高亮 /
@@ -314,6 +218,140 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         public ClickAnchor lastClick;
     }
 
+    /**
+     * 函数跳转的后退栈条目（浏览器后退语义，上限 16）：跳转<b>前</b>的视口快照
+     * {zoom, panX, panY} + 跳转<b>前</b>所在的定义框（null = 主树）。带框 id 是为
+     * 后退后重锚返回按钮——二级跳转 A→B 后退一步，按钮要出现在一级框 A 上而非
+     * 留在 B（2026-09-18 用户实锤）
+     */
+    record JumpBackEntry(double zoom, int panX, int panY, @Nullable String fromBoxId) {
+    }
+
+    /** 双击判定窗口（毫秒）：同身份连点间隔小于此值视为双击 */
+    public static final long DOUBLE_CLICK_MS = 400;
+
+    /** 离开展开行的收起宽限（毫秒）：立即缩回太突兀，稍作停留再收 */
+    private static final long EXPAND_GRACE_MS = 500;
+
+    /** 展开位移过渡时长（毫秒，ease-out cubic） */
+    private static final long EXPAND_ANIM_MS = 160;
+
+    final CanvasComponent canvas;
+
+    final Presenter<T> presenter;
+
+    final Style style;
+
+    @Nullable
+    Listener<T> listener;
+
+    /** 跨重建存活的交互状态（屏幕持有一个 Session 逐实例转交；见四参构造器） */
+    final Session session;
+
+    /** 屏幕几何（布局坐标 → 屏幕坐标 / 方框尺寸 / 命中），只读本实例的状态 */
+    final TreeGeometry<T> geometry = new TreeGeometry<>(this);
+
+    /** 点击判定（双击窗口 + 挂起的单击：有双击资格的节点，未修饰左键单击等窗口结束再执行） */
+    final ClickArbiter<T> clicks = new ClickArbiter<>(this);
+
+    /** 视口导航（顶级居中 / 点击锚定 / 节点居中 / 整树适配 / 飞行动画 / 函数跳转与后退） */
+    final ViewportNavigation<T> viewport = new ViewportNavigation<>(this);
+
+    /** 分支导航列表（悬停多分支节点时在右侧弹出的迷你合成表列表） */
+    final BranchNav<T> branchNav = new BranchNav<>(this);
+
+    /** 绘制（定义框/组块框/节点与连线/机器框/落地增辉/HUD 按钮），画的过程中记下悬停目标与按钮的命中矩形 */
+    private final TreePainter<T> painter = new TreePainter<>(this);
+
+    /** 构建时的原始种子（选项行展开/收起重布局用） */
+    final List<Seed<T>> seeds = new ArrayList<>();
+
+    final List<TreeNode<T>> roots = new ArrayList<>();
+
+    final List<TreeNode<T>> flat = new ArrayList<>();
+
+    int graphWidth = 60;
+
+    /** 最深内容行（行单位，小数）；普通树 == 最大深度 + 1 */
+    double maxRow = 0;
+
+    /** 当前可见节点里有菱形外框的（relayout 时判定）：间距下限改按菱形外接框算 */
+    boolean anyDiamond;
+
+    /**
+     * 定义组（boxed 根）常显模式：开启时全部定义组直接参与布局/绘制/命中，
+     * 不做"点击引用才揭示"的惰性过滤。默认关闭（树屏语义——定义组占画面，
+     * 惰性揭示 2026-09-14 用户定稿）；管理总览开启（2026-09-20 用户定稿"管理
+     * 样板用的界面，所有样板都该显示出来，函数定义组不该点击才出现"）。
+     * 引用节点的左键跳转/落地增辉/后退栈在两种模式下照常工作
+     */
+    private boolean boxedAlwaysVisible = false;
+
+    /** 悬停中的节点本体（null = 未悬停在节点上） */
+    @Nullable
+    TreeNode<T> hoveredNode;
+
+    /** 悬停中的行内选项（null = 未悬停在选项图标上） */
+    @Nullable
+    NodeOption hoveredOption;
+
+    /** 顶题条悬停中的组键（null = 未悬停；节点悬停优先） */
+    @Nullable
+    String hoveredGroup;
+
+    /** 展开中的机器框节点（跨帧保留：默认收起只显示选中/首个，悬浮展开全部；
+     *  每帧无任何悬停时按宽限收起，见 draw 尾部）。展开几何由 {@link #expandAnims}
+     *  位移场叠加，本字段只管"目标是谁"（悬停/宽限状态机） */
+    @Nullable
+    TreeNode<T> expandedOptionNode;
+
+    /** 机器框展开位移场（2026-09-18 定稿"只把边上的推开"）：布局只产<b>收起态</b>
+     *  规范几何，展开不再是"重排"而是叠加一个由单一进度驱动的位移场——右翼邻居
+     *  平移 ΔW·p、展开节点后代行偏移 +ΔRows·p、其余节点零位移；框体宽高与格位
+     *  可见性用同一 p 插值，空间腾出多少框就长多少——过渡任意瞬间几何自洽：
+     *  不压邻居、框底与子行永不倒挂（连线无闪烁）、左翼与上方纹丝不动。
+     *  悬停换行时旧场回收 + 新场铺开同帧纯函数求和，一次平滑过渡 */
+    private final java.util.ArrayList<ExpandAnim> expandAnims = new java.util.ArrayList<>();
+
+    /** 机器框失去悬停的时刻（0 = 悬停中；宽限期内移回不收起） */
+    private long expandLostSince;
+
+    /** 布局推让动画进行中（x/行偏移向目标插值，见 draw 头部） */
+    private boolean layoutAnimating;
+
+    /** 落地高亮的定义框节点（截止时刻在 {@link Session#highlightUntil}） */
+    @Nullable
+    TreeNode<T> highlightNode;
+
+    /** 右下角"返回"按钮的屏幕矩形（draw 时更新；栈空 = null 不画） */
+    @Nullable
+    int[] backBtn;
+
+    /** 右下角"定位"按钮的屏幕矩形（draw 时更新；null = 本帧未画） */
+    @Nullable
+    int[] locateBtn;
+
+    /** 树绘制在 canvas 上；呈现与事件经 presenter/listener 注入，视觉常量经 style。
+     *  Session 自建（无跨重建保持需求的图：管理总览等） */
+    public TreeGraph(CanvasComponent canvas, Presenter<T> presenter, Style style) {
+        this(canvas, presenter, style, new Session());
+    }
+
+    /**
+     * 树绘制在 canvas 上，交互状态装在<b>共享会话</b>里。屏幕层的重建会换组件实例
+     * （携带视口）——曾经逐字段经 Carry 记录搬运，漏一个字段就是一次状态丢失 bug
+     * （expandedHubs/revealedDefs/视口锚定三轮实锤，2026-09-18）；收敛成会话对象后
+     * <b>新增状态默认跟走</b>，Carry 机制整体废除（2026-09-19）。实例内只留帧级
+     * 瞬态（悬停/位移场/布局动画），重建语义上应复位的也自然复位
+     */
+    public TreeGraph(CanvasComponent canvas, Presenter<T> presenter, Style style, Session session) {
+        this.canvas = canvas;
+        this.presenter = presenter;
+        this.style = style;
+        this.session = session;
+        canvas.setContent(this);
+    }
+
     /** 设置节点事件监听（屏幕/业务侧实现） */
     public void setListener(@Nullable Listener<T> listener) {
         this.listener = listener;
@@ -338,13 +376,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     }
 
     /**
-     * 新树数据：按种子重建节点与布局。<b>不在此时定位视口</b>——
-     * 定位由业务经 {@link #requestCenterRoot()} 请求、推迟到首帧 draw 执行
-     * （SPEC S-30：等渲染布局完成、画布拿到实际指派尺寸后再定位）。
-     */
-    /**
-     * 新树数据。跨重建的交互状态（揭示/高亮/展开目标/后退栈）在共享
-     * {@link Session} 里——按点击身份（nodeId）在新种子里重绑实例缓存：
+     * 新树数据：按种子重建节点与布局。<b>不在此时定位视口</b>——定位由业务经
+     * {@link #requestCenterRoot()} 请求、推迟到首帧 draw 执行（SPEC S-30：等渲染布局
+     * 完成、画布拿到实际指派尺寸后再定位）。跨重建的交互状态（揭示/高亮/展开目标/后退栈）
+     * 在共享 {@link Session} 里——按点击身份（nodeId）在新种子里重绑实例缓存：
      * 选完机器触发整树重发重建后，展开的机器框不塌陷（用户规则：选完机器
      * 不需要主动关闭展开的框）；高亮窗口内的重发也不丢高亮（含剩余时长）。
      * 位移场随重建重置，命中时建 p=1 稳态场（重发即新画面，不播 160ms 过渡）
@@ -375,12 +410,6 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                 }
             }
         }
-    }
-
-    /** 最近一次节点/选项点击锚点（点击身份 + 全屏坐标）：用户动作触发的树重发
-     *  经它锚定视口——选配方收拢分支后节点布局坐标大幅漂移，裸携带旧 pan 会把
-     *  视口留在新布局的空白处（2026-09-18 用户实锤"视图不知道跑哪去了"） */
-    public record ClickAnchor(String nodeId, int x, int y) {
     }
 
     /** 就地重建全部节点的行内选项快照：业务侧原地改了数据里的选项状态后调用
@@ -551,6 +580,40 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.viewport.fitVertically();
     }
 
+    /** 定义组常显模式开关（见字段 javadoc）；须在 setData 之前设置 */
+    public void setBoxedAlwaysVisible(boolean alwaysVisible) {
+        this.boxedAlwaysVisible = alwaysVisible;
+    }
+
+    /**
+     * 把视口平移到指定身份的分组定义框（缩放保持不动；找不到返回 false）。
+     * 纵向与 screenY 同口径（层级 × 屏幕级距），横向与 screenX 同口径（布局 x × 横向间距）
+     */
+    public boolean focusDefinition(String key) {
+        return this.viewport.focusDefinition(key);
+    }
+
+    /** 后退一步：回到上一次函数跳转前的视口（平移+缩放同插值飞回；栈空无动作）。
+     *  返回按钮随落点重锚——退到哪个定义框就锚到哪个框（多级跳转 A→B 后退一步，
+     *  按钮出现在一级框 A 上；退回主树则清锚不画）。
+     *  入口 = HUD 返回按钮 / Alt+←（SmartTreeScreen.keyPressed）。
+     *  <p>退回定义框时按该框<b>当前</b>包围盒重新定心而非恢复原始 pan 快照——
+     *  二级跳转（在函数里再跳函数）会首次揭示新定义组，定义带按种子序垂直堆叠，
+     *  新组排在当前框之前时会把当前框整体推移，快照 pan 指向旧布局位置、恢复即错位
+     *  （2026-10-19 用户实锤"函数里再次跳转函数后点返回定位不对"）。主树恒在
+     *  定义带最前不被移动，fromBoxId=null 的快照仍然精确 */
+    public void goBack() {
+        this.viewport.goBack();
+    }
+
+    /**
+     * 滚轮：指针在分支导航列表内 = 滚动列表（<b>拦截</b>，不透传给画布缩放——
+     * 悬着列表想翻页却把整棵树缩放了是事故，2026-09-14 用户定稿）；返回是否消费
+     */
+    public boolean onMouseScrolled(double gx, double gy, double delta) {
+        return this.branchNav.onMouseScrolled(gx, gy, delta);
+    }
+
     /** 视口内坐标命中测试：遍历全部节点方框（几何与绘制完全一致，含 1px 描边余量） */
     @Nullable
     private TreeNode<T> hitNode(double gx, double gy) {
@@ -630,7 +693,6 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             }
         }
     }
-
 
     // ---------- 输入仲裁（画布转发：全屏坐标） ----------
     /**
@@ -823,48 +885,6 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         } else {
             this.canvas.setTooltip(List.of());
         }
-    }
-
-    /** 右下角"定位"按钮的屏幕矩形（draw 时更新；null = 本帧未画） */
-    @Nullable
-    int[] locateBtn;
-
-    /** 顶题条悬停中的组键（null = 未悬停；节点悬停优先） */
-    @Nullable
-    String hoveredGroup;
-
-    /** 定义组常显模式开关（见字段 javadoc）；须在 setData 之前设置 */
-    public void setBoxedAlwaysVisible(boolean alwaysVisible) {
-        this.boxedAlwaysVisible = alwaysVisible;
-    }
-
-    /**
-     * 把视口平移到指定身份的分组定义框（缩放保持不动；找不到返回 false）。
-     * 纵向与 screenY 同口径（层级 × 屏幕级距），横向与 screenX 同口径（布局 x × 横向间距）
-     */
-    public boolean focusDefinition(String key) {
-        return this.viewport.focusDefinition(key);
-    }
-
-    /** 后退一步：回到上一次函数跳转前的视口（平移+缩放同插值飞回；栈空无动作）。
-     *  返回按钮随落点重锚——退到哪个定义框就锚到哪个框（多级跳转 A→B 后退一步，
-     *  按钮出现在一级框 A 上；退回主树则清锚不画）。
-     *  入口 = HUD 返回按钮 / Alt+←（SmartTreeScreen.keyPressed）。
-     *  <p>退回定义框时按该框<b>当前</b>包围盒重新定心而非恢复原始 pan 快照——
-     *  二级跳转（在函数里再跳函数）会首次揭示新定义组，定义带按种子序垂直堆叠，
-     *  新组排在当前框之前时会把当前框整体推移，快照 pan 指向旧布局位置、恢复即错位
-     *  （2026-10-19 用户实锤"函数里再次跳转函数后点返回定位不对"）。主树恒在
-     *  定义带最前不被移动，fromBoxId=null 的快照仍然精确 */
-    public void goBack() {
-        this.viewport.goBack();
-    }
-
-    /**
-     * 滚轮：指针在分支导航列表内 = 滚动列表（<b>拦截</b>，不透传给画布缩放——
-     * 悬着列表想翻页却把整棵树缩放了是事故，2026-09-14 用户定稿）；返回是否消费
-     */
-    public boolean onMouseScrolled(double gx, double gy, double delta) {
-        return this.branchNav.onMouseScrolled(gx, gy, delta);
     }
 
 }
