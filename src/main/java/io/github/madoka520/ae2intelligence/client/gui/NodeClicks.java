@@ -2,7 +2,6 @@ package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.client.gui.tree.NodeGestures;
 import io.github.madoka520.ae2intelligence.client.gui.tree.SmartTreePresenter;
-import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.NodeKind;
 import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
 import io.github.madoka520.ae2intelligence.crafting.ChemRecipeIds;

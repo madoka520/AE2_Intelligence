@@ -1,6 +1,5 @@
 package io.github.madoka520.ae2intelligence.compat;
 
-import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
 import io.github.madoka520.ae2intelligence.core.ModIds;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;

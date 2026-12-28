@@ -19,8 +19,6 @@ import io.github.madoka520.ae2intelligence.parts.PartPatternEditor;
 import io.github.madoka520.ae2intelligence.parts.PatternBatchEncoder;
 import io.github.madoka520.ae2intelligence.parts.PatternGraphs;
 import io.github.madoka520.ae2intelligence.parts.TreeTerminalSession;
-import io.github.madoka520.ae2intelligence.wireless.WirelessEditorMenuHost;
-import io.github.madoka520.ae2intelligence.wireless.WutCycling;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
