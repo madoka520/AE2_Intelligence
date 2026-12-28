@@ -51,6 +51,7 @@ aefull/
 .zcode/
 .ai/
 AGENTS.md
+AGENTS-archive.md
 docs/回滚-*.md
 __pycache__/
 *.pyc
