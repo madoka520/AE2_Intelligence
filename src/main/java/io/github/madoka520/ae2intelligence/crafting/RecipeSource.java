@@ -84,7 +84,7 @@ public final class RecipeSource {
 
     /**
      * 某产物的全部候选（原版 + 外部）——只管收集（含标签代表选择）；收集后的剔除与去重
-     * （空候选 / 外部同源）一律在 {@link CandidateFilters#apply}，顺序即规范。
+     * （倒空容器 / 空候选 / 外部同源）一律在 {@link CandidateFilters#apply}，顺序即规范。
      * 不做全局去重：同材料的多机器候选由 doResolve 分组为一个配方节点（机器并列、玩家点选）
      */
     List<Candidate> candidates(Item target) {
