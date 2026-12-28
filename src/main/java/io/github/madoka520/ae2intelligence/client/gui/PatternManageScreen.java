@@ -15,25 +15,19 @@ import io.wispforest.owo.ui.core.Color;
 import io.wispforest.owo.ui.core.HorizontalAlignment;
 import io.wispforest.owo.ui.core.Insets;
 import io.wispforest.owo.ui.core.Positioning;
-import io.wispforest.owo.ui.core.OwoUIDrawContext;
 import io.wispforest.owo.ui.core.OwoUIAdapter;
 import io.wispforest.owo.ui.core.Sizing;
 import io.wispforest.owo.ui.core.VerticalAlignment;
-import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PackLocationInfo;
-import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.resource.ResourcePackLoader;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -107,7 +101,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     private io.wispforest.owo.ui.component.TextBoxComponent searchBox;
 
     /** 模组 id → 分组框标题/图标（rebuild 时解析一次；paintGroupHeader 消费） */
-    private final Map<String, GroupDisplay> modDisplays = new LinkedHashMap<>();
+    final Map<String, GroupDisplay> modDisplays = new LinkedHashMap<>();
     /** 类型 id → 本地化类型名（节点 tooltip 用，懒解析缓存） */
     private final Map<String, String> typeTitles = new LinkedHashMap<>();
 
@@ -270,7 +264,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         panel.child(titleRow);
 
         this.canvas = new CanvasComponent(contentW + 2, Math.max(36, panelH - 40));
-        this.tree = new TreeGraph<>(this.canvas, new Presenter(), graphStyle());
+        this.tree = new TreeGraph<>(this.canvas, new PatternGraphPresenter(this), graphStyle());
         // 定义组常显（2026-09-20 用户定稿）：管理界面的职责是陈列全部样板——
         // 函数定义组不做"点击引用才出现"的惰性揭示（那是树屏聚焦语义），
         // 引用节点左键跳转定义框仍然可用
@@ -389,8 +383,8 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         this.rebuildFromStore();
     }
 
-    // ---------- 渲染帧与输入路由（树视口：拖拽/缩放/悬停） ----------
 
+    // ---------- 渲染帧与输入路由（树视口：拖拽/缩放/悬停） ----------
     @Override
     public void render(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         if (this.uiRebuildPending) {
@@ -488,8 +482,8 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    // ---------- 视图构建（样板清单 + 连线 → 分类型树，纯客户端） ----------
 
+    // ---------- 视图构建（样板清单 + 连线 → 分类型树，纯客户端） ----------
     /** 分块接收：末块触发重建 */
     private void acceptPayload(PatternGraph payload) {
         for (int i = 0; i < payload.defs().size(); i++) {
@@ -732,7 +726,7 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     }
 
     /** 类型显示名（tooltip 用）：查看器分类标题 → "自定义样板"/类型路径兜底；懒解析缓存 */
-    private String typeTitle(String typeId) {
+    String typeTitle(String typeId) {
         return this.typeTitles.computeIfAbsent(typeId, id -> {
             var display = RecipeBrowsers.byRecipe(null, id);
             if (display != null) {
@@ -747,246 +741,8 @@ public class PatternManageScreen extends BaseOwoHandledScreen<FlowLayout, SmartT
     }
 
     /** 分组框显示（标题[物品栏显示名=随语言本地化] + logo/图标，两者皆空 = 只画名字文字） */
-    private record GroupDisplay(Component title, @Nullable ModLogos.Logo logo, ItemStack icon) {
+    record GroupDisplay(Component title, @Nullable ModLogos.Logo logo, ItemStack icon) {
     }
 
-    // ---------- 视图模型与呈现 ----------
 
-    /** 树节点：一条样板（图标 = 产物物品）+ 所属模组（组键）+ 完整清单定义
-     *  （类型/产物×数量/输入，tooltip 与双击编辑载荷共用）。index = 清单全序列下标
-     *  （服务端匹配用，增删会移位）；ordinal = 同内容样板的区分序号（nodeId 用，
-     *  增删只影响同组后续，身份基本稳定——重建布局动画依赖它接续旧位置） */
-    record PatternNode(ItemStack icon, int index, String modId, PatternDef def, int ordinal, String fn) {
-
-        static PatternNode of(PatternDef def, int index, int ordinal) {
-            return of(def, index, ordinal, "");
-        }
-
-        /** fn = 函数折叠标记（S-42 同语义，2026-09-19 补）："" 普通节点 / "r" 引用
-         *  （多位置出现之一的替身，左键跳转定义，品红）/ "d" 定义（独立定义框根） */
-        static PatternNode of(PatternDef def, int index, int ordinal, String fn) {
-            var id = ResourceLocation.tryParse(def.outputItemId());
-            var item = id != null ? BuiltInRegistries.ITEM.get(id) : Items.AIR;
-            return new PatternNode(new ItemStack(item), index,
-                    id != null ? id.getNamespace() : "unknown", def, ordinal, fn);
-        }
-
-        /** 引用/定义标记（树屏的 fn 列同语义；普通节点空串） */
-        boolean isReference() {
-            return "r".equals(this.fn);
-        }
-    }
-
-    /** 极简呈现器：样板 = 绿色图标节点（网络已有样板的语义色）；类型分组框顶题 = 机器图标 + 类型名 */
-    private final class Presenter implements TreeGraph.Presenter<PatternNode> {
-
-        @Override
-        public ItemStack icon(PatternNode data) {
-            return data.icon();
-        }
-
-        @Override
-        public String text(PatternNode data) {
-            return "";
-        }
-
-        @Override
-        public boolean customPaint(PatternNode data) {
-            return false;
-        }
-
-        @Override
-        public void paint(OwoUIDrawContext context, PatternNode data, int sx, int sy, int size, float zoom) {
-        }
-
-        @Override
-        public int badge(PatternNode data) {
-            return 0;
-        }
-
-        @Override
-        public int color(PatternNode data) {
-            return data.isReference() ? UiStyle.function() : UiStyle.pattern();
-        }
-
-        @Override
-        public List<TreeGraph.NodeOption> options(PatternNode data) {
-            return List.of();
-        }
-
-        @Nullable
-        @Override
-        public Object branchGroup(PatternNode data) {
-            return null;
-        }
-
-        @Override
-        public String groupTitle(PatternNode data) {
-            return data.modId();
-        }
-
-        /** 函数折叠（S-42 同语义）：fn="d" 的节点子树画进独立定义框 */
-        @Override
-        public boolean boxed(PatternNode data) {
-            return "d".equals(data.fn());
-        }
-
-        /** 组块框顶题自绘：物品图标（模组创造物品栏图标，原版=草方块）→ logo → 名字文字 三级回退 */
-        @Override
-        public boolean paintGroupHeader(OwoUIDrawContext context, String group, int x, int y,
-                                        int height, float zoom) {
-            GroupDisplay display = PatternManageScreen.this.modDisplays.get(group);
-            if (display == null) {
-                return false;
-            }
-            if (!display.icon().isEmpty()) {
-                int ih = Math.min(height, Math.max(8, Math.round(16 * zoom)));
-                var pose = context.pose();
-                pose.pushPose();
-                pose.translate(x, y + (height - ih) / 2.0f, 0);
-                float s = ih / 16.0f;
-                pose.scale(s, s, 1);
-                context.renderItem(display.icon(), 0, 0);
-                pose.popPose();
-                return true;
-            }
-            ModLogos.Logo logo = display.logo();
-            if (logo != null) {
-                int h = Math.max(1, height);
-                int w = Math.max(1, (int) Math.round(h * (logo.width() / (double) logo.height())));
-                context.blit(logo.texture(), x, y + Math.max(0, (height - h) / 2), w, h,
-                        0, 0, logo.width(), logo.height(), logo.width(), logo.height());
-                return true;
-            }
-            float scale = Math.max(0.6f, zoom);
-            context.drawText(display.title(),
-                    x + 2, y + (height - 9 * scale) / 2.0f, scale, UiStyle.hub());
-            return true;
-        }
-
-        /** 框顶悬停：显示模组名（物品栏显示名，随客户端语言；logo 无文字说明时的补充） */
-        @Override
-        public List<Component> groupTooltip(String group) {
-            GroupDisplay display = PatternManageScreen.this.modDisplays.get(group);
-            return display == null
-                    ? List.of()
-                    : List.of(display.title().copy().withStyle(ChatFormatting.YELLOW));
-        }
-
-        @Override
-        public List<Component> tooltip(PatternNode data, @Nullable TreeGraph.NodeOption hoveredOption) {
-            var lines = new ArrayList<Component>();
-            if (data.isReference()) {
-                // 引用节点：名称 + 跳转提示（树屏 FUNCTION 同款文案键）
-                lines.add(data.icon().getHoverName());
-                lines.add(Component.translatable("tooltip.ae2intelligence.tree.function")
-                        .withStyle(ChatFormatting.LIGHT_PURPLE));
-                lines.add(Component.translatable("tooltip.ae2intelligence.tree.jump_definition")
-                        .withStyle(ChatFormatting.GRAY));
-                return lines;
-            }
-            lines.add(data.icon().getHoverName());
-            lines.add(Component.translatable("tooltip.ae2intelligence.pattern.type",
-                            PatternManageScreen.this.typeTitle(data.def().typeId()))
-                    .withStyle(ChatFormatting.GRAY));
-            if (!data.def().inputs().isEmpty()) {
-                lines.add(Component.translatable("tooltip.ae2intelligence.pattern.inputs",
-                                itemNames(data.def().inputs()))
-                        .withStyle(ChatFormatting.GRAY));
-            }
-            lines.add(Component.translatable("tooltip.ae2intelligence.pattern.output", data.def().outputAmount())
-                    .withStyle(ChatFormatting.GRAY));
-            // 手势提示与实际行为同源（树界面 NodeTooltip 同款风格）：右键立即取出 / 双击就地编辑
-            lines.add(Component.translatable("tooltip.ae2intelligence.pattern.take").withStyle(ChatFormatting.YELLOW));
-            lines.add(Component.translatable("tooltip.ae2intelligence.pattern.edit").withStyle(ChatFormatting.GRAY));
-            return lines;
-        }
-
-        @Override
-        public boolean doubleClickCapable(PatternNode data) {
-            // 引用节点不参与编辑（树屏 fn="r" 同语义）——要编辑跳到定义框再双击
-            return !data.isReference();   // 节点 = 网络里真实存在的样板，条条可编辑
-        }
-
-        @Override
-        public String nodeId(PatternNode data) {
-            // 身份 = 产物+类型+同内容序号：清单增删只重排 index，内容身份不动——
-            // 重建布局动画（TreeGraph 按 nodeId 接续旧位置）与双击身份都靠它稳定
-            return "pattern:" + data.def().outputItemId() + "/" + data.def().typeId()
-                    + "#" + data.ordinal() + data.fn();
-        }
-    }
-
-    /** 物品 id 清单 → 本地化名（逗号分隔；查不到注册表就显示原始 id） */
-    private static String itemNames(List<String> ids) {
-        var names = new ArrayList<String>();
-        for (String id : ids) {
-            var loc = ResourceLocation.tryParse(id);
-            var item = loc != null ? BuiltInRegistries.ITEM.get(loc) : Items.AIR;
-            names.add(item != Items.AIR ? new ItemStack(item).getHoverName().getString() : id);
-        }
-        return String.join(", ", names);
-    }
-
-    /** 模组图标（mods.toml logoFile）懒加载缓存：渲染线程调用；读模组 jar 根资源 →
-     *  NativeImage → DynamicTexture 注册（NeoForge ModListScreen 同款路径，尊重
-     *  logoBlur 声明）。失败/未声明缓存为空，题条只画模组名文字 */
-    private static final class ModLogos {
-
-        record Logo(ResourceLocation texture, int width, int height) {
-        }
-
-        private static final Map<String, java.util.Optional<Logo>> CACHE =
-                new java.util.concurrent.ConcurrentHashMap<>();
-
-        @Nullable
-        static Logo of(String modId) {
-            if ("minecraft".equals(modId)) {
-                return null;
-            }
-            return CACHE.computeIfAbsent(modId, id -> java.util.Optional.ofNullable(load(id))).orElse(null);
-        }
-
-        @Nullable
-        private static Logo load(String modId) {
-            try {
-                var container = ModList.get().getModContainerById(modId).orElse(null);
-                if (container == null) {
-                    return null;
-                }
-                String logoFile = container.getModInfo().getLogoFile().orElse(null);
-                if (logoFile == null || logoFile.isEmpty()) {
-                    return null;
-                }
-                var pack = ResourcePackLoader.getPackFor(modId).orElse(null);
-                if (pack == null) {
-                    return null;
-                }
-                try (var resources = pack.openPrimary(new PackLocationInfo(
-                        "mod/" + modId, Component.empty(), PackSource.BUILT_IN, java.util.Optional.empty()))) {
-                    var supplier = resources.getRootResource(logoFile.split("[/\\\\]"));
-                    if (supplier == null) {
-                        return null;
-                    }
-                    NativeImage image = NativeImage.read(supplier.get());
-                    var texture = new DynamicTexture(image) {
-                        @Override
-                        public void upload() {
-                            this.bind();
-                            NativeImage td = this.getPixels();
-                            // 强制线性过滤：logo 源图普遍几百像素宽，缩进 ~16px 题条时
-                            // 最近邻采样（默认 logoBlur=false）会出颗粒噪点——无视模组声明
-                            td.upload(0, 0, 0, 0, 0, td.getWidth(), td.getHeight(),
-                                    true, false, false, false);
-                        }
-                    };
-                    ResourceLocation location = Minecraft.getInstance().getTextureManager()
-                            .register("ae2intelligence_modlogo_" + modId, texture);
-                    return new Logo(location, image.getWidth(), image.getHeight());
-                }
-            } catch (Exception ignored) {
-                return null;
-            }
-        }
-    }
 }
