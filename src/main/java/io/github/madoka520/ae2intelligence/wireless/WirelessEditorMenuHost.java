@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.compat;
+package io.github.madoka520.ae2intelligence.wireless;
 
 import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import appeng.helpers.IPatternTerminalLogicHost;
@@ -35,6 +35,7 @@ import java.util.function.BiConsumer;
  */
 public class WirelessEditorMenuHost extends SmartTerminalMenuHost
         implements IPatternTerminalMenuHost, IPatternTerminalLogicHost,
+        io.github.madoka520.ae2intelligence.parts.PatternEditorHost,
         appeng.api.storage.IPatternAccessTermMenuHost {
 
     private final Player player;
@@ -76,6 +77,18 @@ public class WirelessEditorMenuHost extends SmartTerminalMenuHost
     @Override
     public PatternEncodingLogic getLogic() {
         return this.logic;
+    }
+
+    // ---------- 样板编辑宿主（parts.PatternEditorHost：预填写 logic，落盘后以物品堆开原版编码终端菜单） ----------
+
+    @Override
+    public PatternEncodingLogic logic() {
+        return this.logic;
+    }
+
+    @Override
+    public void openMenu(net.minecraft.server.level.ServerPlayer player) {
+        appeng.menu.MenuOpener.open(appeng.menu.me.items.PatternEncodingTermMenu.TYPE, player, this.locator());
     }
 
     @Override

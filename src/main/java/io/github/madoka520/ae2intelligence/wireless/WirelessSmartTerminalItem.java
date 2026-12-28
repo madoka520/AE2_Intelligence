@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.item;
+package io.github.madoka520.ae2intelligence.wireless;
 
 import appeng.api.networking.IGrid;
 import de.mari_023.ae2wtlib.api.terminal.ItemWT;
@@ -83,7 +83,7 @@ public class WirelessSmartTerminalItem extends ItemWT {
             errors.forEach(serverPlayer::sendSystemMessage);
             return false;
         }
-        io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.openTree(serverPlayer, stack, locator);
+        io.github.madoka520.ae2intelligence.wireless.WirelessTerminalSessions.openTree(serverPlayer, stack, locator);
         return true;
     }
 
@@ -97,6 +97,6 @@ public class WirelessSmartTerminalItem extends ItemWT {
     @Override
     public appeng.helpers.WirelessTerminalMenuHost<?> getMenuHost(Player player, ItemMenuHostLocator locator,
             @Nullable BlockHitResult hitResult) {
-        return io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost.create(player, locator);
+        return io.github.madoka520.ae2intelligence.wireless.WirelessEditorMenuHost.create(player, locator);
     }
 }

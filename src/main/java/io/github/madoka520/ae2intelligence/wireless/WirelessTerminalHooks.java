@@ -1,8 +1,6 @@
-package io.github.madoka520.ae2intelligence.compat;
+package io.github.madoka520.ae2intelligence.wireless;
 
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminalItem;
-import io.github.madoka520.ae2intelligence.item.WirelessSmartTerminalItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
@@ -19,7 +17,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * 守卫挡得住执行、挡不住校验，因此这串引用绝不能出现在主类里；<b>调用方必须先
  * {@code ModList.get().isLoaded("ae2wtlib")} 守卫再触碰本类</b>（守卫是本类不被加载的唯一
  * 防线——缺库时本类永不加载，其自身校验也就永不发生）。common 侧的字段访问一律经
- * {@code item/WirelessSmartAccessTerminals}（自身零 wtlib 类型引用）转达。
+ * {@code compat.WirelessSmartAccessTerminals}（自身零 wtlib 类型引用）转达。
  * </p>
  */
 public final class WirelessTerminalHooks {
@@ -53,14 +51,14 @@ public final class WirelessTerminalHooks {
         // CURRENT_TERMINAL 不同步 → 打开下一终端菜单时客户端解析宿主失败被踢连接，2026-09-12 实锤）
         de.mari_023.ae2wtlib.api.registration.AddTerminalEvent.register(event -> event
                 .builder("smart_pattern_encoding", (item, player, locator, opener) ->
-                        new io.github.madoka520.ae2intelligence.compat.SmartTerminalMenuHost(item, player, locator, opener),
+                        new io.github.madoka520.ae2intelligence.wireless.SmartTerminalMenuHost(item, player, locator, opener),
                         null,
                         (de.mari_023.ae2wtlib.api.terminal.ItemWT) WIRELESS_SMART_PATTERN_ENCODING_TERMINAL.get(),
                         de.mari_023.ae2wtlib.api.gui.Icon.PATTERN_ENCODING)
                 .addTerminal());
         de.mari_023.ae2wtlib.api.registration.AddTerminalEvent.register(event -> event
                 .builder("smart_pattern_access", (item, player, locator, opener) ->
-                        new io.github.madoka520.ae2intelligence.compat.SmartTerminalMenuHost(item, player, locator, opener),
+                        new io.github.madoka520.ae2intelligence.wireless.SmartTerminalMenuHost(item, player, locator, opener),
                         null,
                         (de.mari_023.ae2wtlib.api.terminal.ItemWT) WIRELESS_SMART_PATTERN_ACCESS_TERMINAL.get(),
                         de.mari_023.ae2wtlib.api.gui.Icon.PATTERN_ACCESS)

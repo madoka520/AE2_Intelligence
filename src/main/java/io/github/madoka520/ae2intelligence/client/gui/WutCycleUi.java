@@ -2,7 +2,7 @@ package io.github.madoka520.ae2intelligence.client.gui;
 
 import io.github.madoka520.ae2intelligence.client.ui.UiStyle;
 import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
-import io.github.madoka520.ae2intelligence.compat.WutCycling;
+import io.github.madoka520.ae2intelligence.wireless.WutCycling;
 import io.github.madoka520.ae2intelligence.network.records.CycleWutTerminal;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;

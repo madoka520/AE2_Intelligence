@@ -44,7 +44,7 @@ import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
  * 生命周期/NBT/实例侧逻辑。行为零变化（镜像字段同步语义原样）。
  */
 public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPart
-        implements TreeTerminalSession {
+        implements TreeTerminalSession, PatternEditorHost {
 
     private static final String TAG_TARGET = "smart_target";
     private static final String TAG_TRUNCATIONS = "smart_truncations";
@@ -293,7 +293,25 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
      */
     @Override
     public void openPatternEditor(ServerPlayer player, String itemId, String recipeId, String materialSpec) {
-        PartPatternEditor.open(this, player, itemId, recipeId, materialSpec);
+        PartPatternEditor.open(this, this, player, itemId, recipeId, materialSpec);
+    }
+
+    // ---------- 样板编辑宿主（有线：用部件自身的编码逻辑，以部件身份开原版编码终端菜单） ----------
+
+    @Override
+    public appeng.parts.encoding.PatternEncodingLogic logic() {
+        return this.getLogic();
+    }
+
+    @Override
+    public void markForSave() {
+        this.getHost().markForSave();
+    }
+
+    @Override
+    public void openMenu(ServerPlayer player) {
+        appeng.menu.MenuOpener.open(this.getMenuType(player), player,
+                appeng.menu.locator.MenuLocators.forPart(this));
     }
 
     /** 批量编码样板（阶段 C）：编码投放后重发树（新生效的样板物品变绿） */

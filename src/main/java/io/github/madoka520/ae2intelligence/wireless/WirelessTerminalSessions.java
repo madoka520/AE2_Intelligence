@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.compat;
+package io.github.madoka520.ae2intelligence.wireless;
 
 import appeng.api.networking.IGrid;
 import appeng.menu.locator.ItemMenuHostLocator;
@@ -6,9 +6,8 @@ import de.mari_023.ae2wtlib.api.terminal.ItemWUT;
 import de.mari_023.ae2wtlib.api.terminal.ItemWT;
 import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import io.github.madoka520.ae2intelligence.core.ModIds;
+import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
-import io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminalItem;
-import io.github.madoka520.ae2intelligence.item.WirelessSmartTerminalItem;
 import io.github.madoka520.ae2intelligence.network.records.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
@@ -20,6 +19,8 @@ import io.github.madoka520.ae2intelligence.parts.PartPatternEditor;
 import io.github.madoka520.ae2intelligence.parts.PatternBatchEncoder;
 import io.github.madoka520.ae2intelligence.parts.PatternGraphs;
 import io.github.madoka520.ae2intelligence.parts.TreeTerminalSession;
+import io.github.madoka520.ae2intelligence.wireless.WirelessEditorMenuHost;
+import io.github.madoka520.ae2intelligence.wireless.WutCycling;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -354,7 +355,18 @@ public final class WirelessTerminalSessions {
 
         @Override
         public void openPatternEditor(ServerPlayer player, String itemId, String recipeId, String materialSpec) {
-            PartPatternEditor.open(this, player, itemId, recipeId, materialSpec);
+            // 编辑宿主 = 物品宿主（定位堆 → 宿主，logic 从 pattern_editor_state 组件载入）；
+            // 定位堆失效（物品不在背包）→ 不开编辑
+            var located = locate(player, Kind.TREE);
+            if (located == null) {
+                return;
+            }
+            var host = WirelessEditorMenuHost.create(player,
+                    appeng.menu.locator.MenuLocators.forInventorySlot(located.slot()));
+            if (host == null) {
+                return;
+            }
+            PartPatternEditor.open(this, host, player, itemId, recipeId, materialSpec);
         }
 
         /** 切原版编码界面：以本终端物品堆为宿主代开（{@code forInventorySlot} → getMenuHost） */

@@ -80,7 +80,7 @@ public class AE2Intelligence {
         // 无守卫触碰会把这串引用带进主类的链接期校验（2026-10-12 无 wtlib 环境启动即崩的根因：
         // FML 反射主类构造器触发 JVM 校验，静态解析字节码引用的类；isLoaded 只挡运行时执行挡不住校验）
         if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
-            io.github.madoka520.ae2intelligence.compat.WirelessTerminalHooks.register(modEventBus);
+            io.github.madoka520.ae2intelligence.wireless.WirelessTerminalHooks.register(modEventBus);
         }
         ModLog.LOGGER.info("AE2 Intelligence loaded");
     }

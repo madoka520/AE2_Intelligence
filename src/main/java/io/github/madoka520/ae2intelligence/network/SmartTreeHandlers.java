@@ -67,7 +67,7 @@ public final class SmartTreeHandlers {
             return;
         }
         if (anchor.wireless()) {
-            var session = io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.tree(player);
+            var session = io.github.madoka520.ae2intelligence.wireless.WirelessTerminalSessions.tree(player);
             if (session != null) {
                 action.accept(session);
             }
@@ -92,7 +92,7 @@ public final class SmartTreeHandlers {
             return;
         }
         if (anchor.wireless()) {
-            var session = io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.manager(player);
+            var session = io.github.madoka520.ae2intelligence.wireless.WirelessTerminalSessions.manager(player);
             if (session != null) {
                 action.accept(session);
             }
@@ -140,7 +140,7 @@ public final class SmartTreeHandlers {
         // 无声关容器（不发关闭包），理由同 handleReturnToManager——防鼠标被拉回窗口中心
         player.doCloseContainer();
         if (payload.anchor().wireless()) {
-            io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.reopenTree(player);
+            io.github.madoka520.ae2intelligence.wireless.WirelessTerminalSessions.reopenTree(player);
         } else {
             PartSmartPatternEncodingTerminal.reopenTree(player, payload.anchor());
         }
@@ -541,7 +541,7 @@ public final class SmartTreeHandlers {
         // 窗口中心（返回总览时鼠标瞬移的根因，2026-09-12）
         player.doCloseContainer();
         if (payload.anchor().wireless()) {
-            io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.reopenManager(player);
+            io.github.madoka520.ae2intelligence.wireless.WirelessTerminalSessions.reopenManager(player);
         } else {
             PartSmartPatternAccessTerminal.reopenManager(player, payload.anchor());
         }
@@ -556,9 +556,9 @@ public final class SmartTreeHandlers {
      */
     public static void handleSelectWutTerminal(ServerPlayer player, SelectWutTerminal payload) {
         var wutLocator = payload.manager()
-                ? io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.managerWutLocator(player)
-                : io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.treeWutLocator(player);
-        io.github.madoka520.ae2intelligence.compat.WutCycling.select(player, wutLocator, payload.terminal());
+                ? io.github.madoka520.ae2intelligence.wireless.WirelessTerminalSessions.managerWutLocator(player)
+                : io.github.madoka520.ae2intelligence.wireless.WirelessTerminalSessions.treeWutLocator(player);
+        io.github.madoka520.ae2intelligence.wireless.WutCycling.select(player, wutLocator, payload.terminal());
     }
 
     /**
@@ -569,9 +569,9 @@ public final class SmartTreeHandlers {
      */
     public static void handleCycleWutTerminal(ServerPlayer player, CycleWutTerminal payload) {
         var wutLocator = payload.manager()
-                ? io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.managerWutLocator(player)
-                : io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.treeWutLocator(player);
-        io.github.madoka520.ae2intelligence.compat.WutCycling.cycle(player, wutLocator, payload.backward());
+                ? io.github.madoka520.ae2intelligence.wireless.WirelessTerminalSessions.managerWutLocator(player)
+                : io.github.madoka520.ae2intelligence.wireless.WirelessTerminalSessions.treeWutLocator(player);
+        io.github.madoka520.ae2intelligence.wireless.WutCycling.cycle(player, wutLocator, payload.backward());
     }
 
     /** C2S 批量编码样板：解析会话后由 PatternBatchEncoder 编码投放（统计回报聊天栏），重发树 */

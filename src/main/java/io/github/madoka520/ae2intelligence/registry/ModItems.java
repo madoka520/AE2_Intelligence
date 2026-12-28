@@ -14,7 +14,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
  * 本模组的物品：材料、两个智能终端的部件物品、智能元件各档、样板缓存器的方块物品。
- * ae2wtlib 的无线终端不在此表（缺库时整体不注册，见 compat.WirelessTerminalHooks）。
+ * ae2wtlib 的无线终端不在此表（缺库时整体不注册，见 wireless.WirelessTerminalHooks）。
  */
 public final class ModItems {
 

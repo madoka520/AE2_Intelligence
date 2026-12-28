@@ -25,9 +25,9 @@ import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
  * JEI 收割的外部配方 → 无配方兜底（输出仅预填产物）。
  * 合成配方的样板由智能树批量生成，不手工编辑（直接拒绝进入）。
  * <p>
- * 2026-12-07 无线自持改造：吃 {@link TreeTerminalSession}——有线用部件自身编码逻辑，
- * 无线用物品宿主（{@code WirelessEditorMenuHost}：预填 → 组件落盘 →
- * {@code MenuOpener.forInventorySlot} 开菜单，菜单构造再建宿主从组件载入，状态不丢）。
+ * 2026-12-07 无线自持改造：吃 {@link TreeTerminalSession}；编辑宿主由会话自己给出
+ * （{@link PatternEditorHost}：有线 = 部件自身，无线 = 物品宿主——预填 → 组件落盘 →
+ * 以物品堆开菜单，菜单构造再建宿主从组件载入，状态不丢），本类不区分有线 / 无线。
  */
 public final class PartPatternEditor {
 
@@ -35,18 +35,14 @@ public final class PartPatternEditor {
     private PartPatternEditor() {
     }
 
-    /** 打开会话的处理样板编辑界面（预填逻辑见类注释；materialSpec 非空 = 材料节点路径） */
-    public static void open(TreeTerminalSession session, ServerPlayer player, String itemId,
-                     String recipeId, String materialSpec) {
+    /**
+     * 打开会话的处理样板编辑界面（预填逻辑见类注释；materialSpec 非空 = 材料节点路径）。
+     * {@code host} = 会话的编辑宿主（{@link PatternEditorHost}），由会话实现负责给出、找不到时不开
+     */
+    public static void open(TreeTerminalSession session, PatternEditorHost host, ServerPlayer player,
+                     String itemId, String recipeId, String materialSpec) {
         var level = session.level();
-        // 编辑上下文：有线 = 部件自身编码逻辑；无线 = 物品宿主（预填状态经组件往返）
-        PartSmartPatternEncodingTerminal part = session instanceof PartSmartPatternEncodingTerminal p ? p : null;
-        io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost host = part == null
-                ? wirelessEditorHost(player) : null;
-        if (part == null && host == null) {
-            return;   // 无线：定位堆失效（物品不在背包），不开编辑
-        }
-        var logic = part != null ? part.getLogic() : host.getLogic();
+        var logic = host.logic();
         logic.getEncodedInputInv().clear();
         logic.getEncodedOutputInv().clear();
         logic.setMode(EncodingMode.PROCESSING);
@@ -63,7 +59,7 @@ public final class PartPatternEditor {
             if (logic.getEncodedOutputInv().getStack(0) == null) {
                 return;   // 材料配方没找到/键空间无法编码：样板编不出材料输出，不开编辑
             }
-            openEditorMenu(part, host, player);
+            openEditorMenu(host, player);
             return;
         }
 
@@ -81,7 +77,7 @@ public final class PartPatternEditor {
             var ext = findPreferredExternalRecipe(session, level, itemId);
             if (ext != null) {
                 fillFromExternalDef(logic, item, ext);
-                openEditorMenu(part, host, player);
+                openEditorMenu(host, player);
                 return;
             }
             holder = findProcessingRecipeFor(level, item);
@@ -104,34 +100,13 @@ public final class PartPatternEditor {
         } else {
             fillFromExternalRecipe(session, logic, item, recipeId);
         }
-        openEditorMenu(part, host, player);
+        openEditorMenu(host, player);
     }
 
-    /** 无线会话的物品编辑宿主（定位堆 → 宿主，logic 从 pattern_editor_state 组件载入） */
-    @Nullable
-    private static io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost wirelessEditorHost(
-            ServerPlayer player) {
-        var located = io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions
-                .locate(player, io.github.madoka520.ae2intelligence.compat.WirelessTerminalSessions.Kind.TREE);
-        return located == null ? null
-                : io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost.create(player,
-                        appeng.menu.locator.MenuLocators.forInventorySlot(located.slot()));
-    }
-
-    /** 三条预填路径的统一出口：落盘后打开编辑界面（部件以自身为宿主；无线以物品堆为宿主） */
-    private static void openEditorMenu(@Nullable PartSmartPatternEncodingTerminal part,
-                                       @Nullable io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost host,
-                                       ServerPlayer player) {
-        if (part != null) {
-            part.getHost().markForSave();
-            appeng.menu.MenuOpener.open(part.getMenuType(player), player,
-                    appeng.menu.locator.MenuLocators.forPart(part));
-            return;
-        }
-        // 无线：预填先落组件，再以物品堆为宿主开原版编码菜单（菜单构造再建宿主从组件载入）
+    /** 三条预填路径的统一出口：落盘后以宿主身份打开编辑界面（有线 = 部件；无线 = 物品堆） */
+    private static void openEditorMenu(PatternEditorHost host, ServerPlayer player) {
         host.markForSave();
-        appeng.menu.MenuOpener.open(appeng.menu.me.items.PatternEncodingTermMenu.TYPE, player,
-                host.locator());
+        host.openMenu(player);
     }
 
     /** 收集好的输入列写入编码器输入槽（槽位上限截断，保持收集顺序） */

@@ -132,7 +132,7 @@ public final class TerminalBackButtonHook {
         try {
             var field = AEBaseMenu.class.getDeclaredField("itemMenuHost");
             field.setAccessible(true);
-            return field.get(menu) instanceof io.github.madoka520.ae2intelligence.compat.WirelessEditorMenuHost;
+            return field.get(menu) instanceof io.github.madoka520.ae2intelligence.wireless.WirelessEditorMenuHost;
         } catch (ReflectiveOperationException e) {
             return false;
         }

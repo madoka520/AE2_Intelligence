@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.compat;
+package io.github.madoka520.ae2intelligence.wireless;
 
 import org.junit.jupiter.api.Test;
 
