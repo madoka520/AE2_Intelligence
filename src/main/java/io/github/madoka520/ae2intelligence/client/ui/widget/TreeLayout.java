@@ -332,7 +332,7 @@ final class TreeNode<T> {
     /** 状态色（方框底/描边） */
     final int color;
     /** 外框画成菱形（Presenter.diamondFrame 快照）；false = 矩形。是否生效还看内容
-     *  形态（机器行/文字回退恒矩形），判定在 TreeGraph.isDiamond */
+     *  形态（机器行/文字回退恒矩形），判定在 TreeGeometry.isDiamond */
     final boolean diamond;
     /** 右下角数量角标（<=1 不显示） */
     final int badge;
