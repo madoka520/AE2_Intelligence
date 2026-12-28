@@ -187,30 +187,6 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
     /** 双击判定窗口（毫秒）：同身份连点间隔小于此值视为双击 */
     public static final long DOUBLE_CLICK_MS = 400;
-    /** 分支导航阈值：子分支数超过它的节点，悬停弹出分支列表（快速跳转） */
-    private static final int BRANCH_NAV_THRESHOLD = 6;
-    /** 分支导航行高（JEI 风格配方行：图标 16px + 上下余量）——绘制与点击命中共用 */
-    private static final int BRANCH_NAV_ITEM_H = 20;
-    /** 分支导航最多同时可见的行数（超出滚动） */
-    private static final int BRANCH_NAV_MAX_ROWS = 10;
-
-    /**
-     * 分支导航列表的关闭延时（毫秒，2026-09-20 用户定稿"移出之后加个关闭延时，
-     * 移入列表就取消关闭"）：鼠标离开节点/列表后排定关闭，延时窗口内移入列表
-     * 本体即取消。节点与列表之间有空隙、路径可能绕行——几何桥接带只覆盖直线，
-     * 延时对任意路径鲁棒（桥接带方案已废）
-     */
-    private static final long BRANCH_NAV_CLOSE_DELAY_MS = 300;
-    /** 分支导航的滚动偏移（像素，向下为正）；列表换目标节点时复位 */
-    private int branchNavScroll;
-    /** 分支导航列表所属节点（null = 不显示）；鼠标移入列表本体时保持 */
-    @Nullable
-    private TreeNode<T> branchNavNode;
-    /** 分支导航列表的屏幕矩形（draw 时更新；命中用） */
-    @Nullable
-    private int[] branchNavRect;
-    /** 分支导航排定的关闭时刻（0 = 未排定：悬停中或已关闭）；System.currentTimeMillis */
-    private long branchNavCloseAt;
     /** 离开展开行的收起宽限（毫秒）：立即缩回太突兀，稍作停留再收 */
     private static final long EXPAND_GRACE_MS = 500;
     /**
@@ -238,21 +214,11 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /** HUD 按钮悬停底色 */
     private static final int HUD_BG_HOVER = 0xFF3D4759;
     /** HUD 边框/导航面板边线常态色（蓝灰） */
-    private static final int HUD_EDGE = 0xFF4A5568;
+    static final int HUD_EDGE = 0xFF4A5568;
     /** HUD 边框悬停色（亮蓝灰） */
     private static final int HUD_EDGE_HOVER = 0xFF9FB6D9;
     /** HUD 次级文字色（缩放读数/迷你合成表箭头） */
-    private static final int HUD_TEXT = 0xFFA8A8B8;
-    /** 分支导航面板底色（近实底） */
-    private static final int NAV_BG = 0xF20E1116;
-    /** 分支导航行悬停高亮（白 19% 透明） */
-    private static final int NAV_ROW_HOVER = 0x30FFFFFF;
-    /** 分支导航迷你合成表的机器位底色（白 15% 透明） */
-    private static final int NAV_MACHINE_BG = 0x26FFFFFF;
-    /** 分支导航滚动条轨道（白 20% 透明） */
-    private static final int NAV_SCROLL_TRACK = 0x33FFFFFF;
-    /** 分支导航滚动条滑块 */
-    private static final int NAV_SCROLL_THUMB = 0xFF6A7A96;
+    static final int HUD_TEXT = 0xFFA8A8B8;
     /** 返回按钮常态/悬停底色（深空微透） */
     private static final int BACK_BG = 0xA00E141C;
     private static final int BACK_BG_HOVER = 0xD0121A24;
@@ -280,7 +246,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
 
     /** 悬停中的节点本体（null = 未悬停在节点上） */
     @Nullable
-    private TreeNode<T> hoveredNode;
+    TreeNode<T> hoveredNode;
     /** 悬停中的行内选项（null = 未悬停在选项图标上） */
     @Nullable
     private NodeOption hoveredOption;
@@ -309,7 +275,10 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     final ClickArbiter<T> clicks = new ClickArbiter<>(this);
 
     /** 视口导航（顶级居中 / 点击锚定 / 节点居中 / 整树适配 / 飞行动画 / 函数跳转与后退） */
-    private final ViewportNavigation<T> viewport = new ViewportNavigation<>(this);
+    final ViewportNavigation<T> viewport = new ViewportNavigation<>(this);
+
+    /** 分支导航列表（悬停多分支节点时在右侧弹出的迷你合成表列表） */
+    private final BranchNav<T> branchNav = new BranchNav<>(this);
 
     /** 树绘制在 canvas 上；呈现与事件经 presenter/listener 注入，视觉常量经 style。
      *  Session 自建（无跨重建保持需求的图：管理总览等） */
@@ -703,20 +672,8 @@ public class TreeGraph<T> implements CanvasComponent.Content {
             }
         }
         // 分支导航列表：点条目 = 视口飞到该分支子树中心（宽 hub 快速导航）
-        if (button == 0 && this.branchNavRect != null && this.branchNavNode != null) {
-            int[] r = this.branchNavRect;
-            if (gx >= r[0] && gx < r[0] + r[2] && gy >= r[1] && gy < r[1] + r[3]) {
-                int idx = (int) ((gy - r[1] - 2 + this.branchNavScroll) / BRANCH_NAV_ITEM_H);
-                var children = this.branchNavNode.children;
-                if (idx >= 0 && idx < children.size()) {
-                    var target = children.get(idx);
-                    this.viewport.flyToSubtree(target);
-                    this.branchNavNode = null;
-                    this.branchNavRect = null;
-                    this.branchNavCloseAt = 0;
-                }
-                return true;   // 面板内任意点击都消费（含空白与滚动条），不穿透
-            }
+        if (button == 0 && this.branchNav.onMouseClicked(gx, gy)) {
+            return true;
         }
         // 右下角"定位"按钮：平滑飞回（顶级节点居中 + 缩放回 100%，平移缩放同时插值）
         if (button == 0 && this.locateBtn != null) {
@@ -779,7 +736,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.drawHighlight(context);
         this.updateExpandGrace();
         this.drawHud(context, mouseX, mouseY);
-        this.drawBranchNav(context, mouseX, mouseY);
+        this.branchNav.drawBranchNav(context, mouseX, mouseY);
         this.routeTooltip();
     }
 
@@ -963,7 +920,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
     /** 帧尾 tooltip 分派：分支导航展示期间让位（节点 tooltip 渲染在一切之上会盖住
      *  列表）→ 悬停节点 → 组块题条 → 清空 */
     private void routeTooltip() {
-        if (this.branchNavRect != null) {
+        if (this.branchNav.branchNavRect != null) {
             this.canvas.setTooltip(List.of());
         } else if (this.hoveredNode != null) {
             var tip = new ArrayList<>(this.presenter.tooltip(this.hoveredNode.data, this.hoveredOption));
@@ -1074,7 +1031,7 @@ public class TreeGraph<T> implements CanvasComponent.Content {
                     this.style.text());
         }
 
-        if (this.geometry.inNodeFrame(node, mouseX, mouseY) && !this.insideBranchNav(mouseX, mouseY)
+        if (this.geometry.inNodeFrame(node, mouseX, mouseY) && !this.branchNav.insideBranchNav(mouseX, mouseY)
                 && !this.insideHoverBlock(mouseX, mouseY)) {
             if (diamond) {
                 // 悬停高亮贴着菱形走：画矩形环会露出那圈看不见的命中矩形
@@ -1239,199 +1196,12 @@ public class TreeGraph<T> implements CanvasComponent.Content {
         this.viewport.goBack();
     }
 
-    /** 指针是否落在分支导航列表内（上一帧矩形；悬停冻结与点击命中共用） */
-    private boolean insideBranchNav(double gx, double gy) {
-        int[] r = this.branchNavRect;
-        return r != null && gx >= r[0] && gx < r[0] + r[2] && gy >= r[1] && gy < r[1] + r[3];
-    }
-
     /**
      * 滚轮：指针在分支导航列表内 = 滚动列表（<b>拦截</b>，不透传给画布缩放——
      * 悬着列表想翻页却把整棵树缩放了是事故，2026-09-14 用户定稿）；返回是否消费
      */
     public boolean onMouseScrolled(double gx, double gy, double delta) {
-        if (!this.insideBranchNav(gx, gy)) {
-            return false;
-        }
-        if (this.branchNavNode != null) {
-            this.branchNavScroll = this.clampNavScroll(
-                    this.branchNavScroll - (int) Math.signum(delta) * BRANCH_NAV_ITEM_H);
-        }
-        return true;
-    }
-
-    /** 列表滚动偏移的合法范围钳制（总高不足一屏 = 恒 0） */
-    private int clampNavScroll(int value) {
-        if (this.branchNavNode == null) {
-            return 0;
-        }
-        int count = this.branchNavNode.children.size();
-        int total = count * BRANCH_NAV_ITEM_H;
-        int visible = Math.min(count, BRANCH_NAV_MAX_ROWS) * BRANCH_NAV_ITEM_H;
-        int max = Math.max(0, total - visible);
-        return Math.max(0, Math.min(max, value));
-    }
-
-    /**
-     * 分支导航列表（2026-09-14 用户新增）：悬停"子分支 > {@link #BRANCH_NAV_THRESHOLD}"的
-     * 节点时，在其右侧弹出全部分支列表（图标 + 名称）；点击条目 = 视口飞到该分支子树中心。
-     * 关闭延时（2026-09-20 用户定稿）：鼠标离开节点/列表后排定关闭（300ms），
-     * 延时内移入列表本体即取消——列表绘制在节点之上、tooltip 之下
-     */
-    private void drawBranchNav(OwoUIDrawContext context, int mouseX, int mouseY) {
-        TreeNode<T> navNode = null;
-        if (this.hoveredNode != null
-                && this.presenter.childrenAreBranches(this.hoveredNode.data)
-                && this.hoveredNode.children.size() > BRANCH_NAV_THRESHOLD) {
-            navNode = this.hoveredNode;
-            this.branchNavCloseAt = 0;   // 悬停多分支节点：显示并取消排定中的关闭
-        } else if (this.branchNavNode != null) {
-            long now = System.currentTimeMillis();
-            if (this.insideBranchNav(mouseX, mouseY)) {
-                navNode = this.branchNavNode;   // 移入列表本体：保持 + 取消关闭
-                this.branchNavCloseAt = 0;
-            } else if (this.branchNavCloseAt == 0) {
-                this.branchNavCloseAt = now;   // 刚离开节点/列表：排定关闭，本帧仍显示
-                navNode = this.branchNavNode;
-            } else if (now - this.branchNavCloseAt < BRANCH_NAV_CLOSE_DELAY_MS) {
-                navNode = this.branchNavNode;   // 延时窗口内：继续显示（移入列表可随时取消）
-            } else {
-                this.branchNavCloseAt = 0;   // 到期未移入：真正关闭
-            }
-        }
-        if (navNode != this.branchNavNode) {
-            this.branchNavScroll = 0;   // 换目标节点：滚动复位
-        }
-        this.branchNavNode = navNode;
-        if (navNode == null) {
-            this.branchNavRect = null;
-            this.branchNavCloseAt = 0;
-            return;
-        }
-        var navItems = navNode.children;
-        int itemH = BRANCH_NAV_ITEM_H;
-        // 宽度按"最宽配方行"自适应：机器18 + 材料×17 + 箭头10 + 产物18（材料上限 9 个）
-        int w = 64;
-        for (var child : navItems) {
-            w = Math.max(w, 26 + branchInputCount(child) * 17 + 10 + 18 + 6);
-        }
-        w = Math.min(w, 230);
-        int x = this.geometry.screenX(navNode) + this.geometry.boxWidth(navNode) + 10;
-        int y = this.geometry.screenY(navNode) - 2;
-        int rows = navItems.size();
-        int visibleRows = Math.min(rows, BRANCH_NAV_MAX_ROWS);
-        int h = visibleRows * itemH + 4;
-        this.branchNavRect = new int[]{x, y, w, h};
-        // 面板：半透明底 + 1px 描边（与 HUD 按钮同族配色）
-        context.fill(x, y, x + w, y + h, NAV_BG);
-        context.fill(x, y, x + w, y + 1, HUD_EDGE);
-        context.fill(x, y + h - 1, x + w, y + h, HUD_EDGE);
-        context.fill(x, y, x + 1, y + h, HUD_EDGE);
-        context.fill(x + w - 1, y, x + w, y + h, HUD_EDGE);
-        for (int i = 0; i < rows; i++) {
-            int iy = y + 2 + i * itemH - this.branchNavScroll;
-            // 滚动窗口外的行不画（不裁剪的部分行会溢出面板边框）
-            if (iy < y + 2 || iy + itemH > y + h - 2) {
-                continue;
-            }
-            var child = navItems.get(i);
-            boolean itemHover = mouseX >= x && mouseX < x + w && mouseY >= iy && mouseY < iy + itemH;
-            if (itemHover) {
-                context.fill(x + 1, iy, x + w - 1, iy + itemH, NAV_ROW_HOVER);
-            }
-            this.drawNavRecipeRow(context, child, navNode, x, iy, w, itemH);
-        }
-        // 滚动条（右侧内缘；行数超可见上限才有）
-        if (rows > visibleRows) {
-            int trackX = x + w - 4;
-            int trackY = y + 3;
-            int trackH = h - 6;
-            double ratio = (double) visibleRows / rows;
-            int thumbH = Math.max(10, (int) (trackH * ratio));
-            int scrollMax = Math.max(1, (rows - visibleRows) * itemH);
-            int thumbY = trackY + (int) ((double) this.branchNavScroll / scrollMax * (trackH - thumbH));
-            context.fill(trackX, trackY, trackX + 2, trackY + trackH, NAV_SCROLL_TRACK);
-            context.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, NAV_SCROLL_THUMB);
-        }
-    }
-
-    /** 一个分支行的材料图标数（空图标子节点跳过；上限 9——超出的材料本行放不下） */
-    private static int branchInputCount(TreeNode<?> child) {
-        int n = 0;
-        for (var material : child.children) {
-            if (!material.icon.isEmpty()) {
-                n++;
-            }
-            if (n >= 9) {
-                break;
-            }
-        }
-        return Math.max(n, 1);
-    }
-
-    /**
-     * 分支导航行 = <b>JEI 风格迷你合成表</b>（2026-09-14 用户定稿"显示 jei 的那种合成表"）：
-     * [机器图标] [材料图标…] → [产物图标]——机器取分支首个机器选项，材料取分支子节点物品，
-     * 产物取悬停 hub 的物品；无机器选项/无材料的分支回退文字行（图标信息不足时名称更有用）
-     */
-    private void drawNavRecipeRow(OwoUIDrawContext context, TreeNode<T> child, TreeNode<T> hub,
-                                  int x, int iy, int w, int itemH) {
-        var pose = context.pose();
-        boolean hasMachine = !child.options.isEmpty() && !child.options.get(0).icon().isEmpty();
-        boolean hasInputs = false;
-        for (var material : child.children) {
-            if (!material.icon.isEmpty()) {
-                hasInputs = true;
-                break;
-            }
-        }
-        if (!hasMachine && !hasInputs) {
-            String label = this.presenter.text(child.data);
-            if (label == null || label.isEmpty()) {
-                label = "·";
-            }
-            context.drawText(Component.literal(label), x + 4, iy + (itemH - 8 * 0.75f) / 2.0f,
-                    0.75f, 0xFFA8A8B8);
-            return;
-        }
-        int cx = x + 2;
-        // 机器图标（16px，悬停高亮行内以状态色描 1px 底）
-        if (hasMachine) {
-            context.fill(cx - 1, iy + 1, cx + 16, iy + 17, NAV_MACHINE_BG);
-            pose.pushPose();
-            pose.translate(cx, iy + 2, 0);
-            context.renderItem(child.options.get(0).icon(), 0, 0);
-            pose.popPose();
-            cx += 18;
-        }
-        // 材料图标（17px 间距，最多 9 个）
-        for (var material : child.children) {
-            if (material.icon.isEmpty()) {
-                continue;
-            }
-            pose.pushPose();
-            pose.translate(cx, iy + 2, 0);
-            context.renderItem(material.icon, 0, 0);
-            pose.popPose();
-            cx += 17;
-            if (cx > x + w - 38) {
-                break;
-            }
-        }
-        // 箭头 →（尾杆 + 三角头，右对齐到产物前）
-        int ax = x + w - 18 - 11;
-        int mid = iy + itemH / 2;
-        context.fill(ax, mid - 1, ax + 6, mid + 1, HUD_TEXT);
-        context.fill(ax + 6, mid - 3, ax + 7, mid + 3, HUD_TEXT);
-        context.fill(ax + 7, mid - 2, ax + 8, mid + 2, HUD_TEXT);
-        context.fill(ax + 8, mid - 1, ax + 9, mid + 1, HUD_TEXT);
-        // 产物图标（= 悬停 hub 的物品，JEI 合成表的输出位）
-        if (!hub.icon.isEmpty()) {
-            pose.pushPose();
-            pose.translate(x + w - 18, iy + 2, 0);
-            context.renderItem(hub.icon, 0, 0);
-            pose.popPose();
-        }
+        return this.branchNav.onMouseScrolled(gx, gy, delta);
     }
 
     /**
