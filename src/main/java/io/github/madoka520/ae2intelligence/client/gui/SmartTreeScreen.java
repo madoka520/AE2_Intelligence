@@ -6,6 +6,7 @@ import io.github.madoka520.ae2intelligence.client.ui.ItemSlot;
 import io.github.madoka520.ae2intelligence.client.ui.LoadingBar;
 import io.github.madoka520.ae2intelligence.client.gui.browser.TreeHarvest;
 import io.github.madoka520.ae2intelligence.client.gui.tree.NodeClicks;
+import io.github.madoka520.ae2intelligence.client.gui.tree.NodeKind;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
 import io.github.madoka520.ae2intelligence.client.gui.tree.SmartTreePresenter;
 import io.github.madoka520.ae2intelligence.client.gui.tree.TreeEntries;
@@ -700,6 +701,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
      * （材料叶子/函数引用/截断/环跳过，函数定义组照收），配方取节点选定/首个分支，
      * 机器提示取机器行的选中/首个机器（服务端据此匹配贴机器的供应器）；
      * 128 条一包分块发送。服务端统计回报聊天栏并重发树（新样板物品变绿）。
+     * 闸门次序：树上有未加载节点（S-58）→ 未指定分支 → 没有可编码项 → 没有空白样板。
      */
     public void onBatchEncode() {
         if (this.rows.isEmpty()) {
@@ -707,6 +709,24 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         }
         var seeds = TreeEntries.build(this.rows, this.recipeSelections, this.machineChoices,
                 java.util.Set.copyOf(this.machineBlacklistItems), this.branchPages);
+        var player = Minecraft.getInstance().player;
+        // 未加载节点（S-58）：子树没算 = 这棵树还没看完，编出来的样板会缺它们下面的配方——
+        // 整批拒绝（零编码），左键加载或右键截断之后才能批量。按展示条目数：S-52 分页
+        // 收起的分支本就不在计划里，不计。排在其余闸门之前——没看完的树谈不上"未指定分支"
+        int unloaded = 0;
+        for (var seed : seeds) {
+            if (seed.data().kind() == NodeKind.UNLOADED) {
+                unloaded++;
+            }
+        }
+        if (unloaded > 0) {
+            if (player != null) {
+                player.displayClientMessage(Component.translatable(
+                                "message.ae2intelligence.batch.unloaded", unloaded)
+                        .withStyle(ChatFormatting.RED), false);
+            }
+            return;
+        }
         var entries = new ArrayList<BatchEncodePatterns.Entry>();
         var seen = new java.util.HashSet<String>();
         var unselected = new ArrayList<String>();
@@ -716,9 +736,9 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // 条目即玩家当前所见（分页收起的分支本就不在计划里），机器槽/样板覆盖等增强数据齐备
         for (int i = 0; i < seeds.size(); i++) {
             var data = seeds.get(i).data();
-            if ("r".equals(data.fn()) || "x".equals(data.fn()) || "f".equals(data.fn())
+            if ("r".equals(data.fn()) || "x".equals(data.fn())
                     || (!data.label().isEmpty() && !data.machines().isEmpty())) {
-                continue;   // 函数引用 / 展开节点（S-52 伪节点不可编码）/ 未加载节点（S-58：子树没算，无可编码的配方）/ 机器行（机器行物品是占位空气，只作下面物品行的配方与机器提示来源）
+                continue;   // 函数引用 / 展开节点（S-52 伪节点不可编码）/ 机器行（机器行物品是占位空气，只作下面物品行的配方与机器提示来源）
             }
             // 材料配方（化学品/流体输出）与物品同构参与批量：单配方/已选直接编，
             // 多配方未选走同一闸门；Entry.itemId 用自描述材料键（服务端按键空间路由），
@@ -793,7 +813,6 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             }
             entries.add(new BatchEncodePatterns.Entry(itemId, recipeId, machineItems));
         }
-        var player = Minecraft.getInstance().player;
         // 有未指定的配方：禁止生成（左键点选分支后再试），一条都不发
         if (!unselected.isEmpty()) {
             if (player != null) {
