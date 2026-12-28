@@ -14,11 +14,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  */
 public final class ModMenus {
 
-    /** 工具类只放静态成员，禁止实例化 */
     private ModMenus() {
     }
 
-    /** 菜单注册表 */
     private static final DeferredRegister<MenuType<?>> MENUS =
             DeferredRegister.create(Registries.MENU, ModIds.MOD_ID);
 

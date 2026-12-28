@@ -24,11 +24,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import javax.annotation.Nullable;
 
 /**
- * 样板缓存空间的容器菜单：<b>样板缓存器方块</b>的"暂时没在用的已编码样板"存放
- * （2026-10-13 用户定稿缓存实体化——数据在缓存器方块的自身库存里，随 NBT 落盘；
- * 打开入口=右键缓存器，或管理终端的缓存按钮远程代开）。固定 6 行 × 9 列 = 54 个
- * <b>可视格</b>，满页自动扩页（隐藏行经滚动可见）；真实物品栏操作（光标拿放/Shift
- * 快移/拖拽分组）全部是原版行为。
+ * 样板缓存空间的容器菜单：样板缓存器方块的"暂时没在用的已编码样板"存放
+ * （数据在缓存器方块的自身库存里，随 NBT 落盘；打开入口=右键缓存器，
+ * 或管理终端的缓存按钮远程代开）。固定 6 行 × 9 列 = 54 个可视格，满页自动扩页
+ * （隐藏行经滚动可见）；真实物品栏操作（光标拿放/Shift 快移/拖拽分组）全部是原版行为。
  * <p>
  * 双锚点：{@code pos/side} = 发起的管理终端部件（返回总览按钮的 C2S 载荷用；
  * 直开缓存器时为占位值且 {@code fromTerminal=false}——返回按钮不显示）；
@@ -92,7 +91,7 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         this.clientSide = playerInv.player.level().isClientSide();
         this.dimension = dimension;
         this.level = playerInv.player.level();
-        // 服务端：解析缓存器方块（含旧分份缓存的一次性迁移；方块不在场退空占位防 NPE）
+        // 服务端：解析缓存器方块（方块不在场退空占位防 NPE）
         if (this.clientSide) {
             this.underlying = new ItemStackHandler(VISIBLE_SLOTS);
         } else {
@@ -138,7 +137,7 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         return this.fromTerminal;
     }
 
-    // ---------- 滚动（双端一致的视图偏移） ----------
+    // ---------- 滚动 ----------
 
     /** 总格数（客户端经 DataSlot 同步；滚动条比例用） */
     public int totalSlots() {
@@ -219,11 +218,11 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         return false;
     }
 
-    /** 有效性 = 缓存器方块仍在世界即可——<b>箱子语义，离线（无电/无频道）也能开</b>
-     *  （2026-10-14 用户定稿"离线状态也应该可以打开"）：缓存不参与网络服务，掉电/
-     *  没频道不该锁玩家的柜子。<b>距离与维度不设限</b>（跨维度时服务端按缓存器维度
-     *  反查，客户端不持有其它维度的方块同步、返回 true 交服务端裁决——stillValid
-     *  实际只有服务端每 tick 调用，客户端分支仅为防御）。缓存器被拆才关闭界面 */
+    /** 有效性 = 缓存器方块仍在世界即可——箱子语义，离线（无电/无频道）也能开：
+     *  缓存不参与网络服务，掉电/没频道不该锁玩家的柜子。距离与维度不设限
+     *  （跨维度时服务端按缓存器维度反查，客户端不持有其它维度的方块同步、返回 true
+     *  交服务端裁决——stillValid 实际只有服务端每 tick 调用，客户端分支仅为防御）。
+     *  缓存器被拆才关闭界面 */
     @Override
     public boolean stillValid(Player player) {
         Level level = player.level();
@@ -311,7 +310,7 @@ public class PatternCacheMenu extends AbstractContainerMenu {
 
     /**
      * 可视缓存格：只收"能解码出配方详情"的样板（合成/处理/附属扩展样板），空白样板与普通物品拒绝；
-     * 显示替身 = 样板<b>产物</b>物品堆（{@link #getDisplayStack()}——AE2 PatternAccessTerm 的
+     * 显示替身 = 样板产物物品堆（{@link #getDisplayStack()}——AE2 PatternAccessTerm 的
      * PatternSlot.getDisplayStack 同款语义：渲染走替身、悬停 tooltip/交互走真实样板堆。
      * 替身只在客户端算；按栈实例缓存解码结果，防每帧重复解析样板 NBT）
      */
@@ -342,9 +341,8 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         }
 
         /** 非物品产物键缓存（化学品/流体样板输出）：原样 AEKey 交给 AE2 的
-         *  键渲染注册表（AEKeyRendering，AM 给化学品注册的渲染器就是 AE2 自家
-         *  终端显示化学品用的那条路，2026-09-19 用户点破"按 shift 能看到为什么不
-         *  直接调用"——不再经查看器索引绕路）；与物品替身共用实例失效 */
+         *  键渲染注册表（AEKeyRendering——AM 给化学品注册的渲染器就是 AE2 自家
+         *  终端显示化学品用的那条路，不经查看器索引绕路）；与物品替身共用实例失效 */
         @Nullable
         private appeng.api.stacks.AEKey displayKey;
 
@@ -373,7 +371,7 @@ public class PatternCacheMenu extends AbstractContainerMenu {
         }
 
         /**
-         * 显示替身的<b>原始键</b>形态：样板产物是非物品键（化学品/流体）时给出原样
+         * 显示替身的原始键形态：样板产物是非物品键（化学品/流体）时给出原样
          * AEKey，屏幕经 AE2 的键渲染注册表（{@code AEKeyRendering.drawInGui}）绘制
          * ——AM 注册的化学品渲染器即 AE2 终端同款，任何已注册键空间天然可用。
          * 物品产物/非样板返回 null（调用方走 {@link #getDisplayStack()}）。

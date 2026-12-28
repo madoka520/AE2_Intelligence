@@ -18,31 +18,18 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * ME 智能存储元件（物品族，2026-10-25 用户定稿分档家族+升级链）：每档是若干
- * 16k 原生元件页的合并体（见 {@link io.github.madoka520.ae2intelligence.cell.MiscCellInventory}），
- * 命名与定价随 AE2 元件档位风格——
- * <pre>16k(1页/63型) → 64k(4页/252) → 256k(16页/1008) → 1m(64页/4032) → 4m(261页/16384)</pre>
- * 16k = 元件外壳 + 16k 存储组件 + 智能处理器（基础配方）；每上一档 = 低档元件 ×1 +
- * 同档存储组件 ×3（字节严格 ×4，镜像 AE2 组件档位定价）；4m = 1m 元件 ×4。
- * 升级配方（{@link io.github.madoka520.ae2intelligence.crafting.SmartCellUpgradeRecipe}）
- * 保留低档元件内的页数据与 Limit，升级不吞内容。
- * <p>
- * 行为：网络里尚不存在的新类型物品自动收入（每类型至多 Limit 数量）；IO 端口可把
- * 网络总量 &lt; Limit 的物品搬入、≥ Limit 的物品搬出。Limit 手持右键调整。
- * 数据为 AE2 原生元件格式（逐页 STORAGE_CELL_INV），可被驱动器/箱子/端口正常识别。
+ * ME 智能深度存储元件（物品族，十档 1k / 4k / 16k / 64k / 256k / 1m / 4m / 16m / 64m / 256m，注册在 registry.ModItems）：
+ * 每档只有一个参数 totalBytes（字节）；物品位 = 字节 × 8、类型上限 = 物品位 ÷ Limit，入库 / 取出规则在
+ * {@link io.github.madoka520.ae2intelligence.cell.MiscCellInventory}。Limit 手持右键调整（{@link #use}）。
+ * 数据是 AE2 原生的 STORAGE_CELL_INV 扁平组件，驱动器 / 箱子 / 端口都认；tooltip 与 AE2 原生元件同款，另加一行 Limit。
  */
 public class SmartStorageCellItem extends Item {
 
     private final long totalBytes;
 
     /**
-     * 扁平引擎 + <b>动态类型上限 + 空置锁定</b>（2026-10-25 用户第四轮定稿：
-     * 定死版在低 Limit 下浪费物品位（64k 档 Limit 64 只用一半），改为动态导出 +
-     * 空置门禁）：<b>物品位 = 字节 × 8（类型不占字节）；类型上限 = 物品位 ÷ Limit
-     * （至少 1，封顶 16,384）；每种 ≤ Limit；Limit 只在元件空置时可改</b>——
-     * 存续期间类型上限稳定不动，空置调整即时跟随。
-     *
-     * @param totalBytes 该档字节预算（1k=1024 … 256m=268435456）
+     * @param totalBytes 该档字节预算（1k = 1024 … 256m = 268435456）。Limit 的上调受已存类型数约束
+     *                   （见 {@link #maxLimitOf}），存量不会被设置失效
      */
     public SmartStorageCellItem(Properties properties, long totalBytes) {
         super(properties);
@@ -54,19 +41,18 @@ public class SmartStorageCellItem extends Item {
         return this.totalBytes;
     }
 
-    /** 该堆的类型上限（物品位 ÷ Limit，至少 1 封顶 16,384；tooltip/界面共用——
-     *  Limit 仅空置可改，存续期间本值稳定） */
+    /** 该堆的类型上限（物品位 ÷ Limit，至少 1，封顶 16,384；tooltip / 界面共用） */
     public static int typeCapOf(ItemStack stack) {
         long bytes = stack.getItem() instanceof SmartStorageCellItem cell ? cell.totalBytes() : 4_194_304L;
         long limit = Math.max(1, thresholdOf(stack));
         return (int) Math.max(1, Math.min(bytes * 8 / limit, 16384));
     }
 
-    /** 当前状态下允许的 Limit 上限（双重钳幅）：①恒 ≤ 元件<b>字节数</b>（2026-10-27 用户定稿
-     *  "物品数量上限不应该超过元件的字节数"——超过字节数的量物理不可达，且会把类型上限压成
-     *  1 个，丧失杂物抽屉意义；附带保证类型上限 ≥ 8）；②物品位 ÷ 已存类型数（保证按新
-     *  Limit 导出的类型上限不低于已存类型数，存量永不被设置失效）。下调与设 0（清空模式）
-     *  恒在范围内——误设清空模式直接改回原值即可，无需先清空 */
+    /** 当前状态下允许的 Limit 上限（双重钳幅）：①恒 ≤ 元件字节数（超过字节数的量物理
+     *  不可达，且会把类型上限压成 1 个，丧失杂物抽屉意义；附带保证类型上限 ≥ 8）；
+     *  ②物品位 ÷ 已存类型数（保证按新 Limit 导出的类型上限不低于已存类型数，存量永不被
+     *  设置失效）。下调与设 0（清空模式）恒在范围内——误设清空模式直接改回原值即可，
+     *  无需先清空 */
     public static long maxLimitOf(ItemStack stack) {
         long bytes = stack.getItem() instanceof SmartStorageCellItem cell ? cell.totalBytes() : 4_194_304L;
         long cap = Math.min(bytes, 1_000_000_000L);
@@ -91,10 +77,10 @@ public class SmartStorageCellItem extends Item {
 
     /**
      * 当前 Limit（组件优先，缺省取全局配置默认；单一实现，开屏载荷/tooltip/库存判定共用）。
-     * 读取即钳到元件字节数（2026-10-27 用户定稿"物品数量上限不应该超过元件的字节数"——
-     * 超过字节数的 Limit 物理上不可达且会把类型上限压成 1 个；历史超设值读取时自动收敛，
-     * 无需迁移）。附带不变量：Limit ≤ 字节数 ⇒ 类型上限 = 物品位÷Limit ≥ 8——元件永远
-     * 至少是个 8 类杂物抽屉；默认 1000 在最小元件（1k=1024 字节）上也合法。
+     * 读取即钳到元件字节数（超过字节数的 Limit 物理上不可达且会把类型上限压成 1 个；
+     * 历史超设值读取时自动收敛，无需迁移）。附带不变量：Limit ≤ 字节数 ⇒
+     * 类型上限 = 物品位÷Limit ≥ 8——元件永远至少是个 8 类杂物抽屉；默认 1000
+     * 在最小元件（1k=1024 字节）上也合法。
      */
     public static int thresholdOf(ItemStack stack) {
         long bound = stack.getItem() instanceof SmartStorageCellItem cell
@@ -147,9 +133,8 @@ public class SmartStorageCellItem extends Item {
         return bytes;
     }
 
-    /** tooltip：与 AE2 原生元件完全同款（同 Tooltips 助手/同本地化/同比率配色，
-     *  2026-10-25 用户定稿"tooltip 应和 ae 系列同类型物品相同"）+ Limit 一行专属数据；
-     *  使用说明只在 AE2 指南页 */
+    /** tooltip：与 AE2 原生元件完全同款（同 Tooltips 助手/同本地化/同比率配色）
+     *  + Limit 一行专属数据；使用说明只在 AE2 指南页 */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         var cell = (SmartStorageCellItem) stack.getItem();

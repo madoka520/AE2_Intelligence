@@ -10,16 +10,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 /**
- * <b>样板缓存器</b>的方块实体（2026-10-13 用户定稿"加个样板缓存器的机器"）：
- * 样板缓存的实体化载体——一台放在网络上的方块，缓存内容就是它自己的库存
- * （一页 {@link #PAGE_SIZE} 格起步，满页自动扩页、无上限）。
+ * 样板缓存器的方块实体：样板缓存的实体化载体——一台放在网络上的方块，缓存内容
+ * 就是它自己的库存（一页 {@link #PAGE_SIZE} 格起步，满页自动扩页、无上限）。
+ * 缓存直接住方块，不搞"每个 ME 网络一份"的 SavedData（AE2 无网络 id，那套要靠
+ * 网络起名收敛，脆弱且反直觉）：批量编码沿电网找它写入，玩家右键直接打开，
+ * 数据随方块 NBT 落盘。
  * <p>
- * 背景：此前缓存是"每个 ME 网络一份"的 SavedData，网络名（UUID）寄存在智能终端
- * NBT 里收敛——AE2 无网络 id 下的妥协方案，脆弱且反直觉（collect 收集缺陷曾致
- * 每台终端各看各的缓存）。实体化后不再需要任何"网络起名"机制：方块就是缓存，
- * 批量编码沿电网找它写入，玩家右键直接打开，数据随方块 NBT 落盘万无一失。
- * <p>
- * 电网节点仅用于<b>被网络发现</b>（批量编码按 {@code getMachineNodes(本类)} 收集，
+ * 电网节点仅用于被网络发现（批量编码按 {@code getMachineNodes(本类)} 收集，
  * owner=方块实体自身进机器表精确类索引）；节点无任何服务。
  */
 public class PatternCacheBlockEntity extends AENetworkedBlockEntity {
@@ -30,14 +27,13 @@ public class PatternCacheBlockEntity extends AENetworkedBlockEntity {
     /** 每页格数（一屏 6 行 × 9 列；菜单可视格与扩页共用本常量） */
     public static final int PAGE_SIZE = 54;
 
-    /** 底层库存：任何槽位变化自动标脏（BE 不标脏不落盘——SavedData 时代同款教训） */
+    /** 底层库存：任何槽位变化自动标脏（BE 不标脏不落盘，不标脏的变更静默丢失） */
     private ItemStackHandler handler = newHandler(PAGE_SIZE);
 
     public PatternCacheBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
         super(type, pos, blockState);
-        // 与 AE2 全部网络设备同口径：占用 1 个频道（无旗标=被动成员不占频道，
-        // 2026-10-14 用户指出"为什么不占用频道"补上；isActive 语义随之成为
-        // "有电且分到频道"，与界面 stillValid 门禁注释声明的语义真正一致）
+        // 与 AE2 全部网络设备同口径：占用 1 个频道（无旗标=被动成员不占频道）；
+        // isActive 语义随之为"有电且分到频道"，与界面 stillValid 门禁声明的语义一致
         this.getMainNode().setFlags(appeng.api.networking.GridFlags.REQUIRE_CHANNEL);
     }
 
@@ -61,7 +57,7 @@ public class PatternCacheBlockEntity extends AENetworkedBlockEntity {
         return false;
     }
 
-    /** 满页自动扩一页（无上限）。<b>ItemStackHandler.setSize 会清空全部内容</b>，
+    /** 满页自动扩一页（无上限）。ItemStackHandler.setSize 会清空全部内容，
      * 扩页必须新建更大实例拷贝回填（PatternCacheData 同款陷阱与写法） */
     public void growByPage() {
         var bigger = newHandler(this.handler.getSlots() + PAGE_SIZE);

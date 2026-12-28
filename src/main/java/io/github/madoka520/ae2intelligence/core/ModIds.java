@@ -7,11 +7,9 @@ public final class ModIds {
 
     public static final String MOD_ID = "ae2intelligence";
 
-    /** 工具类只放静态成员，禁止实例化 */
     private ModIds() {
     }
 
-    /** 模组命名空间的 id */
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }

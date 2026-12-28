@@ -8,7 +8,6 @@ public final class ModLog {
 
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    /** 工具类只放静态成员，禁止实例化 */
     private ModLog() {
     }
 }

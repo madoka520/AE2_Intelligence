@@ -8,7 +8,6 @@ import java.util.Set;
 
 /**
  * 模组配置（config/ae2intelligence-common.toml）。
- * <p>
  * 玩家可手动编辑；游戏内智能树的 Shift+右键模组屏蔽也会写入此处（单一数据源）。
  * 预设屏蔽了主流"变体生成器"模组——它们为同一方块生成海量装饰变体，
  * 会严重污染合成树（如凿子一个方块几十种变体）。
@@ -17,7 +16,6 @@ public final class SmartTreeConfig {
 
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
-    /** 预设：变体生成器模组 */
     private static final List<String> DEFAULT_BANNED_MODS = List.of(
             "chisel",     // 凿子：经典装饰变体模组
             "chipped"     // Chipped：每个方块 40+ 变体
@@ -81,7 +79,7 @@ public final class SmartTreeConfig {
     /**
      * 收割类别黑名单：命中 id（前缀匹配）或本地化标题（包含匹配）的查看器类别整类跳过——
      * 用于"从任务获取"这类任务奖励伪配方（任务模组的 EMI/JEI 集成把任务奖励登记成
-     * "配方"，会被收割进合成树成假分支；2026-09-14 生产环境实锤）。大小写不敏感。
+     * "配方"，会被收割进合成树成假分支）。大小写不敏感。
      */
     public static final ModConfigSpec.ConfigValue<List<? extends String>> HARVEST_CATEGORY_BLACKLIST = BUILDER
             .comment("Harvest category blacklist: viewer categories matching any entry (id prefix OR localized title contains, case-insensitive) are skipped entirely, e.g. quest-reward pseudo recipes.")
@@ -105,11 +103,9 @@ public final class SmartTreeConfig {
 
     public static final ModConfigSpec SPEC = BUILDER.build();
 
-    /** 工具类只放静态成员，禁止实例化 */
     private SmartTreeConfig() {
     }
 
-    /** 列表配置转集合（屏蔽判定的成员查询用） */
     private static Set<String> toSet(ModConfigSpec.ConfigValue<List<? extends String>> list) {
         return new HashSet<>(list.get());
     }

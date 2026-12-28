@@ -8,7 +8,6 @@ import net.minecraft.world.item.ItemStack;
 /** 本模组的数据组件：杂物元件的页数据 / 阈值，无线智能终端的随身状态（注册表与类型都在这里） */
 public final class ModDataComponents {
 
-    /** 工具类只放静态成员，禁止实例化 */
     private ModDataComponents() {
     }
 
@@ -36,8 +35,6 @@ public final class ModDataComponents {
                             .persistent(com.mojang.serialization.Codec.intRange(0, 1_000_000_000))
                             .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT)
                             .build());
-
-    // ---------- 无线智能终端的随身状态（2026-12-07 物品自持会话：对齐有线部件 NBT 语义） ----------
 
     /** 无线智能样板编码终端的当前树目标键（物品 id / 自描述材料键；持久随身） */
     public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,

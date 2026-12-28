@@ -14,9 +14,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * <b>样板缓存器</b>方块：样板缓存的实体化载体（2026-10-13 用户定稿"加个样板
- * 缓存器的机器"）。右键打开样板缓存界面（{@code PatternCacheScreen} 原样复用——
- * 54 格滚动视图/原版物品栏语义）；放在 ME 网络上即被批量编码发现（兜底投放/
+ * 样板缓存器方块：样板缓存的实体化载体。右键打开样板缓存界面（{@code PatternCacheScreen}
+ * 原样复用——54 格滚动视图/原版物品栏语义）；放在 ME 网络上即被批量编码发现（兜底投放/
  * 判重取用，见 {@code PatternBatchEncoder}）。
  * <p>
  * 直开（右键方块）与经管理终端打开的差别只在"返回"按钮：后者带管理终端锚点
@@ -37,7 +36,7 @@ public class PatternCacheBlock extends AEBaseEntityBlock<PatternCacheBlockEntity
         return PatternCacheBlockEntity.create(pos, blockState);
     }
 
-    /** 掉落物携带缓存内容（2026-10-14 用户实锤"拆掉后样板全消失"）：把库存序列化进
+    /** 掉落物携带缓存内容（否则拆掉后样板全消失）：把库存序列化进
      *  BLOCK_ENTITY_DATA 组件，放置时 vanilla BlockItem 会经 loadAdditional→loadTag
      *  原样恢复——"拆走方块=整柜随身"（指南承诺的行为）。空缓存不带组件，保持可堆叠 */
     @Override

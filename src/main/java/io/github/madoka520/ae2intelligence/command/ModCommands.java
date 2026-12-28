@@ -23,19 +23,15 @@ import java.util.Map;
 import java.util.Set;
 import io.github.madoka520.ae2intelligence.crafting.RecipeNode;
 /**
- * 模组指令入口，模仿 AE2 的 /ae2 <子命令> 架构：
- * 根指令为模组全名 ae2intelligence，另注册短别名 ae2int；
- * 每个功能是一个子命令，便于后续扩展。
- * tree 子命令：/ae2intelligence tree <物品id> 在聊天栏打印合成树（阶段 A 验证工具）。
+ * 模组指令入口：根指令为模组全名 ae2intelligence，另注册短别名 ae2int，
+ * 每个功能是一个子命令（模仿 AE2 的 /ae2 架构）。
  */
 @EventBusSubscriber(modid = ModIds.MOD_ID)
 public final class ModCommands {
 
-    /** 工具类只放静态成员，禁止实例化 */
     private ModCommands() {
     }
 
-    /** 注册 /ae2intelligence 与短别名 /ae2int，两者都挂同一个 tree 子命令 */
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         var tree = treeCommand(event.getBuildContext());
@@ -70,7 +66,7 @@ public final class ModCommands {
         return 1;
     }
 
-    /** tree 子命令：/ae2intelligence tree <物品id> 在聊天栏打印合成树（阶段 A 验证工具） */
+    /** tree 子命令：/ae2intelligence tree <物品id> 在聊天栏打印合成树 */
     private static LiteralArgumentBuilder<CommandSourceStack> treeCommand(CommandBuildContext buildContext) {
         return Commands.literal("tree")
                 .requires(source -> source.hasPermission(0))

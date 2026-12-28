@@ -5,7 +5,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 /**
  * 客户端界面配置（config/ae2intelligence-client.toml）：只放玩家自己的观感偏好，
  * 游戏内经终端顶部的界面设置弹窗切换（{@code client/gui/UiSettingsPanel}）。
- * 两项<b>默认全关</b>——默认观感 = 原来的深色全息主题 + 方形物品框。
+ * 两项默认全关——默认观感 = 深色全息主题 + 方形物品框。
  */
 public final class ClientConfig {
 
@@ -25,7 +25,6 @@ public final class ClientConfig {
 
     public static final ModConfigSpec SPEC = BUILDER.build();
 
-    /** 工具类只放静态成员，禁止实例化 */
     private ClientConfig() {
     }
 

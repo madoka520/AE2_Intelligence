@@ -31,12 +31,11 @@ public final class ClientSetup {
 
     // 样板编码/管理终端的发光蒙版分层 tint（display_base 模型，tintindex 1-4）。
     // 参照 AE2 的做法（InitItemColors 给每个 PartItem 注册 StaticItemColor——
-    // 终端图标的 bright/medium/dark 分层是灰白底、必须乘色才不是白色；
-    // 管理终端物品此前漏注册，图标一直纯白，2026-09-12 实锤补上）。
-    // 染色家族与原版区分（2026-09-12 用户定稿"不要完全一样"）：AE2 全部 PartItem
-    // 都是 fluix/TRANSPARENT 染色——同染同贴图 = 完全同貌；我们按界面身份色各染
-    // 各的：编码终端=紫（树屏主题紫）、管理终端=绿（界面"已有样板"绿），仍走
-    // AEColor 色阶变体保证明暗分层，补不透明 alpha（AE2 侧等价 makeOpaque）。
+    // 终端图标的 bright/medium/dark 分层是灰白底、必须乘色才不是白色）。
+    // 染色家族与 AE2 原版区分开（AE2 全部 PartItem 都是 fluix/TRANSPARENT 染色，
+    // 同染同贴图 = 完全同貌）：按界面身份色各染各的——编码终端=紫（树屏主题紫）、
+    // 管理终端=绿（界面"已有样板"绿），仍走 AEColor 色阶变体保证明暗分层，
+    // 补不透明 alpha（AE2 侧等价 makeOpaque）。
     @SubscribeEvent
     public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
         event.register(tinted(AEColor.PURPLE), ModItems.SMART_PATTERN_ENCODING_TERMINAL.get());

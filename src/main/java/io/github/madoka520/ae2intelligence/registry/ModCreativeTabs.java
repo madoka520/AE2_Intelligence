@@ -13,15 +13,13 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 /** 本模组的创造物品栏 */
 public final class ModCreativeTabs {
 
-    /** 工具类只放静态成员，禁止实例化 */
     private ModCreativeTabs() {
     }
 
-    /** 创造物品栏注册表 */
     private static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ModIds.MOD_ID);
 
-    // 本模组专属的创造物品栏：以后新增物品都在 displayItems 里登记一行
+    // 新增物品都在 displayItems 里登记一行
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN_TAB =
             CREATIVE_MODE_TABS.register("main", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.ae2intelligence.main"))

@@ -25,54 +25,51 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * ME 智能存储元件的<b>扁平存储引擎</b>（2026-10-25 用户四轮定稿：弃页合并 → Limit 驱动
- * → 定死 → <b>动态 + 空置锁定</b>——定死版在低 Limit 下浪费物品位（64k 档 Limit 64 时
- * 4096×64=262K 只用掉一半），最终模型把两者合一）：
- * <b>物品位 = 字节 × 8（类型不占字节）；类型上限 = 物品位 ÷ Limit（至少 1，封顶 16,384）；
+ * ME 智能存储元件的扁平存储引擎（动态 + 空置锁定——固定类型数的定死版在低 Limit 下
+ * 浪费物品位，64k 档 Limit 64 时 4096×64=262K 只用掉一半，故类型上限由 Limit 动态导出）：
+ * 物品位 = 字节 × 8（类型不占字节）；类型上限 = 物品位 ÷ Limit（至少 1，封顶 16,384）；
  * 每种 ≤ Limit；Limit 上调受动态钳幅 maxLimitOf=物品位÷已存类型数（类型上限不得低于
- * 已存类型数，存量永不被设置失效），下调与设 0（清空模式=只出不进）恒可随时改</b>——
- * 空置门禁已被此精确约束取代（误设清空模式直接改回原值即可，无需先清空）。
+ * 已存类型数，存量永不被设置失效），下调与设 0（清空模式=只出不进）恒可随时改——
+ * 误设清空模式直接改回原值即可，无需先清空。
  * <p>
  * 数据直接用 AE2 原生 {@code STORAGE_CELL_INV} 组件（GenericStack 扁平列表）存在
  * 物品上；旧页合并数据（{@code misc_cell_pages}）读入时自动摊平迁移，persist 时
  * 写扁平并清掉旧组件。容量/类型上限从物品实例读。
  * <p>
- * <b>杂物规则</b>（Limit = 零散/大宗判定线，手持右键可调）：
- * <ul>
- * <li><b>合成链原料一律不收</b>（2026-12-01 定稿）：网络里任何已编码样板的输入物品
- * （含 fuzzy 替代输入）不进本元件——中间产物（如铁精华）直接落主存储，合成链直取，
- * 不在元件与网络间拉锯（键集缓存见 {@link PatternInputs}，被动/IO 搬入两口径同判）。</li>
- * <li><b>被动入库</b>（普通网络插入，单批 = 一次 insert 调用的完整数量）：网络其它存储
+ * 杂物规则（Limit = 零散/大宗判定线，手持右键可调）：
+ * ⓪ 合成链原料一律不收：网络里任何已编码样板的输入物品（含 fuzzy 替代输入）不进本元件
+ * ——中间产物（如铁精华）直接落主存储，合成链直取，不在元件与网络间拉锯
+ * （键集缓存见 {@link PatternInputs}，被动/IO 搬入两口径同判）。
+ * ① 被动入库（普通网络插入，单批 = 一次 insert 调用的完整数量）：网络其它存储
  * 已有该物品 → 不收；本批入库后总量（判定基线 = 缓存读数与本元件自身持有取大，+ 本批）
- * &lt; Limit = 零散
- * → 整批收下；一达线 = 大宗 → 整批拒收流去主存储（2026-12-01 用户定稿）。要拦在主存储
- * 之前请把所在驱动器优先级调高。只收物品键（AEItemKey）。</li>
- * <li><b>IO 端口搬入</b>（元件在端口里、方向=从网络取）：网络总量（含本元件持有）
- * &lt; Limit 的物品才收——把散在主存储里的少量杂物吸进元件。</li>
- * <li><b>IO 端口搬出</b>（方向=清空到网络）：网络总量 ≥ Limit 的物品才放行——杂物
- * 长成主流物品后经端口"毕业"回主存储。</li>
- * </ul>
+ * &lt; Limit = 零散 → 整批收下；一达线 = 大宗 → 整批拒收流去主存储。要拦在主存储
+ * 之前请把所在驱动器优先级调高。只收物品键（AEItemKey）。
+ * ② IO 端口搬入（元件在端口里、方向=从网络取）：网络总量（含本元件持有）
+ * &lt; Limit 的物品才收——把散在主存储里的少量杂物吸进元件。
+ * ③ IO 端口搬出（方向=清空到网络）：网络总量 ≥ Limit 的物品才放行——杂物
+ * 长成主流物品后经端口"毕业"回主存储。
+ * <p>
  * IO 端口方向识别 = 动作源是 IO 端口本机 + 本库存无宿主（端口取元件不传宿主，
  * 挂在驱动器里的元件永远不是端口的直接对象——被网络提取间接触达时不套搬出条件）。
  * <p>
- * <b>网格获取</b>（判定"网络总量"必需——元件库存本身拿不到网格）：从动作源反查——
+ * 网格获取（判定"网络总量"必需——元件库存本身拿不到网格）：从动作源反查——
  * 机器动作者是同网格机器（AEBaseMenu 证实终端玩家动作者也带终端宿主）；动作源带不出
- * 网格时退回<b>本元件挂载所在的网络</b>。两边都解析不到 → 开闸兜底：按"网络不存在
+ * 网格时退回本元件挂载所在的网络。两边都解析不到 → 开闸兜底：按"网络不存在
  * 该物品"处理，物品绝不因此丢失，只是该次过滤失效。缓存读数被 NetworkStorage 插入
  * 循环的递归守卫挡成空表时只影响"其它存储是否已有"的判定——单批判定的基线另与
  * 本元件自身持有取大（见 insert），元件内每种恒不达 Limit。
  * <p>
- * <b>IO 搬出返回备忘</b>：端口清空方向里网络塞不下的部分会经
+ * IO 搬出返回备忘：端口清空方向里网络塞不下的部分会经
  * {@code src.insert} 无返回值检查地塞回本元件——若此时再套搬入条件会吞物品。
  * 以"同刻提取备忘"放行：本刻刚被端口取走的量无条件接回。
  * <p>
- * <b>IO 搬入新类型每刻限流</b>（2026-11-30 服务器看门狗冻结实锤）：端口搬运循环
- * 每搬动一种物品就重扫列表、并对源库存做一次<b>全槽位扫描</b>（存储总线的
+ * IO 搬入新类型每刻限流：端口搬运循环
+ * 每搬动一种物品就重扫列表、并对源库存做一次全槽位扫描（存储总线的
  * extractExternal 对每个候选槽 getStackInSlot+copy）。本元件的杂物语义恰好在
  * "每种小数量物品各搬一次"——空元件放进 FILL 端口时，一 tick 内对源里全部
  * ~1500 种小类型各触发一次 O(全槽) 扫描（Ex 端口 5 满速卡预算 65,536 物品/刻），
  * 百万级物品拷贝 + GC 风暴，单刻 60s 被看门狗判死。原生元件最多 63 类型且按
- * 大宗批量搬运，踩不到这个放大器。治理 = 端口主动搬入的<b>新</b>类型每刻至多
+ * 大宗批量搬运，踩不到这个放大器。治理 = 端口主动搬入的新类型每刻至多
  * {@link #IO_NEW_TYPES_PER_TICK} 种（已持有类型的加量不受限——大宗加量每刻
  * 搬动次数天然受预算/数量约束）；1502 种全部吸入摊到 ~47 刻（约 2.4s）完成。
  */
@@ -101,9 +98,8 @@ public class MiscCellInventory implements StorageCell {
     private long memoAmount;
     private int memoTick = -1;
 
-    // IO 限流配额（2026-12-01 多元件审计后改 per-network 共享）：搬入新类型 ≤32 种/刻、
-    // 搬出 ≤8 种/刻（搬出依据：满元件清空卡顿实锤，每种搬出=网络侧一次全挂载插入试探，
-    // 外部存储如无尽箱是 O(全槽) 暴力；同刻同种批量不受限）。**配额按网络计而非按元件计**
+    // IO 限流配额：搬入新类型 ≤32 种/刻、搬出 ≤8 种/刻（每种搬出=网络侧一次全挂载插入
+    // 试探，外部存储如无尽箱是 O(全槽) 暴力；同刻同种批量不受限）。配额按网络计而非按元件计
     // ——IO 端口 6 槽全塞智能元件时，按元件计=6×32 种/刻，限流被槽位数打穿、扫描风暴回归；
     // per-network 共享后无论几颗元件，每刻对源库存的试探总次数恒定。weakKeys 随网络回收。
     private static final int IO_NEW_TYPES_PER_TICK = 32;
@@ -148,17 +144,15 @@ public class MiscCellInventory implements StorageCell {
     /**
      * 挂载宿主的网格节点（弱引用——元件随堆移动后旧节点随 BE/grid 回收）。
      * <p>
-     * <b>为什么需要它（2026-12-10 用户实锤"放进扩展驱动器后物品无视 Limit 远超"破案）</b>：
-     * AE2 驱动器（原版与 ExtendedAE——后者直接继承前者）挂载元件时传入的 {@code ISaveProvider}
-     * 是<b>lambda</b>（字节码 {@code invokedynamic saveChanges:(LDriveBlockEntity;)}）——lambda
-     * 合成类只实现 ISaveProvider 单方法接口，<b>不是 IActionHost</b>。旧版预热按
-     * {@code saveProvider instanceof IActionHost} 反查网格，对驱动器宿主<b>恒 false</b>——
-     * 2026-11-30 部署的刻末预热从未执行过（当时实测走了 IO 端口路径，不受守卫坑，未暴露）。
-     * 预热失效 → 无 watcher 网络（驱动器网络常态——AE2 刻末只对有存储监控器/满量发射器的
-     * 网络重建缓存）缓存恒脏 → 被动插入判定读在 {@code NetworkStorage.insert} 的
-     * mountsInUse 守卫窗口内，脏缓存首读触发「clear 后被挡空」的重建 → 网络总量<b>恒读 0</b>
-     * → existsElsewhere 恒"网络没有"开闸、单批判定恒"零散"整批收下——每批都收，
-     * 持续灌入即远超 Limit。
+     * 为什么需要它：AE2 驱动器（原版与 ExtendedAE——后者直接继承前者）挂载元件时传入的
+     * {@code ISaveProvider} 是 lambda（字节码 {@code invokedynamic saveChanges:(LDriveBlockEntity;)}）
+     * ——lambda 合成类只实现 ISaveProvider 单方法接口，不是 IActionHost，按
+     * {@code saveProvider instanceof IActionHost} 反查网格对驱动器宿主恒 false，
+     * 刻末预热从未执行过。预热失效 → 无 watcher 网络（驱动器网络常态——AE2 刻末只对有
+     * 存储监控器/满量发射器的网络重建缓存）缓存恒脏 → 被动插入判定读在
+     * {@code NetworkStorage.insert} 的 mountsInUse 守卫窗口内，脏缓存首读触发
+     * 「clear 后被挡空」的重建 → 网络总量恒读 0 → existsElsewhere 恒"网络没有"开闸、
+     * 单批判定恒"零散"整批收下——每批都收，持续灌入即远超 Limit。
      * <p>
      * 解法：反射拆 lambda 的捕获字段找回宿主 BE（{@code IGridConnectedBlockEntity}——
      * 驱动器 BE 本身就是 IActionHost）取其节点，挂载当刻即知网络（首窗消除）；
@@ -250,8 +244,8 @@ public class MiscCellInventory implements StorageCell {
     }
 
     /** 类型上限 = 物品位 ÷ Limit（至少 1——Limit 高过元件容量时保底能收 1 种；
-     *  封顶 16,384）。Limit 仅空置可改（2026-10-25 用户定稿——定死版低 Limit 浪费物品位，
-     *  动态版联动反直觉，空置门禁两全：元件存续期间本值稳定不动） */
+     *  封顶 16,384）。Limit 仅空置可改（元件存续期间本值稳定不动，
+     *  已存类型与按新 Limit 导出的类型上限互不破坏） */
     public int typeCap() {
         long limit = Math.max(1, this.threshold());
         long cap = this.itemSlots() / limit;
@@ -314,14 +308,12 @@ public class MiscCellInventory implements StorageCell {
 
     /**
      * 刻末安全窗口预热本元件所在网络的存储缓存（由 {@link MiscCellHandler#warmAllNetworkCaches}
-     * 逐元件调用）。AE2 的 {@code getCachedInventory()} 是<b>惰性重建</b>：onServerEndTick 只标脏
+     * 逐元件调用）。AE2 的 {@code getCachedInventory()} 是惰性重建：onServerEndTick 只标脏
      * （无 watcher 的网络常态如此——IStorageWatcherNode 仅满量发射器/存储监控器实现，终端不注册），
      * 重建发生在下一次读取。而被动入库判定恰恰读在 {@code NetworkStorage.insert} 的
-     * <b>mountsInUse 守卫窗口内</b>——脏状态下的首次读会触发「clear 后被守卫挡空」的重建，
-     * 读到恒 0 的空表（2026-11-30 用户实锤"网络已有 64 圆石再放入 64 依旧收 50"；
-     * 2026-12-10 再实锤"放进扩展驱动器后物品无视 Limit 远超"——见 {@link #mountedNodeRef}
-     * 的完整破案：旧版按 {@code saveProvider instanceof IActionHost} 反查，驱动器宿主是
-     * lambda 恒 false，预热从未执行过）。刻末提前重建好，插入路径的读就直接命中
+     * mountsInUse 守卫窗口内——脏状态下的首次读会触发「clear 后被守卫挡空」的重建，
+     * 读到恒 0 的空表，"网络已有→不收"的判定因此恒开闸（驱动器 lambda 宿主导致预热
+     * 失效的完整链路见 {@link #mountedNodeRef}）。刻末提前重建好，插入路径的读就直接命中
      * 上一刻末的完整表。IO 端口路径不受此坑（其 insert 调用发生在网络 extract 返回之后，
      * 不在守卫窗口内），预热对其无副作用。残余竞态：刻中 mount/unmount 触发的
      * invalidateCache 与同刻插入相撞仍可能读到空表（超窄窗口，可接受）。
@@ -337,9 +329,9 @@ public class MiscCellInventory implements StorageCell {
 
     @Override
     public void getAvailableStacks(KeyCounter out) {
-        // 端口上下文（无宿主）：过滤近期被毕业判定拒绝的类型——AE2 端口清空方向的转移循环
-        // 每刻对快照里的每条做网络插入预演（外部存储=全槽暴力），未达 Limit 的类型搬不动
-        // 却每刻被白试（卡顿主力）。挂载中元件绝不过滤（终端显示/网络缓存依赖全量）。
+        // 端口上下文（无宿主）：过滤近期被毕业判定拒绝的类型（见 rejectedAtTick——
+        // 防端口每刻对搬不动的类型做网络预演白试）；挂载中元件绝不过滤
+        // （终端显示/网络缓存依赖全量）。
         boolean portContext = this.saveProvider == null;
         for (var entry : this.amounts.object2LongEntrySet()) {
             if (entry.getLongValue() > 0
@@ -425,7 +417,7 @@ public class MiscCellInventory implements StorageCell {
     public long insert(AEKey what, long amount, Actionable mode, IActionSource source) {
         MEStorage.checkPreconditions(what, amount, mode, source);
         if (amount <= 0 || !(what instanceof AEItemKey)) {
-            return 0;   // 物品元件：只收物品键（与页引擎时代的物品元件语义一致）
+            return 0;   // 物品元件：只收物品键
         }
         long mine = this.amounts.getLong(what);
         if (this.isIoPortDirect(source)) {
@@ -462,25 +454,22 @@ public class MiscCellInventory implements StorageCell {
             }
             return accepted;
         }
-        // 被动入库：合成链原料不收（网络任何已编码样板的输入物品——2026-12-01 用户场景定稿：
-        // 铁精华持续少量进网络被杂物元件反复吸走、自动合成又从元件取走，来回拉锯闪烁；
-        // 有样板在用的东西是原料不是杂物，直接落主存储让合成链直取。键集缓存见 PatternInputs）。
+        // 被动入库：合成链原料不收（网络任何已编码样板的输入物品——有样板在用的东西是
+        // 原料不是杂物，直接落主存储让合成链直取。键集缓存见 PatternInputs）。
         if (PatternInputs.isPatternInput(this.gridOf(source), what)) {
             return 0;
         }
         // 网络其它存储已有该物品 → 不收（判定读数的正确性由刻末缓存预热保障，
-        // 见 warmNetworkCache——2026-11-30 用户实锤"网络已有 64 再放入 64 依旧收 50"即读数
-        // 被 mountsInUse 守卫挡成空表所致）。
+        // 见 warmNetworkCache——读数被 mountsInUse 守卫挡成空表时会恒开闸）。
         if (this.existsElsewhere(what, source, mine)) {
             return 0;
         }
-        // 零散/大宗单批判定（2026-12-01 用户确认"shift 存一组=单次 insert(amount=整组)"后定稿：
-        // 本批入库后总量达到 Limit = 大宗物品 → 整批拒收流去主存储；未达线 = 零散 → 整批收下）。
+        // 零散/大宗单批判定（单批 = 一次 insert 调用的完整数量：本批入库后总量达到
+        // Limit = 大宗物品 → 整批拒收流去主存储；未达线 = 零散 → 整批收下）。
         // 两条线任一达到即拒：
         // ① 元件自身的账——元件内已有的 + 本批达到 Limit。只看本元件自己的持有，不依赖任何
-        //    外部读数（2026-12-24 用户实锤"元件内已超过 1000 还继续进"：此前只认网络缓存读数，
-        //    读数读不到时——动作源带不出网格为 -1、读在 NetworkStorage.insert 守卫窗口内被挡成
-        //    空表为 0——判定退化成"单批<Limit 就收"，元件内数量无限增长）；
+        //    外部读数（外部读数可能读不到——动作源带不出网格为 -1、读在 NetworkStorage.insert
+        //    守卫窗口内被挡成空表为 0——判定退化成"单批<Limit 就收"，元件内数量无限增长）；
         // ② 其它存储里的存量同样计入（网络缓存读数，已含本元件持有；解析不到 = -1 时此线不生效）。
         // 通过判定必有 amount < Limit − mine，元件内每种恒不达线。分批入口（漏斗逐个）在跨线批上
         // 仍会分裂，流式插入无全局视野，IO 搬出方向可腾退。
@@ -512,11 +501,6 @@ public class MiscCellInventory implements StorageCell {
      * 非空存储元件不可嵌套入库（原生元件同语义——BasicCellInventory.innerInsert 同款守卫）：
      * 元件物品自带 STORAGE_CELL_INV 组件，嵌套入库 = 组件规模炸弹。空元件仍可入库
      * （canFitInsideCell=true）。备忘返回路径不受此守卫——历史数据里已嵌套的元件必须允许取出回流。
-     * <p>
-     * 2026-11-30 崩服复盘勘误：首轮诊断曾把「箱内非空元件被逐件搬入」当作看门狗冻结的根因，
-     * 补上本守卫后依旧冻结——实锤真正根因是<b>小类型风暴</b>（见类注释：每种小数量物品各触发
-     * 一次源库存全槽扫描，空元件一 tick 吸干全箱 ~1500 种），由 IO 搬入新类型每刻限流治理。
-     * 本守卫作为防御保留。
      */
     private boolean isNonEmptyCell(AEKey what) {
         if (!(what instanceof AEItemKey itemKey)) {
@@ -524,8 +508,8 @@ public class MiscCellInventory implements StorageCell {
         }
         // 自家元件快路径：键上组件只读判空——O(1) 且零拷贝（getReadOnlyStack 返回内部堆，约定不可变）。
         // 走通用路径则是 toStack 整体拷贝组件 + StorageCells.getCellInventory 为临时堆全量装载
-        // amounts——满元件 = O(类型数)，网络里流动的元件物品每判定一次就全量装载一次（2026-11-30
-        // 复盘顺手加固：守卫语义不变，只消判定成本）。判空方向偏保守（误判非空=拒收嵌套，安全侧）。
+        // amounts——满元件 = O(类型数)，网络里流动的元件物品每判定一次就全量装载一次。
+        // 判空方向偏保守（误判非空=拒收嵌套，安全侧）。
         if (itemKey.getItem() instanceof io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem) {
             var stack = itemKey.getReadOnlyStack();
             var flat = stack.get(appeng.api.ids.AEComponents.STORAGE_CELL_INV);
@@ -603,9 +587,9 @@ public class MiscCellInventory implements StorageCell {
     }
 
     /** 网络缓存读数（本元件挂载时含本元件持有；解析不到网格返回 -1）。
-     *  MEGA 在场时走<b>链感知</b>：物品在压缩链上时按本物品单位换算整条链各形态的展示量之和
+     *  MEGA 在场时走链感知：物品在压缩链上时按本物品单位换算整条链各形态的展示量之和
      *  （大宗元件上报余数分配——低档形态展示量恒小于档位倍率而真实存量全在高档，单键读数
-     *  会把大宗物品的低档形态误判成零散收进元件；2026-12-01 用户实锤铁锭/铁粒被误导入） */
+     *  会把大宗物品的低档形态误判成零散收进元件） */
     private long networkTotal(AEKey what, IActionSource source) {
         var grid = this.gridOf(source);
         if (grid == null) {
@@ -621,9 +605,9 @@ public class MiscCellInventory implements StorageCell {
 
     /**
      * 从动作源反查网格：机器动作者（含终端菜单宿主——AEBaseMenu 的 PlayerSource 带 via）。
-     * 动作源带不出网格时（AE2 自家的<b>无线终端</b>存入用的就是不带宿主的
+     * 动作源带不出网格时（AE2 自家的无线终端存入用的就是不带宿主的
      * {@code new PlayerSource(player)}——WirelessTerminalMenuHost；另有其它模组的裸动作源，
-     * 例如管道不经网络直接灌进 ME 箱子里的元件）退回<b>本元件挂载所在的网络</b>：元件装在哪，
+     * 例如管道不经网络直接灌进 ME 箱子里的元件）退回本元件挂载所在的网络：元件装在哪，
      * "网络总量"就是哪的。解析成功顺带登记进 KNOWN_GRIDS（刻末兜底预热用，O(1)）
      */
     @Nullable
@@ -691,7 +675,7 @@ public class MiscCellInventory implements StorageCell {
         return this.memoKey == what && this.memoTick == serverTick() ? this.memoAmount : 0;
     }
 
-    // ---------- IO 限流（per-network 配额，见 RATE_LIMITS 注释） ----------
+    // ---------- IO 限流 ----------
 
     /** 取网络配额（解析不到网格返回 null=不限流，与其它兜底同向） */
     @Nullable

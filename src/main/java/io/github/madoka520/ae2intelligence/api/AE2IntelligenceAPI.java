@@ -13,40 +13,35 @@ import io.github.madoka520.ae2intelligence.network.records.SetTarget;
 /**
  * AE2 Intelligence 对外 API（其它模组可调用；注册类入口建议在模组构造器里调，
  * 打开类入口在服务端逻辑里调）。
- * <p>
- * <b>终端融合</b>：智能样板管理终端（ae2intelligence:smart_pattern_access_terminal）
+ *
+ * 终端融合：智能样板管理终端（ae2intelligence:smart_pattern_access_terminal）
  * 可与样板管理终端类物品在合成格里融合——对方被吸收，智能终端的界面出现
  * "切换终端"按钮，点击直达对方的界面。切换的实现是以本模组部件为宿主直接打开
- * 对方菜单，因此<b>菜单必须按 {@code IPatternAccessTermMenuHost} 解析宿主</b>
+ * 对方菜单，因此菜单必须按 {@code IPatternAccessTermMenuHost} 解析宿主
  * （AE2 公开 API 接口；AE2 家族用 {@code MenuTypeBuilder.create(..., IPatternAccessTermMenuHost.class)}
  * 构建的菜单天然满足）。
- * <p>
+ *
  * 自动检测：物品注册表里凡 {@code IPartItem} 的部件类实现
  * {@code IPatternAccessTermMenuHost} 的终端自动可融合，无需注册；其切换菜单
- * 依次按 <i>本 API 注册 → 部件 {@code getMenuType(Player)}（反射）→ 原版样板
- * 访问终端界面</i> 三层解析。需要贵模组<b>增强界面</b>而非原版兜底的，用
+ * 依次按 本 API 注册 → 部件 {@code getMenuType(Player)}（反射）→ 原版样板
+ * 访问终端界面 三层解析。需要贵模组增强界面而非原版兜底的，用
  * {@link #registerFusableTerminal} 指定菜单。
- * <p>
- * <b>打开合成树</b>：{@link #openSmartTree} 以指定 ME 网络上的智能样板编码终端
+ *
+ * 打开合成树：{@link #openSmartTree} 以指定 ME 网络上的智能样板编码终端
  * 为锚点，为玩家打开目标物品的合成树界面（任务/指南/查看器类集成的常用入口）。
  */
 public final class AE2IntelligenceAPI {
 
-    /** 工具类只放静态成员，禁止实例化 */
     private AE2IntelligenceAPI() {
     }
 
     /**
-     * 注册（或覆盖）一个可融合样板终端的切换菜单。
-     * <p>
-     * 两种用法：
-     * <ul>
-     * <li>物品已被自动检测到（部件类实现了 {@code IPatternAccessTermMenuHost}），
-     * 但菜单硬编码在部件 {@code onUseWithoutItem} 里解析不到——注册后切换直达
-     * 贵模组的真实界面；</li>
-     * <li>物品未被自动检测到（部件类没实现该接口，但菜单能以本模组部件为宿主打开）
-     * ——注册后该物品整体加入可融合清单。</li>
-     * </ul>
+     * 注册（或覆盖）一个可融合样板终端的切换菜单。两种用法：
+     * ① 物品已被自动检测到（部件类实现了 {@code IPatternAccessTermMenuHost}），
+     *   但菜单硬编码在部件 {@code onUseWithoutItem} 里解析不到——注册后切换直达
+     *   贵模组的真实界面；
+     * ② 物品未被自动检测到（部件类没实现该接口，但菜单能以本模组部件为宿主打开）
+     *   ——注册后该物品整体加入可融合清单。
      * 模组不在场时物品/菜单查不到，条目自动缺席，注册本身无副作用。
      *
      * @param itemId 终端物品的注册表 id（如 {@code extendedae:ex_pattern_access_part}）
@@ -58,8 +53,7 @@ public final class AE2IntelligenceAPI {
     }
 
     /**
-     * 为玩家打开<b>合成树</b>界面（服务端调用；树界面以网络上的智能样板编码终端为锚点）。
-     * <p>
+     * 为玩家打开合成树界面（服务端调用；树界面以网络上的智能样板编码终端为锚点）。
      * 在指定 ME 网络上找第一台智能样板编码终端，把目标设为 {@code target}（null = 保持
      * 终端当前目标）后打开合成树——目标/截断/选择等状态与玩家手动操作完全同源（跨终端
      * 共享记忆）。适合任务书"在合成树中查看 ××"、指南跳转这类集成。

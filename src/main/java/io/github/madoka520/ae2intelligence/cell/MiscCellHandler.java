@@ -10,10 +10,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * 杂物存储元件的元件处理器（{@link StorageCells#addCellHandler} 登记，主类
- * FMLCommonSetupEvent 注册）：认领本模组的杂物元件物品并返回其<b>合并库存</b>
+ * FMLCommonSetupEvent 注册）：认领本模组的杂物元件物品并返回其合并库存
  * （256 页 16k 原生元件，见 {@link MiscCellInventory}）。
  * <p>
- * <b>按物品堆实例缓存合并库存</b>（MapMaker weakKeys = 身份相等 + 弱引用）：
+ * 按物品堆实例缓存合并库存（MapMaker weakKeys = 身份相等 + 弱引用）：
  * IO 端口每刻都会重取元件库存，驱动器在元件更换时重建——同一堆实例复用同一库存，
  * 页内数据与镜像只构建一次；元件被移动（驱动器→背包→端口）堆实例不变，缓存命中
  * 后 {@code attach} 更新宿主即可。缓存天然不阻碍 GC（弱键）。
@@ -56,8 +56,8 @@ public class MiscCellHandler implements ICellHandler {
      * 刻末预热所有挂载中元件所在网络的存储缓存（见 MiscCellInventory#warmNetworkCache；
      * 同一网络多颗元件重复调用零成本——首次重建后缓存不再脏，后续为字段读）。
      * 兜底层：交互登记的 KNOWN_GRIDS 全量预热——挂载节点反射失败的宿主形态
-     * （2026-12-10 破案：驱动器宿主是 lambda 非 IActionHost，旧版预热从未执行过）
-     * 靠任何一次交互时 {@code gridOf} 登记的网络覆盖。
+     * （驱动器宿主是 lambda 非 IActionHost，按 instanceof 反查恒 false，见
+     * MiscCellInventory#mountedNodeRef）靠任何一次交互时 {@code gridOf} 登记的网络覆盖。
      */
     static void warmAllNetworkCaches() {
         for (var wrapper : WRAPPERS.values()) {

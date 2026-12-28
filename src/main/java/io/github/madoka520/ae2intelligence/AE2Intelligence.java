@@ -58,8 +58,8 @@ public class AE2Intelligence {
         ModDataComponents.register(modEventBus);
         // AE2 基类方块接线：Properties 构造器不设 blockEntityClass（AE2 自家经注册管线
         // 回填），第三方必须自己调 setBlockEntity——缺了会在 AENetworkedBlockEntity.onReady
-        // →getBlockEntityBlockState 处 NPE（blockEntityClass 为 null），放置即崩
-        // （2026-10-14 用户实锤）。挂在 BE 类型注册事件后：此时方块与 BE 类型都已绑定
+        // →getBlockEntityBlockState 处 NPE（blockEntityClass 为 null），放置即崩。
+        // 挂在 BE 类型注册事件后：此时方块与 BE 类型都已绑定
         modEventBus.addListener((net.neoforged.neoforge.registries.RegisterEvent event) -> {
             if (event.getRegistryKey().equals(Registries.BLOCK_ENTITY_TYPE)) {
                 PatternCacheBlocks.PATTERN_CACHE_BLOCK.get().setBlockEntity(
@@ -69,16 +69,16 @@ public class AE2Intelligence {
         });
         // AE2 的节点发现走 NeoForge 能力：GridHelper.getNodeHost 读 AECapabilities.IN_WORLD_GRID_NODE_HOST，
         // AE2 只给自家 AEBlockEntities 注册表里的类型批量注册——第三方 BE 必须自己补，
-        // 否则线缆不认（无视觉连接、不组网、getMachineNodes 也发现不了，2026-10-14 用户实锤
-        // "缓存器不与线缆连接"）。RegisterCapabilitiesEvent 在注册表事件之后，holder 均已绑定
+        // 否则线缆不认（无视觉连接、不组网、getMachineNodes 也发现不了）。
+        // RegisterCapabilitiesEvent 在注册表事件之后，holder 均已绑定
         modEventBus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) -> {
             event.registerBlockEntity(appeng.api.AECapabilities.IN_WORLD_GRID_NODE_HOST,
                     PatternCacheBlocks.PATTERN_CACHE_BE.get(), (be, ctx) -> be);
         });
         // AE2WirelessTerminalLibrary 可选联动：库在场才引导无线终端（物品注册/WUT 对接/可链接注册），
         // 缺库整体缺席。守卫必须在调用方——WirelessTerminalHooks 的字节码引用 ItemWT/无线物品类，
-        // 无守卫触碰会把这串引用带进主类的链接期校验（2026-10-12 无 wtlib 环境启动即崩的根因：
-        // FML 反射主类构造器触发 JVM 校验，静态解析字节码引用的类；isLoaded 只挡运行时执行挡不住校验）
+        // FML 反射主类构造器会触发 JVM 校验、静态解析这些字节码引用，isLoaded 只挡运行时执行挡不住校验，
+        // 无守卫会把这串引用带进主类的链接期校验，无 wtlib 环境启动即崩
         if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
             io.github.madoka520.ae2intelligence.wireless.WirelessTerminalHooks.register(modEventBus);
         }
