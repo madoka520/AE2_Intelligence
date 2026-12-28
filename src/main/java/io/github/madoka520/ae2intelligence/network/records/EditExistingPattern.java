@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -15,7 +15,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record EditExistingPattern(TerminalAnchor anchor, PatternDef def, int index)
         implements CustomPacketPayload {
-    public static final Type<EditExistingPattern> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_edit"));
+    public static final Type<EditExistingPattern> TYPE = new Type<>(ModIds.id("pattern_manager_edit"));
     public static final StreamCodec<RegistryFriendlyByteBuf, EditExistingPattern> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, EditExistingPattern::anchor,
             PatternDef.CODEC, EditExistingPattern::def,

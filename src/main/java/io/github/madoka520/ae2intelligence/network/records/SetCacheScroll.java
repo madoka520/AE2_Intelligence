@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -14,7 +14,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record SetCacheScroll(TerminalAnchor anchor, int scrollRows) implements CustomPacketPayload {
 
-    public static final Type<SetCacheScroll> TYPE = new Type<>(AE2Intelligence.id("pattern_cache_scroll"));
+    public static final Type<SetCacheScroll> TYPE = new Type<>(ModIds.id("pattern_cache_scroll"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, SetCacheScroll> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, SetCacheScroll::anchor,

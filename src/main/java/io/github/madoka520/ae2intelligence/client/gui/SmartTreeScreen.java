@@ -12,6 +12,7 @@ import io.github.madoka520.ae2intelligence.client.gui.tree.SmartTreePresenter;
 import io.github.madoka520.ae2intelligence.client.gui.tree.TreeEntries;
 import io.github.madoka520.ae2intelligence.client.ui.widget.CanvasComponent;
 import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
 import io.wispforest.owo.ui.base.BaseOwoHandledScreen;
 import io.wispforest.owo.ui.component.Components;
@@ -275,13 +276,13 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
     public void onStorageItems(StorageItems payload) {
         this.storageItems.clear();
         this.storageItems.addAll(payload.stacks());
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+        ModLog.LOGGER.debug(
                 "[存储清单] 到达 {} 条（空白样板格已创建: {}）",
                 payload.stacks().size(), this.blankPatternSlot != null);
         this.rebuildGrid();
         this.updateBlankPatternSlot();
         this.refreshInspectorData();
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[存储清单] 空白样板格已更新");
+        ModLog.LOGGER.debug("[存储清单] 空白样板格已更新");
     }
 
     /** 检查卡数据刷新（目标物品/流体目标/网络存量/树行数/配方锁定态）：树数据与存储清单到达时调用 */
@@ -347,7 +348,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         long parseStart = System.nanoTime();
         var parsed = TreeData.parse(data);
         if (parsed.rows().size() > MAX_TREE_ROWS) {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.error(
+            ModLog.LOGGER.error(
                     "[树] 数据 {} 行超过客户端上限 {}，拒绝重建（服务端预算疑似失效）",
                     parsed.rows().size(), MAX_TREE_ROWS);
             if (!this.treeLoaded) {
@@ -371,7 +372,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
             if (this.loadingBar != null) {
                 this.loadingBar.setProgress(FIRST_TREE_PARSED_FRACTION);
             }
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[首开] 请求→到达 {}ms，解析 {}ms，{} 行",
                     System.currentTimeMillis() - this.firstOpenRequestedAtMs,
                     (System.nanoTime() - parseStart) / 1_000_000L, parsed.rows().size());
@@ -755,7 +756,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         // treeSession.lastClick 里的陈旧节点锚点把视口拽回旧位置（用户实锤"生成样板
         // 按钮会重置视图"，2026-09-19）；批量编码不改行集合（节点只变绿），纯携带视口
         this.markUserAction(false);
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+        ModLog.LOGGER.debug(
                 "[批量编码] 客户端计划 {} 条: {}", entries.size(),
                 entries.stream().map(e -> e.itemId() + "@" + e.recipeId()).toList());
         for (int from = 0; from < entries.size(); from += 128) {
@@ -967,7 +968,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         long layoutStart = prebuiltSeeds != null ? System.nanoTime() : 0L;
         this.tree.setData(seeds);
         if (prebuiltSeeds != null) {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[首开] 布局 {}ms", (System.nanoTime() - layoutStart) / 1_000_000L);
         }
         if (prevView != null) {
@@ -1087,7 +1088,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         this.firstTreeBuilder = null;
         var seeds = builder.seeds();
         this.firstTreeFramePending = true;
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+        ModLog.LOGGER.debug(
                 "[首开] 行组装 {}ms / {} 帧，{} 行 → {} 条目",
                 (System.nanoTime() - this.firstTreeAssembleStartNanos) / 1_000_000L,
                 this.firstTreeSlices, this.rows.size(), seeds.size());
@@ -1120,7 +1121,7 @@ public class SmartTreeScreen extends BaseOwoHandledScreen<FlowLayout, SmartTreeD
         if (this.firstTreeFramePending) {
             // 树的首帧：图标烘焙/贴图上传都落在这一帧，单独量一笔
             this.firstTreeFramePending = false;
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[首开] 树首帧绘制 {}ms", (System.nanoTime() - frameStart) / 1_000_000L);
         }
         this.rebuildPlayerInvIfChanged();

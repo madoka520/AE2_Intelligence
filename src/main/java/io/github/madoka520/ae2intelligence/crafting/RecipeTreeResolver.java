@@ -18,7 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.records.ResolverResult;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
@@ -559,7 +559,7 @@ public final class RecipeTreeResolver {
 
         @Override
         void onStaleSelection(ResourceLocation stored) {
-            AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[材料] 配方选择 id 失配（旧数据/配方已变），按未选择全展开: {} 的 {}",
                     this.key(), stored);
         }

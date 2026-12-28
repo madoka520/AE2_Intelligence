@@ -2,6 +2,7 @@ package io.github.madoka520.ae2intelligence.parts;
 
 import appeng.api.networking.IGrid;
 import appeng.helpers.patternprovider.PatternContainer;
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.PatternTypeInference;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.PatternDef;
@@ -176,7 +177,7 @@ public final class PatternGraphs {
             }
         }
         if (collected.size() > MAX_PATTERNS) {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.warn(
+            ModLog.LOGGER.warn(
                     "[样板管理] 样板数超过上限 {}，截断", MAX_PATTERNS);
             collected = new ArrayList<>(collected.subList(0, MAX_PATTERNS));
         }

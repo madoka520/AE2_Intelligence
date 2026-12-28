@@ -1,7 +1,7 @@
 package io.github.madoka520.ae2intelligence.compat;
 
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import appeng.api.stacks.GenericStack;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.fml.ModList;
 
@@ -37,7 +37,7 @@ public final class AmCompatibility {
             }
             return Holder.PROBE;
         } catch (Throwable t) {
-            AE2Intelligence.LOGGER.warn("Applied Mekanistics 联动不可用，气体材料降级为标注-only", t);
+            ModLog.LOGGER.warn("Applied Mekanistics 联动不可用，气体材料降级为标注-only", t);
             return false;
         }
     }

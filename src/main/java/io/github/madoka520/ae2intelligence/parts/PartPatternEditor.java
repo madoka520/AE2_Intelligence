@@ -2,6 +2,7 @@ package io.github.madoka520.ae2intelligence.parts;
 
 import appeng.api.stacks.GenericStack;
 import appeng.parts.encoding.EncodingMode;
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.RecipeSource;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
@@ -229,14 +230,14 @@ public final class PartPatternEditor {
                     total += defs.size();
                 }
             }
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[双击] 化学配方未命中: 期望 {}，暂存共 {} 条", recipeId, total);
             return;
         }
         var output = new MaterialSpec(
                 def.kind(), def.chemicalKey(), def.outputAmount()).toGenericStack();
         if (output == null) {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[双击] 材料输出无法编码（联动缺失/化学品查不到）: {}:{}",
                     def.kind(), def.chemicalKey());
             return;

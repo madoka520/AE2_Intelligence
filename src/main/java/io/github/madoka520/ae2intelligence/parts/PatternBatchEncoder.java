@@ -7,6 +7,7 @@ import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.GenericStack;
 import appeng.helpers.patternprovider.PatternContainer;
 import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.RecipeSource;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 import net.minecraft.ChatFormatting;
@@ -93,7 +94,7 @@ public final class PatternBatchEncoder {
             player.sendSystemMessage(Component.translatable(
                             "message.ae2intelligence.batch.no_cache")
                     .withStyle(ChatFormatting.RED));
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[批量诊断] 整批拒绝: 网络上没有样板缓存器");
             return;
         }
@@ -103,7 +104,7 @@ public final class PatternBatchEncoder {
                             "message.ae2intelligence.batch.no_blank_refuse",
                             blanksNeeded, blanksAvailable)
                     .withStyle(ChatFormatting.RED));
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[批量诊断] 整批拒绝: 空白样板不足 需 {} 现有 {}", blanksNeeded, blanksAvailable);
             return;
         }
@@ -180,7 +181,7 @@ public final class PatternBatchEncoder {
             if (def == null) {
                 tally.skippedInvalid++;
                 tally.namesInvalid.add(entry.itemId());
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                ModLog.LOGGER.debug(
                         "[批量诊断] {} @ {} → 跳过(材料配方未命中暂存)", entry.itemId(), entry.recipeId());
                 return;
             }
@@ -189,7 +190,7 @@ public final class PatternBatchEncoder {
             if (output == null) {
                 tally.skippedNoCompat++;
                 tally.namesNoCompat.add(def.chemicalKey());
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                ModLog.LOGGER.debug(
                         "[批量诊断] {} @ {} → 跳过(材料输出无法编码:联动缺失/键查不到)",
                         entry.itemId(), entry.recipeId());
                 return;
@@ -197,7 +198,7 @@ public final class PatternBatchEncoder {
             if (context.grid().getCraftingService().isCraftable(output.what())) {
                 tally.skippedExisting++;
                 tally.namesExisting.add(def.chemicalKey());
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                ModLog.LOGGER.debug(
                         "[批量诊断] {} @ {} → 跳过(已有样板)", entry.itemId(), entry.recipeId());
                 return;
             }
@@ -226,7 +227,7 @@ public final class PatternBatchEncoder {
                     tally.namesCache.add(name);
                 }
             }
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[批量诊断] {} @ {} → {} → {}", entry.itemId(), entry.recipeId(), where, name);
             return;
         }
@@ -242,7 +243,7 @@ public final class PatternBatchEncoder {
         if (context.covered().contains(item)) {
             tally.skippedExisting++;
             tally.namesExisting.add(displayName);
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[批量诊断] {} @ {} → 跳过(已有样板)", entry.itemId(), entry.recipeId());
             return;
         }
@@ -260,13 +261,13 @@ public final class PatternBatchEncoder {
                 tally.toProvider++;
                 tally.namesProvider.add(displayName);
                 tally.crafted++;
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                ModLog.LOGGER.debug(
                         "[批量诊断] {} @ {} → 缓存取用 → {}", entry.itemId(), entry.recipeId(), where);
                 return;
             }
             tally.skippedCache++;
             tally.namesCacheSkip.add(displayName);
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[批量诊断] {} @ {} → 跳过(缓存已有,网络无对应机器)", entry.itemId(), entry.recipeId());
             return;
         }
@@ -275,14 +276,14 @@ public final class PatternBatchEncoder {
         if (pattern.isEmpty()) {
             tally.skippedInvalid++;
             tally.namesInvalid.add(displayName);
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[批量诊断] {} @ {} → 跳过(编码失败:配方失效)", entry.itemId(), entry.recipeId());
             return;
         }
         if (!consumeBlank(context.player(), context.grid())) {
             tally.skippedNoBlank++;
             tally.namesNoBlank.add(displayName);
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[批量诊断] {} @ {} → 跳过(缺空白样板)", entry.itemId(), entry.recipeId());
             return;
         }
@@ -308,7 +309,7 @@ public final class PatternBatchEncoder {
         }
         // 本批次已生成的物品立即视为已有（同批重复条目不会二次生成）
         context.covered().add(item);
-        io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+        ModLog.LOGGER.debug(
                 "[批量诊断] {} @ {} → {} (machines={})", entry.itemId(), entry.recipeId(), where,
                 entry.machineItemIds());
     }

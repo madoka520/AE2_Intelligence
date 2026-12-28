@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -13,7 +13,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record SwitchPatternTerminal(TerminalAnchor anchor, String terminalId)
         implements CustomPacketPayload {
-    public static final Type<SwitchPatternTerminal> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_switch"));
+    public static final Type<SwitchPatternTerminal> TYPE = new Type<>(ModIds.id("pattern_manager_switch"));
     public static final StreamCodec<RegistryFriendlyByteBuf, SwitchPatternTerminal> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, SwitchPatternTerminal::anchor,
             ByteBufCodecs.STRING_UTF8, SwitchPatternTerminal::terminalId,

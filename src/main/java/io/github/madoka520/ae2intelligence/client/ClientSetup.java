@@ -4,6 +4,7 @@ import appeng.api.util.AEColor;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.client.gui.PatternCacheScreen;
 import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -11,7 +12,7 @@ import net.neoforged.neoforge.client.event.RecipesUpdatedEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
-@EventBusSubscriber(modid = AE2Intelligence.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = ModIds.MOD_ID, value = Dist.CLIENT)
 public final class ClientSetup {
 
     /** 工具类只放静态成员，禁止实例化 */

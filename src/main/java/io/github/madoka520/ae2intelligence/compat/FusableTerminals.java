@@ -1,5 +1,6 @@
 package io.github.madoka520.ae2intelligence.compat;
 
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -160,7 +161,7 @@ public final class FusableTerminals {
             }
             cached = out;
             // 诊断（单行，构建一次）：终端清单是否检测到/融合配方可用的最直接证据
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[终端融合] 可融合终端清单构建: 共 {} 个: {}",
                     out.size(), out.stream().map(Entry::id).toList());
         }

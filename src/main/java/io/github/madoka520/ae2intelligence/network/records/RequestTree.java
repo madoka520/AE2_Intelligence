@@ -3,7 +3,7 @@ package io.github.madoka520.ae2intelligence.network.records;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 
 /**
@@ -13,7 +13,7 @@ import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
  * 根本不会被看到"后定稿"先打开面板再去请求数据"）
  */
 public record RequestTree(TerminalAnchor anchor) implements CustomPacketPayload {
-    public static final Type<RequestTree> TYPE = new Type<>(AE2Intelligence.id("smart_tree_req_tree"));
+    public static final Type<RequestTree> TYPE = new Type<>(ModIds.id("smart_tree_req_tree"));
     public static final StreamCodec<RegistryFriendlyByteBuf, RequestTree> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, RequestTree::anchor,
             RequestTree::new);

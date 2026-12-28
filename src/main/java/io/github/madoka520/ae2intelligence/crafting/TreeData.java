@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.crafting;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -174,7 +174,7 @@ public final class TreeData {
             try {
                 rows.add(parseRow(parts));
             } catch (Exception e) {
-                AE2Intelligence.LOGGER.warn("树数据行解析失败: {}", line, e);
+                ModLog.LOGGER.warn("树数据行解析失败: {}", line, e);
             }
         }
         return new Parsed(rows, blacklist, machineBlacklist, selections, machines);

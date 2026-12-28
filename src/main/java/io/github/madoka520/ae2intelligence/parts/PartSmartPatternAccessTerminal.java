@@ -2,6 +2,7 @@ package io.github.madoka520.ae2intelligence.parts;
 
 import appeng.api.networking.IGrid;
 import appeng.parts.reporting.PatternAccessTerminalPart;
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.Tag;
@@ -289,7 +290,7 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart
             for (var def : scan.defs()) {
                 byMod.merge(PatternGraphs.namespaceOf(def.outputItemId()), 1, Integer::sum);
             }
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[样板管理] 打开扫描: 样板容器 {} 个(可见 {}), 样板槽 {} 格, 解码成功 {} 条(失败 {}), 模组 {} 个, 连线 {} 条: {}",
                     scan.containers(), scan.visible(), scan.slots(), scan.decoded(), scan.failed(),
                     byMod.size(), scan.links().size(), byMod);
@@ -299,7 +300,7 @@ public class PartSmartPatternAccessTerminal extends PatternAccessTerminalPart
             return;   // 内容未变化：不重发，客户端界面保持现状
         }
         if (refreshOnly) {
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[样板管理] 清单变化，重发: 样板 {} 条, 连线 {} 条", scan.defs().size(), scan.links().size());
         }
         this.viewerSignatures.put(player.getUUID(), signature);

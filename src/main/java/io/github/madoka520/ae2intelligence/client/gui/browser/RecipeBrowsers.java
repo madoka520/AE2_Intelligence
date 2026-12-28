@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui.browser;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.records.ExternalRecipeDef;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -35,17 +35,17 @@ public final class RecipeBrowsers {
     private static RecipeBrowser detect() {
         try {
             if (ModList.get().isLoaded("emi")) {
-                AE2Intelligence.LOGGER.info("配方查看器：EMI");
+                ModLog.LOGGER.info("配方查看器：EMI");
                 return EmiHolder.BROWSER;
             }
             if (ModList.get().isLoaded("jei")) {
-                AE2Intelligence.LOGGER.info("配方查看器：JEI");
+                ModLog.LOGGER.info("配方查看器：JEI");
                 return JeiHolder.BROWSER;
             }
-            AE2Intelligence.LOGGER.warn("配方查看器：未检测到 EMI/JEI，机器增强与外部配方收割不可用");
+            ModLog.LOGGER.warn("配方查看器：未检测到 EMI/JEI，机器增强与外部配方收割不可用");
         } catch (Throwable t) {
             // 检测本身异常（极早期类加载问题等）：退 Noop，不挡主流程
-            AE2Intelligence.LOGGER.warn("配方查看器检测异常，功能降级", t);
+            ModLog.LOGGER.warn("配方查看器检测异常，功能降级", t);
         }
         return new NoopBrowser();
     }

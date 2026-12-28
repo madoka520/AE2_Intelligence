@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -13,7 +13,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record OpenMiscCellConfig(int threshold) implements CustomPacketPayload {
 
-    public static final Type<OpenMiscCellConfig> TYPE = new Type<>(AE2Intelligence.id("misc_cell_config"));
+    public static final Type<OpenMiscCellConfig> TYPE = new Type<>(ModIds.id("misc_cell_config"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, OpenMiscCellConfig> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, OpenMiscCellConfig::threshold,

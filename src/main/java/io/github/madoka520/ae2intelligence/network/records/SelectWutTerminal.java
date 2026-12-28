@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -17,7 +17,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record SelectWutTerminal(String terminal, boolean manager) implements CustomPacketPayload {
 
-    public static final Type<SelectWutTerminal> TYPE = new Type<>(AE2Intelligence.id("wut_select"));
+    public static final Type<SelectWutTerminal> TYPE = new Type<>(ModIds.id("wut_select"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, SelectWutTerminal> CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, SelectWutTerminal::terminal,

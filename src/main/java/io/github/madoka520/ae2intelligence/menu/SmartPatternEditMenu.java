@@ -9,7 +9,7 @@ import appeng.menu.SlotSemantics;
 import appeng.menu.implementations.MenuTypeBuilder;
 import appeng.menu.locator.MenuHostLocator;
 import appeng.menu.me.items.PatternEncodingTermMenu;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
 import net.minecraft.ChatFormatting;
@@ -57,7 +57,7 @@ public class SmartPatternEditMenu extends PatternEncodingTermMenu {
 
     public static final MenuType<SmartPatternEditMenu> TYPE = MenuTypeBuilder
             .create(SmartPatternEditMenu::new, IPatternTerminalMenuHost.class)
-            .buildUnregistered(AE2Intelligence.id("smart_pattern_edit"));
+            .buildUnregistered(ModIds.id("smart_pattern_edit"));
 
     /**
      * 就地编辑会话：原样板 + 发起方锚点（编码完成后切回其总览——有线部件坐标或

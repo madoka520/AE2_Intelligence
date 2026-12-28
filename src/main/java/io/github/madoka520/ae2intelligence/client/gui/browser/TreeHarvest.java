@@ -1,5 +1,6 @@
 package io.github.madoka520.ae2intelligence.client.gui.browser;
 
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.records.ExternalRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
@@ -174,7 +175,7 @@ public final class TreeHarvest {
             chemDefCounts.entrySet().stream()
                     .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
                     .forEach(e -> distribution.add(e.getKey() + "×" + e.getValue()));
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[收割] 闭包完成: 外部配方 {} 条 / 材料配方 {} 条（覆盖物品 {} / 化学品 {}；分布: {}）",
                     defs.size(), chemicalDefs.size(), visitedItems.size(), visitedChemicals.size(),
                     String.join(", ", distribution));

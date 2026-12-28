@@ -1,6 +1,7 @@
 package io.github.madoka520.ae2intelligence.network;
 
 import appeng.blockentity.networking.CableBusBlockEntity;
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory;
 import io.github.madoka520.ae2intelligence.parts.ManagerTerminalSession;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
@@ -221,10 +222,10 @@ public final class SmartTreeHandlers {
             // （流体/化学品顶级目标）按自描述形态放行。畸形输入忽略不动目标
             if (!io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(key)
                     && ResourceLocation.tryParse(key) == null) {
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[目标] 拒绝畸形键: {}", key);
+                ModLog.LOGGER.debug("[目标] 拒绝畸形键: {}", key);
                 return;
             }
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[目标] 设置: {}", key);
+            ModLog.LOGGER.debug("[目标] 设置: {}", key);
             session.setTargetKey(key);
             // 换目标不清空截断：截断/选择是全局缓存记忆，跨目标、跨终端保留；
             // 手动加载名单是会话级的，换目标清空（S-58：新目标按自动深度从头来）
@@ -245,10 +246,10 @@ public final class SmartTreeHandlers {
             String key = payload.key();
             if (!io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec.isMaterialKey(key)
                     && ResourceLocation.tryParse(key) == null) {
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[未加载] 拒绝畸形键: {}", key);
+                ModLog.LOGGER.debug("[未加载] 拒绝畸形键: {}", key);
                 return;
             }
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[未加载] 加载: {}", key);
+            ModLog.LOGGER.debug("[未加载] 加载: {}", key);
             session.expansions().add(key);
             resendTree(player, session);
         });
@@ -390,7 +391,7 @@ public final class SmartTreeHandlers {
     public static void handleExternalRecipes(ServerPlayer player, ExternalRecipes payload) {
         withHost(payload.anchor(), player, host -> {
             int added = mergeExternalRecipes(host, payload);
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[收割] 服务端合并外部配方: 新增 {}/{} 条{}",
                     added, payload.defs().size(), added > 0 ? "，重发树" : "（全部已知，不重发）");
             if (added > 0) {
@@ -424,13 +425,13 @@ public final class SmartTreeHandlers {
                 list.addAll(unique.values());
                 if (!known) {
                     added++;
-                    io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+                    ModLog.LOGGER.debug(
                             "[收割] 材料配方明细: {}>{} 产物x{} 输入物品{} 流体{} 化学品{}",
                             def.kind(), def.chemicalKey(), def.outputAmount(),
                             def.inputs().size(), def.fluidInputs(), def.chemicalInputs());
                 }
             }
-            io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug(
+            ModLog.LOGGER.debug(
                     "[收割] 服务端合并材料配方: 新增 {}/{} 条{}", added, payload.defs().size(),
                     added > 0 ? "，重发树" : "（全部已知，不重发）");
             if (added > 0) {

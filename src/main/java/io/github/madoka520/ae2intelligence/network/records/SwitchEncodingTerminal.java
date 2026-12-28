@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -17,7 +17,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public record SwitchEncodingTerminal(TerminalAnchor anchor) implements CustomPacketPayload {
 
     public static final Type<SwitchEncodingTerminal> TYPE =
-            new Type<>(AE2Intelligence.id("encoding_terminal_switch"));
+            new Type<>(ModIds.id("encoding_terminal_switch"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, SwitchEncodingTerminal> CODEC =
             StreamCodec.composite(

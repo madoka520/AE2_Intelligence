@@ -4,7 +4,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 
 import java.util.List;
@@ -17,7 +17,7 @@ import java.util.List;
  */
 public record OpenPatternManager(TerminalAnchor anchor, List<String> switchable,
         boolean viaWut, int wutSlot) implements CustomPacketPayload {
-    public static final Type<OpenPatternManager> TYPE = new Type<>(AE2Intelligence.id("pattern_manager_open"));
+    public static final Type<OpenPatternManager> TYPE = new Type<>(ModIds.id("pattern_manager_open"));
     public static final StreamCodec<RegistryFriendlyByteBuf, OpenPatternManager> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, OpenPatternManager::anchor,
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(8)), OpenPatternManager::switchable,

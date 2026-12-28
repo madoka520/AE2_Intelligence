@@ -1,10 +1,11 @@
 package io.github.madoka520.ae2intelligence.client.gui.integration;
 
+import io.github.madoka520.ae2intelligence.core.ModIds;
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import appeng.recipes.AERecipeTypes;
 import appeng.recipes.handlers.ChargerRecipe;
 import appeng.recipes.handlers.InscriberRecipe;
 import appeng.recipes.transform.TransformRecipe;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -50,7 +51,7 @@ import javax.annotation.Nullable;
 @JeiPlugin
 public class Ae2JeiBridgePlugin implements IModPlugin {
 
-    private static final ResourceLocation PLUGIN_UID = AE2Intelligence.id("jei/ae2_bridge");
+    private static final ResourceLocation PLUGIN_UID = ModIds.id("jei/ae2_bridge");
 
     /** 第三方 AE2↔JEI 桥的 modid（它在场时本桥让位，只补 ExtendedAE 并列机器） */
     private static final String AE2_JEI_INTEGRATION_MODID = "ae2jeiintegration";
@@ -78,7 +79,7 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
                 new InscriberCategory(guiHelper),
                 new ChargerCategory(guiHelper),
                 new TransformCategory(guiHelper));
-        AE2Intelligence.LOGGER.info("AE2→JEI 桥接：已注册压印/充电/水晶转化分类（AE2 本体不带 JEI 集成）");
+        ModLog.LOGGER.info("AE2→JEI 桥接：已注册压印/充电/水晶转化分类（AE2 本体不带 JEI 集成）");
     }
 
     /**
@@ -134,7 +135,7 @@ public class Ae2JeiBridgePlugin implements IModPlugin {
         registration.addRecipes(InscriberCategory.TYPE, inscriber);
         registration.addRecipes(ChargerCategory.TYPE, charger);
         registration.addRecipes(TransformCategory.TYPE, transform);
-        AE2Intelligence.LOGGER.info(
+        ModLog.LOGGER.info(
                 "AE2→JEI 桥接配方注册：压印 {} / 充电 {} / 转化 {}", inscriber.size(), charger.size(), transform.size());
     }
 

@@ -5,6 +5,7 @@ import appeng.menu.locator.ItemMenuHostLocator;
 import de.mari_023.ae2wtlib.api.terminal.ItemWUT;
 import de.mari_023.ae2wtlib.api.terminal.ItemWT;
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminalItem;
 import io.github.madoka520.ae2intelligence.item.WirelessSmartTerminalItem;
@@ -57,7 +58,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 类加载安全：本类仅在 ae2wtlib 在场时可达（两个无线物品缺库整体缺席；处理器侧经
  * 方法体级引用惰性解析，同 WutCycling 先例）。
  */
-@EventBusSubscriber(modid = AE2Intelligence.MOD_ID)
+@EventBusSubscriber(modid = ModIds.MOD_ID)
 public final class WirelessTerminalSessions {
 
     /** 工具类只放静态成员，禁止实例化 */

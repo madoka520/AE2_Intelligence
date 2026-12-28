@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.compat;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminalItem;
 import io.github.madoka520.ae2intelligence.item.WirelessSmartTerminalItem;
 import net.minecraft.core.registries.Registries;
@@ -29,7 +29,7 @@ public final class WirelessTerminalHooks {
     }
 
     /** 无线终端的物品注册表（与主 ITEMS 分表：只在 ae2wtlib 在场时挂到总线） */
-    public static final DeferredRegister.Items WT_ITEMS = DeferredRegister.createItems(AE2Intelligence.MOD_ID);
+    public static final DeferredRegister.Items WT_ITEMS = DeferredRegister.createItems(ModIds.MOD_ID);
 
     /** 无线智能样板编码终端（物品类 extends ItemWT，缺库不可加载——见类注释的加载契约） */
     public static final DeferredItem<Item> WIRELESS_SMART_PATTERN_ENCODING_TERMINAL =

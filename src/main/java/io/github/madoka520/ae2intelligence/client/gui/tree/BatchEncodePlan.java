@@ -2,6 +2,7 @@ package io.github.madoka520.ae2intelligence.client.gui.tree;
 
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
 import io.github.madoka520.ae2intelligence.client.ui.widget.TreeGraph;
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 import net.minecraft.core.registries.BuiltInRegistries;
 
@@ -76,7 +77,7 @@ public record BatchEncodePlan(List<String> unselected, List<BatchEncodePatterns.
                     continue;
                 }
                 // 排障：闸门放行/拦截的判定依据（多配方未选却放行时看 branches 数与行形态）
-                io.github.madoka520.ae2intelligence.AE2Intelligence.LOGGER.debug("[批量闸门] {} recipeId={} 分支数={} 判定={}",
+                ModLog.LOGGER.debug("[批量闸门] {} recipeId={} 分支数={} 判定={}",
                         materialSpec != null ? materialSpec.truncationKey()
                                 : data.stack().getHoverName().getString(),
                         data.recipeId(), branches, branches > 1 ? "拦截" : "放行");

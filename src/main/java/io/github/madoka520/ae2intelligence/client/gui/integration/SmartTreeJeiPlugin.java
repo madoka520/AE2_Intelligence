@@ -1,8 +1,8 @@
 package io.github.madoka520.ae2intelligence.client.gui.integration;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
 import io.github.madoka520.ae2intelligence.compat.AmCompatibility;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -47,7 +47,7 @@ public class SmartTreeJeiPlugin implements IModPlugin {
     /** 本插件的唯一 id（JEI 区分各模组插件用） */
     @Override
     public ResourceLocation getPluginUid() {
-        return AE2Intelligence.id("jei");
+        return ModIds.id("jei");
     }
 
     /** JEI runtime 就绪回调：持有引用供 JeiBrowser 使用（JEI 卸载重载时也会刷新，收割缓存按实例失效） */

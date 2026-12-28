@@ -1,21 +1,20 @@
 package io.github.madoka520.ae2intelligence;
 
 import appeng.items.parts.PartItem;
-import com.mojang.logging.LogUtils;
 import io.github.madoka520.ae2intelligence.config.ClientConfig;
 import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
+import io.github.madoka520.ae2intelligence.core.ModIds;
+import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.menu.PatternCacheMenu;
 import io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
-import net.neoforged.neoforge.registries.DeferredItem;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -23,31 +22,22 @@ import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import org.slf4j.Logger;
 
-@Mod(AE2Intelligence.MOD_ID)
+@Mod(ModIds.MOD_ID)
 public class AE2Intelligence {
 
-    public static final String MOD_ID = "ae2intelligence";
-    public static final Logger LOGGER = LogUtils.getLogger();
-
-    /** 模组命名空间的 id 工厂（网络载荷类型等统一走这里） */
-    public static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
-    }
-
-    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ModIds.MOD_ID);
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
-            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MOD_ID);
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ModIds.MOD_ID);
     public static final DeferredRegister<MenuType<?>> MENUS =
-            DeferredRegister.create(Registries.MENU, MOD_ID);
+            DeferredRegister.create(Registries.MENU, ModIds.MOD_ID);
 
     /** 方块注册表（样板缓存器） */
-    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MOD_ID);
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ModIds.MOD_ID);
 
     /** 方块实体注册表（样板缓存器） */
     public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITY_TYPES =
-            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ModIds.MOD_ID);
 
     /** 样板缓存器方块：样板缓存的实体化载体（缓存内容=方块自身库存），右键打开缓存界面 */
     public static final DeferredHolder<net.minecraft.world.level.block.Block,
@@ -67,7 +57,7 @@ public class AE2Intelligence {
 
     /** 配方序列化器（终端融合特殊配方） */
     public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
-            DeferredRegister.create(Registries.RECIPE_SERIALIZER, MOD_ID);
+            DeferredRegister.create(Registries.RECIPE_SERIALIZER, ModIds.MOD_ID);
 
     public static final DeferredHolder<net.minecraft.world.item.crafting.RecipeSerializer<?>,
             net.minecraft.world.item.crafting.RecipeSerializer<io.github.madoka520.ae2intelligence.crafting.SmartTerminalFusionRecipe>>
@@ -154,7 +144,7 @@ public class AE2Intelligence {
 
     /** 数据组件注册表（杂物元件的页数据/阈值） */
     public static final DeferredRegister<net.minecraft.core.component.DataComponentType<?>> DATA_COMPONENTS =
-            DeferredRegister.create(net.minecraft.core.registries.Registries.DATA_COMPONENT_TYPE, MOD_ID);
+            DeferredRegister.create(net.minecraft.core.registries.Registries.DATA_COMPONENT_TYPE, ModIds.MOD_ID);
 
     /** 杂物元件页数据：每页 = 一个 1k 原生元件物品堆（自带 AE2 原生 STORAGE_CELL_INV 数据） */
     public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
@@ -235,9 +225,9 @@ public class AE2Intelligence {
                         output.accept(PRINTED_NEURAL_PROCESSOR.get());
                         if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
                             output.accept(BuiltInRegistries.ITEM.get(
-                                    id("wireless_smart_pattern_encoding_terminal")));
+                                    ModIds.id("wireless_smart_pattern_encoding_terminal")));
                             output.accept(BuiltInRegistries.ITEM.get(
-                                    id("wireless_smart_pattern_access_terminal")));
+                                    ModIds.id("wireless_smart_pattern_access_terminal")));
                         }
                     })
                     .build());
@@ -301,7 +291,7 @@ public class AE2Intelligence {
         if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
             io.github.madoka520.ae2intelligence.compat.WirelessTerminalHooks.register(modEventBus);
         }
-        LOGGER.info("AE2 Intelligence loaded");
+        ModLog.LOGGER.info("AE2 Intelligence loaded");
     }
 
     /** 公共初始化：登记杂物元件处理器（须在 AE2 自身的 FMLCommonSetupEvent 之后，契约见 StorageCells.addCellHandler） */

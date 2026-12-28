@@ -2,6 +2,7 @@ package io.github.madoka520.ae2intelligence.client.gui.integration;
 
 import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminals;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -51,12 +52,12 @@ public final class FusionDisplays {
         for (var entry : entries) {
             String suffix = entry.id().replace(':', '_');
             out.add(new Display(
-                    AE2Intelligence.id("/smart_terminal_fusion/" + suffix),
+                    ModIds.id("/smart_terminal_fusion/" + suffix),
                     smartTerminal(), entry.icon()));
             ItemStack wireless = WirelessSmartAccessTerminals.stack();
             if (!wireless.isEmpty()) {
                 out.add(new Display(
-                        AE2Intelligence.id("/smart_terminal_fusion/wireless/" + suffix),
+                        ModIds.id("/smart_terminal_fusion/wireless/" + suffix),
                         wireless, entry.icon()));
             }
         }

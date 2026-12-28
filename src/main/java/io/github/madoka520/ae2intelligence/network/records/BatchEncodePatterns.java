@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -21,7 +21,7 @@ import java.util.List;
 public record BatchEncodePatterns(TerminalAnchor anchor, List<Entry> entries)
         implements CustomPacketPayload {
 
-    public static final Type<BatchEncodePatterns> TYPE = new Type<>(AE2Intelligence.id("smart_tree_batch_encode"));
+    public static final Type<BatchEncodePatterns> TYPE = new Type<>(ModIds.id("smart_tree_batch_encode"));
     public static final StreamCodec<RegistryFriendlyByteBuf, BatchEncodePatterns> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, BatchEncodePatterns::anchor,
             Entry.CODEC.apply(ByteBufCodecs.list(128)), BatchEncodePatterns::entries,

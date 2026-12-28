@@ -3,7 +3,7 @@ package io.github.madoka520.ae2intelligence.command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
@@ -28,7 +28,7 @@ import io.github.madoka520.ae2intelligence.crafting.RecipeNode;
  * 每个功能是一个子命令，便于后续扩展。
  * tree 子命令：/ae2intelligence tree <物品id> 在聊天栏打印合成树（阶段 A 验证工具）。
  */
-@EventBusSubscriber(modid = AE2Intelligence.MOD_ID)
+@EventBusSubscriber(modid = ModIds.MOD_ID)
 public final class ModCommands {
 
     /** 工具类只放静态成员，禁止实例化 */

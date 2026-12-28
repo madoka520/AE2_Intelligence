@@ -1,6 +1,6 @@
 package io.github.madoka520.ae2intelligence.network.records;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -17,7 +17,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record CycleWutTerminal(boolean backward, boolean manager) implements CustomPacketPayload {
 
-    public static final Type<CycleWutTerminal> TYPE = new Type<>(AE2Intelligence.id("wut_cycle"));
+    public static final Type<CycleWutTerminal> TYPE = new Type<>(ModIds.id("wut_cycle"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, CycleWutTerminal> CODEC = StreamCodec.composite(
             ByteBufCodecs.BOOL, CycleWutTerminal::backward,

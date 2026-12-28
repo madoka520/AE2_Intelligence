@@ -1,6 +1,5 @@
 package io.github.madoka520.ae2intelligence.network;
 
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
 import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
 import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreenHooks;
 import net.minecraft.server.level.ServerPlayer;
@@ -10,6 +9,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.network.records.TreeDataPayload;
 import io.github.madoka520.ae2intelligence.network.records.ToggleTruncation;
 import io.github.madoka520.ae2intelligence.network.records.TogglePatternExpand;
@@ -46,7 +46,7 @@ import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
  * 界面为纯客户端屏幕（无容器菜单），与服务端部件的交互全部经由这些载荷：
  * C2S 携带部件位置（方块坐标 + 朝向）定位服务端部件实例。
  */
-@EventBusSubscriber(modid = AE2Intelligence.MOD_ID)
+@EventBusSubscriber(modid = ModIds.MOD_ID)
 public final class SmartTreeNetwork {
 
     /** 工具类只放静态成员，禁止实例化 */

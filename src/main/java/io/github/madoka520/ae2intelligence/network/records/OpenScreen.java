@@ -4,7 +4,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import io.github.madoka520.ae2intelligence.AE2Intelligence;
+import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 
 /**
@@ -13,7 +13,7 @@ import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
  * 据此取<b>同一台</b> WUT（对齐 ae2wtlib 用菜单宿主堆）；非经 WUT / 不是背包定位 = -1）。
  */
 public record OpenScreen(TerminalAnchor anchor, boolean viaWut, int wutSlot) implements CustomPacketPayload {
-    public static final Type<OpenScreen> TYPE = new Type<>(AE2Intelligence.id("smart_tree_open"));
+    public static final Type<OpenScreen> TYPE = new Type<>(ModIds.id("smart_tree_open"));
     public static final StreamCodec<RegistryFriendlyByteBuf, OpenScreen> CODEC = StreamCodec.composite(
             TerminalAnchor.STREAM_CODEC, OpenScreen::anchor,
                 ByteBufCodecs.BOOL, OpenScreen::viaWut,
