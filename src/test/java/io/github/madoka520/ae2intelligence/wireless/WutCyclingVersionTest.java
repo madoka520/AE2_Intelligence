@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * ae2wtlib 版本分流的回归测试：无线通用终端切换按钮在"带终端选择的版本"上打开选择
- * 小窗、在更早的版本上按之前的代码直接循环切换。分界 = 19.5.0（1.21.1 线各版本 jar
- * 实测：{@code AE2wtlibAPI.selectTerminal} / {@code SelectTerminalPacket} /
- * {@code TerminalSelectionButton} 自 19.5.0 起才有，19.4.1 没有）。
+ * 小窗、在更早的版本上按之前的代码直接循环切换。分界 = 19.5.0——
+ * {@code AE2wtlibAPI.selectTerminal} / {@code SelectTerminalPacket} /
+ * {@code TerminalSelectionButton} 自 19.5.0 才有（对照 19.4.1 的 jar 确认）。
  */
 class WutCyclingVersionTest {
 

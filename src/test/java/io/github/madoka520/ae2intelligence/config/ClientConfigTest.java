@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
  * 界面观感设置的默认值回归（TREE_SPEC S-55 / S-56）：两个开关默认全关——默认观感 =
- * 原来的深色全息主题 + 方形物品框。单测环境里客户端配置未加载，读取一律按关处理，
+ * 深色全息主题 + 方形物品框。单测环境里客户端配置未加载，读取一律按关处理，
  * 所以这里同时锁住"配置未加载 = 默认观感"。
  */
 class ClientConfigTest {

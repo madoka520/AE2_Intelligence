@@ -7,8 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * 全局记忆的纯单元测试（不触 MC 运行时——SavedData 可独立实例化）。
- * 分页记忆（branchExpands 表）已随 S-52 客户端化整删（2026-09-19）——其历史
- * 测试（首击基线/连击递增/收回下限/收敛）一并移除，分页语义现由客户端视图层持有。
  */
 class SmartTreeMemoryTest {
 

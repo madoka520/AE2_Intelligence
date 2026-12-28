@@ -93,8 +93,6 @@ class BatchEncodePlanTest {
         assertEquals(SMELT, plan.entries().get(0).recipeId());
     }
 
-    // ---------- 造节点 ----------
-
     private static TreeGraph.Seed<SmartNodeData> seed(int depth, SmartNodeData data) {
         return new TreeGraph.Seed<>(depth, data);
     }

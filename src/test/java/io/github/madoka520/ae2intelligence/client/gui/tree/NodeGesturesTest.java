@@ -16,11 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 机器级交互资格的回归测试（TREE_SPEC S-43）：未选分支的多机器行，图标左键选用 /
  * 中键拉黑一律不响应；另锁节点外框形状的资格分派（S-55：默认方形，菱形是可选外观，
  * 打开后机器行矩形、其余菱形）。
- * <p>
- * 锁住的回归（2026-12-13 用户实锤"没选择分支的时候还是可以交互"）：旧判定是
- * "任一槽 selected 即分支已选"，而 {@code TreeEntries.machineSlots} 对<b>单配方引用行</b>
- * 的槽恒标 selected（onlyMachine 默认选用）——多分支 hub 下未选分支的行照样全亮，
- * 被放进机器级：点图标 = 本地翻机器 + 服务端重发整树 → 视图错乱。
+ * 锁住的回归：旧判定"任一槽 selected 即分支已选"，而 {@code TreeEntries.machineSlots} 对
+ * 单配方引用行的槽恒标 selected（onlyMachine 默认选用）——多分支 hub 下未选分支的行
+ * 照样全亮，被放进机器级：点图标 = 本地翻机器 + 服务端重发整树 → 视图错乱。
  * 槽位选中态按 TreeEntries 的真实产出手工复刻（行模型带注册表物品，纯 JVM 里引导不了）。
  */
 class NodeGesturesTest {
@@ -31,8 +29,8 @@ class NodeGesturesTest {
 
     @Test
     void 未选分支_单配方引用行_槽位默认全亮_图标仍不可机器级交互() {
-        // hub（两组分支）下的分支只有一条配方引用：熔炼配方并列 熔炉/Mek 熔炉/通电熔炉
-        // ——TreeEntries 把这条行的全部槽标成 selected（onlyMachine）
+        // hub（两组分支）下的分支只有一条配方引用：
+        // TreeEntries 把这条行的全部槽标成 selected（onlyMachine）
         var data = machineRow(false,
                 slot(SMELT, "minecraft:furnace", true),
                 slot(SMELT, "mekanism:metallurgic_infuser", true),
