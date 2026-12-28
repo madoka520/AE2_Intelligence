@@ -1,8 +1,8 @@
-package io.github.madoka520.ae2intelligence.crafting;
+package io.github.madoka520.ae2intelligence.compat;
 
-import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.registry.ModItems;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.ItemStack;
@@ -26,13 +26,20 @@ import javax.annotation.Nullable;
  * （自定义名/已有融合清单/无线对接状态）原样保留。同格放两台智能终端（含一有线一
  * 无线）/两个终端/多余物品不匹配。
  * <p>
- * 本类的序列器由本类自己登记（{@link #register}）：配方要读智能样板管理终端物品（在 registry 包），
- * 序列器若也放在 registry 包登记，crafting 与 registry 就互相依赖。
+ * 本类的序列器由本类自己登记（{@link #register}）。配方匹配的是「一台智能样板管理终端（有线或无线）
+ * + 一个可融合终端」，两类终端物品都按注册表 id / 门面判别，不引用上层包的 holder。
  */
 public class SmartTerminalFusionRecipe extends CustomRecipe {
 
     public static final SimpleCraftingRecipeSerializer<SmartTerminalFusionRecipe> SERIALIZER =
             new SimpleCraftingRecipeSerializer<>(SmartTerminalFusionRecipe::new);
+
+    /**
+     * 有线智能样板管理终端的物品 id。holder 在 registry.ModItems（在底座之上），本类在底座层，
+     * 按注册表 id 取物品
+     */
+    private static final ResourceLocation SMART_ACCESS_TERMINAL_ID =
+            ModIds.id("smart_pattern_access_terminal");
 
     /** 序列器注册表（配方类自己登记——见类注释末尾） */
     private static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
@@ -72,7 +79,7 @@ public class SmartTerminalFusionRecipe extends CustomRecipe {
     /** 配方书展示用产物：智能样板管理终端 */
     @Override
     public ItemStack getResultItem(HolderLookup.Provider registries) {
-        return new ItemStack(ModItems.SMART_PATTERN_ACCESS_TERMINAL.get());
+        return new ItemStack(BuiltInRegistries.ITEM.get(SMART_ACCESS_TERMINAL_ID));
     }
 
     /** 序列器（{@link #register} 登记的就是它） */
@@ -91,9 +98,8 @@ public class SmartTerminalFusionRecipe extends CustomRecipe {
             if (stack.isEmpty()) {
                 continue;
             }
-            if (stack.is(ModItems.SMART_PATTERN_ACCESS_TERMINAL)
-                    || io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminals
-                            .isWirelessSmartAccess(stack)) {
+            if (stack.getItem() == BuiltInRegistries.ITEM.get(SMART_ACCESS_TERMINAL_ID)
+                    || WirelessSmartAccessTerminals.isWirelessSmartAccess(stack)) {
                 if (smart != null) {
                     return null;   // 两台智能终端（含一有线一无线）
                 }

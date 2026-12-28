@@ -3,7 +3,7 @@ package io.github.madoka520.ae2intelligence;
 import io.github.madoka520.ae2intelligence.block.PatternCacheBlocks;
 import io.github.madoka520.ae2intelligence.config.ClientConfig;
 import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
-import io.github.madoka520.ae2intelligence.crafting.SmartTerminalFusionRecipe;
+import io.github.madoka520.ae2intelligence.compat.SmartTerminalFusionRecipe;
 import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.core.ModLog;

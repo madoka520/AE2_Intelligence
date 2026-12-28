@@ -501,7 +501,7 @@ public final class WirelessTerminalSessions {
             if (entry.itemHosted()) {
                 var inv = player.getInventory();
                 for (int i = 0; i < inv.getContainerSize(); i++) {
-                    if (io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminals
+                    if (io.github.madoka520.ae2intelligence.compat.WirelessSmartAccessTerminals
                             .isWirelessSmartAccess(inv.getItem(i))) {
                         appeng.menu.MenuOpener.open(entry.menu(), player,
                                 appeng.menu.locator.MenuLocators.forInventorySlot(i));
@@ -523,7 +523,7 @@ public final class WirelessTerminalSessions {
         public List<String> switchableTerminalsFor(Player player) {
             var out = new ArrayList<String>();
             out.add(FusableTerminals.BUILTIN);
-            for (String id : io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminals
+            for (String id : io.github.madoka520.ae2intelligence.compat.WirelessSmartAccessTerminals
                     .fusedIdsIn(player)) {
                 if (!out.contains(id)) {
                     out.add(id);

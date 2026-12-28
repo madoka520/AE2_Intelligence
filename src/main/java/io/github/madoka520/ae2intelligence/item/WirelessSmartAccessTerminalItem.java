@@ -22,7 +22,7 @@ import java.util.ArrayList;
  * <p>
  * 继承 {@link ItemWT} 获得 AE2 无线终端全家桶：对接/断开无线访问点、能量条、升级卡
  * （含量子桥卡跨维度）。本物品也可参与
- * {@link io.github.madoka520.ae2intelligence.crafting.SmartTerminalFusionRecipe 终端融合}：
+ * {@link io.github.madoka520.ae2intelligence.compat.SmartTerminalFusionRecipe 终端融合}：
  * 融合清单存在物品 CUSTOM_DATA 里，随身生效（在背包里就以玩家视角并入切换目标清单）。
  * 使用前提：已对接无线访问点（链接网络可达）。
  */

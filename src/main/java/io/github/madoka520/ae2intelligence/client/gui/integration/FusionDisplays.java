@@ -2,7 +2,7 @@ package io.github.madoka520.ae2intelligence.client.gui.integration;
 
 import io.github.madoka520.ae2intelligence.compat.FusableTerminals;
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminals;
+import io.github.madoka520.ae2intelligence.compat.WirelessSmartAccessTerminals;
 import io.github.madoka520.ae2intelligence.registry.ModItems;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
