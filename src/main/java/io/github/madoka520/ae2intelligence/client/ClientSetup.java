@@ -6,10 +6,12 @@ import io.github.madoka520.ae2intelligence.client.gui.browser.RecipeBrowsers;
 import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.block.PatternCacheMenu;
 import io.github.madoka520.ae2intelligence.menu.SmartPatternEditMenu;
+import io.github.madoka520.ae2intelligence.network.SmartTreeNetwork;
 import io.github.madoka520.ae2intelligence.registry.ModItems;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.RecipesUpdatedEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
@@ -19,6 +21,12 @@ public final class ClientSetup {
 
     /** 工具类只放静态成员，禁止实例化 */
     private ClientSetup() {
+    }
+
+    /** 把 S2C 载荷的客户端落点装进公共网络层（公共代码不引用屏幕类，见 SmartTreeNetwork.ClientReceiver） */
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        SmartTreeNetwork.installClientReceiver(new ClientPayloadReceiver());
     }
 
     // 样板编码/管理终端的发光蒙版分层 tint（display_base 模型，tintindex 1-4）。

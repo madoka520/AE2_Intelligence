@@ -1,11 +1,8 @@
 package io.github.madoka520.ae2intelligence.network;
 
-import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreen;
-import io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreenHooks;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -32,6 +29,7 @@ import io.github.madoka520.ae2intelligence.network.records.PatternGraph;
 import io.github.madoka520.ae2intelligence.network.records.OpenScreen;
 import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
 import io.github.madoka520.ae2intelligence.network.records.OpenPatternEditor;
+import io.github.madoka520.ae2intelligence.network.records.OpenMiscCellConfig;
 import io.github.madoka520.ae2intelligence.network.records.OpenPatternCache;
 import io.github.madoka520.ae2intelligence.network.records.ExternalRecipes;
 import io.github.madoka520.ae2intelligence.network.records.EditExistingPattern;
@@ -46,6 +44,11 @@ import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
  * 各载荷定义已拆分至本包<b>一载荷一文件</b>（S2C/C2S 见各自类注释）；
  * 界面为纯客户端屏幕（无容器菜单），与服务端部件的交互全部经由这些载荷：
  * C2S 携带部件位置（方块坐标 + 朝向）定位服务端部件实例。
+ * <p>
+ * <b>本类是公共代码，不引用任何屏幕类</b>：S2C 载荷经 {@link ClientReceiver} 交给界面，
+ * 实现由客户端在加载期装进来（{@code client.ClientSetup}）。专用服务端不装——这个 NeoForge
+ * 版本（21.1）没有客户端专用的载荷注册事件，发送端也必须本地注册过载荷才有编码器，
+ * 所以 S2C 的注册只能留在这份公共代码里，处理器里对落点做空值兜底。
  */
 @EventBusSubscriber(modid = ModIds.MOD_ID)
 public final class SmartTreeNetwork {
@@ -54,24 +57,38 @@ public final class SmartTreeNetwork {
     private SmartTreeNetwork() {
     }
 
-    /** 单块字符数（低于 32767 的 STRING_UTF8 硬上限，留出余量） */
-    private static final int TREE_CHUNK = 30000;
-
     /**
-     * 服务端发送树数据的唯一入口：超长自动分块（单字符串超过 32767 字符会让
-     * STRING_UTF8 编码抛异常、直接踢掉连接，2026-09-05 赛特斯环配方展开后
-     * 树膨胀到 38K 字符触发过）
+     * S2C 载荷在客户端的落点（开屏、给界面喂数据）。由客户端在加载期经
+     * {@link #installClientReceiver} 装入；专用服务端永不安装。
      */
-    public static void sendTreeData(ServerPlayer player, String data) {
-        if (data.length() <= TREE_CHUNK) {
-            PacketDistributor.sendToPlayer(player, new TreeDataPayload(data, 0, 1));
-            return;
+    public interface ClientReceiver {
+        void openScreen(OpenScreen payload);
+
+        void storageItems(StorageItems payload);
+
+        void treeData(TreeDataPayload payload);
+
+        void openPatternManager(OpenPatternManager payload);
+
+        void patternGraph(PatternGraph payload);
+
+        void openMiscCellConfig(OpenMiscCellConfig payload);
+    }
+
+    /** 客户端落点（客户端加载期写入；S2C 处理器经 enqueueWork 在主线程读） */
+    private static volatile ClientReceiver clientReceiver;
+
+    /** S2C 交付：落点没装（只可能是专用服务端）就丢弃 */
+    private static void deliver(java.util.function.Consumer<ClientReceiver> action) {
+        ClientReceiver receiver = clientReceiver;
+        if (receiver != null) {
+            action.accept(receiver);
         }
-        int count = (data.length() + TREE_CHUNK - 1) / TREE_CHUNK;
-        for (int i = 0; i < count; i++) {
-            PacketDistributor.sendToPlayer(player, new TreeDataPayload(
-                    data.substring(i * TREE_CHUNK, Math.min(data.length(), (i + 1) * TREE_CHUNK)), i, count));
-        }
+    }
+
+    /** 装入 S2C 的客户端落点（client.ClientSetup 在 FMLClientSetupEvent 调用） */
+    public static void installClientReceiver(ClientReceiver receiver) {
+        clientReceiver = receiver;
     }
 
     /** C2S 处理器入口统一解包玩家（playToServer 的 player 必为服务端玩家） */
@@ -94,11 +111,11 @@ public final class SmartTreeNetwork {
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("13");
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeScreen.open(payload)));
+                ctx.enqueueWork(() -> deliver(r -> r.openScreen(payload))));
         registrar.playToClient(StorageItems.TYPE, StorageItems.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeScreenHooks.storageItems(payload)));
+                ctx.enqueueWork(() -> deliver(r -> r.storageItems(payload))));
         registrar.playToClient(TreeDataPayload.TYPE, TreeDataPayload.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> SmartTreeScreenHooks.treeData(payload)));
+                ctx.enqueueWork(() -> deliver(r -> r.treeData(payload))));
         registrar.playToServer(RequestStorage.TYPE, RequestStorage.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestStorage(serverPlayer(ctx), payload)));
         registrar.playToServer(io.github.madoka520.ae2intelligence.network.records.RequestTree.TYPE,
@@ -126,9 +143,9 @@ public final class SmartTreeNetwork {
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleChemicalRecipes(serverPlayer(ctx), payload)));
         // 样板管理终端
         registrar.playToClient(OpenPatternManager.TYPE, OpenPatternManager.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.open(payload)));
+                ctx.enqueueWork(() -> deliver(r -> r.openPatternManager(payload))));
         registrar.playToClient(PatternGraph.TYPE, PatternGraph.CODEC, (payload, ctx) ->
-                ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.PatternManageScreen.onPatternGraph(payload)));
+                ctx.enqueueWork(() -> deliver(r -> r.patternGraph(payload))));
         registrar.playToServer(RequestPatternList.TYPE, RequestPatternList.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleRequestPatternList(serverPlayer(ctx), payload)));
         registrar.playToServer(EditExistingPattern.TYPE, EditExistingPattern.CODEC, (payload, ctx) ->
@@ -144,9 +161,9 @@ public final class SmartTreeNetwork {
         registrar.playToServer(SetCacheScroll.TYPE, SetCacheScroll.CODEC, (payload, ctx) ->
                 ctx.enqueueWork(() -> SmartTreeHandlers.handleSetCacheScroll(serverPlayer(ctx), payload)));
         // 杂物存储元件
-        registrar.playToClient(io.github.madoka520.ae2intelligence.network.records.OpenMiscCellConfig.TYPE,
-                io.github.madoka520.ae2intelligence.network.records.OpenMiscCellConfig.CODEC, (payload, ctx) ->
-                        ctx.enqueueWork(() -> io.github.madoka520.ae2intelligence.client.gui.MiscCellConfigScreen.open(payload)));
+        registrar.playToClient(OpenMiscCellConfig.TYPE,
+                OpenMiscCellConfig.CODEC, (payload, ctx) ->
+                        ctx.enqueueWork(() -> deliver(r -> r.openMiscCellConfig(payload))));
         registrar.playToServer(io.github.madoka520.ae2intelligence.network.records.SetMiscCellThreshold.TYPE,
                 io.github.madoka520.ae2intelligence.network.records.SetMiscCellThreshold.CODEC, (payload, ctx) ->
                         ctx.enqueueWork(() -> SmartTreeHandlers.handleSetMiscCellThreshold(serverPlayer(ctx), payload)));

@@ -302,7 +302,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
                                     java.util.List<BatchEncodePatterns.Entry> entries) {
         PatternBatchEncoder.run(this, player, entries);
         this.persist();
-        io.github.madoka520.ae2intelligence.network.SmartTreeNetwork.sendTreeData(player, this.serializeTree());
+        io.github.madoka520.ae2intelligence.network.records.TreeDataPayload.send(player, this.serializeTree());
         // 批量会消耗空白样板并向网络投放——顺带推存储清单，空白样板格/底部物品栏即时刷新
         //（不等树屏的 2s 轮询；其余交互不改变存储，不走这条）
         PacketDistributor.sendToPlayer(player,

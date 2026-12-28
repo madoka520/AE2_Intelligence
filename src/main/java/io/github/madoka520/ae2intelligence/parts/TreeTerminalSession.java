@@ -68,8 +68,8 @@ public interface TreeTerminalSession extends SmartTreeHost {
 
     /** 重解析目标并整树重发（超长由 SmartTreeNetwork 分块） */
     default void resendTree(ServerPlayer player) {
-        io.github.madoka520.ae2intelligence.network.SmartTreeNetwork
-                .sendTreeData(player, this.serializeTree());
+        io.github.madoka520.ae2intelligence.network.records.TreeDataPayload
+                .send(player, this.serializeTree());
     }
 
     /** 网络样板状态·供应器口径（批量编码判重用；显示口径见 TreeSerialization） */

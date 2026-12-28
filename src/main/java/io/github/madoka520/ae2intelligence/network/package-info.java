@@ -14,10 +14,13 @@
  * WUT 终端切换〔跨侧〕（SelectWutTerminal=新版 ae2wtlib 的终端选择小窗 / CycleWutTerminal=旧版的循环切换，
  * 客户端按 ae2wtlib 版本号二选一地发）。
  * 树数据为序列化字符串，超 32767 字符会踢连接，服务端统一经
- * {@link io.github.madoka520.ae2intelligence.network.SmartTreeNetwork#sendTreeData}
- * 分块发送，客户端由
- * {@link io.github.madoka520.ae2intelligence.client.gui.SmartTreeScreenHooks} 组装后投递屏幕
- * （放在 client/gui 以隔离客户端类加载，服务端不触碰 SmartTreeScreen）。
+ * {@link io.github.madoka520.ae2intelligence.network.records.TreeDataPayload#send} 分块发送。
+ * <p>
+ * <b>依赖方向</b>：发送方（部件、无线会话、菜单、元件）只认识 {@code network.records}——
+ * 载荷、锚点 {@code TerminalAnchor}、分块工具都在那边；本包的两个类在公共侧的最上层：
+ * {@code SmartTreeHandlers} 把收到的 C2S 分发给部件 / 无线会话，{@code SmartTreeNetwork}
+ * 只做登记、不引用任何屏幕类——S2C 经 {@code SmartTreeNetwork.ClientReceiver} 交给客户端
+ * 装入的落点（{@code client.ClientPayloadReceiver}）。
  */
 package io.github.madoka520.ae2intelligence.network;
 

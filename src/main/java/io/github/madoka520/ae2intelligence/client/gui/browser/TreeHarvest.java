@@ -59,7 +59,7 @@ public final class TreeHarvest {
     }
 
     /**
-     * 单包字节上限（C2S custom_payload 协议硬限 32767，与 sendTreeData 同思路留余量）。
+     * 单包字节上限（C2S custom_payload 协议硬限 32767，与 TreeDataPayload.send 同思路留余量）。
      * 发送前用暂存缓冲<b>实测</b>每条定义的编码字节数，按"条数上限 + 字节上限"双重约束分块
      */
     private static final int MAX_PACKET_BYTES = 30000;

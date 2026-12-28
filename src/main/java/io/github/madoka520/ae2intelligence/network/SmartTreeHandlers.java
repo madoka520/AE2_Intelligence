@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.function.Consumer;
 import io.github.madoka520.ae2intelligence.network.records.ToggleTruncation;
+import io.github.madoka520.ae2intelligence.network.records.TreeDataPayload;
 import io.github.madoka520.ae2intelligence.network.records.TogglePatternExpand;
 import io.github.madoka520.ae2intelligence.network.records.ToggleMachineBlacklist;
 import io.github.madoka520.ae2intelligence.network.records.ToggleBlacklist;
@@ -212,7 +213,7 @@ public final class SmartTreeHandlers {
             io.github.madoka520.ae2intelligence.network.records.RequestTree payload) {
         withTree(payload.anchor(), player, session -> {
             PacketDistributor.sendToPlayer(player, new StorageItems(session.collectStorage()));
-            SmartTreeNetwork.sendTreeData(player, session.serializeTree());
+            TreeDataPayload.send(player, session.serializeTree());
         });
     }
 
@@ -381,7 +382,7 @@ public final class SmartTreeHandlers {
             if (player.getServer() != null) {
                 SmartTreeMemory.get(player.getServer()).togglePatternExpand(payload.itemId());
             }
-            SmartTreeNetwork.sendTreeData(player, session.serializeTree());
+            TreeDataPayload.send(player, session.serializeTree());
         });
     }
 
