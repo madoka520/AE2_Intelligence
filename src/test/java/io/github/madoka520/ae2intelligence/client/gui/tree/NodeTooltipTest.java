@@ -3,7 +3,6 @@ package io.github.madoka520.ae2intelligence.client.gui.tree;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.MachineSlot;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.NodeKind;
 import io.github.madoka520.ae2intelligence.client.gui.tree.records.SmartNodeData;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;

@@ -7,7 +7,6 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.network.records.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.TreeDataPayload;
 import io.github.madoka520.ae2intelligence.network.records.ToggleTruncation;
 import io.github.madoka520.ae2intelligence.network.records.TogglePatternExpand;

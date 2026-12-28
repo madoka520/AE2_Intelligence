@@ -1,6 +1,5 @@
 package io.github.madoka520.ae2intelligence.parts;
 
-import appeng.api.networking.IGrid;
 import io.github.madoka520.ae2intelligence.network.records.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 import net.minecraft.resources.ResourceLocation;
