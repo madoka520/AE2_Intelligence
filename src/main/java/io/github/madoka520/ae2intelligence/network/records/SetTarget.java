@@ -5,7 +5,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 public record SetTarget(TerminalAnchor anchor, String itemId) implements CustomPacketPayload {
     public static final Type<SetTarget> TYPE = new Type<>(ModIds.id("smart_tree_target"));
     public static final StreamCodec<RegistryFriendlyByteBuf, SetTarget> CODEC = StreamCodec.composite(

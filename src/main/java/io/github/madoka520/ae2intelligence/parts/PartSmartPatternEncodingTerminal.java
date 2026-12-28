@@ -2,7 +2,7 @@ package io.github.madoka520.ae2intelligence.parts;
 
 import appeng.api.networking.IGrid;
 import appeng.parts.encoding.PatternEncodingTerminalPart;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
+import io.github.madoka520.ae2intelligence.network.records.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import net.minecraft.core.BlockPos;

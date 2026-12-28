@@ -1,7 +1,7 @@
 package io.github.madoka520.ae2intelligence.parts;
 
 import appeng.api.networking.IGrid;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
+import io.github.madoka520.ae2intelligence.network.records.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.PatternDef;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;

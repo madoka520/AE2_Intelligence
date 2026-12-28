@@ -5,7 +5,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import java.util.List;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 public record ChemicalRecipes(TerminalAnchor anchor, List<MaterialRecipeDef> defs) implements CustomPacketPayload {

@@ -4,7 +4,7 @@ import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.records.ExternalRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 import io.github.madoka520.ae2intelligence.crafting.TreeData;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
+import io.github.madoka520.ae2intelligence.network.records.TerminalAnchor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;

@@ -4,7 +4,6 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 public record OpenPatternCache(TerminalAnchor anchor) implements CustomPacketPayload {
     public static final Type<OpenPatternCache> TYPE = new Type<>(ModIds.id("pattern_cache_open"));
     public static final StreamCodec<RegistryFriendlyByteBuf, OpenPatternCache> CODEC = StreamCodec.composite(

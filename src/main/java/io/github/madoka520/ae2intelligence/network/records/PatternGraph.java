@@ -5,7 +5,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 import java.util.List;
 /**
  * S2C 样板清单分块：offset = 本块首条在全序列中的下标（客户端按下标拼装全序列）；

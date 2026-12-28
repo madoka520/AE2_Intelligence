@@ -4,7 +4,6 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 
 /**
  * C2S 请求合成树数据（2026-09-19 客户端驱动开屏：面板先渲染出第一帧带加载动画，

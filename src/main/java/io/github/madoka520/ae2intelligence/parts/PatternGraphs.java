@@ -4,7 +4,7 @@ import appeng.api.networking.IGrid;
 import appeng.helpers.patternprovider.PatternContainer;
 import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.PatternTypeInference;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
+import io.github.madoka520.ae2intelligence.network.records.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.PatternDef;
 import io.github.madoka520.ae2intelligence.network.records.PatternGraph;
 import io.github.madoka520.ae2intelligence.network.records.PatternLink;

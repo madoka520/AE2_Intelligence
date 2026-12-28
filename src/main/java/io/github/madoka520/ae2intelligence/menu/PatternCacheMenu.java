@@ -2,7 +2,7 @@ package io.github.madoka520.ae2intelligence.menu;
 
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.AEItemKey;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
+import io.github.madoka520.ae2intelligence.network.records.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.SetCacheScroll;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;

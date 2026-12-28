@@ -3,7 +3,7 @@ package io.github.madoka520.ae2intelligence.parts;
 import appeng.api.networking.IGrid;
 import appeng.parts.reporting.PatternAccessTerminalPart;
 import io.github.madoka520.ae2intelligence.core.ModLog;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
+import io.github.madoka520.ae2intelligence.network.records.TerminalAnchor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;

@@ -69,7 +69,7 @@ public class PatternCacheBlock extends AEBaseEntityBlock<PatternCacheBlockEntity
                             net.minecraft.world.entity.player.Player p) {
                         // 直开无终端锚：占位锚=本方块位（fromTerminal=false 返回按钮不显示）
                         return new io.github.madoka520.ae2intelligence.menu.PatternCacheMenu(
-                                id, inv, io.github.madoka520.ae2intelligence.network.TerminalAnchor.of(
+                                id, inv, io.github.madoka520.ae2intelligence.network.records.TerminalAnchor.of(
                                         pos, net.minecraft.core.Direction.NORTH), pos, false);
                     }
 
@@ -79,8 +79,8 @@ public class PatternCacheBlock extends AEBaseEntityBlock<PatternCacheBlockEntity
                                 "gui.ae2intelligence.pattern_cache");
                     }
                 }, buf -> {
-                    io.github.madoka520.ae2intelligence.network.TerminalAnchor.STREAM_CODEC.encode(buf,
-                            io.github.madoka520.ae2intelligence.network.TerminalAnchor.of(
+                    io.github.madoka520.ae2intelligence.network.records.TerminalAnchor.STREAM_CODEC.encode(buf,
+                            io.github.madoka520.ae2intelligence.network.records.TerminalAnchor.of(
                                     pos, net.minecraft.core.Direction.NORTH));
                     buf.writeBlockPos(pos);
                     buf.writeBoolean(false);

@@ -9,7 +9,7 @@ import io.github.madoka520.ae2intelligence.core.ModIds;
 import io.github.madoka520.ae2intelligence.crafting.RecipeTreeResolver;
 import io.github.madoka520.ae2intelligence.item.WirelessSmartAccessTerminalItem;
 import io.github.madoka520.ae2intelligence.item.WirelessSmartTerminalItem;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
+import io.github.madoka520.ae2intelligence.network.records.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
 import io.github.madoka520.ae2intelligence.network.records.OpenScreen;

@@ -10,7 +10,7 @@ import appeng.menu.implementations.MenuTypeBuilder;
 import appeng.menu.locator.MenuHostLocator;
 import appeng.menu.me.items.PatternEncodingTermMenu;
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
+import io.github.madoka520.ae2intelligence.network.records.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.network.records.OpenPatternManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;

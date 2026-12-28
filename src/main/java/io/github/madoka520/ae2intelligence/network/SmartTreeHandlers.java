@@ -4,6 +4,7 @@ import appeng.blockentity.networking.CableBusBlockEntity;
 import io.github.madoka520.ae2intelligence.core.ModDataComponents;
 import io.github.madoka520.ae2intelligence.core.ModLog;
 import io.github.madoka520.ae2intelligence.crafting.SmartTreeMemory;
+import io.github.madoka520.ae2intelligence.network.records.TerminalAnchor;
 import io.github.madoka520.ae2intelligence.parts.ManagerTerminalSession;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal;
 import io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal;

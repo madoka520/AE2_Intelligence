@@ -1,4 +1,4 @@
-package io.github.madoka520.ae2intelligence.network;
+package io.github.madoka520.ae2intelligence.network.records;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

@@ -5,7 +5,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.core.ModIds;
-import io.github.madoka520.ae2intelligence.network.TerminalAnchor;
 public record TogglePatternExpand(TerminalAnchor anchor, String itemId) implements CustomPacketPayload {
     public static final Type<TogglePatternExpand> TYPE = new Type<>(ModIds.id("smart_tree_pattern_expand"));
     public static final StreamCodec<RegistryFriendlyByteBuf, TogglePatternExpand> CODEC = StreamCodec.composite(
