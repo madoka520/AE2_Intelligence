@@ -9,7 +9,7 @@ import io.github.madoka520.ae2intelligence.core.ModIds;
 /**
  * S2C 打开合成树屏。{@code viaWut} = 本次经无线通用终端分派打开（才显示切换按钮）；
  * {@code wutSlot} = 那台无线通用终端在玩家背包里的槽位（切换按钮 tooltip 与终端选择小窗
- * 据此取<b>同一台</b> WUT（对齐 ae2wtlib 用菜单宿主堆）；非经 WUT / 不是背包定位 = -1）。
+ * 据此取同一台 WUT，对齐 ae2wtlib 用菜单宿主堆；非经 WUT / 不是背包定位 = -1）。
  */
 public record OpenScreen(TerminalAnchor anchor, boolean viaWut, int wutSlot) implements CustomPacketPayload {
     public static final Type<OpenScreen> TYPE = new Type<>(ModIds.id("smart_tree_open"));
@@ -24,7 +24,6 @@ public record OpenScreen(TerminalAnchor anchor, boolean viaWut, int wutSlot) imp
         this(anchor, viaWut, -1);
     }
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

@@ -9,16 +9,12 @@ import javax.annotation.Nullable;
 
 /**
  * 终端会话锚点：载荷里"本次交互归属于哪个终端"的自描述标识，两种形态：
- * <ul>
- * <li><b>有线锚</b> = 部件的世界坐标（{@code BlockPos + Direction}，经
- * {@code CableBusBlockEntity.getPart(side)} 解析回部件实例）；</li>
- * <li><b>无线哨兵</b>（{@link #WIRELESS}，pos 为 null）= 服务端按玩家 UUID 取
- * {@link io.github.madoka520.ae2intelligence.item.WirelessTerminalSessions} 的无线会话
- * ——不要求网络里存在有线部件（2026-12-07 用户定稿"禁止保留部件依赖"，无线终端
- * 物品自持会话：链接上网络即可用）。附带收益：无线锚不再按 {@code player.level()}
- * 查方块，量子桥卡跨维度会话不再静默失败。</li>
- * </ul>
- * 全部 C2S/S2C 终端载荷的 {@code pos + side} 两字段统一并成本字段——字段数变化使
+ * 有线锚 = 部件的世界坐标（BlockPos + Direction，经 CableBusBlockEntity.getPart(side)
+ * 解析回部件实例）；无线哨兵（{@link #WIRELESS}，pos 为 null）= 服务端按玩家取
+ * {@code io.github.madoka520.ae2intelligence.wireless.WirelessTerminalSessions} 的无线会话
+ * ——不要求网络里存在有线部件（无线终端物品自持会话：链接上网络即可用）。
+ * 附带收益：无线锚不按 player.level() 查方块，量子桥卡跨维度会话不再静默失败。
+ * 全部 C2S/S2C 终端载荷的 pos + side 两字段统一并成本字段——字段数变化使
  * 全部构造点在编译期强制暴露，杜绝静默漏改。
  */
 public record TerminalAnchor(@Nullable BlockPos pos, @Nullable Direction side) {
@@ -31,7 +27,6 @@ public record TerminalAnchor(@Nullable BlockPos pos, @Nullable Direction side) {
         return new TerminalAnchor(pos, side);
     }
 
-    /** 是否无线会话锚 */
     public boolean wireless() {
         return pos == null;
     }

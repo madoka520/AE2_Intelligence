@@ -46,13 +46,11 @@ import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialRecipeDef;
 
 /**
- * C2S 载荷的服务端处理。所有方法由 {@code SmartTreeNetwork#onRegisterPayloads} 直接引用。
- * <p>
- * 处理器都是同一骨架：按载荷锚点解析<b>会话宿主</b> → 应用变更 → 重发视图。
- * 锚点两形态（2026-12-07 无线自持改造）：有线 = 世界坐标定位部件；
- * 无线 = 按玩家 UUID 取 {@code WirelessTerminalSessions} 的物品自持会话——
+ * C2S 载荷的服务端处理，方法由 SmartTreeNetwork#onRegisterPayloads 直接引用。
+ * 处理器同一骨架：按载荷锚点解析会话宿主 → 应用变更 → 重发视图。
+ * 锚点两形态：有线 = 世界坐标定位部件；无线 = 按玩家取 WirelessTerminalSessions 的物品自持会话——
  * 两者实现 {@link TreeTerminalSession}/{@link ManagerTerminalSession}，处理器体不区分形态
- * （兼容类引用经方法体惰性解析，缺 ae2wtlib 时不触发加载）。
+ * （无线类引用写在方法体里惰性解析，缺 ae2wtlib 时不触发加载）。
  */
 public final class SmartTreeHandlers {
 
@@ -79,7 +77,7 @@ public final class SmartTreeHandlers {
         }
     }
 
-    /** 按载荷锚点解析树宿主（编码/管理两类收割载体皆可，等价旧 withHost）并执行动作 */
+    /** 收割用：编码/管理两类会话皆可作载体，复用 withTree */
     private static void withHost(TerminalAnchor anchor, ServerPlayer player,
                                  Consumer<TreeTerminalSession> action) {
         withTree(anchor, player, action);
@@ -147,16 +145,15 @@ public final class SmartTreeHandlers {
     }
 
     /**
-     * C2S 打开样板缓存空间（2026-10-13 缓存实体化）：解析会话宿主后，在其网络
-     * 上找样板缓存器方块代开（真实容器链路——光标拿放/Shift 快移/拖拽分组走原版
-     * 逻辑，缓存内容在缓存器方块自身库存）。打开包写 双锚点（终端锚=返回总览用 +
-     * 缓存器锚=库存/stillValid 用）+ 缓存器维度。网络上没有缓存器时红字提示。
+     * C2S 打开样板缓存空间：解析会话宿主后在其网络上找样板缓存器方块代开
+     * （真实容器链路——光标拿放/Shift 快移/拖拽分组走原版逻辑，缓存内容在缓存器
+     * 方块自身库存）。打开包写双锚点（终端锚=返回总览用 + 缓存器锚=库存/stillValid 用）
+     * + 缓存器维度。网络上没有缓存器时红字提示。
      */
     public static void handleOpenPatternCache(ServerPlayer player, OpenPatternCache payload) {
         withManager(payload.anchor(), player, session -> {
-            // 频道门禁（2026-09-19 用户定稿"没频道不可能从终端访问缓存"）：有线 = 本终端
-            // 主节点 isActive（有电+有频道）；无线 = 恒 true（2026-12-07 定稿对齐
-            // "缓存器箱子语义/离线也能开"——链接成功即可开，缓存器 stillValid 自把关）
+            // 频道门禁：有线 = 本终端主节点 isActive（有电+有频道）；无线 = 恒 true
+            // （缓存器是箱子语义、离线也能开——链接成功即可开，缓存器 stillValid 自把关）
             if (!session.channelActive()) {
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                         "message.ae2intelligence.pattern_cache.no_channel")
@@ -206,9 +203,8 @@ public final class SmartTreeHandlers {
                 PacketDistributor.sendToPlayer(player, new StorageItems(session.collectStorage())));
     }
 
-    /** C2S 请求合成树（2026-09-19 客户端驱动开屏）：存储清单 + 整树一次回应——
-     *  面板已渲染出带加载动画的第一帧后才到达，服务端的重活（冷索引构建/解析）
-     *  由动画覆盖 */
+    /** C2S 请求合成树（客户端驱动开屏）：存储清单 + 整树一次回应——面板已渲染出
+     *  带加载动画的第一帧后才到达，服务端的重活（冷索引构建/解析）由动画覆盖 */
     public static void handleRequestTree(ServerPlayer player,
             io.github.madoka520.ae2intelligence.network.records.RequestTree payload) {
         withTree(payload.anchor(), player, session -> {
@@ -272,9 +268,9 @@ public final class SmartTreeHandlers {
             }
             Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(payload.itemId()));
             // 截断的权威状态在全局缓存记忆（跨终端共享），会话字段只是旧数据兜底镜像，
-            // 必须按记忆的切换结果整体设置两侧。此前两侧各自独立 toggle：在"记忆有、
-            // 镜像没有"的分叉态（如其它终端设置过的截断）取消时，镜像会先被置为已截断、
-            // 下次解析又被播种回记忆——表现为"取消要按两次"
+            // 必须按记忆的切换结果整体设置两侧——两侧各自独立 toggle 时，"记忆有、镜像没有"
+            // 的分叉态（如其它终端设置过的截断）会让镜像先被置为已截断、下次解析又播种回
+            // 记忆，表现为"取消要按两次"
             if (player.getServer() != null) {
                 boolean truncated = SmartTreeMemory.get(player.getServer()).toggleTruncation(payload.itemId());
                 if (truncated) {
@@ -324,7 +320,6 @@ public final class SmartTreeHandlers {
                 if (player.getServer() != null) {
                     var memory = SmartTreeMemory.get(player.getServer());
                     // 机器级选择（配方未变只换机器）：只写记忆不重发树——客户端本地翻高亮
-                    //（2026-10-18 用户定稿"选择机器仅仅只是选择机器，不应该对视图有影响"）
                     boolean machineOnly = !payload.recipeId().isEmpty()
                             && payload.recipeId().equals(memory.getSelection(payload.itemId()));
                     memory.setSelection(payload.itemId(), payload.recipeId());
@@ -352,11 +347,11 @@ public final class SmartTreeHandlers {
                 var memory = SmartTreeMemory.get(player.getServer());
                 String effective = singleGroup ? "" : payload.recipeId();
                 // 机器级选择（配方未变只换机器；单配方组选择恒空语义同理）：只写记忆不重发
-                // 树——重发会整树重建，客户端悬浮展开框闪烁/视口被拖动（2026-10-18 定稿）
+                // 树——重发会整树重建，客户端悬浮展开框闪烁、视口被拖动。
                 // "配方是否变化"按规范化后的值比（无条目 = 空串）：单配方组的选择恒为空，
-                // 记忆无条目时 getSelection 返回 null，旧写法 "".equals(null) 恒 false——
-                // 单配方组每点一次机器都整树重发，而客户端按"纯本地不重发"处理，重发到达
-                // 时没有任何视口准备（2026-12-13 实锤，与客户端 NodeClicks 口径配对）
+                // 记忆无条目时 getSelection 返回 null，"".equals(null) 恒 false——单配方组
+                // 每点一次机器都整树重发，而客户端按"纯本地不重发"处理，重发到达时没有
+                // 任何视口准备（与客户端 NodeClicks 口径配对）
                 String before = memory.getSelection(payload.itemId());
                 boolean beforeEmpty = before == null || before.isEmpty();
                 memory.setSelection(payload.itemId(), effective);
@@ -413,10 +408,9 @@ public final class SmartTreeHandlers {
             for (var def : payload.defs()) {
                 var byKind = host.materialRecipes().computeIfAbsent(def.kind(), k -> new java.util.LinkedHashMap<>());
                 var list = byKind.computeIfAbsent(def.chemicalKey(), k -> new ArrayList<>());
-                // 稳定键去重（含 ItemStack 的 record NEVER 用 equals——物品侧 externalKey 的
-                // 同一教训，化学品侧曾漏掉：同样的收割每轮都被当"新增"，树陷入
-                // 收割→重发→收割 的无限乒乓，客户端渲染线程被吃死）。
-                // 合并时顺带按稳定键压缩既有列表：清掉 equals 时代已积累的重复条目
+                // 稳定键去重（含 ItemStack 的 record NEVER 用 equals——用 equals 时同样的
+                // 收割每轮都被当"新增"，树陷入 收割→重发→收割 的无限乒乓，客户端渲染线程被吃死）。
+                // 合并时顺带按稳定键压缩既有列表，清掉历史积累的重复条目
                 String key = materialKey(def);
                 var unique = new java.util.LinkedHashMap<String, MaterialRecipeDef>();
                 for (var existing : list) {
@@ -520,9 +514,8 @@ public final class SmartTreeHandlers {
         for (var hand : net.minecraft.world.InteractionHand.values()) {
             var held = player.getItemInHand(hand);
             if (held.getItem() instanceof io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem) {
-                // 动态钳幅 [0, maxLimitOf]（2026-10-27 用户实锤"误设清空模式没法恢复，必须先清空？"
-                // ——空置门禁+拒改被精确约束取代）：maxLimit=物品位÷已存类型数，保证新 Limit 的
-                // 类型上限不低于已存类型数（存量永不被设置失效）；下调与设 0 恒在范围内——
+                // 动态钳幅 [0, maxLimitOf]：maxLimit=物品位÷已存类型数，保证新 Limit 的类型
+                // 上限不低于已存类型数（存量永不被设置失效）；下调与设 0 恒在范围内——
                 // 误设清空模式直接改回原值即可（原值恒 ≤ maxLimit），无需先清空
                 long max = io.github.madoka520.ae2intelligence.cell.SmartStorageCellItem.maxLimitOf(held);
                 int value = (int) Math.max(0, Math.min(payload.threshold(), max));
@@ -538,7 +531,7 @@ public final class SmartTreeHandlers {
             return;
         }
         // 无声关容器（不发关闭包）：关闭包会走 setScreen(null)→grabMouse 把光标拉回
-        // 窗口中心（返回总览时鼠标瞬移的根因，2026-09-12）
+        // 窗口中心（返回总览时鼠标瞬移的根因）
         player.doCloseContainer();
         if (payload.anchor().wireless()) {
             io.github.madoka520.ae2intelligence.wireless.WirelessTerminalSessions.reopenManager(player);
@@ -548,11 +541,10 @@ public final class SmartTreeHandlers {
     }
 
     /**
-     * C2S 无线通用终端"终端选择小窗"里选一台终端（新版 ae2wtlib ≥19.5.0 路径）：逻辑与
-     * ae2wtlib 新版按钮一致
-     * （SelectTerminalPacket，见 compat/WutCycling）。定位器 = 打开当前界面的那台 WUT——
-     * ae2wtlib 从当前菜单取，本模组自研界面没有服务端菜单，按载荷点明的发起侧（树屏/管理
-     * 总览）取对应无线会话记下的那个（等价语义）
+     * C2S 无线通用终端"终端选择小窗"里选一台终端（新版 ae2wtlib ≥19.5.0 路径，逻辑见
+     * compat/WutCycling）。定位器 = 打开当前界面的那台 WUT——ae2wtlib 从当前菜单取，
+     * 本模组自研界面没有服务端菜单，按载荷点明的发起侧（树屏/管理总览）取对应无线
+     * 会话记下的那个（等价语义）
      */
     public static void handleSelectWutTerminal(ServerPlayer player, SelectWutTerminal payload) {
         var wutLocator = payload.manager()
@@ -562,10 +554,10 @@ public final class SmartTreeHandlers {
     }
 
     /**
-     * C2S 无线通用终端切换（旧版 ae2wtlib &lt;19.5.0 路径）：逻辑与旧版 ae2wtlib 自家按钮一致
-     * （见 compat/WutCycling）。定位器 = 打开当前界面的那台 WUT——ae2wtlib 从当前菜单取，
-     * 本模组自研界面没有服务端菜单，按载荷点明的发起侧（树屏/管理总览）取对应无线会话
-     * 记下的那个（等价语义）
+     * C2S 无线通用终端切换（旧版 ae2wtlib &lt;19.5.0 路径，逻辑见 compat/WutCycling）。
+     * 定位器 = 打开当前界面的那台 WUT——ae2wtlib 从当前菜单取，本模组自研界面没有
+     * 服务端菜单，按载荷点明的发起侧（树屏/管理总览）取对应无线会话记下的那个
+     * （等价语义）
      */
     public static void handleCycleWutTerminal(ServerPlayer player, CycleWutTerminal payload) {
         var wutLocator = payload.manager()

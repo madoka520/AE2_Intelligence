@@ -75,8 +75,8 @@ public final class AmCompatibility {
     /**
      * 化学品注册 id → AM 键（{@code MekanismKey extends AEKey}；联动不可用/未注册返回
      *  null）。树上的化学品叶子经它还原成 AEKey 后直接走 AE2 的键渲染注册表
-     *  （AEKeyRendering）绘制/取名——不再依赖查看器收割索引（2026-09-19 用户定稿
-     *  "只要是样板/化学品就应该能看到"，注册表全量、与收割无关）
+     *  （AEKeyRendering）绘制/取名——注册表全量、不依赖查看器收割索引
+     *  （只要是样板/化学品就应该能看到）
      */
     public static appeng.api.stacks.AEKey chemicalKey(ResourceLocation chemicalId) {
         if (!ENABLED) {
@@ -108,7 +108,7 @@ public final class AmCompatibility {
      * AE2 键 → 化学品注册 id：键是 appmek 的 MekanismKey 时给出它的注册 id，否则（含联动不可用）
      * 返回 null。树 / 收割侧要把 AE2 键翻译成材料键时用它：流体键不需要联动，化学品键经这里取 id
      * 后由调用方构造材料键（本桥只向上提供 id，不依赖材料键的类型）。
-     * 当前无调用方——API 保留备树/收割侧将来用（2026-09-19 定稿，见 AGENTS）。
+     * 当前无调用方——API 保留备树/收割侧将来用。
      */
     public static ResourceLocation chemicalIdOfKey(appeng.api.stacks.AEKey key) {
         if (!ENABLED) {

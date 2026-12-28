@@ -15,18 +15,15 @@ import appeng.menu.locator.ItemMenuHostLocator;
 import java.util.function.BiConsumer;
 
 /**
- * 无线智能终端的<b>菜单宿主</b>（2026-12-07 物品自持会话）：以无线物品堆为宿主承载
- * AE2 原生菜单——双击就地编辑（SmartPatternEditMenu）、切换原版编码终端界面、
- * 管理屏融合切换（部件类条目），全部<b>不再依赖网络里的有线部件</b>。
- * <p>
+ * 无线智能终端的菜单宿主（物品自持会话）：以无线物品堆为宿主承载 AE2 原生菜单——
+ * 双击就地编辑（SmartPatternEditMenu）、切换原版编码终端界面、管理屏融合切换
+ * （部件类条目），全部不再依赖网络里的有线部件。
  * 两份 AE2 公开宿主契约一次实现（接口面正交）：
- * <ul>
- * <li>{@link IPatternTerminalMenuHost}（编码侧，只需 {@link #getLogic()}——基类已白送
+ * ① {@link IPatternTerminalMenuHost}（编码侧，只需 {@link #getLogic()}——基类已白送
  * getInventory/getLinkStatus/getConfigManager/returnToMainMenu 等）：本宿主持有 AE2 原生
- * {@link PatternEncodingLogic} 编码引擎；</li>
- * <li>{@code IPatternAccessTermMenuHost}（管理侧，只需 getGridNode/getLinkStatus——
- * getGridNode 转发基类 getActionableNode，量子桥卡跨维度优先）。</li>
- * </ul>
+ * {@link PatternEncodingLogic} 编码引擎；
+ * ② {@code IPatternAccessTermMenuHost}（管理侧，只需 getGridNode/getLinkStatus——
+ * getGridNode 转发基类 getActionableNode，量子桥卡跨维度优先）。
  * 宿主生命周期：AE2 {@code MenuOpener} 经 {@code MenuLocators.forInventorySlot} 定位
  * 物品、调 {@code IMenuItem.getMenuHost} 每次新建本类——编码槽状态经物品组件
  * {@code pattern_editor_state} 往返（构造载入 / {@link #markForSave} 落盘），
@@ -72,14 +69,10 @@ public class WirelessEditorMenuHost extends SmartTerminalMenuHost
         });
     }
 
-    // ---------- IPatternTerminalMenuHost / IPatternTerminalLogicHost ----------
-
     @Override
     public PatternEncodingLogic getLogic() {
         return this.logic;
     }
-
-    // ---------- 样板编辑宿主（parts.PatternEditorHost：预填写 logic，落盘后以物品堆开原版编码终端菜单） ----------
 
     @Override
     public PatternEncodingLogic logic() {
@@ -96,8 +89,7 @@ public class WirelessEditorMenuHost extends SmartTerminalMenuHost
         return this.player.level();
     }
 
-    // ---------- IPatternAccessTermMenuHost（管理侧融合切换：部件类条目以本物品为宿主） ----------
-
+    // 管理侧融合切换（IPatternAccessTermMenuHost）：部件类条目以本物品为宿主
     @Override
     public appeng.api.networking.IGridNode getGridNode() {
         return getActionableNode();   // 基类：量子桥卡跨维度优先，否则无线访问点

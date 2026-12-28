@@ -8,8 +8,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 /**
- * 树数据载荷。单字符串超过 32767 字符会让 STRING_UTF8 编码抛异常、直接踢掉连接
- * （2026-09-05 赛特斯环配方展开后树膨胀到 38K 字符触发过），
+ * 树数据载荷。单字符串超过 32767 字符会让 STRING_UTF8 编码抛异常、直接踢掉连接，
  * 因此服务端统一经 {@link #send} 按 ~30000 字符分块发送，客户端组装。
  */
 public record TreeDataPayload(String data, int partIndex, int partCount) implements CustomPacketPayload {
@@ -36,7 +35,6 @@ public record TreeDataPayload(String data, int partIndex, int partCount) impleme
         }
     }
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

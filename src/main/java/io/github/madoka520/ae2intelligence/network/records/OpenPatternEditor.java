@@ -15,7 +15,6 @@ public record OpenPatternEditor(TerminalAnchor anchor, String itemId, String rec
             ByteBufCodecs.STRING_UTF8, OpenPatternEditor::materialSpec,
             OpenPatternEditor::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

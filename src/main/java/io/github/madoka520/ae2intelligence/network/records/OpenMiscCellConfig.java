@@ -19,7 +19,6 @@ public record OpenMiscCellConfig(int threshold) implements CustomPacketPayload {
             ByteBufCodecs.VAR_INT, OpenMiscCellConfig::threshold,
             OpenMiscCellConfig::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

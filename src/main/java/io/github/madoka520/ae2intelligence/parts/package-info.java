@@ -3,8 +3,8 @@
  * （wireless 包）都实现它们，服务端处理器只认接口。
  * <p>
  * {@link io.github.madoka520.ae2intelligence.parts.PartSmartPatternEncodingTerminal}〔编码〕
- * 继承 AE2 的样板编码终端部件：右键向客户端连发「打开界面 + 存储清单 + 当前树」；
- * 状态持久化在部件 NBT（目标/截断/黑名单/配方选择/可见深度，旧格式自动迁移），
+ * 继承 AE2 的样板编码终端部件：右键向客户端发开屏包（客户端首帧渲染后再请求树）；
+ * 状态持久化在部件 NBT（目标/截断/黑名单/配方选择，旧格式自动迁移），
  * 解析时与全局记忆/配置合并出"生效状态"。
  * <p>
  * {@link io.github.madoka520.ae2intelligence.parts.PartSmartPatternAccessTerminal}〔管理〕
@@ -14,7 +14,7 @@
  * {@link io.github.madoka520.ae2intelligence.parts.ManagerTerminalSession}〔共用〕：树会话 / 管理会话接口，
  * 序列化与解析的纯逻辑在 {@link io.github.madoka520.ae2intelligence.parts.TreeSerialization}、
  * {@link io.github.madoka520.ae2intelligence.parts.PatternGraphs}（两实现共享零复制）；
- * {@link io.github.madoka520.ae2intelligence.parts.SmartTreeHost}：两个部件的宿主基类。
+ * {@link io.github.madoka520.ae2intelligence.parts.SmartTreeHost}：树宿主的共用契约（网格 + 收割暂存）。
  * <p>
  * {@link io.github.madoka520.ae2intelligence.parts.PatternBatchEncoder}〔编码〕批量编码投放链；
  * {@link io.github.madoka520.ae2intelligence.parts.PartPatternEditor}〔编码〕双击编辑预填与兜底——

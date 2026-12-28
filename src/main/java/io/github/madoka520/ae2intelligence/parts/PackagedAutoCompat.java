@@ -15,26 +15,19 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * PackagedAuto（封包合成）/ PackagedAvaritia（封包无尽贪婪）可选联动
- * （2026-10-22 用户定稿"兼容一下封包无尽贪婪，检测到其提供的配方"）：把玩家在
- * 打包体系里配置的配方并入树。
- * <p>
- * <b>为什么需要联动</b>：封包系的配方<b>不在配方管理器里</b>——玩家在编码器
- * （Encoder）里配置，配方存机器/持有器物品的 NBT（{@code IPackageRecipeInfo} 列表）。
- * 原版索引看不到；查看器侧仅 JEI 分类（EMI 无）。注：其<b>样板</b>若在网络样板容器里，
- * 产物经 AE2 合成服务 craftables 与本模组绿点同口径可见（2026-10-22 用户问答澄清）——
- * 本联动补的是<b>配方分支</b>（材料→产物树路径），两者互补。
- * <p>
- * <b>数据源</b>：扫描网络上全部封包系机器（类名前缀 {@code thelm.packaged}——
- * 同时覆盖本体与无尽贪婪等附属）中的<b>编码器</b>（{@code EncoderBlockEntity} 的公开
- * 字段 {@code patternItemHandlers[].recipeInfo}——当前装载的全部配方）。附属（如封包
- * 无尽贪婪）的配方类型同样经同一编码器装载，扫描天然覆盖。机器在场即生效；按内容键
- * 去重。packagedauto 不在场时恒空（Holder 隔离）。
- * <p>
- * 并入位置 = 编码终端部件的 {@code externalRecipes()} 视图合并——树解析（检测）、
- * 配方组计数（闸门口径）、编码反查（双击/批量）三处共用。分类 = 封包合成自家 JEI 分类
- * id（JEI 侧可解析出真名/图标；EMI 侧走 {@code packagedauto:crafter} 兜底图标，见
- * RecipeSource 候选构造）。
+ * PackagedAuto（封包合成）/ PackagedAvaritia（封包无尽贪婪）可选联动：把玩家在
+ * 打包体系里配置的配方并入树。为什么需要联动：封包系的配方不在配方管理器里——玩家在
+ * 编码器（Encoder）里配置，配方存机器/持有器物品的 NBT（IPackageRecipeInfo 列表），
+ * 原版索引看不到；查看器侧仅 JEI 分类（EMI 无）。样板本身若在网络样板容器里，产物经
+ * AE2 合成服务 craftables 与本模组绿点同口径可见——本联动补的是配方分支
+ * （材料→产物树路径），两者互补。
+ * 数据源 = 扫描网络上全部封包系机器（类名前缀 thelm.packaged，同时覆盖本体与
+ * 无尽贪婪等附属——附属的配方类型同样经同一编码器装载，扫描天然覆盖）中的编码器
+ * （EncoderBlockEntity 的公开字段 patternItemHandlers[].recipeInfo = 当前装载的全部配方）。
+ * 机器在场即生效；按内容键去重；packagedauto 不在场时恒空（Holder 隔离）。
+ * 并入位置 = 编码终端部件的 externalRecipes() 视图合并——树解析（检测）、配方组计数
+ * （闸门口径）、编码反查（双击/批量）三处共用。分类 = 封包合成自家 JEI 分类 id
+ * （JEI 侧可解析出真名/图标；EMI 侧走 packagedauto:crafter 兜底图标，见 RecipeSource 候选构造）。
  */
 public final class PackagedAutoCompat {
 
@@ -57,9 +50,9 @@ public final class PackagedAutoCompat {
     }
 
     /**
-     * 探针（/ae2int probe，2026-10-22 排障"无尽封包装样板全部检测不到"）：逐环报告
-     * 虚拟样板链路——AE 解包机的节点活性/装载配方数/暴露样板数 + 其网络的
-     * craftables 总数与目标物品是否在内。返回 null = packagedauto 不在场。
+     * 探针（/ae2int probe）：逐环报告虚拟样板链路——AE 解包机的节点活性/装载配方数/
+     * 暴露样板数 + 其网络的 craftables 总数与目标物品是否在内。
+     * 返回 null = packagedauto 不在场。
      */
     @Nullable
     public static java.util.List<String> probe(net.minecraft.world.level.Level level,

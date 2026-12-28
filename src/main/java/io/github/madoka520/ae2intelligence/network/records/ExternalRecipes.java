@@ -14,7 +14,6 @@ public record ExternalRecipes(TerminalAnchor anchor, List<ExternalRecipeDef> def
             ExternalRecipeDef.CODEC.apply(ByteBufCodecs.list(256)), ExternalRecipes::defs,
             ExternalRecipes::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

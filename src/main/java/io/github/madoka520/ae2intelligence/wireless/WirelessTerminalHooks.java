@@ -8,17 +8,14 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * ae2wtlib 可选联动的<b>引导 holder</b>：无线终端的物品注册表（{@link #WT_ITEMS} + 两个
+ * ae2wtlib 可选联动的引导 holder：无线终端的物品注册表（{@link #WT_ITEMS} + 两个
  * {@link DeferredItem} 字段）与 WUT 终端对接/GridLinkables 注册全部收在这里。
- * <p>
- * <b>类加载契约（2026-10-12 无 ae2wtlib 环境启动即崩的根因修复）</b>：本类字节码直接引用
- * ItemWT 与无线物品类（其父类即 ItemWT）。FML 反射模组主类构造器（{@code getConstructors}）
- * 会对主类做 JVM 链接期<b>校验</b>，校验会静态解析字节码引用的类——{@code isLoaded} 运行时
- * 守卫挡得住执行、挡不住校验，因此这串引用绝不能出现在主类里；<b>调用方必须先
- * {@code ModList.get().isLoaded("ae2wtlib")} 守卫再触碰本类</b>（守卫是本类不被加载的唯一
- * 防线——缺库时本类永不加载，其自身校验也就永不发生）。common 侧的字段访问一律经
- * {@code compat.WirelessSmartAccessTerminals}（自身零 wtlib 类型引用）转达。
- * </p>
+ * 类加载契约：本类字节码直接引用 ItemWT 与无线物品类（其父类即 ItemWT）。FML 反射
+ * 模组主类构造器（getConstructors）会对主类做 JVM 链接期校验，校验会静态解析字节码
+ * 引用的类——isLoaded 运行时守卫挡得住执行、挡不住校验，因此这串引用绝不能出现在
+ * 主类里；调用方必须先 ModList.get().isLoaded("ae2wtlib") 守卫再触碰本类（守卫是本类
+ * 不被加载的唯一防线——缺库时本类永不加载，其自身校验也就永不发生）。common 侧的
+ * 字段访问一律经 compat.WirelessSmartAccessTerminals（自身零 wtlib 类型引用）转达。
  */
 public final class WirelessTerminalHooks {
 
@@ -47,8 +44,8 @@ public final class WirelessTerminalHooks {
         // 注册进万能终端/热键体系。lambda 延迟到 ae2wtlib_api 的 ITEM RegisterEvent
         // （AddTerminalEvent.run() 在那里执行）——我们声明 BEFORE，届时本物品已绑定；
         // 菜单类型参数 null：本终端不走 AE2 菜单，open() 已接管为自研载荷屏。
-        // 宿主工厂必须给真实 WTMenuHost（曾返回 null：WUT 切终端时客户端组件补丁落空 →
-        // CURRENT_TERMINAL 不同步 → 打开下一终端菜单时客户端解析宿主失败被踢连接，2026-09-12 实锤）
+        // 宿主工厂必须给真实 WTMenuHost：返回 null 会在 WUT 切终端时因客户端宿主解析
+        // 失败踢连接（详见 SmartTerminalMenuHost）
         de.mari_023.ae2wtlib.api.registration.AddTerminalEvent.register(event -> event
                 .builder("smart_pattern_encoding", (item, player, locator, opener) ->
                         new io.github.madoka520.ae2intelligence.wireless.SmartTerminalMenuHost(item, player, locator, opener),
@@ -64,7 +61,7 @@ public final class WirelessTerminalHooks {
                         de.mari_023.ae2wtlib.api.gui.Icon.PATTERN_ACCESS)
                 .addTerminal());
         // 对接注册需要已绑定的 Item 实例：等本模组物品注册完成（ITEM RegisterEvent；
-        // 构造器里直接 .get() 会踩 "unbound value" NPE——曾致启动崩溃）
+        // 构造器里直接 .get() 会踩 "unbound value" NPE）
         modEventBus.addListener((net.neoforged.neoforge.registries.RegisterEvent event) -> {
             if (event.getRegistryKey().equals(Registries.ITEM)) {
                 appeng.api.features.GridLinkables.register(WIRELESS_SMART_PATTERN_ENCODING_TERMINAL.get(),

@@ -12,7 +12,6 @@ public record RequestPatternList(TerminalAnchor anchor, boolean refresh) impleme
             ByteBufCodecs.BOOL, RequestPatternList::refresh,
             RequestPatternList::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

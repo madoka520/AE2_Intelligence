@@ -10,39 +10,26 @@ import net.neoforged.fml.ModList;
 import javax.annotation.Nullable;
 
 /**
- * <b>无线通用终端（WUT）切换终端</b>的服务端处理：与 ae2wtlib 自家切换按钮<b>同一套逻辑，
- * 按它的版本分流</b>（2026-12-14 用户定稿"兼容性考虑一下 对于以前版本的无线终端 就按之前
- * 的代码来吧 做个判断兜底"）：
- * <ul>
- * <li><b>新版（≥19.5.0）</b>：{@link #select}——终端选择小窗里选一台，逐行对应
- *     {@code SelectTerminalPacket.processPacketData}：定位器 → 打开当前界面的那台 WUT →
- *     装了所选终端才切（{@code WUTHandler.setCurrentTerminal} → {@code WUTHandler.open(…, true)}；
- *     true = 从子界面返回：新终端恢复上次搜索词、不动 EMI/JEI 搜索栏）。</li>
- * <li><b>旧版（&lt;19.5.0）</b>：{@link #cycle}——左键下一个 / 右键上一个，逐行对应旧版的
- *     {@code CycleTerminalPacket.processPacketData}（{@code WUTHandler.cycle} → open）。</li>
- * </ul>
- * 分界版本的依据（1.21.1 线各版本 jar 实测，javap + 类清单对比）：{@code AE2wtlibAPI.selectTerminal}
- * 与 {@code SelectTerminalPacket} 自 <b>19.5.0</b> 起才有（19.4.1 没有）。两条路径调用的 API
+ * 无线通用终端（WUT）切换终端的服务端处理：与 ae2wtlib 自家切换按钮同一套逻辑，
+ * 按它的版本分流：
+ * ① 新版（≥19.5.0）走 {@link #select}——终端选择小窗里选一台，逐行对应
+ * {@code SelectTerminalPacket.processPacketData}：定位器 → 打开当前界面的那台 WUT →
+ * 装了所选终端才切（WUTHandler.setCurrentTerminal → WUTHandler.open(…, true)；
+ * true = 从子界面返回：新终端恢复上次搜索词、不动 EMI/JEI 搜索栏）；
+ * ② 旧版（&lt;19.5.0）走 {@link #cycle}——左键下一个 / 右键上一个，逐行对应旧版的
+ * {@code CycleTerminalPacket.processPacketData}（WUTHandler.cycle → open）。
+ * 分界版本的依据（1.21.1 线各版本 jar 实测，javap + 类清单对比）：AE2wtlibAPI.selectTerminal
+ * 与 SelectTerminalPacket 自 19.5.0 起才有（19.4.1 没有）。两条路径调用的 API
  * （WUTHandler.cycle/nextTerminal/open/hasTerminal/setCurrentTerminal、WTDefinition.*）与
- * 循环按钮的两条语言键在 19.2.6～19.6.1 <b>全部存在</b>——判断失误也不会 NoSuchMethodError，
+ * 循环按钮的两条语言键在 19.2.6～19.6.1 全部存在——判断失误也不会 NoSuchMethodError，
  * 只是行为与那一版自家按钮不同。
- * <p>
- * 定位器的来源是唯一的不同：ae2wtlib 从当前菜单取（{@code AEBaseMenu.getLocator()}），本模组
+ * 定位器的来源是唯一的不同：ae2wtlib 从当前菜单取（AEBaseMenu.getLocator()），本模组
  * 两个自研界面（合成树/样板管理总览）没有服务端菜单，定位器由无线会话在打开时记下
  * （{@link WirelessTerminalSessions}），处理器按发起切换的那一侧会话取回——语义相同：
  * 永远是打开当前界面的那台，不扫背包、不猜。
- * <p>
- * 历史：2026-09-12～2026-12-13 是自有"扫背包定位 WUT"的循环链路。2026-12-14 用户要求
- * "切换按钮的逻辑改成和别的无线终端的那个按钮一样"，先对着 dev 当时钉的旧版 19.2.6 对齐成
- * "直接切下一台"，随即被纠正"新版本的无线终端是可以点开一个小窗口自行选择的"——她真实
- * 环境里的新版按钮早已是"点开面板选终端"；补上选择小窗后她再定稿旧版按之前的代码走。
- * 教训：对齐第三方行为前先确认用户实际运行的是<b>哪个版本</b>，dev 钉的版本不等于她眼前的
- * 那个；分界版本要拿真实 jar 核，别凭印象（当时记成 19.5.1，实测 19.5.0）。
- * <p>
- * 另有 {@link #ensureInstalled}：ae2wtlib 的选择面板/循环/热键只列<b>已装进 WUT</b> 的终端
+ * 另有 {@link #ensureInstalled}：ae2wtlib 的选择面板/循环/热键只列已装进 WUT 的终端
  * （物品组件），仅注册不装配会被跳过——"切得出去切不回来"的根因；经 WUT 分派
  * 打开本模组终端时自动补装组件（等价于合成 ae2wtlib:upgrade 升级配方）。
- * <p>
  * ae2wtlib 类型引用全部收在 {@link Impl}（holder 隔离——缺库时不类加载）；
  * 载荷无条件注册，缺库时两个入口静默返回。
  */

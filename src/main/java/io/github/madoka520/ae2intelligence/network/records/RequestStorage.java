@@ -10,7 +10,6 @@ public record RequestStorage(TerminalAnchor anchor) implements CustomPacketPaylo
             TerminalAnchor.STREAM_CODEC, RequestStorage::anchor,
             RequestStorage::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

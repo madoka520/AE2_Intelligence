@@ -23,8 +23,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 合成树的纯逻辑层（2026-12-07 无线自持改造从部件类抽出）：序列化/解析/全局记忆合并/
- * 样板状态/存储收集——只吃 {@link TreeTerminalSession} 与 {@link IGrid}，部件与无线
+ * 合成树的纯逻辑层：序列化/解析/全局记忆合并/样板状态/存储收集——
+ * 只吃 {@link TreeTerminalSession} 与 {@link IGrid}，部件与无线
  * 会话两个实现共享一份，杜绝平行复制。
  */
 public final class TreeSerialization {
@@ -95,8 +95,7 @@ public final class TreeSerialization {
 
     /**
      * 读取全局缓存记忆（配方选择/截断）到传出集合——记忆是唯一权威，
-     * 会话字段只是处理器同步写入的镜像，不再参与解析（此前的"播种"会把
-     * 旧数据反复写回记忆，清掉的状态会被复活）。
+     * 会话字段只是处理器同步写入的镜像，不参与解析（把镜像写回记忆会让清掉的状态复活）。
      * 键按形态路由：自描述材料键（"键空间:id"）走材料通道，其余按注册物品走物品通道——
      * 不靠注册表嗅探（材料 id 撞物品 id 会误路由）；既非材料键也非注册物品的
      * 历史残留（旧版未加前缀的化学品键）直接丢弃，一次性作废。
@@ -137,8 +136,8 @@ public final class TreeSerialization {
      * 网络样板状态。covered = ME 网络合成服务里已有样板产出的物品（含合成/处理样板）；
      * expanded = 用户手动展开过覆盖（全局缓存记忆，右键切换）。
      * 供应器口径（includeCache=false，批量编码判重用——缓存器里的样板走"缓存取用"部署链，
-     * 提前算已有会把那条链饿死）；显示口径（includeCache=true，2026-10-18 用户定稿
-     * "放入缓存器里的样板也应在节点处显示绿色边框"）把缓存器产物并入——树解析用。
+     * 提前算已有会把那条链饿死）；显示口径（includeCache=true，缓存器产物并入，
+     * 节点显示绿色边框）——树解析用。
      */
     public static RecipeTreeResolver.PatternState patternState(@Nullable IGrid grid, Level level,
                                                                boolean includeCache) {

@@ -13,7 +13,6 @@ public record StorageItems(List<ItemStack> stacks) implements CustomPacketPayloa
             ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(2048)), StorageItems::stacks,
             StorageItems::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

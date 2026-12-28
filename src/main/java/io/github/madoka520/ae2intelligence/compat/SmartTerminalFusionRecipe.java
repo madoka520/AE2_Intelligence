@@ -18,7 +18,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import javax.annotation.Nullable;
 
 /**
- * <b>终端融合配方</b>（特殊配方，任意合成格形状）：智能样板管理终端（<b>有线或无线</b>）
+ * 终端融合配方（特殊配方，任意合成格形状）：智能样板管理终端（有线或无线）
  * + 任意一个 {@link FusableTerminals 可融合样板终端} → 仍是同一台智能终端，对方被吸收、
  * 其界面追加进融合清单（{@link FusableTerminals#withFusedIdAdded}）——无线变体的融合
  * 清单存物品组件随身生效（见 {@code WirelessSmartAccessTerminals}）。

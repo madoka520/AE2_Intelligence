@@ -7,8 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * C2S 返回样板管理总览：子界面（样板缓存等）的"返回"按钮发出——服务端关掉当前
- * 容器后重发 {@link OpenPatternManager}（清单按玩家视角合并）。2026-09-12 用户定稿
- * "加返回按钮"取代此前的关闭自动回总览。
+ * 容器后重发 {@link OpenPatternManager}（清单按玩家视角合并）。
  */
 public record ReturnToManager(TerminalAnchor anchor) implements CustomPacketPayload {
 
@@ -18,7 +17,6 @@ public record ReturnToManager(TerminalAnchor anchor) implements CustomPacketPayl
             TerminalAnchor.STREAM_CODEC, ReturnToManager::anchor,
             ReturnToManager::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

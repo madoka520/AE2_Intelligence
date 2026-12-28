@@ -12,7 +12,6 @@ public record ToggleMachineBlacklist(TerminalAnchor anchor, String machineKey) i
             ByteBufCodecs.STRING_UTF8, ToggleMachineBlacklist::machineKey,
             ToggleMachineBlacklist::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

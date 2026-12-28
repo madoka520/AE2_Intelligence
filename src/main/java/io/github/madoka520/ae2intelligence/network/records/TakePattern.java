@@ -20,7 +20,6 @@ public record TakePattern(TerminalAnchor anchor, PatternDef def, int index)
             ByteBufCodecs.VAR_INT, TakePattern::index,
             TakePattern::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

@@ -23,8 +23,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
- * 样板关系图的纯逻辑层（2026-12-07 无线自持改造从管理部件类抽出）：网络样板扫描/
- * 定位匹配/签名/分块推送——只吃 {@link IGrid}，部件与无线会话两个实现共享一份。
+ * 样板关系图的纯逻辑层：网络样板扫描/定位匹配/签名/分块推送——
+ * 只吃 {@link IGrid}，部件与无线会话两个实现共享一份。
  */
 public final class PatternGraphs {
 
@@ -144,12 +144,10 @@ public final class PatternGraphs {
                                 inputIds.add(BuiltInRegistries.ITEM.getKey(inKey.getItem()).toString());
                             }
                         }
-                        // 类型：合成系样板按样板类直接判型；处理样板按 产物+输入集合 反查配方索引
                         String typeId;
                         String recipeId = "";
-                        // 合成系样板按样板类直接判型（Java 21 模式 switch——原 instanceof
-                        // 链）；处理样板按 产物+输入集合 反查配方索引；null 选择器并入
-                        // 反查分支（原 instanceof 链天然 null 安全，switch 需 case null）
+                        // 合成系样板按样板类直接判型；处理样板按 产物+输入集合 反查配方索引；
+                        // null 并入反查分支（模式 switch 需显式 case null）
                         switch (details) {
                             case appeng.crafting.pattern.AECraftingPattern crafting ->
                                     typeId = "minecraft:crafting";

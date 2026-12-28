@@ -34,14 +34,11 @@ import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 import io.github.madoka520.ae2intelligence.config.SmartTreeConfig;
 /**
  * 智能样板编码终端的部件本体。
- * <p>
  * 继承 AE2 的样板编码终端部件（编码逻辑与样板库存保留，供阶段 C 批量编码）。
  * 右键打开客户端智能合成树界面（纯屏幕 + 网络载荷，无容器菜单）。
  * 目标物品与截断集合持久化在部件 NBT 中，重开界面不丢失。
- * <p>
- * 2026-12-07 无线自持改造：实现 {@link TreeTerminalSession}——树序列化/解析/样板状态/
- * 存储收集等纯逻辑上移 {@link TreeSerialization}，与无线会话共享；部件本体只保留
- * 生命周期/NBT/实例侧逻辑。行为零变化（镜像字段同步语义原样）。
+ * 实现 {@link TreeTerminalSession}；树序列化/解析/样板状态/存储收集等纯逻辑在
+ * {@link TreeSerialization}（与无线会话共享）。
  */
 public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPart
         implements TreeTerminalSession, PatternEditorHost {
@@ -54,7 +51,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     /**
      * 当前合成树目标键：物品 id（单冒号）或自描述材料键（{@code fluid:…}/{@code chem:…}，
-     * 流体/化学品可作顶级目标，2026-10-23 用户定稿）。解析器按键形态路由主体
+     * 流体/化学品可作顶级目标）。解析器按键形态路由主体
      * （{@link io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec#isMaterialKey}），
      * 与截断/选择的记忆键同一键空间。旧存档存的物品 id 直接兼容（形态即物品键）。
      */
@@ -82,7 +79,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         super(partItem);
     }
 
-    // ---------- TreeTerminalSession：锚点与状态 ----------
+    // TreeTerminalSession：锚点与状态
 
     /** 有线锚 = 部件的世界坐标 */
     @Override
@@ -153,7 +150,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         return this.materialRecipes;
     }
 
-    // ---------- 打开/重开 ----------
+    // 打开/重开
 
     /** 玩家空手右键部件（服务端，有线路径）：打开合成树界面（非万能终端会话） */
     @Override
@@ -166,7 +163,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
 
     /**
      * 打开合成树（服务端统一入口）：{@code viaWut} = 经万能终端分派打开
-     * ——界面只在该会话显示 WUT 切换按钮（2026-09-12 用户定稿"普通终端不应有"）。
+     * ——界面只在该会话显示 WUT 切换按钮。
      * 会话标记按玩家记忆，供返回按钮等重开链路保持一致；非 WUT 打开即清除
      * （与管理终端同款）。
      */
@@ -176,10 +173,9 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         } else {
             this.viaWutViewers.remove(serverPlayer.getUUID());
         }
-        // 只发开屏包（2026-09-19 客户端驱动定稿）：面板渲染出带加载动画的第一帧后，
-        // 屏幕 render 首帧主动发 C2S RequestTree，服务端再采集存储 + 解析发树——
-        // 此前的"三连同刻推送"与"TickTask 下一刻推送"都败给了同帧到达/同线程内联执行
-        //（用户实锤"加载动画根本不会被看到"）
+        // 只发开屏包：面板渲染出带加载动画的第一帧后，屏幕 render 首帧主动发
+        // C2S RequestTree，服务端再采集存储 + 解析发树——开屏同刻/下一刻就推树的话
+        // 同帧到达，加载动画根本看不到
         PacketDistributor.sendToPlayer(serverPlayer, new OpenScreen(this.anchor(), viaWut));
     }
 
@@ -189,11 +185,10 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
     }
 
     /**
-     * 切换到原版样板编码终端界面（2026-09-12 用户定稿，参考管理终端切换）：本部件
-     * 继承 AE2 原版编码终端部件（宿主契约天然满足），以<b>本部件为宿主</b>代开原版
-     * {@code PatternEncodingTermMenu}——原版界面原生工作（样板槽/已编码槽/空白存量），
-     * 补齐"手动自由挑输入做自定义样板"的缺口。切回 = 关掉原版界面重新右键本部件
-     * （或注入的返回按钮，见 TerminalBackButtonHook）。
+     * 切换到原版样板编码终端界面：本部件继承 AE2 原版编码终端部件（宿主契约天然满足），
+     * 以本部件为宿主代开原版 PatternEncodingTermMenu——原版界面原生工作
+     * （样板槽/已编码槽/空白存量），补齐"手动自由挑输入做自定义样板"的缺口。
+     * 切回 = 关掉原版界面重新右键本部件（或注入的返回按钮，见 TerminalBackButtonHook）。
      */
     @Override
     public void switchToVanillaEncoding(ServerPlayer player) {
@@ -211,9 +206,9 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         }
     }
 
-    // ---------- NBT 持久化 ----------
+    // NBT 持久化
 
-    /** 从部件 NBT 恢复全部状态（目标/截断/黑名单/配方选择/可见深度），并把旧格式数据迁移进全局记忆与配置 */
+    /** 从部件 NBT 恢复全部状态（目标/截断/黑名单/配方选择），并把旧格式的模组屏蔽并入全局配置 */
     @Override
     public void readFromNBT(CompoundTag data, HolderLookup.Provider provider) {
         super.readFromNBT(data, provider);
@@ -285,7 +280,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         data.put(key, list);
     }
 
-    // ---------- 实例侧：样板编辑与批量编码 ----------
+    // 实例侧：样板编辑与批量编码
 
     /**
      * 双击节点 → 打开处理样板编辑（SmartTreeHandlers 的入口）：
@@ -296,7 +291,7 @@ public class PartSmartPatternEncodingTerminal extends PatternEncodingTerminalPar
         PartPatternEditor.open(this, this, player, itemId, recipeId, materialSpec);
     }
 
-    // ---------- 样板编辑宿主（有线：用部件自身的编码逻辑，以部件身份开原版编码终端菜单） ----------
+    // 样板编辑宿主（有线：用部件自身的编码逻辑，以部件身份开原版编码终端菜单）
 
     @Override
     public appeng.parts.encoding.PatternEncodingLogic logic() {

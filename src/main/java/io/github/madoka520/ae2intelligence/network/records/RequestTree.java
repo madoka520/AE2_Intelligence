@@ -6,10 +6,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import io.github.madoka520.ae2intelligence.core.ModIds;
 
 /**
- * C2S 请求合成树数据（2026-09-19 客户端驱动开屏：面板先渲染出第一帧带加载动画，
- * 屏幕 render 首帧主动发本载荷，服务端再采集存储清单 + 解析发送整树——服务端
- * 不再在开屏同刻推送，首开的重活不再与建屏同帧叠加，用户实锤"所谓加载动画
- * 根本不会被看到"后定稿"先打开面板再去请求数据"）
+ * C2S 请求合成树数据（客户端驱动开屏）：屏幕 render 首帧主动发本载荷，服务端再
+ * 采集存储清单 + 解析发送整树——面板已先渲染出带加载动画的第一帧，首开的重活
+ * 不与建屏同帧叠加，加载动画真实可见。
  */
 public record RequestTree(TerminalAnchor anchor) implements CustomPacketPayload {
     public static final Type<RequestTree> TYPE = new Type<>(ModIds.id("smart_tree_req_tree"));
@@ -17,7 +16,6 @@ public record RequestTree(TerminalAnchor anchor) implements CustomPacketPayload 
             TerminalAnchor.STREAM_CODEC, RequestTree::anchor,
             RequestTree::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

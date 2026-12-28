@@ -39,14 +39,12 @@ import io.github.madoka520.ae2intelligence.network.records.ChemicalRecipes;
 import io.github.madoka520.ae2intelligence.network.records.BatchEncodePatterns;
 
 /**
- * 智能合成树界面的网络载荷<b>注册中枢</b>与树分块工具。
- * <p>
- * 各载荷定义已拆分至本包<b>一载荷一文件</b>（S2C/C2S 见各自类注释）；
- * 界面为纯客户端屏幕（无容器菜单），与服务端部件的交互全部经由这些载荷：
- * C2S 携带部件位置（方块坐标 + 朝向）定位服务端部件实例。
- * <p>
- * <b>本类是公共代码，不引用任何屏幕类</b>：S2C 载荷经 {@link ClientReceiver} 交给界面，
- * 实现由客户端在加载期装进来（{@code client.ClientSetup}）。专用服务端不装——这个 NeoForge
+ * 智能合成树界面的网络载荷注册中枢。
+ * 各载荷定义拆分至本包一载荷一文件（S2C/C2S 见各自类注释）；
+ * 界面为纯客户端屏幕（无容器菜单），与服务端部件的交互全部经由这些载荷，
+ * C2S 携带锚点定位服务端会话宿主。
+ * 本类是公共代码，不引用任何屏幕类：S2C 载荷经 {@link ClientReceiver} 交给界面，
+ * 实现由客户端在加载期装进来（client.ClientSetup）。专用服务端不装——这个 NeoForge
  * 版本（21.1）没有客户端专用的载荷注册事件，发送端也必须本地注册过载荷才有编码器，
  * 所以 S2C 的注册只能留在这份公共代码里，处理器里对落点做空值兜底。
  */
@@ -97,15 +95,10 @@ public final class SmartTreeNetwork {
     }
 
     /**
-     * 注册全部载荷与处理器（协议版本 "13"：树新增未加载节点——fn 列取值 "f" + C2S
-     * {@code ExpandNode}（TREE_SPEC S-58），两端必须同版；v12 = WUT 切换按 ae2wtlib 版本号分流——
-     * v11 删掉的循环切换载荷 {@code CycleWutTerminal} 加回来给旧版 ae2wtlib（&lt;19.5.0）用，
-     * 新版（带终端选择）走 {@code SelectWutTerminal}，两个都注册、客户端按版本二选一地发；
-     * v11 = 载荷改为 SelectWutTerminal（终端注册名 + 发起侧）；v10 = OpenScreen / OpenPatternManager
-     * 增 wutSlot（经 WUT 打开时那台无线通用终端的背包槽位，选择小窗/循环 tooltip 据此取同一台 WUT）；
-     * v9 = 锚点对象化——全部载荷的 pos+side 并成 {@link TerminalAnchor}（null 坐标 = 无线会话
-     * 哨兵，无线终端物品自持会话不再依赖网络里的有线部件）；v8 曾新增 ToggleMachineBlacklist +
-     * #mbl 头行；C2S 侧统一经 serverPlayer 解包出服务端玩家）
+     * 注册全部载荷与处理器。协议版本 "13"（两端必须同版）：树新增未加载节点——fn 列取值
+     * "f" + C2S {@code ExpandNode}（TREE_SPEC S-58）。SelectWutTerminal（新版 ae2wtlib ≥19.5.0
+     * 的终端选择小窗）与 CycleWutTerminal（旧版 &lt;19.5.0 的循环切换）两个都注册，
+     * 客户端按 ae2wtlib 版本二选一地发；C2S 侧统一经 serverPlayer 解包出服务端玩家。
      */
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {

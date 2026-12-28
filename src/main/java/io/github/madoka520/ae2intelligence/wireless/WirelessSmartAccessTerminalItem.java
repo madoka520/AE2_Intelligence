@@ -14,12 +14,11 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 
 /**
- * 无线智能样板管理终端（AE2WirelessTerminalLibrary 联动物品）：<b>物品自持会话</b>
- * （2026-12-07 定稿"禁止保留部件依赖"）——手持右键（或经万能终端/热键分派）直接打开
- * <b>链接网络上</b>的样板总览，<b>不要求网络里存在有线部件</b>：总览轮询/取出/编辑/
- * 切换/样板缓存全部经链接网格直取；双击就地编辑以本物品堆为菜单宿主（编辑器状态存
- * 物品组件）；融合切换的部件类条目同样以本物品宿主代开（公开契约同构）。
- * <p>
+ * 无线智能样板管理终端（AE2WirelessTerminalLibrary 联动物品）：物品自持会话——
+ * 手持右键（或经万能终端/热键分派）直接打开链接网络上的样板总览，不要求网络里
+ * 存在有线部件：总览轮询/取出/编辑/切换/样板缓存全部经链接网格直取；双击就地编辑
+ * 以本物品堆为菜单宿主（编辑器状态存物品组件）；融合切换的部件类条目同样以本物品
+ * 宿主代开（公开契约同构）。
  * 继承 {@link ItemWT} 获得 AE2 无线终端全家桶：对接/断开无线访问点、能量条、升级卡
  * （含量子桥卡跨维度）。本物品也可参与
  * {@link io.github.madoka520.ae2intelligence.compat.SmartTerminalFusionRecipe 终端融合}：
@@ -65,7 +64,7 @@ public class WirelessSmartAccessTerminalItem extends ItemWT {
             return true;   // 客户端侧由原版 use() 的 sidedSuccess 兜住
         }
         // 先关掉玩家当前开着的容器菜单（理由同编码侧：防僵尸菜单 tick 崩服务端线程 +
-        // 防关闭包把鼠标拉回窗口中心，2026-09-12 双实锤）
+        // 防关闭包把鼠标拉回窗口中心）
         serverPlayer.doCloseContainer();
         ItemStack stack = locator.locateItem(player);
         var errors = new ArrayList<Component>();
@@ -79,9 +78,8 @@ public class WirelessSmartAccessTerminalItem extends ItemWT {
     }
 
     /**
-     * AE2 菜单宿主工厂：返回<b>物品宿主</b>（同时实现编码侧 IPatternTerminalMenuHost 与
+     * AE2 菜单宿主工厂：返回物品宿主（同时实现编码侧 IPatternTerminalMenuHost 与
      * 管理侧 IPatternAccessTermMenuHost 公开契约——就地编辑与融合切换都以本物品为宿主）。
-     * 此前恒 null 是"菜单路径不可达"旧结论（2026-12-07 翻案）。
      */
     @Nullable
     @Override

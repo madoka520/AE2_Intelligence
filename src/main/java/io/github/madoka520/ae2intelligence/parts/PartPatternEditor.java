@@ -19,13 +19,12 @@ import java.util.List;
 import io.github.madoka520.ae2intelligence.crafting.records.MaterialSpec;
 
 /**
- * 处理样板编辑的打开与预填（从部件类抽出，部件只保留入口）：
+ * 处理样板编辑的打开与预填：
  * 双击树节点 → 处理模式，输入槽按配方材料预填、输出槽放产物，用户在此基础上调整。
  * 配方来源的优先级：节点携带的配方 id → 按产物找非合成配方（截断节点）→
  * JEI 收割的外部配方 → 无配方兜底（输出仅预填产物）。
  * 合成配方的样板由智能树批量生成，不手工编辑（直接拒绝进入）。
- * <p>
- * 2026-12-07 无线自持改造：吃 {@link TreeTerminalSession}；编辑宿主由会话自己给出
+ * 吃 {@link TreeTerminalSession}；编辑宿主由会话自己给出
  * （{@link PatternEditorHost}：有线 = 部件自身，无线 = 物品宿主——预填 → 组件落盘 →
  * 以物品堆开菜单，菜单构造再建宿主从组件载入，状态不丢），本类不区分有线 / 无线。
  */
@@ -68,11 +67,11 @@ public final class PartPatternEditor {
         RecipeHolder<?> holder = id != null && level != null && level.getServer() != null
                 ? level.getServer().getRecipeManager().byKey(id).orElse(null) : null;
         if (holder != null && holder.value() instanceof CraftingRecipe) {
-            // 合成配方的样板由智能树批量生成，不允许进处理样板编辑
+            // 合成配方由批量编码生成，不进处理编辑
             return;
         }
         // 未带配方 id 的双击（hub/样板覆盖/根节点）：配方按"选择记忆的配方 > 首条收割配方 >
-        // 原版兜底"解析——hub 不再要求玩家先手动选分支才能编辑
+        // 原版兜底"解析——hub 不需要先手动选分支也能编辑
         if (holder == null && (recipeId == null || recipeId.isBlank())) {
             var ext = findPreferredExternalRecipe(session, level, itemId);
             if (ext != null) {

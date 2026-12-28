@@ -44,16 +44,14 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 无线智能终端的<b>物品自持会话</b>（2026-12-07 定稿"禁止保留部件依赖"）：无线终端
- * 链接上网络即可用，<b>不要求网络里存在有线部件</b>。按玩家 UUID 各持一个树会话与
- * 一个管理会话（一人一屏，新建覆盖旧会话）；持久状态随身存物品组件（目标/黑名单），
- * 收割暂存等会话态重开重建——与有线部件的 NBT 持久 + 会话暂存语义同构。
- * <p>
- * 处理器锚点解析：{@code TerminalAnchor.WIRELESS} 载荷 → 按玩家取会话 → 会话对象实现
+ * 无线智能终端的物品自持会话：无线终端链接上网络即可用，不要求网络里存在有线部件。
+ * 按玩家 UUID 各持一个树会话与一个管理会话（一人一屏，新建覆盖旧会话）；持久状态
+ * 随身存物品组件（目标/黑名单），收割暂存等会话态重开重建——与有线部件的 NBT 持久 +
+ * 会话暂存语义同构。
+ * 处理器锚点解析：TerminalAnchor.WIRELESS 载荷 → 按玩家取会话 → 会话对象实现
  * {@link TreeTerminalSession}/{@link ManagerTerminalSession}，与部件同构。
- * 网格每次交互经定位堆重解析（{@code getLinkedGrid}：WIRELESS_LINK_TARGET 组件 →
+ * 网格每次交互经定位堆重解析（getLinkedGrid：WIRELESS_LINK_TARGET 组件 →
  * 无线访问点 → grid，跨维度天然支持）；断链/找不到堆 → 红字提示"设备未链接"。
- * <p>
  * 类加载安全：本类仅在 ae2wtlib 在场时可达（两个无线物品缺库整体缺席；处理器侧经
  * 方法体级引用惰性解析，同 WutCycling 先例）。
  */
@@ -76,7 +74,7 @@ public final class WirelessTerminalSessions {
         MANAGERS.remove(event.getEntity().getUUID());
     }
 
-    // ---------- 打开入口（两个无线物品的 open() 调用） ----------
+    // ---------- 打开入口 ----------
 
     /**
      * 打开无线树屏：建会话（覆盖旧）→ 发开屏包（无线锚 + WUT 槽位）。前置（关容器/链接校验）
@@ -112,7 +110,7 @@ public final class WirelessTerminalSessions {
     }
 
     /** WUT 定位器在玩家背包里的槽位（开屏载荷带给客户端：切换按钮 tooltip 与终端选择小窗
-     *  据此取<b>同一台</b> WUT，对齐 ae2wtlib 用菜单宿主堆）。不是背包定位
+     *  据此取同一台 WUT，对齐 ae2wtlib 用菜单宿主堆）。不是背包定位
      *  （如 curios 槽位）或非经 WUT 打开 = -1 */
     private static int wutSlot(@Nullable ItemMenuHostLocator locator) {
         Integer slot = locator == null ? null : locator.getPlayerInventorySlot();
@@ -198,9 +196,9 @@ public final class WirelessTerminalSessions {
     }
 
     /**
-     * 扫玩家背包定位无线智能终端堆（WutCycling 范式）：<b>优先"当前终端指向本终端"的
-     * 万能终端</b>（切换按钮只在经它打开的会话出现，直接取第一台会在多 WUT 背包里切错
-     * 对象，2026-09-12 实锤），回退第一台本终端物品堆。找不到返回 null（会话失效）。
+     * 扫玩家背包定位无线智能终端堆（WutCycling 范式）：优先"当前终端指向本终端"的
+     * 万能终端（切换按钮只在经它打开的会话出现，直接取第一台会在多 WUT 背包里切错
+     * 对象），回退第一台本终端物品堆。找不到返回 null（会话失效）。
      */
     @Nullable
     public static Located locate(ServerPlayer player, Kind kind) {
@@ -436,7 +434,7 @@ public final class WirelessTerminalSessions {
         }
 
         /**
-         * 双击总览节点 → 就地编辑：<b>物品宿主</b>编辑链——原样板装进本终端物品宿主的
+         * 双击总览节点 → 就地编辑：物品宿主编辑链——原样板装进本终端物品宿主的
          * "已编码样板槽"（AE2 原生链路，槽位变更自动把样板载入编辑器）→ 落盘组件 →
          * 以 {@code forInventorySlot} 打开 SmartPatternEditMenu（菜单构造再建宿主、从组件
          * 载入——状态经组件往返不丢）。编码保存写回供应器原槽位（见菜单侧）。
@@ -491,7 +489,7 @@ public final class WirelessTerminalSessions {
         }
 
         /**
-         * 切换融合终端：<b>全部以物品宿主代开</b>——itemHosted 条目（ae2wtlib 无线管理
+         * 切换融合终端：全部以物品宿主代开——itemHosted 条目（ae2wtlib 无线管理
          * 终端）找那台无线堆；部件类条目（原版/ExtendedAE 等）以本会话定位堆为宿主
          * （{@code forInventorySlot} → getMenuHost 返回的宿主实现 IPatternAccessTermMenuHost，
          * 对方菜单按公开接口解析宿主，与部件同契约）。

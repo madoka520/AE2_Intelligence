@@ -14,7 +14,6 @@ public record ChemicalRecipes(TerminalAnchor anchor, List<MaterialRecipeDef> def
             MaterialRecipeDef.CODEC.apply(ByteBufCodecs.list(64)), ChemicalRecipes::defs,
             ChemicalRecipes::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

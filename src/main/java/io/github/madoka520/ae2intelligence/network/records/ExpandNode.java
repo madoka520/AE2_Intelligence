@@ -18,7 +18,6 @@ public record ExpandNode(TerminalAnchor anchor, String key) implements CustomPac
             ByteBufCodecs.STRING_UTF8, ExpandNode::key,
             ExpandNode::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

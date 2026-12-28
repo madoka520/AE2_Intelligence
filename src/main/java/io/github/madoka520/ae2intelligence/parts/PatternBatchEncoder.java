@@ -35,18 +35,17 @@ import java.util.Set;
 
 /**
  * 批量编码样板（阶段 C，服务端执行）：按客户端组好的节点计划逐条编码投放——
- * <ul>
- * <li><b>跳过</b>：网络已有该物品样板（craftables 判定，与绿色样板节点同口径）、
- *     空白样板不足、配方失效；</li>
- * <li><b>合成样板</b>（CraftingRecipe）：{@code PatternDetailsHelper.encodeCraftingPattern}
- *     （shaped 配方按宽高重排进 3×3 稀疏网格，shapeless 依序），投放目标 =
- *     <b>贴着 ICraftingMachine（装配室等）的供应器</b>（PatternContainer 同契约容器，
- *     含扩展样板供应器等附属供应器）；NEVER 进分子装配室自带样板槽（槽内样板网络
- *     不可见且锁死装配室承接工单，2026-10-18 定稿）；无匹配供应器 → 样板缓存 → 背包；</li>
- * <li><b>处理样板</b>：原版非合成配方按材料合并编码；收割外部配方按稳定 id 反查；
- *     投放目标 = <b>贴着该机器的供应器</b>（枚举 PatternContainer，块形态扫 6 邻、
- *     部件形态取正面，比对机器方块物品 == 客户端机器提示），无匹配 → 玩家背包。</li>
- * </ul>
+ * 跳过：网络已有该物品样板（craftables 判定，与绿色样板节点同口径）、
+ * 空白样板不足、配方失效。
+ * 合成样板（CraftingRecipe）经 PatternDetailsHelper.encodeCraftingPattern
+ * （shaped 配方按宽高重排进 3×3 稀疏网格，shapeless 依序），投放目标 =
+ * 贴着 ICraftingMachine（装配室等）的供应器（PatternContainer 同契约容器，
+ * 含扩展样板供应器等附属供应器）；NEVER 进分子装配室自带样板槽（槽内样板网络
+ * 不可见且锁死装配室承接工单）。
+ * 处理样板：原版非合成配方按材料合并编码；收割外部配方按稳定 id 反查；
+ * 投放目标 = 贴着该机器的供应器（枚举 PatternContainer，块形态扫 6 邻、
+ * 部件形态取正面，比对机器方块物品 == 客户端机器提示）。
+ * 供应器放不下 → 样板缓存器（唯一兜底位，网络无缓存器在入口整批拒绝，NEVER 落背包）。
  * 每条消耗 1 张空白样板（ME 网络存储优先，背包兜底）；统计回报聊天栏；结束后重发树（新样板物品变绿）。
  */
 public final class PatternBatchEncoder {
@@ -55,7 +54,7 @@ public final class PatternBatchEncoder {
     private PatternBatchEncoder() {
     }
 
-    /** 空白样板物品 id（消耗源 = 玩家背包） */
+    /** 空白样板物品 id（消耗 = ME 网络优先，背包兜底，见 consumeBlank） */
     private static final String BLANK_PATTERN_ID = "ae2:blank_pattern";
 
     public static void run(TreeTerminalSession session, ServerPlayer player,
@@ -77,19 +76,18 @@ public final class PatternBatchEncoder {
         }
         // 样板缓存索引（产物物品 → 机器+槽位）：批量时命中且网络里有对应机器 → 从缓存取出部署
         // （不重复生成、不耗空白）；网络里没有机器/没空位 → 留在缓存（跳过计数）。
-        // 2026-10-13 缓存实体化：缓存=网络上的样板缓存器方块（按坐标稳定排序），
-        // 不再有"网络分份 SavedData + 终端保管网络名"那套身份机制
+        // 缓存 = 网络上的样板缓存器方块（按坐标稳定排序）
         List<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity> caches = cacheMachines(grid);
         var cacheSlots = indexCacheSlots(level, caches);
         var providers = providers(grid);
 
-        // 预检（2026-10-18 用户定稿"不足以生成全部样板时应拒绝生成并提示"——无部分成功，
-        // 半套样板比没有更误导）：按各条目的跳过条件数出真正要耗空白样板的数量
+        // 预检：不足以生成全部样板时整批拒绝（无部分成功，半套样板比没有更误导）——
+        // 按各条目的跳过条件数出真正要耗空白样板的数量
         //（缓存命中条目取出部署不耗空白，从需求里扣除），网络存储+背包的空白样板
-        // 挂不上需求 → 整批拒绝，一条都不编。执行期空白被挪走等竞态仍回落到逐条跳过
+        // 挂不上需求 → 一条都不编。执行期空白被挪走等竞态仍回落到逐条跳过
         int blanksNeeded = countBlanksNeeded(session, grid, covered, cacheSlots, entries);
-        // 缓存器门槛（2026-10-19 用户定稿"没有缓存器则禁止生成样板，NEVER 落背包"）：
-        // 供应器放不下的样板以缓存为唯一去处，网络上一台都没有 = 没有安全的兜底位
+        // 缓存器门槛（NEVER 落背包）：供应器放不下的样板以缓存为唯一兜底位，
+        // 网络上一台都没有 = 没有安全的去处 → 整批拒绝
         if (caches.isEmpty()) {
             player.sendSystemMessage(Component.translatable(
                             "message.ae2intelligence.batch.no_cache")
@@ -169,8 +167,8 @@ public final class PatternBatchEncoder {
         return blanksNeeded;
     }
 
-    /** 逐条目处理：材料配方（itemId 为自描述材料键）与物品配方两条路；计数与名单记进 tally。
-     *  方法里的 return 即原主循环里的 continue——本条处理到此为止，换下一条 */
+    /** 逐条目处理：材料配方（itemId 为自描述材料键）与物品配方两条路；计数与名单记进 tally；
+     *  return = 本条处理到此为止，换下一条 */
     private static void encodeEntry(Context context, BatchEncodePatterns.Entry entry, Tally tally) {
         // 材料配方（化学品/流体输出的机器配方）：itemId 为自描述材料键（"键空间:id"）——
         // 按稳定配方 id 反查收割暂存，输出经 MaterialSpec.toGenericStack 构造（化学品需
@@ -316,8 +314,7 @@ public final class PatternBatchEncoder {
 
     /** 聊天栏报告：一条都没生成 = 罗列全部非零跳过类目；否则统计 + 各去向的明细 */
     private static void report(ServerPlayer player, Tally tally) {
-        // 一条都没生成：罗列全部非零跳过类目（原来只报失效/缺空白其一，缓存已有、
-        // 需联动等原因会整段沉默——2026-10-18 用户定稿"其他原因也要说明"）
+        // 一条都没生成：罗列全部非零跳过类目（只报其中一两类会让其它原因整段沉默）
         if (tally.crafted == 0) {
             var reasons = Component.empty();
             if (tally.skippedExisting > 0) {
@@ -409,8 +406,8 @@ public final class PatternBatchEncoder {
         int skippedNoCompat;
         final List<String> namesProvider = new ArrayList<>();
         final List<String> namesCache = new ArrayList<>();
-        // 跳过原因各自的物品名单（2026-10-18 用户定稿"其他原因也要说明"——只给计数
-        // 不指名，玩家无从知道哪条为什么没生成；名单与去向明细同构折叠展示）
+        // 跳过原因各自的物品名单（只给计数不指名，玩家无从知道哪条为什么没生成；
+        // 展示与去向明细同构折叠）
         final List<String> namesExisting = new ArrayList<>();
         final List<String> namesCacheSkip = new ArrayList<>();
         final List<String> namesNoBlank = new ArrayList<>();
@@ -418,8 +415,7 @@ public final class PatternBatchEncoder {
         final List<String> namesNoCompat = new ArrayList<>();
     }
 
-    /** 跳过原因的物品名单（与去向明细同构：空清单跳过、超 6 个折叠计数——
-     *  只给计数不指名，玩家无从知道哪条为什么没生成） */
+    /** 跳过原因的物品名单（与去向明细同构：空清单跳过、超 6 个折叠计数） */
     private static void appendSkipDetails(ServerPlayer player,
                                           List<String> namesExisting, List<String> namesCacheSkip,
                                           List<String> namesNoBlank, List<String> namesNoCompat,
@@ -454,7 +450,7 @@ public final class PatternBatchEncoder {
                 .withStyle(ChatFormatting.GRAY).withStyle(color));
     }
 
-    // ---------- 编码 ----------
+    // 编码
 
     /**
      * 材料配方（化学品/流体输出的机器配方）→ 处理样板：物品输入按同类合并数量叠加
@@ -548,9 +544,9 @@ public final class PatternBatchEncoder {
                 SmartTreeConfig.ALLOW_TAG_SUBSTITUTION.get(), false);
     }
 
-    // ---------- 投放 ----------
+    // 投放
 
-    /** 合成样板投放：贴装配室（ICraftingMachine）的供应器 → 样板缓存器 → 玩家背包 */
+    /** 合成样板投放：贴装配室（ICraftingMachine）的供应器 → 样板缓存器（缓存即终点，NEVER 落背包） */
     private static String placeCrafting(Level level, List<Provider> providers,
                                         ItemStack pattern, ServerPlayer player,
                                         List<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity> caches) {
@@ -558,9 +554,9 @@ public final class PatternBatchEncoder {
         return where != null ? where : placeIntoCache(pattern, player, caches);
     }
 
-    /** 处理样板投放：贴着机器清单内任一机器的供应器（按清单序——选中/首选机器优先）→
-     *  样板缓存器 → 玩家背包。2026-10-18 用户定稿"没有首选机器时应自动放入列表里其它
-     *  机器的供应器"——单提示匹配在网络里没有那台机器时会把样板错落缓存 */
+    /** 处理样板投放：贴着机器清单内任一机器的供应器（按清单序——选中/首选机器优先；
+     *  没有首选机器时自动放入清单里其它机器的供应器，否则网络里没那台机器时会把样板
+     *  错落缓存）→ 样板缓存器 */
     private static String placeProcessing(Level level, List<Provider> providers, ItemStack pattern,
                                           List<String> machineItemIds, ServerPlayer player,
                                           List<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity> caches) {
@@ -569,7 +565,7 @@ public final class PatternBatchEncoder {
     }
 
     /** 网络上的样板缓存器（按坐标稳定排序——多台时投放/代开的目标顺序确定）；
-     *  owner=方块实体自身进机器表精确类索引（GridHelper/Grid 源码实证） */
+     *  owner = 方块实体自身，进 AE2 机器表的精确类索引 */
     static List<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity> cacheMachines(IGrid grid) {
         var out = new java.util.ArrayList<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity>();
         for (var node : grid.getMachineNodes(io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity.class)) {
@@ -596,9 +592,8 @@ public final class PatternBatchEncoder {
     private record CacheRef(io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity be, int slot) {
     }
 
-    /** 样板缓存器兜底（槽满/无匹配供应器）：满页自动<b>扩一页</b>（无上限）；
-     *  缓存器是唯一兜底位——网络无缓存器时整批已在门槛拒绝，NEVER 落背包
-     *  （2026-10-19 用户定稿；2026-10-13 缓存实体化） */
+    /** 样板缓存器兜底（槽满/无匹配供应器）：满页自动扩一页（无上限）；
+     *  缓存器是唯一兜底位——网络无缓存器时整批已在入口拒绝，NEVER 落背包 */
     private static String placeIntoCache(ItemStack pattern, ServerPlayer player,
                                          List<io.github.madoka520.ae2intelligence.block.PatternCacheBlockEntity> caches) {
         // 样板不可堆叠：按坐标序找第一台有空槽的缓存器直插
@@ -611,8 +606,7 @@ public final class PatternBatchEncoder {
                 }
             }
         }
-        // 全部满页：首台扩一页插新页首格（满页自动扩一页无上限；缓存器门槛已保证
-        // 网络至少一台——NEVER 落背包,2026-10-19 用户定稿）
+        // 全部满页：首台扩一页插新页首格（缓存器门槛已保证网络至少一台——NEVER 落背包）
         var first = caches.get(0);
         int slot = first.handler().getSlots();
         first.growByPage();
@@ -620,12 +614,11 @@ public final class PatternBatchEncoder {
         return "cache";
     }
 
-    /** 合成样板投放（无兜底）：贴 ICraftingMachine（装配室等）的供应器，或<b>自带
-     *  合成执行能力的样板容器</b>（2026-10-20 用户实锤"工程电路板合成样板被放进缓存器——
-     *  装配矩阵样板核心没被识别"：ExtendedAE 装配矩阵的样板核心是"供应器+执行器"
-     *  融合体，自身直接实现 ICraftingProvider，合成样板放进去即驱动合成核心，不需要
-     *  邻接装配室）；null = 无处可放（新生成与缓存取用共用；缓存取用失败留在缓存）。
-     *  NEVER 投放分子装配室自带样板槽（2026-10-18 定稿）：装配室不是 ICraftingProvider，
+    /** 合成样板投放（无兜底）：贴 ICraftingMachine（装配室等）的供应器，或自带合成
+     *  执行能力的样板容器（ExtendedAE 装配矩阵的样板核心是"供应器+执行器"融合体，
+     *  自身直接实现 ICraftingProvider，合成样板放进去即驱动合成核心，不需要邻接装配室；
+     *  漏了它会把这类样板错落缓存）；null = 无处可放（新生成与缓存取用共用；缓存取用
+     *  失败留在缓存）。NEVER 投放分子装配室自带样板槽：装配室不是 ICraftingProvider，
      *  槽内样板网络不可见（不绿点、判重不命中）；且 acceptsPlans()=槽空——槽里一旦有样板，
      *  相邻供应器就再也推不了合成工单给它，装配室被锁成手动/漏斗喂料的独立合成位 */
     @Nullable
@@ -703,8 +696,8 @@ public final class PatternBatchEncoder {
 
         /** 机器面上是否有 AE2 合成机器（分子装配室等，ICraftingMachine 能力存在即算）。
          *  NEVER 用 acceptsPlans() 当判据——它的语义是"当前能否接合成工单"，
-         *  装配室自带样板槽有样板时就返回 false（实锤：第一轮占掉自带槽后，
-         *  全部贴装配室的供应器被误判不可用，合成样板直落缓存） */
+         *  装配室自带样板槽有样板时就返回 false，会把贴装配室的供应器全误判不可用，
+         *  合成样板直落缓存 */
         boolean facesCraftingMachine(Level level) {
             for (BlockPos pos : this.faces) {
                 for (Direction dir : Direction.values()) {
@@ -742,7 +735,7 @@ public final class PatternBatchEncoder {
     }
 
     /**
-     * 消耗 1 张空白样板：<b>ME 网络存储优先</b>（经 StorageService 提取，玩家身份
+     * 消耗 1 张空白样板：ME 网络存储优先（经 StorageService 提取，玩家身份
      * 记账——有权限/存储分区的网络行为一致），网络没有再从玩家背包兜底
      */
     private static boolean consumeBlank(ServerPlayer player, @Nullable IGrid grid) {

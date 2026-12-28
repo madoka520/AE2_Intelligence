@@ -25,24 +25,23 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
- * <b>可融合的样板管理终端</b>注册表：智能样板管理终端可以与这些终端在合成格里
+ * 可融合的样板管理终端注册表：智能样板管理终端可以与这些终端在合成格里
  * 融合（{@code crafting/SmartTerminalFusionRecipe}）——对方被吸收，其界面成为
  * 智能终端的"切换目标"（部件 {@code switchTerminal} 以本部件为宿主直接代开对方菜单：
  * 本部件继承 AE2 的样板访问终端部件，天然满足 {@code IPatternAccessTermMenuHost}
  * 宿主接口，AE2 家族菜单都能挂）。
  * <p>
- * <b>清单两层构成，注册单一路径</b>：
- * <ol>
- * <li><b>注册层</b>（{@link #register}，公开入口 {@code api/AE2IntelligenceAPI.
+ * 清单两层构成，注册单一路径：
+ * ① 注册层（{@link #register}，公开入口 {@code api/AE2IntelligenceAPI.
  * registerFusableTerminal}）：物品 id → 菜单供给，覆盖式——外部模组为自动解析
  * 不到增强界面的终端补菜单，或把不走自动检测的终端整体入表；本模组自身的已知
- * 特例也经同一入口自注册。</li>
- * <li><b>自动检测层</b>：遍历物品注册表，凡 {@code IPartItem} 的部件类实现
+ * 特例也经同一入口自注册。
+ * ② 自动检测层：遍历物品注册表，凡 {@code IPartItem} 的部件类实现
  * {@code IPatternAccessTermMenuHost}（AE2 公开 API 的样板访问终端宿主契约——
  * 原版/ExtendedAE/未来模组都实现它）即入表；自家智能终端除外。菜单解析见
  * {@link #resolveMenu}——AE2 没有"部件类→菜单"注册表（惯例硬编码在
- * {@code onUseWithoutItem}），兜底开原版样板访问界面（宿主兼容、功能完整）。</li>
- * </ol>
+ * {@code onUseWithoutItem}），兜底开原版样板访问界面（宿主兼容、功能完整）。
+ * <p>
  * 模组不在场时物品/菜单查不到，条目自动缺席。
  * <p>
  * 融合清单存在物品的 {@code CUSTOM_DATA} 组件里（键 {@link #TAG}），
@@ -59,9 +58,9 @@ public final class FusableTerminals {
     public static final String TAG = "ae2i_fused_terminals";
 
     /**
-     * <b>内置切换目标</b>：AE2 原版样板访问终端——智能样板管理终端继承自它，
+     * 内置切换目标：AE2 原版样板访问终端——智能样板管理终端继承自它，
      * 切换到原版界面是免费内置能力（部件 {@code switchTerminal} 直接接受此 id），
-     * <b>不参与融合</b>（已免费可切，融合它无意义，{@link #byItem} 对它返回 null）
+     * 不参与融合（已免费可切，融合它无意义，{@link #byItem} 对它返回 null）
      */
     public static final String BUILTIN = "ae2:pattern_access_terminal";
 
@@ -69,9 +68,8 @@ public final class FusableTerminals {
      * 注册层（物品 id → 菜单供给 + 物品宿主标记，覆盖式）。自家特例与外部 API 共用：
      * ExtendedAE 扩展样板终端的菜单硬编码在其部件 onUseWithoutItem 里，
      * 自动解析只能到原版界面——注册直达其增强界面。
-     * <p>ae2wtlib 的<b>无线样板管理终端</b>（2026-10-20 用户实锤"没看到可以添加的
-     * 同类型管理终端合成表"——物品形态不走部件契约，自动检测收不到）经注册层入表；
-     * 其菜单是<b>物品宿主</b>（WATMenu 挂在终端物品堆上），标记 itemHosted——切换时
+     * <p>ae2wtlib 的无线样板管理终端经注册层入表——物品形态不走部件契约，自动检测
+     * 收不到；其菜单是物品宿主（WATMenu 挂在终端物品堆上），标记 itemHosted——切换时
      * 以玩家背包里的无线智能管理终端堆为宿主 MenuOpener 代开（ae2wtlib 的
      * checkPreconditions 只挡它自家 tryOpen 入口，菜单类型自带宿主工厂不挑物品）。
      */

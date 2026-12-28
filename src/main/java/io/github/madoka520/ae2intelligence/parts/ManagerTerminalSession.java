@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /**
  * 样板管理会话宿主：管理侧处理器（SmartTreeHandlers 管理段）只认本接口。
- * 实现者两个（2026-12-07 无线自持改造）：有线 {@link PartSmartPatternAccessTerminal}
+ * 实现者两个：有线 {@link PartSmartPatternAccessTerminal}
  * 部件实例（世界坐标锚）与无线物品自持会话（不要求网络里存在有线部件）。
  * 扫描/匹配/签名等纯逻辑统一在 {@link PatternGraphs}，两实现共享零复制。
  */
@@ -22,7 +22,6 @@ public interface ManagerTerminalSession {
     /** 会话锚（载荷回传用） */
     TerminalAnchor anchor();
 
-    /** 会话所在维度 */
     Level level();
 
     /** 宿主可达的网格（不可达时 null） */

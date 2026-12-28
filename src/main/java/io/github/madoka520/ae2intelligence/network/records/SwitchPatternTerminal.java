@@ -18,7 +18,6 @@ public record SwitchPatternTerminal(TerminalAnchor anchor, String terminalId)
             ByteBufCodecs.STRING_UTF8, SwitchPatternTerminal::terminalId,
             SwitchPatternTerminal::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

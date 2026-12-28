@@ -13,7 +13,7 @@ import java.util.Map;
 
 /**
  * 智能树宿主的共用契约：提供网格与收割暂存。实现者两个——有线编码终端部件与
- * 无线会话（2026-12-07 无线自持改造：锚点对象化后两者对处理器同构）。
+ * 无线会话，两者对处理器同构。
  * 收割合并处理器（ExternalRecipes/ChemicalRecipes C2S）经此接口同时服务两类宿主。
  */
 public interface SmartTreeHost {
@@ -30,8 +30,7 @@ public interface SmartTreeHost {
 
     /**
      * 外部配方视图（机器内配方联动并入）：树解析（检测）/配方组计数（闸门口径）/
-     * 编码反查（双击/批量）三处共用。封包合成（2026-10-22 用户定稿"检测到封包合成
-     * 提供的配方"）的机器内配方持有器配方按网格并入——检测到即可编码。
+     * 编码反查（双击/批量）三处共用。封包合成的机器内配方按网格并入——检测到即可编码。
      */
     default Map<Item, List<RecipeTreeResolver.ExternalRecipe>> externalRecipes() {
         var own = ownExternalRecipes();

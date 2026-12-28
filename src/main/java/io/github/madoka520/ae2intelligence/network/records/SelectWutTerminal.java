@@ -7,7 +7,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * C2S 在无线通用终端的<b>终端选择小窗</b>里选一台终端（<b>新版 ae2wtlib ≥19.5.0 路径</b>；
+ * C2S 在无线通用终端的终端选择小窗里选一台终端（新版 ae2wtlib ≥19.5.0 路径；
  * 旧版走 {@link CycleWutTerminal}，客户端按 ae2wtlib 版本号二选一——WutCycling.hasTerminalSelection）：
  * 服务端逻辑与新版按钮的 {@code SelectTerminalPacket} 逐行一致（见 compat/WutCycling）。
  * {@code terminal} = 所选终端的
@@ -24,7 +24,6 @@ public record SelectWutTerminal(String terminal, boolean manager) implements Cus
             ByteBufCodecs.BOOL, SelectWutTerminal::manager,
             SelectWutTerminal::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

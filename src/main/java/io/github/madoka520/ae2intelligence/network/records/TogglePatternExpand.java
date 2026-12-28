@@ -12,7 +12,6 @@ public record TogglePatternExpand(TerminalAnchor anchor, String itemId) implemen
             ByteBufCodecs.STRING_UTF8, TogglePatternExpand::itemId,
             TogglePatternExpand::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

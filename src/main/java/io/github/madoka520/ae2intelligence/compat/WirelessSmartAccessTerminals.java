@@ -10,15 +10,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 无线智能样板管理终端的<b>公共侧工具</b>：物品本身（{@code WirelessSmartAccessTerminalItem}）
+ * 无线智能样板管理终端的公共侧工具：物品本身（{@code WirelessSmartAccessTerminalItem}）
  * 继承 ae2wtlib 的 {@code ItemWT}——缺库时该类不可加载，而融合配方/部件切换清单等
- * common 代码仍要判别这种物品，统一走这里（只经注册表/物品 id，<b>零 ItemWT 类型引用</b>）。
- * <ul>
- * <li>融合：无线智能样板管理终端也可作为 {@code SmartTerminalFusionRecipe} 的"智能端"，
- * 融合清单存物品 CUSTOM_DATA（{@link FusableTerminals#TAG}），随物品走；</li>
- * <li>随身生效：玩家背包里带着它，其融合终端就并入管理总览的切换目标清单
- * （{@code PartSmartPatternAccessTerminal#switchableTerminalsFor} 按玩家视角合并）。</li>
- * </ul>
+ * common 代码仍要判别这种物品，统一走这里（只经注册表/物品 id，零 ItemWT 类型引用）。
+ * 融合：无线智能样板管理终端也可作为 {@code SmartTerminalFusionRecipe} 的"智能端"，
+ * 融合清单存物品 CUSTOM_DATA（{@link FusableTerminals#TAG}），随物品走；
+ * 随身生效：玩家背包里带着它，其融合终端就并入管理总览的切换目标清单
+ * （{@code PartSmartPatternAccessTerminal#switchableTerminalsFor} 按玩家视角合并）。
  */
 public final class WirelessSmartAccessTerminals {
 

@@ -16,12 +16,9 @@ import java.util.Set;
 
 /**
  * 合成树会话宿主：处理器（SmartTreeHandlers 树侧）只认本接口，不区分锚点形态。
- * 实现者两个（2026-12-07 无线自持改造）：
- * <ul>
- * <li><b>有线</b>：{@link PartSmartPatternEncodingTerminal} 部件实例（世界坐标锚）；</li>
- * <li><b>无线</b>：{@code WirelessTerminalSessions.TreeSession}（物品自持会话——链接上
- * 网络即可用，<b>不要求网络里存在有线部件</b>；目标/黑名单随身存物品组件）。</li>
- * </ul>
+ * 实现者两个：有线 = {@link PartSmartPatternEncodingTerminal} 部件实例（世界坐标锚）；
+ * 无线 = {@code WirelessTerminalSessions.TreeSession}（物品自持会话——链接上网络即可用，
+ * 不要求网络里存在有线部件；目标/黑名单随身存物品组件）。
  * 序列化/解析/存储收集等纯逻辑统一在 {@link TreeSerialization}，两实现共享零复制。
  */
 public interface TreeTerminalSession extends SmartTreeHost {
@@ -93,7 +90,7 @@ public interface TreeTerminalSession extends SmartTreeHost {
 
     /**
      * 样板缓存入口的频道门禁：部件 = 主节点 isActive（有电+有频道）；无线 = 恒 true
-     * （2026-10-14 用户定稿"缓存器箱子语义/离线也能开"的延伸——无线链接成功即可开，
+     * （缓存器箱子语义、离线也能开的延伸——无线链接成功即可开，
      * 缓存器自身的 stillValid 由缓存器锚独立把关）
      */
     default boolean channelActive() {

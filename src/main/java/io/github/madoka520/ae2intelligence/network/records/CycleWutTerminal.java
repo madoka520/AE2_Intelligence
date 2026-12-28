@@ -7,7 +7,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * C2S 无线通用终端切换·<b>旧版 ae2wtlib（&lt;19.5.0）路径</b>：本模组自研界面（树/管理
+ * C2S 无线通用终端切换·旧版 ae2wtlib（&lt;19.5.0）路径：本模组自研界面（树/管理
  * 总览——没有服务端菜单）里发的循环切换请求，服务端逻辑与旧版 ae2wtlib 自家按钮的
  * {@code CycleTerminalPacket} 逐行一致（见 compat/WutCycling）。新版（带终端选择）走
  * {@link SelectWutTerminal}，客户端按 ae2wtlib 版本号二选一（WutCycling.hasTerminalSelection）。
@@ -24,7 +24,6 @@ public record CycleWutTerminal(boolean backward, boolean manager) implements Cus
             ByteBufCodecs.BOOL, CycleWutTerminal::manager,
             CycleWutTerminal::new);
 
-    /** 载荷类型标识（注册键，见 TYPE） */
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;
